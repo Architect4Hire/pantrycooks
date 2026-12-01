@@ -209,6 +209,19 @@ approval; implement; verify with a report of any requirement that conflicts with
 differs from what was asked.
 ```
 
+- done
+- Delivery note: `CLAUDE.md`, the `.claude/` toolkit and this file were already installed and committed
+  (`7c4a832 init`), byte-identical to the provided copy, with both hooks already `100755` in the index — so this
+  prompt installed nothing and made no toolkit change. The requirements document lives at
+  `docs/requirements/requirements.md`, where the owner put it, not at `docs/requirements.md` as this prompt
+  specifies; `CLAUDE.md` and `readme.md` still name the latter. It already carried NF-01..NF-13 and AC-02 retagged
+  MVP, so neither edit was needed. `docs/architecture-decisions/baseline.md` numbers PantryCooks' own decisions
+  `PC-01`..`PC-14` and keeps the copied CreatorPantry decision at `B-13`, because `.claude/rules/auth.md` cites it
+  by that name (`CLAUDE.md` does not mention it); a flat `B-01..B-14` would have collided. Eight
+  requirement-to-requirement phase conflicts and one NF-08 wording conflict are recorded as open items O-01..O-04.
+  `architecture-reviewer` reviewed the record afterwards; its findings on citations, phasing, the inferences the
+  record was drawing and the fidelity of the B-13 copy are applied.
+
 ## RP.0.2 Solution skeleton under Aspire — MVP
 
 ```text
