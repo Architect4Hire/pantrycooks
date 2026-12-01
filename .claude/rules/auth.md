@@ -1,0 +1,67 @@
+# Authentication and Authorization
+
+PantryCooks is web-first. The Angular browser client uses the YARP BFF and receives only a secure session cookie. It
+does not receive or store bearer tokens. Anonymous visitors read public pages without a session.
+
+## Identity
+
+- ASP.NET Core Identity owns users, credentials, recovery, lockout, external logins (Google, Apple) and platform
+  role assignment.
+- Platform roles: `Moderator`, `Editor`, `TestKitchen`, `PlatformAdmin`. Each is assigned explicitly and audited;
+  none implies another.
+- Household authorization is always derived from `HouseholdMembership` (`.claude/rules/tenancy.md`).
+- Support impersonation or administrative access to private data requires a separate audited design; never infer it
+  from a platform role.
+- MFA is available to every account and **required** for every platform role.
+
+## Pantry family identity (PF-01)
+
+The baseline copies CreatorPantry's B-13: each Pantry product owns its own Identity store and gateway-signed token,
+and there is **no OIDC authorization server**. One account across PantryPress, CreatorPantry and PantryCooks is a
+later decision record. Until that record exists, do not add OpenIddict, an OIDC server, refresh tokens or OAuth
+clients, and do not read another product's user tables.
+
+## Browser session
+
+- Cookie is `HttpOnly`, `Secure`, and configured with the narrowest viable domain/path and SameSite policy.
+- State-changing requests require CSRF protection.
+- Redis-backed session/ticket storage when more than one gateway instance runs.
+- Logout invalidates the server session and clears the cookie.
+- No tokens in localStorage, sessionStorage, IndexedDB, URLs or frontend logs.
+- Server-side rendering of public pages runs **without** the user's session. A signed-in visitor's personal panels
+  (pantry match, save state, plan, list) hydrate in the browser from BFF calls after render; the SSR host never
+  receives or forwards the session cookie.
+
+## Gateway-to-service trust (baseline B-13, copied and extended to services)
+
+- The gateway owns the session and attaches a gateway-signed internal token (ES256, issuer `pantrycooks-gateway`,
+  audience `pantrycooks-<service>` for the service the route belongs to, lifetime ≤ 2 minutes) after stripping
+  client-supplied credentials. Identity owns the user store and the session's sign-in; the gateway owns the cookie
+  and the signing key.
+- **Every service** validates only that token, for its own audience, with the gateway's public key (BuildingBlocks
+  auth). The private key never leaves the gateway.
+- **Service-to-service calls** carry a `token_use=service` token for the callee's audience, minted by the gateway's
+  internal token endpoint for the calling service's own identity (a per-service Aspire secret). A call made on a
+  user's behalf also carries the user's account id as a signed claim, never a plain header. Internal routes accept only
+  service tokens.
+- Event consumers act as the service, not as a user; the account or household in a message is revalidated.
+- Product routes accept only `token_use=user` tokens. Internal session routes (`/api/v1/internal/**`) accept only
+  the gateway's `token_use=service` token and are never proxied from browsers.
+- The SSR host calls public API routes with a `token_use=service` token scoped to anonymous public reads, or with no
+  token where the route is `[AllowAnonymous]`; it never acts as a user.
+- Every service's controller actions require an authenticated user (`MapAuthenticatedControllers`); public reads opt out
+  explicitly with `[AllowAnonymous]`.
+- Machine operations use hashed, rotatable API keys on explicit `ops` routes only; they never act as a user.
+
+## Authorization
+
+- Policies verify active household membership and the minimum household role, or the platform role.
+- Data-dependent authorization remains in Business (author of a review, owner of a household).
+- Return 404 when disclosure of a household, a draft or a private profile would leak its existence.
+- Background jobs record the initiating account when relevant, but execute through a validated service identity
+  and household or account context.
+
+## Sensitive operations
+
+Moderation decisions, role changes, household member removal, account deletion, grocery account connection, payment
+changes, secret rotation and destructive deletion require explicit policies and audit events.

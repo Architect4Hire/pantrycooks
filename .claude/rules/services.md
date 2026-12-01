@@ -1,0 +1,106 @@
+# Services
+
+PantryCooks is a set of independently deployable services, one per bounded context, composed by one Aspire AppHost
+in one repository. A service owns its data, its API, its events and its tests. Services never share a `DbContext`, a
+table or a domain assembly.
+
+## Service catalog
+
+| Service | Schema | Owns | Publishes (examples) |
+|---|---|---|---|
+| **Identity** | `identity` | accounts, ASP.NET Identity, platform roles, MFA, preferences (diets, allergens, units), consent, data-rights orchestration | `AccountRegistered`, `AccountPreferencesChanged`, `AccountDeletionRequested` |
+| **Catalog** | `catalog` | ingredients, aliases, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition source data | `IngredientChanged`, `IngredientsMerged`, `TaxonomyTermChanged` |
+| **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `RecipeSubmitted`, `RecipeVersionPublished`, `RecipeHidden`, `RecipeSaved` |
+| **Search** | `search` | the search index, queries and facets, saved searches and alerts, recommendations, trending and the home feed | `SavedSearchMatched` |
+| **Community** | `community` | ratings, reviews, tweaks, made-its, Q&A, comments, profiles, follows, collections, badges, reports, the moderation queue | `ReviewPublished`, `RatingChanged`, `ModerationDecided`, `ProfileVisibilityChanged` |
+| **Editorial** | `editorial` | CMS workflow, articles, test-kitchen status, curated menus, seasonal hubs, hub copy, newsletter content | `ArticlePublished`, `RecipeTested`, `MenuPublished` |
+| **Household** | `household` | households and membership, household profile, pantry, pantry match, shopping lists, meal plans, real-time sync, calendar feeds | `HouseholdMembershipChanged`, `PantryChanged`, `ShoppingListChanged`, `MealPlanChanged` |
+| **Commerce** | `commerce` | grocery partners and connections, product matching, cart hand-off, affiliates, sponsored placements, ad configuration, premium (Stripe), entitlements, revenue reporting | `CartHandedOff`, `OrderDelivered`, `EntitlementChanged` |
+| **AI** | `ai` | the AI gateway, prompt templates, metering and allowance, every AI task (assistant, adaptation, summaries, receipt extraction, plan re-rank, moderation scoring, query parsing) | `AiTaskCompleted`, `AiTaskFailed` |
+| **Media** | `media` | uploads, scanning, metadata stripping, renditions, video transcoding, CDN references | `MediaReady`, `MediaRejected` |
+| **Notifications** | `notifications` | the notification center, push, email, newsletter sending, per-type settings | `NotificationDelivered` |
+
+Edge and hosts outside the catalog: `PantryCooks.Gateway` (YARP BFF), `PantryCooks.Web` (signed-in app),
+`PantryCooks.Ssr` (public pages), `PantryCooks.MigrationService`.
+
+A new service, or moving a capability between services, needs a decision record. Splitting an existing service is a
+decision record too.
+
+## Repository layout
+
+```text
+src/
+├── AppHost/PantryCooks.AppHost/
+├── ServiceDefaults/PantryCooks.ServiceDefaults/
+├── BuildingBlocks/
+│   ├── PantryCooks.BuildingBlocks/            # results, problems, paging, time, idempotency, audit, auth token validation
+│   ├── PantryCooks.BuildingBlocks.Persistence/# schema-aware DbContext base, outbox and inbox tables, query filters
+│   └── PantryCooks.BuildingBlocks.Messaging/  # Service Bus publisher, consumer host, outbox dispatcher, envelope
+├── Services/<Name>/
+│   ├── PantryCooks.<Name>.Api/                # Program.cs, controllers, internal endpoints, event consumers
+│   ├── PantryCooks.<Name>.Domain/             # Facade/Business/Data/Managers, <Name>DbContext, migrations
+│   ├── PantryCooks.<Name>.Contracts/          # integration events, internal API ServiceModels, typed internal client
+│   ├── PantryCooks.<Name>.Worker/             # only where long-running work needs its own host (AI, Media, Search, Notifications)
+│   └── PantryCooks.<Name>.Tests/
+├── Gateway/PantryCooks.Gateway/
+├── Web/PantryCooks.Web/
+├── Ssr/PantryCooks.Ssr/
+├── MigrationService/PantryCooks.MigrationService/
+└── web/                                       # Angular workspace (unchanged)
+tests/
+└── PantryCooks.EndToEnd/                      # Aspire DistributedApplicationTestingBuilder journeys across services
+```
+
+## Boundaries
+
+- A service references **only** BuildingBlocks and other services' `*.Contracts` assemblies. A reference from one
+  service to another's `Api`, `Domain` or `Worker` is a defect (`ServiceBoundaryTests`).
+- `*.Contracts` holds integration events, internal API request/response models and a typed client — never entities,
+  repositories, validators or business rules.
+- Inside a service the request seam is unchanged (`.claude/rules/backend.md`). A service may have internal modules;
+  module traffic inside a service is facade to facade.
+- The MigrationService is the only host that references every service's `Domain` assembly, and only to run
+  migrations.
+
+## Data ownership (schema per service, one database)
+
+- One SQL Server database; **each service owns exactly one schema** named in the catalog. Its `DbContext` sets
+  `HasDefaultSchema("<schema>")` and keeps its migration history in `<schema>.__EFMigrationsHistory`.
+- No foreign key, join, view, synonym, stored procedure or query crosses a schema. A service that needs another's data
+  calls its internal API or keeps a **projection** in its own schema fed by events.
+- In deployment each service connects with its own database user granted rights on its own schema only. Locally the
+  rule is enforced by `SchemaOwnershipTests`: every entity of a service maps to that service's schema, and no SQL
+  text names another schema.
+- Identifiers that cross services are opaque ids (`RecipeId`, `IngredientId`, `HouseholdId`, `AccountId`), never
+  navigation properties.
+
+## Communication
+
+- **Events first.** State changes other services care about are published as integration events through the
+  service's outbox to Azure Service Bus (`.claude/rules/messaging.md`). Consumers keep the projections they need.
+- **Synchronous calls only for reads a request cannot wait on**, through the owner's internal API
+  (`/internal/v1/...`) with service discovery, a typed client from its `*.Contracts`, a timeout, and a resilience
+  policy. Examples: Search asking Household for a household's pantry ingredient set while ranking; the AI service
+  reading a recipe for the kitchen assistant.
+- **No synchronous chains.** A request may make at most one synchronous hop to another service; a call that needs a
+  second hop is redesigned as a projection or an event.
+- **Commands** that must be done by another service exactly once (an AI task, a media rendition, an email) go on
+  that service's queue, not through HTTP.
+- Multi-service workflows (account deletion, submission → moderation → publication, purchase → entitlement) are
+  choreographed by events; each step is idempotent and every service reports its outcome by event. A workflow that
+  needs a coordinator gets a decision record and a saga owned by one service.
+
+## Consistency
+
+- Across services the system is eventually consistent. A UI that depends on another service's result shows a pending
+  state (a submission "In review", a purchase "Confirming…") rather than assuming completion.
+- Projections record the source event's version or timestamp and ignore anything older.
+- A service never edits another service's projection of its own data; it publishes and the consumer updates.
+
+## Operation
+
+- Every service has health checks, OpenTelemetry through ServiceDefaults, and its own OpenAPI snapshot.
+- A service starts with its dependencies unavailable and reports degraded rather than crashing; a consumer that
+  cannot reach Service Bus retries with backoff.
+- Each service is deployable on its own; a change that requires two services to deploy in lockstep is a contract
+  defect (`.claude/rules/messaging.md`, Versioning).

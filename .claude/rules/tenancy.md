@@ -1,0 +1,88 @@
+# Household Tenancy
+
+PantryCooks has four data zones, and every one of them is owned by exactly one service (`.claude/rules/services.md`);
+a zone is enforced by the service that owns the data. Identity authenticates the person; `HouseholdMembership` authorizes what they may
+do with a household's private data; published content is public and owned by its author.
+
+## Data zones
+
+| Zone | Key | Examples | Who reads it |
+|---|---|---|---|
+| **Platform reference** | none | `Ingredient`, `IngredientAlias`, `MeasurementUnit`, `MeasurementConversion`, `Cuisine`, `DietaryTag`, `Allergen`, `CookingTechnique`, `EquipmentType`, `FoodCategory`, `Aisle`, taxonomy terms | everyone |
+| **Published content** | `AuthorAccountId` (+ editorial ownership) | published `Recipe`, `RecipeVersion`, `Article`, `Review`, `MadeIt`, public `Collection`, public `PlanTemplate`, `Profile` | everyone, once published and not hidden by moderation |
+| **Household-owned** | `HouseholdId` | `PantryItem`, `ShoppingList`, `ShoppingListLine`, `MealPlan`, `MealPlanSlot`, `HouseholdProfile`, `HouseholdMember` preferences, `GroceryConnection`, product choices | members of that household only |
+| **Account-owned** | `AccountId` | `RecipeBoxSave`, `RecipeBoxFolder`, private notes and personal edits, imported recipes, AI-adapted variants, drafts and submissions before publication, preferences, consent, notification settings, saved searches | that account only |
+
+Do not duplicate reference facts per household. Do not make household or account data public for convenience. A
+draft or a submission is account-owned until moderation publishes it; publication is a state change audited by
+moderation, not a copy into a public table.
+
+## Ownership across services
+
+- **Household** owns households and membership. Services that hold household-owned data of their own (Commerce's
+  grocery connections and product choices) keep a **membership projection** from `HouseholdMembershipChanged` and
+  authorize against it; they never call Household to ask "is this a member?" on every request.
+- **Identity** owns accounts and preferences. A member's diets and allergens may be held only by **Identity** (the
+  account's own), **Household** (shared with consent) and, per call, **AI** (never stored). Any other service that
+  receives them is a defect.
+- Account deletion is a choreographed workflow: Identity publishes `AccountDeletionRequested`, every service that holds
+  account or household data erases it and publishes `AccountDataErased`, and Identity completes the deletion when all
+  have answered. A new service that stores account data joins this workflow in the same change.
+
+## Resolution
+
+- Household routes: `/api/v1/households/{householdSlug}/...`. Resolve the household server-side, confirm active
+  membership, then create an immutable request-scoped `IHouseholdContext`.
+- Account routes: `/api/v1/me/...`. The account comes from the authenticated session only.
+- Public routes: `/api/v1/recipes/...`, `/api/v1/articles/...`, `/api/v1/profiles/...`. Anonymous where the content is
+  public; never return a draft, a hidden item or a private profile.
+- Never accept `HouseholdId` or `AccountId` from a body, query string, client-controlled header, AI tool argument,
+  or background-job payload without revalidation.
+- Unknown households and households the caller is not a member of both return 404. A private or blocked profile
+  returns 404 to anyone who may not see it.
+- Every account has a personal household created with the account. Shared households are created explicitly.
+
+## Persistence
+
+- Every household entity implements the common household-owned contract and has a required indexed `HouseholdId`;
+  every account entity has a required indexed `AccountId`. Both get a global EF Core query filter from the request
+  context.
+- Include the owner key in alternate keys and unique indexes when uniqueness is owner-relative.
+- Set ownership server-side on creation. Reject attempts to change ownership by update mapping.
+- Published content is read through repositories that filter on publication state and moderation visibility; a
+  public query that can return a draft or hidden row is a defect.
+- `IgnoreQueryFilters()` is prohibited except in documented migration, erasure, platform-maintenance, moderation
+  or **background queue-claim** paths. A queue claim returns identifiers only and the worker resolves and validates
+  the household or account through the ordinary path before reading anything else. Every such file is listed in
+  `BulkOperationBoundaryTests.Exemptions`.
+- Background jobs resolve and validate their household or account before invoking a facade.
+
+## Authorization
+
+Household roles are `Member` and `Owner`. Only an `Owner` invites, removes members or deletes the household. A
+member's diets and allergens are shared with the household only with that member's consent.
+
+Platform roles are `Moderator`, `Editor`, `TestKitchen` and `PlatformAdmin`. None of them implies household
+membership, and none may read a household's private data without a separately audited support policy.
+
+- Route-level access uses membership-aware and role-aware policies.
+- Resource-level rules stay in Business because they often need data (author of a review, owner of a list).
+- A facade coordinates validation, policy evaluation and caching but never bypasses Business authorization.
+
+## Caching, search and AI
+
+- Cache keys start with the owning service: `<service>:household:{householdId}:`, `<service>:account:{accountId}:`.
+  A service never reads another service's cache keys.
+- Public content keys carry neither, and must never hold a value computed from private data (a pantry match is
+  never cached under a public recipe key).
+- The search index holds published content only. Pantry ranking joins the household's pantry at query time, on
+  the server, inside the household filter.
+- AI retrieval uses only public content and the caller's own household or account data; plugins get the context
+  from the caller, never from the model.
+
+## Required tests
+
+Every household feature has a test, in the owning service, with Household A and Household B, and every account feature a test with Account
+A and Account B, proving that list, detail, mutation, search ranking, cache, real-time sync, background processing
+and AI retrieval cannot cross the boundary. Every public read has a test that a draft, a hidden item and a private
+profile are not returned. A single-owner test is not isolation coverage.

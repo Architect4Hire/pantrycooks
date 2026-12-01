@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chicken recipes · Search · PantryCooks</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- NOTE: Brand name, photos, result counts and rating counts are placeholders. -->
+
+  <!-- ===== Header (shared with index.html) ===== -->
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a href="index.html" class="logo">
+        <span class="logo__mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M3 10h18"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>
+        </span>
+        <span class="logo__word">PantryCooks</span>
+      </a>
+      <nav class="main-nav" aria-label="Main">
+        <a href="#" aria-current="page">Recipes</a>
+        <a href="#">Meal plan</a>
+        <a href="#">Pantry</a>
+        <a href="#">Shopping list</a>
+        <a href="#">Stories</a>
+      </nav>
+      <div style="flex: 1 1 320px"></div>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" aria-label="Notifications">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>
+        </button>
+        <button type="button" class="icon-btn" aria-label="Shopping list">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg>
+          <span class="count-badge">5</span>
+        </button>
+        <button type="button" class="avatar" aria-label="Your account">JR</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== Search band ===== -->
+  <section class="search-band">
+    <div class="container search-band__inner">
+      <form class="search-lg-form" role="search">
+        <div class="search-lg">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label for="sq" class="visually-hidden">Search recipes</label>
+          <input id="sq" type="search" value="chicken">
+          <button type="button" class="search-lg__tool" aria-label="Search by photo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          </button>
+          <button type="button" class="search-lg__tool" aria-label="Search by voice">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+        </div>
+        <button type="submit" class="btn btn--primary btn--lg">Search</button>
+      </form>
+      <div class="suggestions">
+        <span class="suggestions__label">Try:</span>
+        <button type="button" class="pill pill--sm">“cozy dinner with leftover rice”</button>
+        <button type="button" class="pill pill--sm">chicken, no mushrooms</button>
+        <button type="button" class="pill pill--sm">one-pan under 30 min</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="container page">
+    <div class="search-grid">
+
+      <!-- ===== Filters ===== -->
+      <aside class="card card--compact filters" aria-label="Filters">
+        <div class="card__head" style="margin-bottom: 0">
+          <h2 class="card__title">Filters</h2>
+          <button type="button" class="btn--text" style="color: var(--color-primary); font-size: 14px" data-clear-all>Clear all</button>
+        </div>
+
+        <div class="switch-panel">
+          <div class="switch-panel__text">
+            <div class="switch-panel__title" id="pantry-label">Cook from my pantry</div>
+            <div class="switch-panel__sub">Rank by what you already have</div>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="pantry-label" data-pantry-switch></button>
+        </div>
+
+        <fieldset class="filter-group">
+          <legend>Ingredients</legend>
+          <div class="token-row">
+            <span class="token token--include">+ chicken<button type="button" aria-label="Remove chicken">×</button></span>
+            <span class="token token--exclude">− mushrooms<button type="button" aria-label="Remove mushrooms">×</button></span>
+          </div>
+          <label for="ing-add" class="visually-hidden">Include or exclude an ingredient</label>
+          <input id="ing-add" class="input input--block" placeholder="Include or exclude…">
+        </fieldset>
+
+        <fieldset class="filter-group">
+          <legend>Total time</legend>
+          <div class="tag-row" data-time-group>
+            <button type="button" class="pill pill--sm" aria-pressed="false" data-max="15">Under 15 min</button>
+            <button type="button" class="pill pill--sm" aria-pressed="false" data-max="30">Under 30 min</button>
+            <button type="button" class="pill pill--sm" aria-pressed="true" data-max="45">Under 45 min</button>
+            <button type="button" class="pill pill--sm" aria-pressed="false" data-max="999">Any</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="filter-group">
+          <legend>Diet</legend>
+          <div class="check-row"><input type="checkbox" id="diet-gf" checked data-diet="gf"><label for="diet-gf">Gluten-free</label><span class="check-row__count">[182]</span></div>
+          <div class="check-row"><input type="checkbox" id="diet-df"><label for="diet-df">Dairy-free</label><span class="check-row__count">[96]</span></div>
+          <div class="check-row"><input type="checkbox" id="diet-lc"><label for="diet-lc">Low-carb</label><span class="check-row__count">[74]</span></div>
+          <div class="check-row"><input type="checkbox" id="diet-hp"><label for="diet-hp">High-protein</label><span class="check-row__count">[201]</span></div>
+          <div class="check-row"><input type="checkbox" id="diet-veg"><label for="diet-veg">Vegetarian</label><span class="check-row__count">[0]</span></div>
+        </fieldset>
+
+        <fieldset class="filter-group">
+          <legend>Leave out allergens</legend>
+          <div class="tag-row" data-multi>
+            <button type="button" class="pill pill--sm" aria-pressed="false">Dairy</button>
+            <button type="button" class="pill pill--sm" aria-pressed="false">Gluten</button>
+            <button type="button" class="pill pill--sm" aria-pressed="false">Nuts</button>
+            <button type="button" class="pill pill--sm" aria-pressed="false">Egg</button>
+            <button type="button" class="pill pill--sm" aria-pressed="false">Shellfish</button>
+            <button type="button" class="pill pill--sm" aria-pressed="false">Soy</button>
+          </div>
+        </fieldset>
+
+        <div class="filter-group">
+          <label for="cuisine" class="filter-group__label">Cuisine</label>
+          <select id="cuisine" class="select">
+            <option>Any cuisine</option><option>Indian</option><option>Italian</option><option>Mexican</option><option>Thai</option><option>Mediterranean</option>
+          </select>
+        </div>
+
+        <fieldset class="filter-group">
+          <legend>More</legend>
+          <div class="check-row"><input type="checkbox" id="m-tested"><label for="m-tested">Test-kitchen tested only</label></div>
+          <div class="check-row"><input type="checkbox" id="m-4star"><label for="m-4star">4 stars and up</label></div>
+          <div class="check-row"><input type="checkbox" id="m-video"><label for="m-video">Has video</label></div>
+          <div class="check-row"><input type="checkbox" id="m-onepan"><label for="m-onepan">One pan or pot</label></div>
+        </fieldset>
+
+        <button type="button" class="btn btn--dashed btn--block">Save this search</button>
+      </aside>
+
+      <!-- ===== Results ===== -->
+      <div class="results">
+        <div class="results__head">
+          <div>
+            <h1 class="results__title">Chicken recipes</h1>
+            <p class="results__meta">[248] results · <span data-rank-note>ranked by what you have</span></p>
+          </div>
+          <div class="sort">
+            <label for="sort">Sort</label>
+            <select id="sort" class="select select--auto">
+              <option>Best match</option><option>Top rated</option><option>Quickest</option><option>Most made</option><option>Newest</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="active-filters" aria-label="Active filters" data-active-filters></div>
+
+        <div class="nudge" data-nudge hidden>
+          <span class="nudge__text">You have <strong>34 items</strong> in your pantry. See what you can make with them first.</span>
+          <button type="button" class="btn btn--primary" data-nudge-on>Rank by my pantry</button>
+        </div>
+
+        <ul class="recipe-grid" data-grid>
+          <li class="recipe-card" data-id="tikka" data-order="0" data-mins="45" data-gf="true" data-have="9" data-need="12">
+            <div class="recipe-card__media" style="background: #E9D8C4">
+              <span class="badge-tested">Tested</span>
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="true" aria-label="Save Weeknight Chicken Tikka Masala"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Weeknight Chicken Tikka Masala</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.8</strong> <span class="muted">([1.2k])</span></span>
+                <span>45 min</span>
+                <span>Easy</span>
+              </div>
+              <div class="match match--good">
+                <div class="match__row"><span class="match__have">You have 9 of 12</span><span class="match__buy">3 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="9" aria-valuemin="0" aria-valuemax="12" aria-label="You have 9 of 12 ingredients"><div class="match__bar" style="width: 75%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Weeknight Chicken Tikka Masala to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-card" data-id="lemon" data-order="1" data-mins="35" data-gf="true" data-have="10" data-need="11">
+            <div class="recipe-card__media" style="background: #E3DCC2">
+              <span class="badge-tested">Tested</span>
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="false" aria-label="Save Lemon-Garlic Sheet-Pan Chicken"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Lemon-Garlic Sheet-Pan Chicken</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.7</strong> <span class="muted">([980])</span></span>
+                <span>35 min</span>
+                <span>Easy</span>
+              </div>
+              <div class="match match--good">
+                <div class="match__row"><span class="match__have">You have 10 of 11</span><span class="match__buy">1 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="10" aria-valuemin="0" aria-valuemax="11" aria-label="You have 10 of 11 ingredients"><div class="match__bar" style="width: 91%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Lemon-Garlic Sheet-Pan Chicken to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-card" data-id="honey" data-order="2" data-mins="30" data-gf="false" data-have="8" data-need="9">
+            <div class="recipe-card__media" style="background: #D9C9B6">
+              
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="false" aria-label="Save Honey-Soy Chicken Thighs"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Honey-Soy Chicken Thighs</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.7</strong> <span class="muted">([2.1k])</span></span>
+                <span>30 min</span>
+                <span>Easy</span>
+              </div>
+              <div class="match match--good">
+                <div class="match__row"><span class="match__have">You have 8 of 9</span><span class="match__buy">1 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="8" aria-valuemin="0" aria-valuemax="9" aria-label="You have 8 of 9 ingredients"><div class="match__bar" style="width: 89%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Honey-Soy Chicken Thighs to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-card" data-id="bowls" data-order="3" data-mins="25" data-gf="true" data-have="9" data-need="12">
+            <div class="recipe-card__media" style="background: #E8CFBF">
+              
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="false" aria-label="Save Chicken and Rice Burrito Bowls"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Chicken and Rice Burrito Bowls</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.6</strong> <span class="muted">([740])</span></span>
+                <span>25 min</span>
+                <span>Easy</span>
+              </div>
+              <div class="match match--good">
+                <div class="match__row"><span class="match__have">You have 9 of 12</span><span class="match__buy">3 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="9" aria-valuemin="0" aria-valuemax="12" aria-label="You have 9 of 12 ingredients"><div class="match__bar" style="width: 75%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Chicken and Rice Burrito Bowls to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-card" data-id="soup" data-order="4" data-mins="40" data-gf="true" data-have="7" data-need="13">
+            <div class="recipe-card__media" style="background: #DCD6C4">
+              <span class="badge-tested">Tested</span>
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="false" aria-label="Save Chicken Tortilla Soup"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Chicken Tortilla Soup</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.6</strong> <span class="muted">([1.5k])</span></span>
+                <span>40 min</span>
+                <span>Easy</span>
+              </div>
+              <div class="match">
+                <div class="match__row"><span class="match__have">You have 7 of 13</span><span class="match__buy">6 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="7" aria-valuemin="0" aria-valuemax="13" aria-label="You have 7 of 13 ingredients"><div class="match__bar" style="width: 54%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Chicken Tortilla Soup to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-card" data-id="thai" data-order="5" data-mins="20" data-gf="true" data-have="5" data-need="10">
+            <div class="recipe-card__media" style="background: #E6D3B8">
+              
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="false" aria-label="Save Thai Basil Chicken"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Thai Basil Chicken</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.8</strong> <span class="muted">([860])</span></span>
+                <span>20 min</span>
+                <span>Easy</span>
+              </div>
+              <div class="match">
+                <div class="match__row"><span class="match__have">You have 5 of 10</span><span class="match__buy">5 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" aria-label="You have 5 of 10 ingredients"><div class="match__bar" style="width: 50%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Thai Basil Chicken to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-card" data-id="tuscan" data-order="6" data-mins="30" data-gf="true" data-have="6" data-need="11">
+            <div class="recipe-card__media" style="background: #D6CDB9">
+              
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="false" aria-label="Save Creamy Tuscan Chicken"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Creamy Tuscan Chicken</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.5</strong> <span class="muted">([3.0k])</span></span>
+                <span>30 min</span>
+                <span>Easy</span>
+              </div>
+              <div class="match">
+                <div class="match__row"><span class="match__have">You have 6 of 11</span><span class="match__buy">5 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="6" aria-valuemin="0" aria-valuemax="11" aria-label="You have 6 of 11 ingredients"><div class="match__bar" style="width: 55%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Creamy Tuscan Chicken to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-card" data-id="souvlaki" data-order="7" data-mins="50" data-gf="true" data-have="7" data-need="12">
+            <div class="recipe-card__media" style="background: #E4D9C9">
+              <span class="badge-tested">Tested</span>
+              <span class="spacer"></span>
+              <button type="button" class="save-btn" aria-pressed="false" aria-label="Save Greek Chicken Souvlaki"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+            </div>
+            <div class="recipe-card__body">
+              <a class="recipe-card__title" href="index.html">Greek Chicken Souvlaki</a>
+              <div class="recipe-card__meta">
+                <span><span class="stars" aria-hidden="true">★</span> <strong>4.7</strong> <span class="muted">([690])</span></span>
+                <span>50 min</span>
+                <span>Medium</span>
+              </div>
+              <div class="match">
+                <div class="match__row"><span class="match__have">You have 7 of 12</span><span class="match__buy">5 to buy</span></div>
+                <div class="match__track" role="progressbar" aria-valuenow="7" aria-valuemin="0" aria-valuemax="12" aria-label="You have 7 of 12 ingredients"><div class="match__bar" style="width: 58%"></div></div>
+              </div>
+              <div class="recipe-card__actions">
+                <button type="button" class="btn btn--secondary">Add to plan</button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Add missing ingredients for Greek Chicken Souvlaki to list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg></button>
+              </div>
+            </div>
+          </li>
+        </ul>
+
+        <div class="load-more">
+          <span class="load-more__count">Showing <span data-shown>8</span> of [248]</span>
+          <button type="button" class="btn btn--secondary" style="min-height: 48px; padding: 0 var(--space-7)">Show more recipes</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Minimal behavior for the mockup: pantry ranking, time and diet filters, active-filter tags, save toggles. -->
+  <script>
+    (function () {
+      const state = { pantry: true, maxMins: 45, gf: true };
+      const grid = document.querySelector('[data-grid]');
+      const cards = Array.from(grid.querySelectorAll('.recipe-card'));
+      const sw = document.querySelector('[data-pantry-switch]');
+      const gfBox = document.querySelector('[data-diet="gf"]');
+      const timeBtns = document.querySelectorAll('[data-time-group] .pill');
+      const timeLabel = { 15: 'Under 15 min', 30: 'Under 30 min', 45: 'Under 45 min' };
+
+      function render() {
+        // Filter
+        let shown = 0;
+        cards.forEach(c => {
+          const ok = Number(c.dataset.mins) <= state.maxMins && (!state.gf || c.dataset.gf === 'true');
+          c.hidden = !ok;
+          if (ok) shown++;
+        });
+        // Sort: pantry match first, else original order
+        const ratio = c => c.dataset.have / c.dataset.need;
+        cards.slice()
+          .sort((a, b) => state.pantry ? ratio(b) - ratio(a) : a.dataset.order - b.dataset.order)
+          .forEach(c => grid.appendChild(c));
+
+        sw.setAttribute('aria-checked', String(state.pantry));
+        gfBox.checked = state.gf;
+        timeBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.max) === state.maxMins)));
+        document.querySelector('[data-rank-note]').textContent = state.pantry ? 'ranked by what you have' : 'ranked by best match';
+        document.querySelector('[data-nudge]').hidden = state.pantry;
+        document.querySelector('[data-shown]').textContent = shown;
+        renderActive();
+      }
+
+      function renderActive() {
+        const box = document.querySelector('[data-active-filters]');
+        const tags = [];
+        if (state.pantry) tags.push(['From my pantry', () => { state.pantry = false; }]);
+        if (state.maxMins < 999) tags.push([timeLabel[state.maxMins], () => { state.maxMins = 999; }]);
+        if (state.gf) tags.push(['Gluten-free', () => { state.gf = false; }]);
+        tags.push(['No mushrooms', () => {}]);
+        box.innerHTML = '';
+        tags.forEach(([label, remove]) => {
+          const span = document.createElement('span');
+          span.className = 'token token--active';
+          span.textContent = label;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('aria-label', 'Remove filter: ' + label);
+          btn.textContent = '×';
+          btn.addEventListener('click', () => { remove(); render(); });
+          span.appendChild(btn);
+          box.appendChild(span);
+        });
+      }
+
+      sw.addEventListener('click', () => { state.pantry = !state.pantry; render(); });
+      document.querySelector('[data-nudge-on]').addEventListener('click', () => { state.pantry = true; render(); });
+      gfBox.addEventListener('change', () => { state.gf = gfBox.checked; render(); });
+      timeBtns.forEach(b => b.addEventListener('click', () => { state.maxMins = Number(b.dataset.max); render(); }));
+      document.querySelector('[data-clear-all]').addEventListener('click', () => {
+        state.pantry = false; state.maxMins = 999; state.gf = false; render();
+      });
+
+      // Multi-select pills (allergens) and single-select suggestion pills
+      document.querySelectorAll('[data-multi] .pill').forEach(p => p.addEventListener('click', () => {
+        p.setAttribute('aria-pressed', String(p.getAttribute('aria-pressed') !== 'true'));
+      }));
+
+      // Save toggles
+      document.querySelectorAll('.save-btn').forEach(b => b.addEventListener('click', () => {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on));
+      }));
+
+      render();
+    })();
+  </script>
+</body>
+</html>

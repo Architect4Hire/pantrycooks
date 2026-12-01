@@ -1,0 +1,40 @@
+# Gateway and Browser Boundary
+
+The browser reaches everything through `PantryCooks.Gateway`. The SPA must not call the internal API or the SSR host
+directly.
+
+## Routing
+
+- **Public pages** (home, recipes, articles, hubs, search, profiles, collections) route to the Angular SSR host
+  (`PantryCooks.Ssr`). The gateway forwards **no** cookie, `Authorization` or identity header to it.
+- **The signed-in app** (`/app/**`: pantry, lists, plans, recipe box, settings, moderation, CMS) is served as the
+  client-rendered bundle by `PantryCooks.Web`.
+- **API calls** (`/api/v1/**`) go to the **owning service** by path, with a gateway-signed token for that service
+  attached. The route table is the service catalog's: `/api/v1/recipes`, `/api/v1/me/recipe-box` → Recipes;
+  `/api/v1/search` → Search; `/api/v1/reviews`, `/api/v1/profiles`, `/api/v1/admin/moderation` → Community;
+  `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;
+  `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
+  `/api/v1/me/preferences`, `/api/v1/account/**` → Identity; `/api/v1/media` → Media; `/api/v1/ai/**` → AI;
+  `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
+- **Internal routes** (`/internal/**`) are never routed from browsers.
+- The gateway does no composition and holds no business logic. A page that needs several services calls them from
+  the browser or the SSR host; a hot composite read that genuinely needs one round trip gets a decision record.
+- **Webhooks** (`/api/v1/webhooks/{provider}`, routed to the service that owns the provider — Stripe and grocery
+  partners to Commerce) take no session or antiforgery token, have their own size and rate
+  limits, and are verified by the API before parsing.
+
+## Edge policy
+
+- YARP routes only the paths required by the browser.
+- Strip client-supplied `Authorization`, forwarding and internal identity headers before adding trusted values.
+- CORS names the configured SPA origin and allows credentials; never reflect arbitrary origins.
+- Apply security headers, request-size limits, rate limits and correlation identifiers at the edge. Public search
+  and anonymous reads have their own rate-limit policy.
+- Public SSR responses may be cached at the edge **only** when the response is identical for every visitor; a
+  response that varies by session is never cached at a shared layer.
+- Upload routes use explicit size/type policy and streaming; a raised limit is set on both the API action and the
+  gateway route (`UploadRouteLimitDriftTests`).
+- Development and production preserve the same browser security model even if hosting differs.
+- OpenAPI is development-only unless a concrete operational need justifies protected production access.
+
+The gateway is not a business layer. It authenticates the browser session, enforces edge policy and forwards.

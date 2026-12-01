@@ -1,0 +1,93 @@
+# Angular Frontend
+
+The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-cooks/ui` in
+`src/web/projects/pantry-cooks-ui`. The application has two halves: public pages rendered on the server by
+`PantryCooks.Ssr`, and the signed-in app under `/app/**` rendered in the browser and served by `PantryCooks.Web`.
+
+## Architecture
+
+- Standalone components only; do not introduce NgModules.
+- Strict TypeScript and strict templates remain enabled.
+- Signals handle local/derived state; RxJS handles asynchronous streams and interop.
+- Every reusable component uses `ChangeDetectionStrategy.OnPush`.
+- Typed API services own HTTP; components never inject `HttpClient`.
+- Feature code imports public exports from `@pantry-cooks/ui` and never deep-imports library internals.
+- Domain-neutral reusable UI goes into the library. Recipe, pantry, list, plan, community, grocery and AI workflows
+  stay in feature folders.
+- Code that runs during SSR never touches `window`, `document`, storage or browser-only observers without a platform
+  check (`.claude/rules/seo-ssr.md`).
+
+## Application structure
+
+- `src/app/core/`: session, interceptors, guards, real-time connection, singleton infrastructure.
+- `src/app/shared/`: application-level compositions built from `@pantry-cooks/ui`; not a second primitive library.
+- `src/app/public/`: server-rendered pages — home, recipe, article, hub, search, profile, collection.
+- `src/app/features/`: lazy signed-in workflows — pantry, lists, plans, recipe box, submissions, settings,
+  moderation, editorial CMS.
+- `src/app/models/`: API models aligned with ServiceModels, decoded at the boundary.
+- `src/app/services/`: typed BFF/API services.
+- `src/app/showcase/`: the design-system showcase.
+
+## Data and errors
+
+- The browser calls relative BFF routes with credentials; no direct internal API URLs.
+- Every data surface has loading, empty, degraded, error and success states.
+- Preserve unsaved edits through recoverable errors and navigation warnings.
+- The browser does no domain arithmetic: scaling, unit conversion, pantry match, list merging, totals and prices are
+  the server's; the page formats them.
+- Personal panels on a public page (pantry match, save, plan, list) hydrate after render from BFF calls, and say
+  nothing personal in the server HTML.
+- Shared lists and the pantry subscribe to the household's real-time channel; a change made elsewhere appears without
+  a reload, and an offline edit is queued and merged on reconnect.
+- A routed page is one of three shapes — library, detail or flow — and draws no header, gutter, grid, facts list,
+  step list, chip or sliding panel of its own. `scripts/check-page-contract.mjs` fails `npm test` when one does; an
+  exemption is a listed path with a reason in that script, and a check is never loosened to let a page through.
+- The shell's page frame owns the one gutter (`--pc-page-gutter`) and the page width; a routed component that sets
+  `padding` or `max-width` on its `:host` is a defect. A page that needs another width asks with
+  `data: { pageWidth: 'reading' | 'wide' }` on its route.
+- The frame owns an area's tone: a route declares `data: { tone: 'basil' | 'orange' | 'amber' | 'tomato' }`
+  (Pantry, Shopping list and grocery, Meal plan, Cook mode) and the frame sets `data-pc-tone`. A feature that sets
+  `data-pc-tone` or declares a `--pc-tone*` is a defect.
+
+## Page shapes in PantryCooks
+
+- **Recipe page** is a detail page: hero with facts and actions, the pantry match banner, then ingredients
+  (servings stepper, US/metric, check rows with pantry status) beside the method (numbered steps with timer buttons),
+  then reviews; a right rail holds this week's plan, the shopping list and "Use it up". `index.html` in the mockups
+  is the reference.
+- **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
+  time, diet, allergens, cuisine, more), active filter tokens, sort, a `ul[pcCardGrid]` of `pc-recipe-card`, and
+  "Show more". `search.html` is the reference.
+- **Pantry, lists and the recipe box** are libraries; a **shopping list** groups `pc-check-row`s by aisle with the
+  cart action at its foot.
+- **Meal plan** is a library of days; plan generation is a flow.
+- **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
+- **Recipe submission** and **onboarding** are flows.
+- An edit to the record on screen that is not part of the page's own form opens in `PcDrawerComponent`; a yes/no is
+  `ConfirmService`.
+
+## Generated content
+
+AI output is identified with `pc-generated-label` (or `pc-generated` around output with no edge of its own) and stays
+editable until accepted; never a badge or sentence of a feature's own.
+
+## Styling and accessibility
+
+- Import `tokens.scss`, `themes.scss` and `global.scss` once and in that order.
+- Stylesheets are SCSS. Design tokens stay `--pc-*` custom properties, never Sass variables, because the theme switches
+  at runtime through `data-pc-theme`.
+- Use semantic `--pc-*` tokens; literal colours in feature code are defects. Pantry status uses `--pc-status-*` only.
+- Preserve visible focus, semantic HTML, accessible names, adjacent field errors, and status conveyed by more than
+  colour.
+- Target WCAG 2.2 AA, **44px** minimum touch targets (cooks have wet hands), 200% zoom, narrow layouts and reduced
+  motion.
+- Use `async`, signals or `takeUntilDestroyed`; no unmanaged subscriptions. Never use `any`; decode unknown data at
+  boundaries.
+
+## Verification
+
+From `src/web/`, run `npm ci`, `npm run build` (library, browser app and SSR) and `npm test`. `npm test` runs the
+page-contract check before the specs; `npm run check:page-contract` runs it alone. `npm run format:check` fails on
+any `.ts`, `.html` or `.scss` file Prettier would change. Public UI changes also update the showcase, `README.md`,
+`DESIGN-SYSTEM.md` and `projects/pantry-cooks-ui/src/public-api.ts`. Public page changes report a Lighthouse run
+(`.claude/rules/seo-ssr.md`).

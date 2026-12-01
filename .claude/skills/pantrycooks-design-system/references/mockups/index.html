@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weeknight Chicken Tikka Masala · PantryCooks</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- NOTE: Brand name, photos, rating counts and grocery partner are placeholders. -->
+
+  <!-- ===== Header ===== -->
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a href="#" class="logo">
+        <span class="logo__mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M3 10h18"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>
+        </span>
+        <span class="logo__word">PantryCooks</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Main">
+        <a href="#" aria-current="page">Recipes</a>
+        <a href="#">Meal plan</a>
+        <a href="#">Pantry</a>
+        <a href="#">Shopping list</a>
+        <a href="#">Stories</a>
+      </nav>
+
+      <form class="search" role="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B615A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <label for="q" class="visually-hidden">Search recipes</label>
+        <input id="q" type="search" placeholder="Search recipes, ingredients, cooks…">
+        <button type="button" class="search__pantry" aria-pressed="false" data-toggle-pressed>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M3 10h18"/></svg>
+          Cook from my pantry
+        </button>
+      </form>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn" aria-label="Notifications">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>
+        </button>
+        <button type="button" class="icon-btn" aria-label="Shopping list">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg>
+          <span class="count-badge" data-list-count>5</span>
+        </button>
+        <button type="button" class="avatar" aria-label="Your account">JR</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="#">Recipes</a> / <a href="#">Indian</a> / <span aria-current="page">Chicken tikka masala</span>
+    </nav>
+
+    <div class="page-grid">
+      <!-- ===== Main column ===== -->
+      <div class="main-col">
+
+        <!-- Hero -->
+        <section class="card hero">
+          <div class="hero__inner">
+            <div class="hero__media">
+              <span class="media-chip">[Recipe hero photo]</span>
+              <span class="media-chip media-chip--dark">▶ 2-min video</span>
+            </div>
+            <div class="hero__body">
+              <div class="tag-row">
+                <span class="tag tag--verified">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+                  Test-kitchen tested
+                </span>
+                <span class="tag">Gluten-free</span>
+                <span class="tag">Weeknight</span>
+              </div>
+
+              <h1 class="hero__title">Weeknight Chicken Tikka Masala</h1>
+
+              <div class="hero__meta">
+                <span><span class="stars" aria-hidden="true">★★★★★</span> <strong>4.8</strong> <a href="#reviews">[1,240] ratings</a></span>
+                <span>[860] made it</span>
+                <span>by <a href="#" class="author">Maya Patel</a> · Test Kitchen</span>
+              </div>
+
+              <p class="hero__desc">Charred, yogurt-marinated chicken in a buttery tomato-cream sauce. One pan, 45 minutes, and the leftovers are even better.</p>
+
+              <dl class="facts">
+                <div><dt>Prep</dt><dd>15 min</dd></div>
+                <div><dt>Cook</dt><dd>30 min</dd></div>
+                <div><dt>Serves</dt><dd data-servings-display>4</dd></div>
+                <div><dt>Level</dt><dd>Easy</dd></div>
+              </dl>
+
+              <div class="btn-row">
+                <button type="button" class="btn btn--primary">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                  Start cook mode
+                </button>
+                <button type="button" class="btn btn--secondary">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                  Add to plan
+                </button>
+                <button type="button" class="btn btn--secondary">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+                  Save
+                </button>
+                <button type="button" class="btn btn--secondary btn--icon" aria-label="Share">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pantry match -->
+        <section class="pantry-match" aria-label="Pantry match">
+          <div class="pantry-match__body">
+            <div class="pantry-match__title">You have 9 of 12 ingredients</div>
+            <div class="progress" role="progressbar" aria-valuenow="9" aria-valuemin="0" aria-valuemax="12" aria-label="Ingredients in your pantry">
+              <div class="progress__bar" style="width: 75%"></div>
+            </div>
+            <div class="pantry-match__note">Missing: fresh ginger, heavy cream, cilantro · Running low: ground cumin</div>
+          </div>
+          <button type="button" class="btn btn--primary" data-add-missing>Add 3 missing to list</button>
+        </section>
+
+        <div class="two-up">
+          <!-- Ingredients -->
+          <section class="card ingredients">
+            <div class="card__head">
+              <h2 class="card__title">Ingredients</h2>
+              <div class="segmented" role="group" aria-label="Units">
+                <button type="button" aria-pressed="true" data-units="us">US</button>
+                <button type="button" aria-pressed="false" data-units="metric">Metric</button>
+              </div>
+            </div>
+
+            <div class="stepper-row">
+              <span><strong>Servings</strong></span>
+              <div class="stepper">
+                <button type="button" aria-label="Fewer servings" data-step="-1">−</button>
+                <output aria-live="polite" data-servings>4</output>
+                <button type="button" aria-label="More servings" data-step="1">+</button>
+              </div>
+            </div>
+
+            <!-- data-q/data-u = US amount for 4 servings; data-mq/data-mu = metric -->
+            <ul>
+              <li class="ingredient"><input type="checkbox" id="ing-1"><label for="ing-1"><span class="qty" data-q="1.5" data-u="lb" data-mq="680" data-mu="g"></span> boneless chicken thighs</label><span class="status status--have">In fridge</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-2"><label for="ing-2"><span class="qty" data-q="1" data-u="cup" data-mq="240" data-mu="g"></span> plain whole-milk yogurt</label><span class="status status--have">In fridge</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-3"><label for="ing-3"><span class="qty" data-q="2" data-u="tbsp" data-mq="12" data-mu="g"></span> garam masala</label><span class="status status--have">In pantry</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-4"><label for="ing-4"><span class="qty" data-q="1" data-u="tbsp" data-mq="6" data-mu="g"></span> ground cumin</label><span class="status status--low">Running low</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-5"><label for="ing-5"><span class="qty" data-q="4" data-u="cloves" data-mq="4" data-mu="cloves"></span> garlic, grated</label><span class="status status--have">In pantry</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-6"><label for="ing-6"><span class="qty" data-q="1" data-u="tbsp" data-mq="15" data-mu="g"></span> fresh ginger, grated</label><span class="status status--missing" data-missing>Missing</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-7"><label for="ing-7"><span class="qty" data-q="1" data-u="large" data-mq="1" data-mu="large"></span> yellow onion, diced</label><span class="status status--have">In pantry</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-8"><label for="ing-8"><span class="qty" data-q="14" data-u="oz" data-mq="400" data-mu="g"></span> crushed tomatoes</label><span class="status status--have">In pantry</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-9"><label for="ing-9"><span class="qty" data-q="0.75" data-u="cup" data-mq="180" data-mu="ml"></span> heavy cream</label><span class="status status--missing" data-missing>Missing</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-10"><label for="ing-10"><span class="qty" data-q="2" data-u="tbsp" data-mq="28" data-mu="g"></span> butter</label><span class="status status--have">In fridge</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-11"><label for="ing-11"><span class="qty" data-q="1" data-u="tsp" data-mq="6" data-mu="g"></span> kosher salt</label><span class="status status--neutral">Always have</span></li>
+              <li class="ingredient"><input type="checkbox" id="ing-12"><label for="ing-12">Fresh cilantro, to serve</label><span class="status status--missing" data-missing>Missing</span></li>
+            </ul>
+            <p class="hint">Tap a checkbox as you prep. <a href="#">See substitutions</a></p>
+          </section>
+
+          <!-- Method -->
+          <section class="card method">
+            <h2 class="card__title" style="margin-bottom: var(--space-4)">Method</h2>
+            <ol class="steps">
+              <li class="step">
+                <span class="step__num">1</span>
+                <div class="step__body">
+                  <p>Stir the yogurt with half the garam masala, the cumin, garlic, ginger and salt. Coat the chicken and marinate at least 15 minutes.</p>
+                  <button type="button" class="timer-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>Start 15-min timer</button>
+                </div>
+              </li>
+              <li class="step">
+                <span class="step__num">2</span>
+                <div class="step__body">
+                  <p>Broil the chicken on a lined sheet pan until charred in spots, turning once.</p>
+                  <button type="button" class="timer-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>Start 10-min timer</button>
+                </div>
+              </li>
+              <li class="step">
+                <span class="step__num">3</span>
+                <div class="step__body">
+                  <p>Melt the butter in a large skillet and cook the onion until soft and golden.</p>
+                  <button type="button" class="timer-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>Start 8-min timer</button>
+                </div>
+              </li>
+              <li class="step">
+                <span class="step__num">4</span>
+                <div class="step__body">
+                  <p>Add the remaining garam masala and the tomatoes. Simmer until thickened, then stir in the cream.</p>
+                  <button type="button" class="timer-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>Start 10-min timer</button>
+                </div>
+              </li>
+              <li class="step">
+                <span class="step__num">5</span>
+                <div class="step__body">
+                  <p>Slice the chicken, fold it into the sauce and warm through. Top with cilantro and serve with rice or naan.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+        </div>
+
+        <!-- Reviews -->
+        <section class="card reviews" id="reviews">
+          <div class="card__head">
+            <h2 class="card__title">Reviews and tweaks</h2>
+            <div class="btn-row">
+              <button type="button" class="btn btn--secondary">I made it</button>
+              <button type="button" class="btn btn--dark">Write a review</button>
+            </div>
+          </div>
+
+          <div class="ai-summary">
+            <span class="label-ai">AI SUMMARY</span>
+            <p>Most cooks say it's a keeper. The top tweaks: add a squeeze of lime at the end, use half-and-half to lighten it, and broil the chicken for extra char.</p>
+          </div>
+
+          <div class="tag-row" role="group" aria-label="Filter reviews">
+            <button type="button" class="pill" aria-pressed="true">Most helpful</button>
+            <button type="button" class="pill" aria-pressed="false">With photos</button>
+            <button type="button" class="pill" aria-pressed="false">With tweaks</button>
+            <button type="button" class="pill" aria-pressed="false">Dairy-free</button>
+          </div>
+
+          <article class="review">
+            <span class="avatar avatar--lg" aria-hidden="true">DK</span>
+            <div class="review__body">
+              <div class="review__head">
+                <strong>Dana K.</strong>
+                <span class="stars" aria-label="5 out of 5 stars">★★★★★</span>
+                <span class="review__date">Made it · 3 days ago</span>
+              </div>
+              <span class="tweak">Tweak: swapped cream for coconut milk</span>
+              <p>Family favorite already. Coconut milk made it dairy-light without losing the richness. I doubled the garlic.</p>
+              <div class="thumbs"><span class="thumb"></span><span class="thumb"></span></div>
+              <div class="review__actions">
+                <button type="button" class="btn--text">Helpful ([42])</button>
+                <button type="button" class="btn--text">Reply</button>
+              </div>
+            </div>
+          </article>
+        </section>
+      </div>
+
+      <!-- ===== Right rail ===== -->
+      <aside class="rail">
+        <!-- Meal plan -->
+        <section class="card card--compact">
+          <div class="card__head" style="margin-bottom: var(--space-3)">
+            <h2 class="card__title">This week's dinners</h2>
+            <a href="#" class="card__link">Open plan</a>
+          </div>
+          <ul class="plan">
+            <li class="plan__day is-today"><span class="plan__dow">Mon</span><span class="plan__meal">Chicken tikka masala</span><span class="plan__note">Today</span></li>
+            <li class="plan__day"><span class="plan__dow">Tue</span><span class="plan__meal">Leftover tikka bowls</span><span class="plan__note">Leftovers</span></li>
+            <li class="plan__day"><span class="plan__dow">Wed</span><span class="plan__meal">Sheet-pan gnocchi</span><span class="plan__note">25 min</span></li>
+            <li class="plan__day"><span class="plan__dow">Thu</span><span class="plan__meal">Black bean tacos</span><span class="plan__note">20 min</span></li>
+            <li class="plan__day"><span class="plan__dow">Fri</span><span class="plan__meal">Eating out</span><span class="plan__note">Skipped</span></li>
+            <li class="plan__day"><span class="plan__dow">Sat</span><span class="plan__meal">Shakshuka</span><span class="plan__note">Uses spinach</span></li>
+            <li class="plan__day"><span class="plan__dow">Sun</span><span class="plan__meal plan__meal--empty">+ Add a dinner</span><span class="plan__note"></span></li>
+          </ul>
+          <button type="button" class="btn btn--dashed btn--block">Fill the gaps for me</button>
+        </section>
+
+        <!-- Shopping list -->
+        <section class="card card--compact">
+          <div class="card__head" style="margin-bottom: var(--space-1)">
+            <h2 class="card__title">Shopping list</h2>
+            <span class="list-meta"><span data-list-count>5</span> to buy · shared with Sam</span>
+          </div>
+
+          <div class="aisle">
+            <div class="aisle__name">Produce</div>
+            <ul>
+              <li class="list-item"><input type="checkbox" id="li-1"><label for="li-1">Fresh ginger</label><span class="list-item__qty">1 knob</span></li>
+              <li class="list-item"><input type="checkbox" id="li-2"><label for="li-2">Cilantro</label><span class="list-item__qty">1 bunch</span></li>
+              <li class="list-item"><input type="checkbox" id="li-3" checked><label for="li-3">Limes</label><span class="list-item__qty">3</span></li>
+            </ul>
+          </div>
+          <div class="aisle">
+            <div class="aisle__name">Dairy</div>
+            <ul>
+              <li class="list-item"><input type="checkbox" id="li-4"><label for="li-4">Heavy cream</label><span class="list-item__qty">1 pint</span></li>
+            </ul>
+          </div>
+          <div class="aisle">
+            <div class="aisle__name">Spices</div>
+            <ul>
+              <li class="list-item"><input type="checkbox" id="li-5"><label for="li-5">Ground cumin</label><span class="list-item__qty">Running low</span></li>
+            </ul>
+          </div>
+          <div class="aisle">
+            <div class="aisle__name">Household</div>
+            <ul>
+              <li class="list-item"><input type="checkbox" id="li-6"><label for="li-6">Dish soap</label><span class="list-item__qty">1</span></li>
+            </ul>
+          </div>
+
+          <form class="add-item">
+            <label for="add-item" class="visually-hidden">Add an item</label>
+            <input id="add-item" class="input" placeholder="Add an item">
+            <button type="button" class="btn btn--secondary btn--icon" aria-label="Add item">+</button>
+          </form>
+
+          <div class="checkout">
+            <div class="checkout__row"><span>Store: <strong>[Your grocery partner]</strong></span><a href="#" class="card__link">Change</a></div>
+            <div class="checkout__row"><span>Estimated total</span><strong>[$ —]</strong></div>
+            <button type="button" class="btn btn--accent btn--block">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/></svg>
+              Send <span data-list-count>5</span> items to cart
+            </button>
+          </div>
+        </section>
+
+        <!-- Use it up -->
+        <section class="card card--compact card--warning">
+          <h2 class="card__title">Use it up</h2>
+          <ul class="expiring">
+            <li><span>Plain yogurt</span><span class="soon">2 days left</span></li>
+            <li><span>Baby spinach</span><span class="urgent">Expires tomorrow</span></li>
+          </ul>
+          <a href="#">See 3 recipes that use these →</a>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Minimal behavior for the mockup: servings scaling, units, list count, toggles. -->
+  <script>
+    (function () {
+      const BASE = 4;
+      let servings = BASE;
+      let metric = false;
+
+      const fracs = [[0, ''], [0.25, '¼'], [0.333, '⅓'], [0.5, '½'], [0.667, '⅔'], [0.75, '¾'], [1, '']];
+      function prettyUS(n) {
+        const w = Math.floor(n + 0.01);
+        let best = fracs[0], bd = 9;
+        fracs.forEach(f => { const d = Math.abs(f[0] - (n - w)); if (d < bd) { bd = d; best = f; } });
+        const whole = best[0] === 1 ? w + 1 : w;
+        if (whole === 0 && !best[1]) return '⅛';
+        return (whole ? whole : '') + best[1];
+      }
+      function prettyMetric(n) { return n >= 100 ? Math.round(n / 5) * 5 : Math.round(n); }
+
+      function renderAmounts() {
+        const f = servings / BASE;
+        document.querySelectorAll('.qty').forEach(el => {
+          el.textContent = metric
+            ? prettyMetric(el.dataset.mq * f) + ' ' + el.dataset.mu
+            : prettyUS(el.dataset.q * f) + ' ' + el.dataset.u;
+        });
+        document.querySelector('[data-servings]').textContent = servings;
+        document.querySelector('[data-servings-display]').textContent = servings;
+      }
+
+      document.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => {
+        servings = Math.min(24, Math.max(1, servings + Number(btn.dataset.step)));
+        renderAmounts();
+      }));
+
+      document.querySelectorAll('[data-units]').forEach(btn => btn.addEventListener('click', () => {
+        metric = btn.dataset.units === 'metric';
+        document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        renderAmounts();
+      }));
+
+      function renderListCount() {
+        const left = document.querySelectorAll('.list-item input:not(:checked)').length;
+        document.querySelectorAll('[data-list-count]').forEach(el => { el.textContent = left; });
+      }
+      document.querySelectorAll('.list-item input').forEach(cb => cb.addEventListener('change', renderListCount));
+
+      const addMissing = document.querySelector('[data-add-missing]');
+      addMissing.addEventListener('click', () => {
+        addMissing.textContent = '✓ Added to your list';
+        document.querySelectorAll('[data-missing]').forEach(el => {
+          el.textContent = 'On list';
+          el.className = 'status status--neutral';
+        });
+      });
+
+      document.querySelectorAll('[data-toggle-pressed], .pill').forEach(btn => btn.addEventListener('click', () => {
+        if (btn.classList.contains('pill')) {
+          btn.parentElement.querySelectorAll('.pill').forEach(p => p.setAttribute('aria-pressed', 'false'));
+          btn.setAttribute('aria-pressed', 'true');
+        } else {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
+        }
+      }));
+
+      renderAmounts();
+      renderListCount();
+    })();
+  </script>
+</body>
+</html>

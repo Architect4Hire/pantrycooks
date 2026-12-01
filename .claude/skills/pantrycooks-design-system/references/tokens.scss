@@ -1,0 +1,110 @@
+/*
+ * DM Sans / Fredoka are loaded by the consuming app's index.html via a non-blocking
+ * <link> (preconnect + media="print" swap), not a CSS @import here: @import is render-blocking,
+ * so if the font host is slow or unreachable the entire app would hang on a blank page waiting
+ * for it. The fallback stacks below mean the app renders correctly with system fonts regardless.
+ */
+:root {
+  --pc-font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --pc-font-display: 'Fredoka', 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --pc-font-size-xs: 0.6875rem;
+  --pc-font-size-sm: 0.8125rem;
+  /* A button's or a control's own label: a step between supporting copy and body text. */
+  --pc-font-size-control: 0.875rem;
+  --pc-font-size-md: 0.9375rem;
+  --pc-font-size-lg: 1.125rem;
+  --pc-font-size-xl: 1.5rem;
+  /* The page title: the one h1 pc-page-head prints, set like a masthead. Fluid between a phone and a wide
+     screen, and always above -xl, which a card heading on the same page uses. */
+  --pc-font-size-title: clamp(2.125rem, 1.6rem + 1.4vw, 2.875rem);
+  --pc-font-size-2xl: clamp(2.125rem, 4vw, 3.5rem);
+  /* A public page's one headline, set like a magazine cover: 40px on a phone to 76px on a wide screen. Never
+     inside the app, where the page title is -title. */
+  --pc-font-size-display: clamp(2.5rem, 1.5rem + 4.4vw, 4.75rem);
+  --pc-leading-display: 1.04;
+  --pc-leading-tight: 1.15;
+  /* Display headings are set untracked: Fredoka's rounded letters crowd one another when pulled together. */
+  --pc-tracking-display: 0;
+  --pc-tracking-kicker: 0.08em;
+  --pc-leading-normal: 1.5;
+  /* Reading measures. A form control is read in short bursts and may hold a number; a paragraph is read as
+     prose. Both are ch-based, so they follow the font rather than fighting it. */
+  --pc-measure-field: 60ch;
+  --pc-measure-prose: 68ch;
+  --pc-space-1: 0.25rem;
+  --pc-space-2: 0.5rem;
+  --pc-space-3: 0.75rem;
+  --pc-space-4: 1rem;
+  --pc-space-5: 1.25rem;
+  --pc-space-6: 1.5rem;
+  --pc-space-8: 2rem;
+  --pc-space-10: 2.5rem;
+  --pc-radius-sm: 0.5rem;
+  --pc-radius-md: 0.75rem;
+  --pc-radius-lg: 1rem;
+  --pc-radius-xl: 1.25rem;
+  --pc-radius-full: 999px;
+  --pc-duration-fast: 150ms;
+  --pc-duration-normal: 250ms;
+  --pc-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Entrance (AU.1, D4): content fades in and rises this far the first time it renders, once, and never on
+     scroll. Shorter than --pc-duration-normal so a page never waits on it. The stagger spaces list items; a
+     list longer than a screen stops staggering rather than queueing. global.scss's reduced-motion rule zeroes
+     durations but not delays, so the part that animates (AU.3.4) sets animation-delay: 0 there too; otherwise a
+     staggered item would sit invisible for its delay with nothing moving. */
+  --pc-duration-enter: 200ms;
+  --pc-enter-distance: 0.375rem;
+  --pc-enter-stagger: 40ms;
+  /* One sweep of the loading bar, and of a skeleton's shine. Slow, because it says "still coming", not "hurry". */
+  --pc-duration-sweep: 1.4s;
+  /* One turn of a busy button's spinner. Brisker than a skeleton: the creator has just pressed it and is watching. */
+  --pc-duration-spinner: 0.8s;
+  /* The ring a focused field or control draws inside its own border, on top of the global outline. */
+  --pc-ring-width: 4px;
+  --pc-z-topbar: 15;
+  --pc-z-sidebar: 20;
+  --pc-z-overlay: 90;
+  --pc-z-modal: 100;
+  --pc-sidebar-width: 15rem;
+  --pc-topbar-height: 4.25rem;
+  /* The page frame. One gutter and one of three widths, applied by the app shell and by nothing else: a
+     routed page that pads or caps its own host is a defect. The widths include the gutter. */
+  --pc-page-gutter: var(--pc-space-8);
+  --pc-page-width-reading: 52rem;
+  --pc-page-width-standard: 80rem;
+  --pc-page-width-wide: 90rem;
+  /* The public page's frame. There is no shell outside the app, so each section of the landing page frames
+     itself — but from these and nothing else: one gutter, one rhythm between sections, and three widths (one
+     centred column; a section; the hero, whose copy sits beside its collage). The widths include the gutter. */
+  --pc-public-gutter: var(--pc-space-6);
+  --pc-public-section-space: var(--pc-space-10);
+  --pc-public-width-narrow: 42rem;
+  --pc-public-width: 72rem;
+  --pc-public-width-wide: 76rem;
+  /* pc-drawer's two widths: a short form, and a comparison or a preview. At 40rem and narrower the drawer is
+     a full-screen sheet and neither applies. */
+  --pc-drawer-width: 30rem;
+  /* The inside edge of a sheet — pc-card (and so pc-topic-card) and pc-dialog. Narrower on a phone, below. */
+  --pc-card-padding: var(--pc-space-6);
+  --pc-drawer-width-wide: 48rem;
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --pc-page-gutter: var(--pc-space-4);
+    /* On a phone the bar holds a menu button and a few icons, not the account as well (the menu does), so it
+       gives the page back a little of the screen it has least of: height. */
+    --pc-topbar-height: 3.5rem;
+    /* A card's inside edge, and a dialog's. At a phone's width the page gutter and a card's padding are taken
+       twice over when cards nest, and 24px a side left a form a little over two-thirds of the screen. */
+    --pc-card-padding: var(--pc-space-4);
+  }
+}
+
+/* PantryCooks additions. Cooks use the app with wet or floury hands, so the smallest target is 44px (WCAG 2.5.5
+   AAA size), above CreatorPantry's 40px; every control, chip and icon button reads this. */
+:root {
+  --pc-target-min: 2.75rem;
+  /* Cook mode reads at arm's length on a counter. */
+  --pc-font-size-cook-step: clamp(1.375rem, 1rem + 1.6vw, 2rem);
+}

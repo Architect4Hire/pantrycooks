@@ -1,0 +1,95 @@
+# Backend Architecture
+
+Every HTTP feature follows:
+
+```text
+Controller → Facade → Business → DataLayer → Repository | Gateway
+```
+
+## Service and module ownership
+
+That seam lives **inside one service** (`.claude/rules/services.md`). Each service has its own
+`PantryCooks.<Name>.Api` (controllers, internal endpoints, event consumers) and `PantryCooks.<Name>.Domain`
+(`Facade/Business/Data/Managers`, its `<Name>DbContext` on its own schema, its migrations). A service may have internal
+modules (`Modules/<Context>/`); traffic between them is facade to facade, exactly as before.
+
+A service's **Managers** area holds its ViewModels, ServiceModels, domain models, validators and policies. Types other
+services need — integration events, internal API models — live in its `*.Contracts` assembly and nowhere else.
+
+Across services, nothing but `*.Contracts` crosses: no shared entity, repository, DataLayer, `DbContext`, validator
+or domain model. A Business that needs another service's data calls a facade that uses that service's typed internal
+client (through a Gateway class, like any external system) or reads a local projection.
+
+## Layer ownership
+
+### Controller
+
+- Lives only in the service's `PantryCooks.<Name>.Api/Controllers`; internal (service-to-service) endpoints live in
+  `PantryCooks.<Name>.Api/Internal` under `/internal/v1/`.
+- Accepts and validates HTTP-shaped ViewModels.
+- Resolves route context and calls one facade operation.
+- Maps expected results to consistent HTTP responses.
+- Contains no EF Core, cache, external-provider, or domain logic.
+
+### Facade
+
+- Public application boundary used by controllers, internal endpoints, event consumers, AI plugins and workers.
+- Coordinates validation, membership/policy checks, cache lookup, and Business calls.
+- Returns ServiceModels or explicit result types.
+- Does not query `DbContext` or call repositories directly.
+
+### Business
+
+- Owns domain invariants, resource authorization, deterministic calculations, and model translation.
+- Calls DataLayer only — with one exception: a Business may call another Business **in its own module** to reuse a
+  rule that one owns (a transition gate, a chain), rather than copy the rule or push it into a DataLayer. Each such
+  pair is listed here when it is added, with the reason. Never across modules: that is facade to facade.
+- Does not know about HTTP, EF tracking, provider SDK response types, or cache transport.
+
+### DataLayer
+
+- Composes complete persistence operations and owns transactions.
+- Chooses repository and gateway calls and implements cache-first/staleness workflows.
+- Does not make product decisions that belong in Business.
+
+### Repository and Gateway
+
+- Repositories contain EF Core queries and persistence only.
+- Gateways contain external HTTP/SDK concerns only. **Another PantryCooks service is an external system**: its typed
+  internal client is called from a Gateway with a timeout and resilience policy, and its models are mapped there.
+- Provider response types are mapped at the integration boundary.
+
+## Contracts
+
+- Interfaces exist between every layer and are injected through constructors.
+- `CancellationToken` flows through every asynchronous call.
+- ViewModels, ServiceModels, domain entities, EF entities, and provider DTOs have explicit boundaries.
+- EF entities never cross the API boundary.
+- Use `ProblemDetails` with stable error codes for failures.
+- Avoid generic repositories when a purpose-built query communicates intent better.
+
+## Validation and transactions
+
+- Shape validation occurs at the edge with FluentValidation.
+- Domain invariant validation occurs in Business.
+- External constraints are verified by Gateways/DataLayer and translated into application results.
+- DataLayer defines the transaction boundary for multi-write operations.
+- Side effects that must follow a committed transaction use the service's outbox (`.claude/rules/messaging.md`) or a
+  durable job record. A transaction never spans two services.
+
+## Limits
+
+- A route that starts AI work, stores an upload, renders an export, searches, scans a barcode or receipt, calls a
+  grocery partner, submits user-generated content, or creates a household carries `[OperationLimit(LimitedOperation.X)]`. The numbers live in
+  `Limits` (`LimitsOptions`), never in a controller.
+- In-progress caps and daily budgets are counted from the rows the work writes, inside the household or account filter.
+  They are checked at the request — after replay detection, so a replay is never refused — and checked again in
+  the worker before anything is spent.
+- A refusal is `LimitRefusal.*`: a `limits.*.exhausted` 429 carrying the caller's own figures only.
+
+## Defects
+
+The following are architectural defects: a project reference to another service's `Api`, `Domain` or `Worker`; an
+entity, query or migration touching another service's schema; publishing an event outside the outbox; `DbContext` in
+controllers/facades, a repository called from Business, provider SDK types in ServiceModels, `Facade/Business/Data` folders under the API project, synchronous blocking of asynchronous I/O, or household/account identifiers trusted from the client.
+

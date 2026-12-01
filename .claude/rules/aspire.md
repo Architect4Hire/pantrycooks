@@ -1,0 +1,91 @@
+# Aspire and Local Composition
+
+`PantryCooks.AppHost` is the single source of truth for the complete application model. Do not hide required
+infrastructure in manual setup scripts or developer-specific configuration.
+
+## Required resources
+
+- Gateway, Web host (signed-in app), SSR host (public pages) and MigrationService.
+- One `Api` project per service in the catalog (`.claude/rules/services.md`), plus a `Worker` for AI, Media, Search
+  and Notifications.
+- SQL Server 2025 with persistent local data and **one database** (`pantrycooks`); each service gets that database's
+  connection and works only in its own schema (vector support for recipe similarity and semantic search).
+- **Azure Service Bus** through `AddAzureServiceBus("messaging").RunAsEmulator()`, with every topic, subscription,
+  filter and queue in `.claude/rules/messaging.md` declared in the AppHost.
+- Redis (sessions, cache, real-time backplane).
+- Blob/object storage or a compatible local emulator, behind a CDN in deployment.
+- Configured chat and embedding model resources (Microsoft Foundry; Foundry Local in development).
+- The search index resource, once RP.1.x selects the engine.
+- Angular development server through `AddJavaScriptApp` or the selected Aspire integration.
+
+## Dependency order
+
+- MigrationService waits for SQL and runs every service's migrations, each into its own schema and history table,
+  before any service starts.
+- Each service waits for the MigrationService, Service Bus, Redis and only the other resources it uses (storage for
+  Media, models for AI, the index for Search). A service does **not** wait for other services: it starts degraded and
+  recovers (`.claude/rules/services.md`, Operation).
+- SSR references the services whose public read APIs it renders (Recipes, Search, Community, Editorial) — no database,
+  Service Bus, signing key or session secret.
+- Gateway waits for every service it routes to, Web and SSR.
+- Workers wait for their queues/stores and the MigrationService.
+- Use `WaitFor`, health checks and service references; do not use arbitrary sleeps.
+
+## Configuration
+
+- Use resource references and service discovery instead of literal localhost ports.
+- Secrets are parameters marked secret and supplied through user-secrets or the deployment secret store.
+- AppHost stays declarative; it contains no domain workflows.
+- ServiceDefaults owns common OpenTelemetry, health, resilience and service-discovery setup.
+- Pin SQL Server to a version supporting the vector capabilities actually used.
+
+## Verification
+
+Run `aspire run`, inspect the dashboard, and verify health, logs, traces across services (one trace from the gateway
+through a request, its outbox message and its consumers), Service Bus dead-letter counts, and clean startup from an
+empty data volume. A project that works only when services are started manually is incomplete.
+
+## First run on a new machine
+
+Generated once per machine and persisted to that machine's user secrets on first `aspire run`, with no prompt:
+`sql-password`, `redis-password`, `idempotency-fingerprint-key`, `internal-token-signing-key` (a matched ECDSA
+P-256 pair) and one `service-credential-<service>` per service (its identity at the gateway's internal token
+endpoint). The Service Bus emulator needs Docker and its own SQL Edge container, both started by Aspire. If the dashboard ever prompts for one, the machine's parameter store was reset.
+
+Real Azure values each developer supplies for themselves — prompted on first run when `Foundry:Azure` is `true` (the
+default in the AppHost's `appsettings.json`): `foundry-endpoint`, `foundry-key`, `foundry-chat-deployment`,
+`foundry-embeddings-deployment`. A developer with no model account turns it off once; the API and Worker then
+register model clients that throw:
+
+```
+dotnet user-secrets set "Foundry:Azure" "false" --project src/PantryCooks.AppHost
+```
+
+Off by default, each behind a switch in the AppHost's `appsettings.json`, so no machine is prompted until someone
+turns it on. Each is supplied as one connection string the API (and the Worker where noted) takes; a missing or
+half-made one reads "not configured", never a host that will not start:
+
+| Switch | Parameters | Connection string | Added by |
+|---|---|---|---|
+| `Grocery:Partners` | one key/secret per partner | `grocery-<partner>` | the grocery-gateway prompt |
+| `Nutrition:Usda` | `usda-fdc-api-key` | `nutrition-usda-fdc` | the nutrition prompt |
+| `Barcode:Products` | `barcode-api-key` (if a licensed source) | `barcode-products` | the barcode prompt |
+| `Stripe:Billing` | `stripe-secret-key`, `stripe-webhook-secret` | `billing-stripe` (Worker without the secret) | the premium prompt |
+| `Email:Sender` | `email-api-key` | `email-sender` | the notifications prompt |
+| `Ads:Network` | network ids (not secrets) | — | the display-ads prompt |
+
+Stripe is **test mode only**: the API refuses a live key unless `Billing:Stripe:AllowLiveMode` is set, which is the
+owner's call. Webhooks reach a local run through the gateway (`stripe listen --forward-to
+https://localhost:<gateway port>/api/v1/webhooks/stripe`).
+
+Add a row here, in the same change, whenever a prompt adds a switch.
+
+The dashboard prompt needs an interactive session; it does not appear under `aspire run --non-interactive` or in CI.
+If a prompt is lost after a browser reload of the single-use login URL, stop `aspire run` and start it again, or set
+the value directly:
+
+```
+dotnet user-secrets set "Parameters:<name>" "<value>" --project src/PantryCooks.AppHost
+```
+
+`ops-api-key` stays unset by default (a clean clone has no ops credential).

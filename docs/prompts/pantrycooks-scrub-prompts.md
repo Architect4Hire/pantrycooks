@@ -1,0 +1,2333 @@
+# PantryCooks — Recipe Platform SCRUB Prompts
+
+Atomic prompts that build PantryCooks (working name), the Pantry family's consumer recipe site: an
+Allrecipes/Epicurious-style recipe library with pantry, shopping list, grocery checkout and meal planning built
+in. For use with Claude Code and a `.claude/` toolkit adapted from CreatorPantry's, in a new PantryCooks
+repository. Path in the repo: `docs/prompts/pantrycooks-scrub-prompts.md`.
+
+The requirements behind it are **Pantry Recipe Platform — Product Requirements** (2026-12-01). RP.0.1 copies them
+into the repo as `docs/requirements.md`, which is then the record to cite. The look and the component inventory
+come from the two mockups, `index.html` (recipe page) and `search.html` (search results). The colours come from the
+PantryCooks logo. Both live in `.claude/skills/pantrycooks-design-system/references/`, and RP.0.3 installs the design
+system from them.
+
+## Reusable SCRUB skeleton
+
+```text
+SCOPE:        one observable change and the exact repository seam it touches
+CONSTRAINT:   stack, rule files, skills, requirement IDs, and prerequisites
+RESTRICTION:  explicit exclusions and invariants that must not be weakened
+UTILIZATION:  skills, read-only reviewers, and tools to invoke
+BEHAVIOR:     inspect, plan, wait for approval, implement, test, and report
+```
+
+Run one prompt at a time, in order, in a clean context where practical. Mark a prompt `- done` only after
+its stated verification passes, and add a delivery note under it when what shipped differs from what was
+asked.
+
+There is one prompt per requirement ID (162 prompts in all). The exceptions are the decision record, the
+building blocks, the three audits, and a few cross-cutting non-functional requirements that ride with the prompt that first needs them.
+Each title ends with its release phase (**MVP**, **v1** or **v2**), and each CONSTRAINT line names the earlier
+prompts it builds on.
+
+## What this answers
+
+On 2026-12-01 the owner asked for "a clone of allrecipes.com and epicurious.com — with value added features for
+pantry management, shopping list management, online shopping integration, meal planning etc — a very rich and fully
+featured product". They then asked for those requirements as SCRUB prompts, one per requirement.
+
+The requirement IDs are the requirements document's. Its non-functional requirements had no IDs, so this document
+numbers them NF-01..NF-13, and RP.0.1 writes those numbers back into `docs/requirements.md`.
+
+| ID | Non-functional requirement | Phase |
+| --- | --- | --- |
+| NF-01 | Responsive web with server-side rendering for SEO; native iOS and Android (or PWA) in v1. | MVP, v1 |
+| NF-02 | Recipe pages meet Core Web Vitals "good" (LCP < 2.5 s, INP < 200 ms, CLS < 0.1) on mid-range mobile, ads included. | MVP |
+| NF-03 | Search answers in under 300 ms at p95. | MVP |
+| NF-04 | 99.9% monthly uptime for browsing, lists and plans. | MVP |
+| NF-05 | Shared lists and pantry sync across a household's devices in under 2 s; offline edits merge without loss. | MVP, v1 |
+| NF-06 | schema.org Recipe, Article and Video markup; clean slugs; canonical URLs for syndicated content; sitemaps; image SEO. | MVP |
+| NF-07 | WCAG 2.2 AA; screen-reader-friendly steps; captions on all video. | MVP |
+| NF-08 | OAuth 2.0 / OIDC, MFA for admins, rate limiting, encrypted secrets, OWASP Top 10 coverage. | MVP |
+| NF-09 | GDPR and CCPA consent and data rights; diet and allergen data treated as sensitive; no sale of personal data. | MVP |
+| NF-10 | Image pipeline (responsive sizes, modern formats, CDN); video transcoding and adaptive streaming. | MVP, v1 |
+| NF-11 | Funnel event tracking (view, save, plan, list, cart, cook), A/B testing, creator and partner dashboards. | MVP, v1 |
+| NF-12 | English and US units at launch, built ready for locales, metric defaults and regional grocery partners. | MVP |
+| NF-13 | Millions of recipes and tens of millions of reviews and pantry items without re-architecture. | MVP |
+
+## Requirement coverage
+
+Every requirement ID is assigned to exactly one prompt.
+
+| Area | ID → prompt |
+| --- | --- |
+| Recipe data | RC-01 RP.1.2 · RC-02 RP.1.8 · RC-03 RP.1.3 · RC-04 RP.1.4 · RC-05 RP.1.5 · RC-06 RP.1.6 · RC-07 RP.1.9 · RC-08 RP.10.11 · RC-09 RP.12.4 · RC-10 RP.1.7 · RC-11 RP.10.13 · RC-12 RP.1.10 |
+| Search | SR-01 RP.1.13 · SR-02 RP.1.15 · SR-03 RP.1.16 · SR-04 RP.6.5 · SR-05 RP.10.10 · SR-06 RP.12.1 · SR-07 RP.12.3 |
+| Browse | BR-01 RP.1.17 · BR-02 RP.1.18 · BR-03 RP.1.19 · BR-04 RP.10.7 · BR-05 RP.10.8 · BR-06 RP.10.9 |
+| Community | CM-01 RP.3.5 · CM-02 RP.7.5 · CM-03 RP.3.7 · CM-04 RP.3.8 · CM-05 RP.10.1 · CM-06 RP.10.2 · CM-07 RP.10.3 · CM-08 RP.3.9 · CM-09 RP.10.5 · CM-10 RP.12.15 · CM-11 RP.10.6 · CM-12 RP.12.16 · CM-13 RP.3.10 · CM-14 RP.10.4 |
+| Editorial | ED-01 RP.4.2 · ED-02 RP.4.4 · ED-03 RP.10.17 · ED-04 RP.10.18 · ED-05 RP.10.19 · ED-06 RP.12.17 · ED-07 RP.11.2 · ED-08 RP.11.3 · ED-09 RP.4.3 · ED-10 RP.10.20 |
+| Cooking | CK-01 RP.2.1 · CK-02 RP.2.2 · CK-03 RP.2.3 · CK-04 RP.2.4 · CK-05 RP.2.5 · CK-06 RP.10.14 · CK-07 RP.10.12 · CK-08 RP.12.18 · CK-09 RP.1.11 · CK-10 RP.10.15 · CK-11 RP.12.19 · CK-12 RP.10.16 |
+| Pantry | PN-01 RP.6.1 · PN-02 RP.6.2 · PN-03 RP.6.3 · PN-04 RP.6.7 · PN-05 RP.6.8 · PN-06 RP.6.9 · PN-07 RP.6.10 · PN-08 RP.6.4 · PN-09 RP.6.12 · PN-10 RP.6.13 · PN-11 RP.6.14 · PN-12 RP.12.11 · PN-13 RP.12.9 · PN-14 RP.12.10 |
+| Shopping list | SL-01 RP.5.2 · SL-02 RP.5.3 · SL-03 RP.6.6 · SL-04 RP.5.4 · SL-05 RP.5.5 · SL-06 RP.5.7 · SL-07 RP.5.6 · SL-08 RP.8.1 · SL-09 RP.8.2 · SL-10 RP.12.5 · SL-11 RP.8.3 · SL-12 RP.12.20 · SL-13 RP.8.4 |
+| Grocery | GR-01 RP.9.2 · GR-02 RP.9.5 · GR-03 RP.9.3 · GR-04 RP.9.4 · GR-05 RP.9.6 · GR-06 RP.12.6 · GR-07 RP.12.8 · GR-08 RP.12.7 · GR-09 RP.4.6 · GR-10 RP.9.8 · GR-11 RP.9.10 · GR-12 RP.9.1 |
+| Meal plan | MP-01 RP.5.8 · MP-02 RP.5.10 · MP-03 RP.8.5 · MP-04 RP.8.7 · MP-05 RP.8.8 · MP-06 RP.8.9 · MP-07 RP.12.12 · MP-08 RP.12.13 · MP-09 RP.12.14 · MP-10 RP.8.10 · MP-11 RP.8.11 · MP-12 RP.8.12 · MP-13 RP.5.9 |
+| AI | AI-01 RP.7.1 · AI-02 RP.7.2 · AI-03 RP.7.3 · AI-04 RP.3.6 · AI-05 RP.7.4 · AI-06 RP.8.6 · AI-07 RP.3.4 · AI-08 RP.12.2 · AI-09 RP.3.3 |
+| Pantry family | PF-01 RP.0.6 · PF-02 RP.10.25 · PF-03 RP.10.26 · PF-04 RP.0.10 · PF-05 RP.12.21 · PF-06 RP.12.23 |
+| Accounts | AC-01 RP.0.5 · AC-02 RP.5.1 · AC-03 RP.0.7 · AC-04 RP.6.11 · AC-05 RP.0.8 |
+| Monetization | MN-01 RP.4.7 · MN-02 RP.11.1 · MN-03 RP.9.7 · MN-04 RP.9.9 · MN-05 RP.12.22 |
+| Admin | AD-01 RP.4.1 · AD-02 RP.3.2 · AD-03 RP.0.9 · AD-04 RP.4.5 · AD-05 RP.10.21 · AD-06 RP.10.22 · AD-07 RP.10.23 · AD-08 RP.10.24 · AD-09 RP.3.1 |
+| Non-functional | NF-01 RP.0.2 · NF-02 RP.13.1 · NF-03 RP.1.14 · NF-04 RP.0.2 · NF-05 RP.5.7 · NF-06 RP.1.12 · NF-07 RP.0.4 · NF-08 RP.13.2 · NF-09 RP.0.8 · NF-10 RP.1.1 · NF-11 RP.0.11 · NF-12 RP.0.9 · NF-13 RP.13.3 |
+
+## Decisions already made
+
+1. **PantryCooks is the consumer hub of the Pantry family.** PantryPress is creator publishing, and CreatorPantry is
+   AI-assisted recipe development. This site is where home cooks find, plan, shop and cook. Owner, 2026-12-01.
+2. **Same stack and toolkit as CreatorPantry**: .NET with Aspire (API, Worker, Gateway), an Angular web app with
+   server-side rendering, SQL Server, Redis, Azure blob storage and Azure AI Foundry, built with CreatorPantry's
+   `.claude/` rules, skills and reviewers adapted. Owner, 2026-12-01.
+3. **A new PantryCooks repository**, not modules inside CreatorPantry.
+   Code shared with CreatorPantry (identity, AI gateway, Stripe) is adapted or packaged. Each prompt that touches
+   one decides which. Owner, 2026-12-01.
+4. **Households are MVP.** Shared lists (SL-06) are MVP and need a sharing unit, so AC-02 moves from v1 to MVP.
+   The household is the tenant for lists, pantry and plans. Owner, 2026-12-01.
+5. **One prompt per requirement ID.** Owner, 2026-12-01.
+6. **The scope is the requirements document**, phased MVP, then v1, then v2. A prompt builds only what its IDs say.
+7. **The look comes from the logo, the layout from the mockups.** Colours follow the PantryCooks logo, with values
+   in `.claude/skills/pantrycooks-design-system/references/palette.md`:
+   - Pantry teal is the primary;
+   - Cooks orange is the commerce accent;
+   - basil, amber and tomato are the other accents;
+   - the light theme is cream and the dark theme deep teal-black.
+
+   Type is Fredoka headings over DM Sans, and tap targets are at least 44 px. There are four fixed pantry status
+   tokens. The theme mechanism is CreatorPantry's. The mockups (`index.html`, `search.html`) set layout and
+   components only; their basil and paprika colours are superseded. Owner, 2026-12-01.
+8. **The recipe page closes the loop on one screen.** Pantry match, "add missing to list", meal plan and shopping
+   list sit beside the recipe, as `index.html` shows. Search ranks by pantry match when the user turns it on, as
+   `search.html` shows.
+9. **AI never passes for tested content.** Anything AI-generated is labeled and kept apart from test-kitchen and
+   community recipes.
+10. **Household is the tenant.** Pantry, lists and plans carry `HouseholdId`. Recipe box, notes, drafts and AI
+    variants carry `AccountId`. Published content is public with an author. Routes are `/api/v1/households/{slug}/`,
+    `/api/v1/me/` and public routes. Owner, 2026-12-01.
+11. **Public pages render through Angular SSR behind the gateway.** The SSR host gets no session, and the signed-in
+    app stays client-rendered. Owner, 2026-12-01.
+12. **Identity copies CreatorPantry's B-13.** That means ASP.NET Identity plus a gateway-signed token, with no OIDC
+    server. One account across the Pantry family (PF-01) is a later decision record. Owner, 2026-12-01.
+13. **The `.claude/` toolkit and `CLAUDE.md` are provided**, adapted from CreatorPantry's. RP.0.1 installs them
+    rather than writing them. Owner, 2026-12-01.
+14. **Services, one per bounded context.** There are 11 services, from Identity to Notifications, each with its own
+    API and its own schema in one SQL database. They talk over Azure Service Bus through an outbox and an inbox, using
+    the emulator locally. Everything lives in one monorepo with one AppHost. Each prompt's CONSTRAINT line names its
+    owning service, and the first prompt in a service creates it. Owner, 2026-12-01.
+
+
+## Proposed, awaiting the owner
+
+No prompt may hard-code these. Until the owner rules, each lives in configuration or in
+`docs/architecture-decisions/` marked **proposed**.
+
+| Item | Proposed value |
+| --- | --- |
+| Service-to-service token issuer | The gateway's internal token endpoint (proposed in `.claude/rules/auth.md`); confirm before the building-blocks prompt. |
+| Brand and domain | PantryCooks / `pantrycooks.com`. It was unregistered when checked on 2026-12-01; register it before anything public ships. |
+| Grocery partners at launch | Instacart, Walmart, Kroger and Amazon Fresh are candidates. API access and terms are decided in the grocery-gateway prompt. |
+| Nutrition source | USDA FoodData Central first, a licensed database if coverage falls short. Decided in the nutrition prompt. |
+| Barcode product data | Open Food Facts first, a licensed source if coverage falls short. Decided in the barcode prompt. |
+| Premium price, trial and paywall count | Decided in the premium-subscription prompt. |
+| Seed content | A mix of test-kitchen recipes, PantryPress syndication and licensed recipes, decided before the MVP audit. |
+| Native apps vs PWA in v1 | Decided in the apps prompt. |
+| AI-adapted recipes in public search | Not indexed and not in search by default. Decided in the adaptation prompt. |
+| Launch markets | US only at launch. |
+| Success-metric targets | Set before the MVP audit. |
+
+## Prerequisites already satisfied
+
+Reuse these rather than rebuilding them:
+
+- **The source material**: the requirements document, the two mockups and `styles.css` (2026-12-01).
+- **The Pantry family identity**, if PantryPress or CreatorPantry already runs one. The sign-in prompts check what
+  exists before adding anything.
+- **CreatorPantry's patterns**: the AI gateway and allowance metering (AP.2.x), the Stripe gateway and webhooks
+  (AP.6.x), the idempotent command executor, the outbox and the platform audit writer.
+- **The CreatorPantry `.claude/` toolkit**: its rules, skills and reviewers. RP.0.1 adapts them.
+
+## Out of bounds for this document
+
+- **Other products' billing.** No changes to PantryPress's or CreatorPantry's billing, plans or AI allowance.
+- **Scraping.** Nothing is scraped from other sites, and other sites' recipes are never republished. URL import
+  (BR-05) saves a private copy for one user and never publishes it.
+- **Health claims.** Nutrition is informational, and diets are labels, not advice.
+- **Grocery payments.** This product never takes payment for groceries. Orders are finished on the partner's own
+  checkout.
+- **Sharing personal data.** Nothing personal is sold or shared with partners beyond what one order needs.
+
+## Credentials and external prerequisites
+
+- **Domain registration**, done by the owner.
+- **Azure**: a subscription for Aspire deployment, SQL, Redis, blob storage, CDN and AI Foundry.
+- **Grocery partners**: developer accounts.
+- **Stripe**: test-mode keys and a webhook secret, stored as Aspire secret parameters.
+- **Nutrition and barcode data**: keys, if a licensed source is chosen.
+- **Ads and affiliates**: ad network and affiliate program accounts.
+- **Email**: a sender for notifications and newsletters.
+- **App stores**: Apple and Google developer accounts, if native apps are chosen.
+
+## Checkpoints
+
+| After | Demonstrable result |
+| --- | --- |
+| **RP.0.11** | The solution runs under `aspire run`. A user signs in with a Pantry family account, sets diets and allergens, and exports or deletes their data. The showcase renders every design-system component in both themes. |
+| **RP.1.19** | A visitor finds a recipe by text, ingredients and filters in under 300 ms, opens a server-rendered page that validates as a schema.org Recipe, and saves it to their recipe box. |
+| **RP.2.5** | On a phone, a cook scales a recipe, switches to metric and cooks it in cook mode with two timers running and the screen kept awake. |
+| **RP.3.10** | A user submits a recipe with AI help; it passes the moderation queue, collects ratings, reviews and made-it photos, and reported content leaves the site. |
+| **RP.5.11** | MVP audit passes: two household members share one list in real time, a week's plan builds that list, and editorial, ads and the SEO baseline are live. |
+| **RP.6.14** | A household's pantry fills by typing, barcode or receipt; the recipe page says "You have 9 of 12"; search ranks by it; the list buys only what's missing; cooking deducts it. |
+| **RP.7.5** | The kitchen assistant answers on a recipe, "what can I make?" ranks existing recipes from the pantry, and every AI answer is labeled, metered and guarded for allergens. |
+| **RP.8.12** | A household generates a week's plan within every member's allergens, swaps a meal, plans leftovers and exports it to a calendar. |
+| **RP.9.10** | A household sends its list to a connected partner's cart with products matched, swapped and remembered, and finishes the order on the partner's site. |
+| **RP.11.5** | v1 audit passes, with premium subscriptions working end to end in Stripe test mode. |
+| **RP.13.4** | The final audit passes with no open blocker. |
+
+---
+
+# Phase 0 — Foundation
+
+## RP.0.1 Decision record, requirements and toolkit — MVP
+
+```text
+SCOPE: Documentation only. Install the provided CLAUDE.md and .claude/ toolkit at the repository root (hooks
+made executable), and create docs/requirements.md (the requirements document copied in, with NF-01..NF-13
+numbered as in this file and AC-02 retagged MVP), docs/architecture-decisions/baseline.md recording "Decisions
+already made" (including B-13 copied from CreatorPantry) and the "Proposed, awaiting the owner" table marked
+proposed, and this file under docs/prompts/.
+CONSTRAINT: the requirements document (2026-12-01); the CreatorPantry toolkit for record format and numbering.
+RESTRICTION: Do not record a proposed value as decided. No code.
+UTILIZATION: architecture-reviewer (read-only) on the record after implementation.
+BEHAVIOR: Inspect what exists; show the record outline, the CLAUDE.md sections and each toolkit change; wait for
+approval; implement; verify with a report of any requirement that conflicts with another; report anything that
+differs from what was asked.
+```
+
+## RP.0.2 Solution skeleton under Aspire — MVP
+
+```text
+SCOPE: A new PantryCooks monorepo (one solution) with the Aspire AppHost, ServiceDefaults, Gateway, Web
+(signed-in app), Ssr (Angular SSR for public pages) and MigrationService; SQL Server with one database, Redis,
+blob storage and the Azure Service Bus emulator as resources; health checks and uptime probes; and a CI pipeline
+that builds, runs each service's tests and publishes their OpenAPI and event snapshots. No service yet: each is
+created by the first prompt that needs it, with the add-service skill.
+CONSTRAINT: service: platform; NF-01, NF-04; .claude/rules/services.md, messaging.md, aspire.md, gateway.md;
+add-aspire-resource skill.
+RESTRICTION: No feature code. Secrets are Aspire secret parameters, never in appsettings. The web is served
+through the Gateway only. Module boundaries are tested from the first commit.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the project layout, the resource graph and the CI steps; wait for approval;
+implement; verify with aspire run and the CI pipeline passing; report anything that differs from what was asked.
+```
+
+## RP.0.3 Building blocks and messaging — MVP
+
+```text
+SCOPE: The BuildingBlocks projects every service uses: results and ProblemDetails, gateway-token validation per
+service audience and service-to-service tokens, the schema-aware DbContext base with outbox and inbox tables,
+the outbox dispatcher and Service Bus publisher, the consumer host with inbox idempotency and dead-lettering,
+and the guard tests (ServiceBoundaryTests, SchemaOwnershipTests, EventContractTests). A throwaway sample service
+publishes one event that another consumes, end to end on the emulator.
+CONSTRAINT: service: BuildingBlocks; builds on RP.0.2 (NF-01); .claude/rules/messaging.md, services.md, auth.md;
+add-integration-event and add-service skills.
+RESTRICTION: No business logic in BuildingBlocks and no reference from BuildingBlocks to any service. Publishing
+outside the outbox is impossible through the public API. The sample services are deleted once the first real
+service exists.
+UTILIZATION: service-boundary-auditor and architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the envelope, the outbox/inbox tables and the consumer host's retry and
+dead-letter policy; wait for approval; implement; verify with tests for outbox atomicity, duplicate and
+out-of-order delivery, poison messages, and a cross-service journey in tests/PantryCooks.EndToEnd; report
+anything that differs from what was asked.
+```
+
+## RP.0.4 Design system from the mockups — MVP
+
+```text
+SCOPE: Install @pantry-cooks/ui by the pantrycooks-design-system skill's "Installing the design system" steps:
+port CreatorPantry's library and theme mechanism, install the logo palette seed (themes.scss, tokens.scss) for
+light and dark themes, and build the components the mockups use, each on a showcase page: button variants, card,
+tag and verified badge, pantry status chip, segmented control, stepper, switch, checkbox row, pill, token chip,
+search field, progress bar, avatar, count badge, timer button, option card, notice, skeleton.
+CONSTRAINT: service: web; NF-07; the pantrycooks-design-system skill and its references (palette.md,
+themes.scss, tokens.scss, mockups); .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Every color passes WCAG 2.2 AA in both themes; adjust a shade rather than ship a failure, and say
+which. Targets are at least 44 px. Real buttons, labels and ARIA, never clickable divs. No feature code in the
+library.
+UTILIZATION: design-review; playwright-cli for screenshots after implementation.
+BEHAVIOR: Inspect what exists; show the token map (mockup value to token) and each component's states; wait for
+approval; implement; verify with a spec per component for keyboard use and states, and showcase screenshots in
+both themes; report anything that differs from what was asked.
+```
+
+## RP.0.5 Sign-up and sign-in — MVP
+
+```text
+SCOPE: First prompt in the Identity service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: Sign-up and sign-in with email, Google and Apple, with sessions, email verification,
+password reset, and MFA available to everyone and required for admin roles.
+CONSTRAINT: service: Identity; AC-01; .claude/rules/auth.md; .claude/rules/external.md; add-external-integration
+skill; NF-08.
+RESTRICTION: Read what PantryPress and CreatorPantry already run first and reuse it. No password stored outside
+the identity service.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show what identity exists today and the share-or-build proposal; wait for
+approval; implement; verify with tests for each sign-in method, reset, and an admin without MFA refused; report
+anything that differs from what was asked.
+```
+
+## RP.0.6 One account across the Pantry family — MVP
+
+```text
+SCOPE: Write the decision record for one account across PantryPress, CreatorPantry and PantryCooks (shared
+Identity, an OIDC provider, or account linking by verified email), with what each needs from the other two
+products, and reserve a stable external account id on PantryCooks accounts so a later link needs no migration.
+CONSTRAINT: service: Identity; PF-01; builds on RP.0.5 (AC-01); .claude/rules/auth.md.
+RESTRICTION: Build nothing B-13 forbids (no OIDC server, no OAuth clients) until the owner approves the record.
+A product never reads another's tables.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the options with their cost and risk; wait for approval; implement; verify
+with a review of the record by the owner; report anything that differs from what was asked.
+```
+
+## RP.0.7 Account preferences — MVP
+
+```text
+SCOPE: A preferences record (diets, allergens, dislikes, skill level, unit system, household size, default
+store) and its settings page.
+CONSTRAINT: service: Identity; AC-03; builds on RP.0.5 (AC-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; NF-09.
+RESTRICTION: Diets and allergens are sensitive: never logged, never sent to an ad or analytics partner, never in
+a URL.
+UTILIZATION: api-contract-checker after implementation.
+BEHAVIOR: Inspect what exists; show the model and the page; wait for approval; implement; verify with specs and
+a test that sensitive fields never reach a log; report anything that differs from what was asked.
+```
+
+## RP.0.8 Consent, data export and account deletion — MVP
+
+```text
+SCOPE: A consent banner and record; a data export (one archive of everything the account owns); an account
+deletion that erases or anonymizes every row the account owns.
+CONSTRAINT: service: Identity; AC-05, NF-09; builds on RP.0.7 (AC-03); .claude/rules/tenancy.md (household is
+the tenant for shared data); .claude/rules/backend.md, api-contract.md; add-endpoint skill.
+RESTRICTION: Deletion lists every table it touches, and a test fails when a new account-owned table is missing
+from the list. No sale or sharing of personal data.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the consent states, export contents and deletion table list; wait for
+approval; implement; verify with tests for export completeness, deletion and the new-table guard; report
+anything that differs from what was asked.
+```
+
+## RP.0.9 Canonical ingredient catalogue — MVP
+
+```text
+SCOPE: First prompt in the Catalog service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: A canonical ingredient entity (name, synonyms, plural, default aisle, density for
+volume-weight conversion, allergen flags, nutrition key), a starter catalogue import, a free-text lookup
+service, and the admin screen to edit them. Names and units are locale-ready.
+CONSTRAINT: service: Catalog; AD-03, NF-12; .claude/rules/backend.md, api-contract.md; add-endpoint skill.
+RESTRICTION: Platform data, not per-account. Never hard-deleted while referenced; merge instead. No allergen
+without a source.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the entity, the starter data source and its license, and the lookup rules;
+wait for approval; implement; verify with tests for synonyms, plurals, merging and an unknown ingredient; report
+anything that differs from what was asked.
+```
+
+## RP.0.10 Shared ingredient and recipe schema contract — MVP
+
+```text
+SCOPE: Publish the canonical ingredient and recipe schema as a versioned contract package that PantryPress and
+CreatorPantry consume.
+CONSTRAINT: service: Catalog; PF-04; builds on RP.0.9 (AD-03); .claude/rules/api-contract.md.
+RESTRICTION: Breaking changes need a new major version. The contract carries no account data.
+UTILIZATION: api-contract-checker after implementation.
+BEHAVIOR: Inspect what exists; show the package, its versioning and the consumers' upgrade path; wait for
+approval; implement; verify with contract tests in this repo; report anything that differs from what was asked.
+```
+
+## RP.0.11 Event tracking and A/B flags — MVP
+
+```text
+SCOPE: A first-party event pipeline (view, search, save, plan, list, cart, cook, review) into a queryable store,
+gated by consent, and an A/B flag service.
+CONSTRAINT: service: BuildingBlocks (analytics events); NF-11; builds on RP.0.8 (NF-09);
+.claude/rules/backend.md; add-background-job skill.
+RESTRICTION: No event carries diet, allergen, health or free text. No consent means anonymous counts only. No
+third-party tracker here.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the event catalogue and its fields; wait for approval; implement; verify
+with tests that a sensitive field is refused and consent off sends no identifier; report anything that differs
+from what was asked.
+```
+
+---
+
+# Phase 1 — Recipes
+
+## RP.1.1 Photo pipeline — MVP
+
+```text
+SCOPE: First prompt in the Media service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: Upload, virus scan, strip metadata, resize to responsive sizes in AVIF, WebP and JPEG,
+store in blob storage behind a CDN, and serve with width descriptors. Used by recipes, reviews and profiles.
+Video comes with ED-03.
+CONSTRAINT: service: Media; NF-10; .claude/rules/media.md; add-media-feature skill.
+RESTRICTION: Location metadata always stripped. Size and type limits enforced server-side. Nothing public before
+its scan.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the stages and limits; wait for approval; implement; verify with tests for
+each stage and a refused file; report anything that differs from what was asked.
+```
+
+## RP.1.2 Recipe core: title, slug, summary and media — MVP
+
+```text
+SCOPE: First prompt in the Recipes service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: The recipe aggregate root with title, unique stable slug, summary, hero image, gallery
+and optional video reference, a migration and a read API.
+CONSTRAINT: service: Recipes; RC-01; builds on RP.1.1 (NF-10); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; NF-13.
+RESTRICTION: A renamed recipe keeps its old slug as a redirect. Images go through the photo pipeline only.
+UTILIZATION: architecture-reviewer and api-contract-checker after implementation.
+BEHAVIOR: Inspect what exists; show the entity, indexes and read contract; wait for approval; implement; verify
+with model-shape tests and slug redirect tests; report anything that differs from what was asked.
+```
+
+## RP.1.3 Ingredient and step groups — MVP
+
+```text
+SCOPE: Ingredient groups ("For the sauce") and step groups on the recipe, ordered, with names.
+CONSTRAINT: service: Recipes; RC-03; builds on RP.1.2 (RC-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Group order is stable. A recipe with one group shows no group heading.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the model and rendering rule; wait for approval; implement; verify with
+ordering tests; report anything that differs from what was asked.
+```
+
+## RP.1.4 Ordered steps with photos, timers and ingredient references — MVP
+
+```text
+SCOPE: Steps with text, optional photo, optional timer seconds, and references to the ingredient lines they use.
+CONSTRAINT: service: Recipes; RC-04; builds on RP.1.3 (RC-03); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: A reference to a removed ingredient line is dropped with a warning, never left dangling.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the step model; wait for approval; implement; verify with tests for
+references and timers; report anything that differs from what was asked.
+```
+
+## RP.1.5 Times, yield, servings and difficulty — MVP
+
+```text
+SCOPE: Prep, cook and rest time, computed total time, yield, serving count and difficulty.
+CONSTRAINT: service: Recipes; RC-05; builds on RP.1.2 (RC-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Total time is computed, never entered. Servings are a positive whole number.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the fields and computation; wait for approval; implement; verify with tests;
+report anything that differs from what was asked.
+```
+
+## RP.1.6 Recipe taxonomy — MVP
+
+```text
+SCOPE: Cuisine, course, meal type, occasion, season, main ingredient, technique and equipment as managed
+taxonomy terms on a recipe.
+CONSTRAINT: service: Recipes; RC-06; builds on RP.1.2 (RC-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Terms come from the managed list only (AD-04 edits it); no free-text tags.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the taxonomy model and seed terms; wait for approval; implement; verify with
+tests; report anything that differs from what was asked.
+```
+
+## RP.1.7 Author, source and test-kitchen status — MVP
+
+```text
+SCOPE: Author, source (community, editorial, PantryPress, imported) and test-kitchen status on a recipe.
+CONSTRAINT: service: Recipes; RC-10; builds on RP.1.2 (RC-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Only the test-kitchen role sets "tested" (ED-01 adds the workflow). Imported recipes are never
+public.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the fields and who may set each; wait for approval; implement; verify with
+authorization tests; report anything that differs from what was asked.
+```
+
+## RP.1.8 Ingredient line parser — MVP
+
+```text
+SCOPE: Parse free text into quantity (whole, decimal, unicode and typed fractions, ranges), normalized unit,
+canonical ingredient, preparation note and optional flag, with a confidence score; low confidence goes to a
+person.
+CONSTRAINT: service: Recipes; RC-02; builds on RP.0.9 (AD-03), RP.1.3 (RC-03); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Deterministic first. The original text is always kept beside the parse. AI suggestions arrive with
+AI-04.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the grammar and the confidence rule; wait for approval; implement; verify
+with a fixture of at least 300 real lines, reporting the share parsed without help; report anything that differs
+from what was asked.
+```
+
+## RP.1.9 Diet and allergen tags — MVP
+
+```text
+SCOPE: Compute diet tags (vegetarian, vegan, gluten-free, dairy-free, low-carb, high-protein) and allergen flags
+from canonical ingredients, recompute on edit, and allow an audited moderator override with a reason.
+CONSTRAINT: service: Recipes; RC-07; builds on RP.1.8 (RC-02); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: An ingredient with unknown status makes the recipe "not confirmed" for that allergen, never "free
+of" it. No health claim in any label.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the rule per tag and the unknown-status handling; wait for approval;
+implement; verify with tests per tag, an unknown ingredient and an override; report anything that differs from
+what was asked.
+```
+
+## RP.1.10 Recipe page with structured data — MVP
+
+```text
+SCOPE: The public recipe page as index.html lays it out, rendered by the SSR host, with schema.org Recipe
+JSON-LD, canonical URL and Open Graph tags. Pantry, plan and list panels render as signed-out prompts until
+their prompts ship.
+CONSTRAINT: service: Recipes; RC-12; builds on RP.1.4 (RC-04), RP.1.5 (RC-05), RP.1.6 (RC-06), RP.1.9 (RC-07),
+RP.1.7 (RC-10), RP.0.4 (NF-07); .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Readable with JavaScript off. Design-system components only.
+UTILIZATION: design-review; playwright-cli at phone and desktop widths after implementation.
+BEHAVIOR: Inspect what exists; show the component tree and the JSON-LD; wait for approval; implement; verify
+with specs, and Google's Rich Results test passing on the seed recipes; report anything that differs from what
+was asked.
+```
+
+## RP.1.11 Print view and save as PDF — MVP
+
+```text
+SCOPE: A print stylesheet and a "save as PDF" recipe card with title, ingredients, steps and source URL.
+CONSTRAINT: service: web (SSR); CK-09; builds on RP.1.10 (RC-12); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: No ads, navigation or comments in print. Fits a letter or A4 page where the recipe allows.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the print layout; wait for approval; implement; verify with a print snapshot
+per seed recipe; report anything that differs from what was asked.
+```
+
+## RP.1.12 SEO baseline — MVP
+
+```text
+SCOPE: XML sitemaps, robots rules, canonical URLs (including for syndicated content later), clean slugs, image
+alt and dimensions, and Article and Video markup helpers for later prompts.
+CONSTRAINT: service: web (SSR) and Recipes; NF-06; builds on RP.1.10 (RC-12); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills; .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Private, imported and AI-adapted recipes are never in a sitemap or indexable.
+UTILIZATION: api-contract-checker after implementation.
+BEHAVIOR: Inspect what exists; show the sitemap structure and canonical rules; wait for approval; implement;
+verify with tests that private content is excluded; report anything that differs from what was asked.
+```
+
+## RP.1.13 Full-text search with typos and synonyms — MVP
+
+```text
+SCOPE: First prompt in the Search service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: A search index over title, ingredients, tags and authors with typo tolerance and
+synonyms (courgette = zucchini), fed from the outbox, and the search page from search.html (results, sort,
+active filters), minus pantry ranking.
+CONSTRAINT: service: Search; SR-01; builds on RP.1.10 (RC-12), RP.0.9 (AD-03); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; add-aspire-resource skill; .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Index updates never run on a request thread. Only public recipes are indexed.
+UTILIZATION: architecture-reviewer and design-review after implementation.
+BEHAVIOR: Inspect what exists; show the engine choice with its cost, and the index schema; wait for approval;
+implement; verify with relevance fixtures and the page specs; report anything that differs from what was asked.
+```
+
+## RP.1.14 Search performance budget — MVP
+
+```text
+SCOPE: A load test of search on a 1M-recipe synthetic index and the tuning to hold p95 under 300 ms.
+CONSTRAINT: service: Search; NF-03; builds on RP.1.13 (SR-01); .claude/rules/backend.md.
+RESTRICTION: The test runs in CI on a schedule, not on every commit.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the load profile; wait for approval; implement; verify with p50 and p95
+reported; report anything that differs from what was asked.
+```
+
+## RP.1.15 Include and exclude ingredients — MVP
+
+```text
+SCOPE: Include and exclude ingredients in a search ("chicken, no mushrooms"), as token chips in the filters
+panel.
+CONSTRAINT: service: Search; SR-02; builds on RP.1.13 (SR-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: Excluding an ingredient also excludes its synonyms.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the query model; wait for approval; implement; verify with tests and specs;
+report anything that differs from what was asked.
+```
+
+## RP.1.16 Search facets — MVP
+
+```text
+SCOPE: Facets for time, rating, diet, allergen, cuisine, course, difficulty, equipment and calories (when
+present), with counts, as search.html lays them out.
+CONSTRAINT: service: Search; SR-03; builds on RP.1.13 (SR-01), RP.1.9 (RC-07); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Excluding an allergen also excludes recipes "not confirmed" for it. Counts reflect the other active
+filters.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the facet list and count rules; wait for approval; implement; verify with
+tests per facet and specs; report anything that differs from what was asked.
+```
+
+## RP.1.17 Home feed — MVP
+
+```text
+SCOPE: A home page with trending, seasonal, editor picks and a personalized "for you" row.
+CONSTRAINT: service: Search; BR-01; builds on RP.1.13 (SR-01), RP.0.11 (NF-11); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: "For you" falls back to trending for a new or signed-out visitor. Trending is computed in the
+Worker.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the rows and ranking inputs; wait for approval; implement; verify with specs
+and ranking tests; report anything that differs from what was asked.
+```
+
+## RP.1.18 Category hubs — MVP
+
+```text
+SCOPE: Crawlable hubs for cuisine, ingredient and occasion, each with SEO landing copy and a recipe grid.
+CONSTRAINT: service: Search; BR-02; builds on RP.1.16 (SR-03), RP.1.12 (NF-06); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Every hub has unique copy, never a bare list.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the hub template; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.1.19 Recipe box — MVP
+
+```text
+SCOPE: Save a recipe, organize saves into folders, and keep a private note per recipe; save buttons on the
+recipe page and search cards.
+CONSTRAINT: service: Recipes; BR-03; builds on RP.1.10 (RC-12), RP.1.13 (SR-01); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Private to the account. A deleted recipe stays in the box as "no longer available".
+UTILIZATION: api-contract-checker after implementation.
+BEHAVIOR: Inspect what exists; show the routes and states; wait for approval; implement; verify with isolation
+tests between accounts; report anything that differs from what was asked.
+```
+
+---
+
+# Phase 2 — Cooking experience
+
+## RP.2.1 Scale servings — MVP
+
+```text
+SCOPE: A servings stepper that rescales every quantity and re-rounds to kitchen-friendly amounts.
+CONSTRAINT: service: Recipes; CK-01; builds on RP.1.8 (RC-02); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: The server owns the rounding table (one versioned table) so web and apps agree. No "0.33 eggs".
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the rounding table; wait for approval; implement; verify with a fixture of
+the seed recipes at 1, 2, 3, 4, 6 and 12 servings; report anything that differs from what was asked.
+```
+
+## RP.2.2 US and metric units — MVP
+
+```text
+SCOPE: A US / metric toggle on the recipe page, using weight for baking ingredients in metric.
+CONSTRAINT: service: Recipes; CK-02; builds on RP.2.1 (CK-01), RP.0.9 (AD-03); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Conversion uses the catalogue's densities; an ingredient with no density keeps its volume and says
+so.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the conversion rules; wait for approval; implement; verify with fixtures in
+both systems; report anything that differs from what was asked.
+```
+
+## RP.2.3 Cook mode — MVP
+
+```text
+SCOPE: One step per screen, large type, swipe and keyboard to advance, screen wake lock, the step's ingredients
+beside it.
+CONSTRAINT: service: web (reads Recipes); CK-03; builds on RP.1.4 (RC-04); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: No ads in cook mode. Every control works without touch.
+UTILIZATION: design-review; playwright-cli on a phone viewport after implementation.
+BEHAVIOR: Inspect what exists; show the layout; wait for approval; implement; verify with specs for keyboard use
+and wake lock; report anything that differs from what was asked.
+```
+
+## RP.2.4 Step timers — MVP
+
+```text
+SCOPE: Inline step timers, several at once, with notifications, shown in the recipe and in cook mode.
+CONSTRAINT: service: web; CK-04; builds on RP.2.3 (CK-03); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Timers keep time when the tab is in the background or the screen locks, and say so where the
+platform can't.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show timer behavior per platform; wait for approval; implement; verify with specs
+for two timers at once; report anything that differs from what was asked.
+```
+
+## RP.2.5 Ingredient check-off — MVP
+
+```text
+SCOPE: Check off ingredients while prepping, as the mockup's checkbox rows do, kept for the session.
+CONSTRAINT: service: web; CK-05; builds on RP.1.10 (RC-12); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Purely local state; nothing is sent to the server.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the interaction; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+---
+
+# Phase 3 — Community and moderation
+
+## RP.3.1 Admin audit log — MVP
+
+```text
+SCOPE: An append-only audit log of every admin and moderator action, with a read view for administrators.
+CONSTRAINT: service: every service (BuildingBlocks audit); AD-09; .claude/rules/auth.md;
+.claude/rules/backend.md, api-contract.md; add-endpoint skill.
+RESTRICTION: Append-only at the database level. Admin routes need MFA.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the audit shape; wait for approval; implement; verify with tests that rows
+cannot be changed; report anything that differs from what was asked.
+```
+
+## RP.3.2 Moderation queue — MVP
+
+```text
+SCOPE: First prompt in the Community service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: A queue for submissions, reviews, photos and reports, with approve, reject and
+request-changes actions and reasons.
+CONSTRAINT: service: Community; AD-02; builds on RP.3.1 (AD-09); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: Nothing user-generated goes public without passing it. Every action is audited (AD-09).
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the queue states; wait for approval; implement; verify with tests per
+transition; report anything that differs from what was asked.
+```
+
+## RP.3.3 AI gateway and safety guardrails — MVP
+
+```text
+SCOPE: First prompt in the AI service: create it with the add-service skill (projects, schema, topology, routes,
+AppHost), then: The AI completion gateway (versioned prompt templates, structured output with one correction,
+output-token ceilings, per-account metering against a configured allowance) and the guardrails every AI feature
+uses: allergen warnings kept on adapted content, no medical claims, AI output labeled.
+CONSTRAINT: service: AI; AI-09; .claude/rules/ai.md; add-ai-capability skill; CreatorPantry's AI gateway and
+AP.2.x metering.
+RESTRICTION: No provider call without a metered hold. Rates are configuration. Untrusted text is delimited in
+every prompt. Allergens reach the guardrail but are never logged.
+UTILIZATION: ai-safety-reviewer and architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show share-vs-adapt for CreatorPantry's gateway, the guardrail rules and the
+allowance defaults; wait for approval; implement; verify with guardrail tests and one Live check; report
+anything that differs from what was asked.
+```
+
+## RP.3.4 Moderation assist — MVP
+
+```text
+SCOPE: AI pre-scoring of queue items for spam, toxicity and duplicate recipes, ordering the queue and flagging.
+CONSTRAINT: service: AI, results stored by Community; AI-07; builds on RP.3.2 (AD-02), RP.3.3 (AI-09);
+.claude/rules/ai.md; add-ai-capability skill.
+RESTRICTION: A person makes every decision; scores never publish or remove anything on their own.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the score fields and prompts; wait for approval; implement; verify with an
+evaluation set and a test that no item publishes without a human; report anything that differs from what was
+asked.
+```
+
+## RP.3.5 Recipe submission — MVP
+
+```text
+SCOPE: A guided submission form (details, ingredients with a live parse preview, steps, photos, tags) with
+drafts, submitted to moderation, and a status the author can see.
+CONSTRAINT: service: Recipes; CM-01; builds on RP.1.8 (RC-02), RP.3.2 (AD-02); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills; .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Nothing public before moderation. The author's original text is kept. Rate-limited per account.
+UTILIZATION: design-review and api-contract-checker after implementation.
+BEHAVIOR: Inspect what exists; show the form steps and states; wait for approval; implement; verify with specs
+for each step and a resumed draft; report anything that differs from what was asked.
+```
+
+## RP.3.6 AI help for submissions: tags, parsing and nutrition estimate — MVP
+
+```text
+SCOPE: On submission, AI proposes tags, parses lines the parser could not, and estimates nutrition, all shown to
+the author to accept or change.
+CONSTRAINT: service: AI, results stored by Recipes; AI-04; builds on RP.3.5 (CM-01), RP.3.3 (AI-09);
+.claude/rules/ai.md; add-ai-capability skill.
+RESTRICTION: Proposals only; the author or a moderator confirms. Estimates are labeled.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the prompts and the review UI; wait for approval; implement; verify with an
+evaluation set; report anything that differs from what was asked.
+```
+
+## RP.3.7 Ratings and reviews — MVP
+
+```text
+SCOPE: 5-star ratings with optional written reviews, one per account per recipe and editable; average and count
+on recipe pages and search cards.
+CONSTRAINT: service: Community; CM-03; builds on RP.1.10 (RC-12), RP.3.2 (AD-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: An edit replaces the account's rating. Averages are maintained incrementally and reconciled
+nightly. Reviews pass moderation first.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the aggregation and edit rule; wait for approval; implement; verify with
+concurrency tests on the average; report anything that differs from what was asked.
+```
+
+## RP.3.8 "I made it" check-ins — MVP
+
+```text
+SCOPE: An "I made it" action with optional photos and note; the made-it count and a photo gallery on the recipe.
+CONSTRAINT: service: Community; CM-04; builds on RP.3.7 (CM-03), RP.1.1 (NF-10); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Photos go through the pipeline and moderation. One check-in per account per recipe per day.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the flow and gallery; wait for approval; implement; verify with specs;
+report anything that differs from what was asked.
+```
+
+## RP.3.9 Public profiles — MVP
+
+```text
+SCOPE: Profiles with bio, avatar, recipes, reviews, made-it gallery, collections and a badges area.
+CONSTRAINT: service: Community; CM-08; builds on RP.3.5 (CM-01), RP.3.8 (CM-04); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Only what the account chose to make public is shown.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the profile layout; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.3.10 Report, block and private profiles — MVP
+
+```text
+SCOPE: Report content and users, block a user, and a private-profile setting.
+CONSTRAINT: service: Community; CM-13; builds on RP.3.9 (CM-08), RP.3.2 (AD-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: A private profile shows nothing beyond the display name. A blocked user sees none of the blocker's
+content and cannot reply to it. Reports go to the moderation queue.
+UTILIZATION: workspace-isolation-auditor (adapted for accounts) after implementation.
+BEHAVIOR: Inspect what exists; show the visibility matrix; wait for approval; implement; verify with a test per
+cell of the matrix; report anything that differs from what was asked.
+```
+
+---
+
+# Phase 4 — Editorial and ads
+
+## RP.4.1 Editorial CMS workflow — MVP
+
+```text
+SCOPE: First prompt in the Editorial service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: Editorial roles (writer, editor, test kitchen, publisher), drafts, scheduled publishing
+and a workflow.
+CONSTRAINT: service: Editorial; AD-01; builds on RP.3.1 (AD-09); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: Scheduled publishing runs in the Worker. Every state change is audited.
+UTILIZATION: architecture-reviewer and design-review after implementation.
+BEHAVIOR: Inspect what exists; show the states and roles; wait for approval; implement; verify with tests per
+transition; report anything that differs from what was asked.
+```
+
+## RP.4.2 Test-kitchen tested recipes — MVP
+
+```text
+SCOPE: A "Test-kitchen tested" badge with tester notes and the tested date, set through the workflow.
+CONSTRAINT: service: Editorial; ED-01; builds on RP.4.1 (AD-01), RP.1.7 (RC-10); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Only the test-kitchen role sets it.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the badge and notes; wait for approval; implement; verify with authorization
+tests; report anything that differs from what was asked.
+```
+
+## RP.4.3 Bylines and contributor profiles — MVP
+
+```text
+SCOPE: Editorial bylines and contributor profiles; PantryPress creators can be bylined.
+CONSTRAINT: service: Editorial; ED-09; builds on RP.4.1 (AD-01), RP.3.9 (CM-08); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: A byline links to a profile only when it is public.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the byline rules; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.4.4 Articles with embedded recipe cards — MVP
+
+```text
+SCOPE: Articles (guides, roundups, technique, ingredient deep dives) built from blocks that embed live recipe
+cards, server-rendered with Article markup.
+CONSTRAINT: service: Editorial; ED-02; builds on RP.4.1 (AD-01), RP.1.12 (NF-06); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: An embedded card shows the recipe's live title, rating and image, never a stale copy.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the block set and page; wait for approval; implement; verify with specs;
+report anything that differs from what was asked.
+```
+
+## RP.4.5 Taxonomy and hub manager — MVP
+
+```text
+SCOPE: Admin screens for taxonomy terms (create, rename, merge, retire) and hub landing copy.
+CONSTRAINT: service: Catalog; AD-04; builds on RP.1.6 (RC-06), RP.1.18 (BR-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: A merge rewrites references and redirects the old hub URL. A term in use is retired, never deleted.
+UTILIZATION: api-contract-checker after implementation.
+BEHAVIOR: Inspect what exists; show the operations; wait for approval; implement; verify with merge and redirect
+tests; report anything that differs from what was asked.
+```
+
+## RP.4.6 Affiliate links — MVP
+
+```text
+SCOPE: First prompt in the Commerce service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: Affiliate links for equipment and specialty ingredients on recipes and articles, with
+disclosure.
+CONSTRAINT: service: Commerce; GR-09; builds on RP.1.10 (RC-12), RP.4.4 (ED-02); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Disclosure sits beside the links. Links carry no account data.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show placements and disclosure; wait for approval; implement; verify with specs;
+report anything that differs from what was asked.
+```
+
+## RP.4.7 Display ads — MVP
+
+```text
+SCOPE: Ad slots with reserved space, lazy loading and a per-page budget.
+CONSTRAINT: service: Commerce; MN-01; builds on RP.1.10 (RC-12); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills; NF-02.
+RESTRICTION: No ads in cook mode or inside ingredients or steps. No layout shift. Ads get no diet, allergen or
+account data. Pages still meet Core Web Vitals with ads on.
+UTILIZATION: design-review; Lighthouse after implementation.
+BEHAVIOR: Inspect what exists; show slot placements and the budget; wait for approval; implement; verify with
+Core Web Vitals reported before and after; report anything that differs from what was asked.
+```
+
+---
+
+# Phase 5 — Lists, planning and the MVP gate
+
+## RP.5.1 Households — MVP (moved from v1)
+
+```text
+SCOPE: First prompt in the Household service: create it with the add-service skill (projects, schema, topology,
+routes, AppHost), then: A household (owner and members) that shares lists now and pantry and plans later; invite
+by link or email, accept, leave and remove; every account has a personal household.
+CONSTRAINT: service: Household; AC-02; builds on RP.0.5 (AC-01); .claude/rules/tenancy.md (household is the
+tenant for shared data).
+RESTRICTION: Every shared query is filtered by household and tested for isolation. Only the owner removes
+members.
+UTILIZATION: workspace-isolation-auditor (household) after implementation.
+BEHAVIOR: Inspect what exists; show the tenancy rule and invite flow; wait for approval; implement; verify with
+two-household isolation tests; report anything that differs from what was asked.
+```
+
+## RP.5.2 Add a recipe to a list — MVP
+
+```text
+SCOPE: Add a recipe's ingredients to a list in one tap, choosing which to include.
+CONSTRAINT: service: Household; SL-01; builds on RP.5.1 (AC-02), RP.1.8 (RC-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Lists belong to a household.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with specs; report anything
+that differs from what was asked.
+```
+
+## RP.5.3 Merge duplicates across recipes — MVP
+
+```text
+SCOPE: Merge the same ingredient from several recipes into one line, converting units (2 cups + 250 ml milk =
+one line).
+CONSTRAINT: service: Household; SL-02; builds on RP.5.2 (SL-01), RP.2.2 (CK-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: No amount is ever lost; incompatible units stay as separate lines under one name.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the merge rules; wait for approval; implement; verify with merge fixtures;
+report anything that differs from what was asked.
+```
+
+## RP.5.4 Group by aisle — MVP
+
+```text
+SCOPE: Group lines by aisle, with an aisle order the user can change per store.
+CONSTRAINT: service: Household; SL-04; builds on RP.5.2 (SL-01), RP.0.9 (AD-03); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Unknown ingredients go to "Other", never hidden.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the aisle model; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.5.5 Multiple named lists — MVP
+
+```text
+SCOPE: Several named lists per household (weekly shop, Costco, party).
+CONSTRAINT: service: Household; SL-05; builds on RP.5.2 (SL-01); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Deleting a list asks first.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the list switcher; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.5.6 Free-text and non-food items — MVP
+
+```text
+SCOPE: Add free-text and non-food items (paper towels, dish soap) to a list.
+CONSTRAINT: service: Household; SL-07; builds on RP.5.2 (SL-01); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Free text is matched to an ingredient only when the user accepts the match.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the add field; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.5.7 Shared lists in real time — MVP
+
+```text
+SCOPE: Real-time sync of a household's lists across devices (add, check off, edit, reorder) with who-added
+attribution and conflict rules.
+CONSTRAINT: service: Household; SL-06, NF-05; builds on RP.5.2 (SL-01), RP.5.1 (AC-02); .claude/rules/tenancy.md
+(household is the tenant for shared data); add-aspire-resource skill.
+RESTRICTION: Changes reach other members in under 2 s. Two members checking one line at once leave it checked
+once. Another household never receives an update.
+UTILIZATION: architecture-reviewer and test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the transport, conflict rules and latency test; wait for approval;
+implement; verify with concurrency and isolation tests and the measured latency; report anything that differs
+from what was asked.
+```
+
+## RP.5.8 Weekly meal plan calendar — MVP
+
+```text
+SCOPE: A weekly plan with breakfast, lunch, dinner and snack slots; drag or add recipes from anywhere; the "This
+week's dinners" card.
+CONSTRAINT: service: Household; MP-01; builds on RP.5.1 (AC-02); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: The plan belongs to the household.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the plan model and UI; wait for approval; implement; verify with specs;
+report anything that differs from what was asked.
+```
+
+## RP.5.9 Eating-out and skip markers — MVP
+
+```text
+SCOPE: Mark a slot as eating out or skipped.
+CONSTRAINT: service: Household; MP-13; builds on RP.5.8 (MP-01); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: A marked slot adds nothing to a list.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the markers; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.5.10 Build the week's list from the plan — MVP
+
+```text
+SCOPE: One action turns the week's plan into shopping list lines (minus pantry stock once SL-03 ships).
+CONSTRAINT: service: Household; MP-02; builds on RP.5.8 (MP-01), RP.5.3 (SL-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Idempotent: doing it twice does not double the list.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the build rule; wait for approval; implement; verify with an idempotency
+test; report anything that differs from what was asked.
+```
+
+## RP.5.11 MVP release audit — MVP
+
+```text
+SCOPE: Audit everything Phases 0–5 delivered against every MVP requirement and NF: function, SEO, Core Web
+Vitals, accessibility, security, privacy, isolation, and that seed content and success-metric targets are set.
+CONSTRAINT: service: every service; all MVP IDs; NF-01..NF-13.
+RESTRICTION: Report first; no unrelated redesign.
+UTILIZATION: architecture-reviewer, api-contract-checker, workspace-isolation-auditor, integration-reviewer,
+ai-safety-reviewer, design-review and test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show findings ranked; wait for approval; implement; verify with the fixes, then
+focused and end-to-end tests rerun, and a delivery note here; report anything that differs from what was asked.
+```
+
+---
+
+# Phase 6 — Pantry
+
+## RP.6.1 Pantry inventory by location — v1
+
+```text
+SCOPE: A household pantry with locations (pantry, fridge, freezer, spice rack, custom), each item a canonical
+ingredient.
+CONSTRAINT: service: Household; PN-01; builds on RP.5.1 (AC-02), RP.0.9 (AD-03); .claude/rules/tenancy.md
+(household is the tenant for shared data); .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: The pantry belongs to the household.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the model and page; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.6.2 Pantry item details — v1
+
+```text
+SCOPE: Quantity, unit, purchase date, best-by date, optional price and store on each item.
+CONSTRAINT: service: Household; PN-02; builds on RP.6.1 (PN-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Price and store are optional and private to the household.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the fields; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.6.3 Fast add — v1
+
+```text
+SCOPE: Type-ahead add, a staples quick-pick list and voice add.
+CONSTRAINT: service: Household; PN-03; builds on RP.6.1 (PN-01); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: A staple takes no more than two taps. Voice is opt-in.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the add flows; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.6.4 Always-have staples — v1
+
+```text
+SCOPE: Mark staples (salt, oil) that never trigger a shopping need unless marked low.
+CONSTRAINT: service: Household; PN-08; builds on RP.6.1 (PN-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: A staple marked low behaves like any low item until restocked.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the rule; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.6.5 Pantry match: recipe page and search ranking — v1
+
+```text
+SCOPE: A pantry-match service (have, low, missing, always per ingredient line) driving the recipe page's status
+chips and "You have 9 of 12" banner with "Add missing to list", and search's "Cook from my pantry" switch and
+per-card match bar, as the mockups show.
+CONSTRAINT: service: Search; SR-04; builds on RP.6.1 (PN-01), RP.1.13 (SR-01), RP.1.10 (RC-12);
+.claude/rules/backend.md, api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Matching runs on the server. Unit-incompatible amounts count as "have, amount unknown", never as
+enough. Search stays under 300 ms at p95.
+UTILIZATION: test-gap-analyzer and design-review after implementation.
+BEHAVIOR: Inspect what exists; show the match rules and ranking formula; wait for approval; implement; verify
+with fixtures and a latency test; report anything that differs from what was asked.
+```
+
+## RP.6.6 Lists subtract the pantry — v1
+
+```text
+SCOPE: List building subtracts what the pantry holds and shows "you have 1 of 3 needed".
+CONSTRAINT: service: Household; SL-03; builds on RP.6.5 (SR-04), RP.5.3 (SL-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Unknown amounts are never subtracted.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the subtraction rule; wait for approval; implement; verify with fixtures;
+report anything that differs from what was asked.
+```
+
+## RP.6.7 Barcode scan — v1
+
+```text
+SCOPE: Scan a barcode to add a packaged item with brand and size from a product database, learning
+barcode-to-ingredient mappings.
+CONSTRAINT: service: Household; PN-04; builds on RP.6.1 (PN-01); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Decide the data source with the owner first. An unknown barcode asks the user and is remembered for
+that household until reviewed.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the data source options with coverage and cost; wait for approval;
+implement; verify with recorded fixtures; report anything that differs from what was asked.
+```
+
+## RP.6.8 Receipt scan — v1
+
+```text
+SCOPE: Photograph a receipt; OCR and AI extract lines into proposed pantry items for review.
+CONSTRAINT: service: Household, extraction by AI; PN-05; builds on RP.6.1 (PN-01), RP.3.3 (AI-09);
+.claude/rules/ai.md; add-ai-capability skill.
+RESTRICTION: Nothing is added without review. The image is deleted after extraction unless kept.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the extraction schema and review screen; wait for approval; implement;
+verify with an evaluation set of receipts with accuracy reported; report anything that differs from what was
+asked.
+```
+
+## RP.6.9 Auto-add from checked-off lists — v1
+
+```text
+SCOPE: Checking off a list line (and later a delivered order) offers to add it to the pantry.
+CONSTRAINT: service: Household; PN-06; builds on RP.6.1 (PN-01), RP.5.7 (SL-06); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: An offer, never silent.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.6.10 Auto-deduct when cooked — v1
+
+```text
+SCOPE: Marking a recipe cooked proposes the deductions, which the user confirms or edits.
+CONSTRAINT: service: Household; PN-07; builds on RP.6.5 (SR-04), RP.2.3 (CK-03); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Always confirmed. A quantity never goes below zero; an over-deduction empties the item and says so.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with tests for partial and
+over-deduction; report anything that differs from what was asked.
+```
+
+## RP.6.11 Notification center — v1
+
+```text
+SCOPE: First prompt in the Notifications service: create it with the add-service skill (projects, schema,
+topology, routes, AppHost), then: A notification center with push and email channels and per-type controls
+(replies, followers, expiring items, plan reminders).
+CONSTRAINT: service: Notifications; AC-04; builds on RP.0.5 (AC-01); add-notification skill;
+.claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Every type can be turned off. Email honors unsubscribe at once.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the types, channels and settings; wait for approval; implement; verify with
+opt-out tests; report anything that differs from what was asked.
+```
+
+## RP.6.12 Expiring-soon alerts — v1
+
+```text
+SCOPE: Expiring-soon alerts with "use it up" recipe suggestions (the mockup's card).
+CONSTRAINT: service: Household; PN-09; builds on RP.6.2 (PN-02), RP.6.11 (AC-04), RP.6.5 (SR-04);
+add-background-job skill.
+RESTRICTION: One alert per item per expiry, batched daily.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the alert copy and timing; wait for approval; implement; verify with
+once-only tests; report anything that differs from what was asked.
+```
+
+## RP.6.13 Low-stock thresholds — v1
+
+```text
+SCOPE: A threshold per item that adds it to the shopping list when stock falls below it.
+CONSTRAINT: service: Household; PN-10; builds on RP.6.2 (PN-02), RP.5.2 (SL-01); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Adds once per crossing, not on every change below it.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the rule; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.6.14 Shared household pantry sync — v1
+
+```text
+SCOPE: Real-time sync of the household pantry on the list transport, with offline edits merged on reconnect.
+CONSTRAINT: service: Household; PN-11; builds on RP.6.1 (PN-01), RP.5.7 (SL-06); .claude/rules/tenancy.md
+(household is the tenant for shared data).
+RESTRICTION: Concurrent quantity edits merge as deltas, never last-write-wins on a total.
+UTILIZATION: workspace-isolation-auditor (household) and test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the merge rule; wait for approval; implement; verify with offline and
+concurrency tests; report anything that differs from what was asked.
+```
+
+---
+
+# Phase 7 — AI features
+
+## RP.7.1 Kitchen assistant on a recipe — v1
+
+```text
+SCOPE: A chat panel on each recipe answering questions about it ("Can I use yogurt instead of sour cream?",
+"Make it for 2"), grounded in the recipe, its tweaks and the substitution table.
+CONSTRAINT: service: AI; AI-01; builds on RP.3.3 (AI-09), RP.1.10 (RC-12); .claude/rules/ai.md;
+add-ai-capability skill.
+RESTRICTION: Answers cite what they rest on. A substitution that breaks the user's allergens is refused with the
+reason. Labeled AI.
+UTILIZATION: ai-safety-reviewer and design-review after implementation.
+BEHAVIOR: Inspect what exists; show the prompt, grounding and UI; wait for approval; implement; verify with an
+evaluation set with the grounded-answer rate; report anything that differs from what was asked.
+```
+
+## RP.7.2 "What can I make?" — v1
+
+```text
+SCOPE: Rank existing recipes by pantry match with optional time, diet and mood inputs, with an AI re-rank of the
+top candidates.
+CONSTRAINT: service: AI; AI-02; builds on RP.6.5 (SR-04), RP.3.3 (AI-09); .claude/rules/ai.md; add-ai-capability
+skill.
+RESTRICTION: Only existing recipes; nothing generated. Diets and allergens filter before ranking.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the ranking pipeline; wait for approval; implement; verify with an
+evaluation set; report anything that differs from what was asked.
+```
+
+## RP.7.3 Recipe adaptation — v1
+
+```text
+SCOPE: Adapt a recipe (vegan, gluten-free, lower-sodium, air-fryer) into a private, labeled variant in the
+recipe box.
+CONSTRAINT: service: AI; AI-03; builds on RP.3.3 (AI-09), RP.1.19 (BR-03); .claude/rules/ai.md;
+add-ai-capability skill.
+RESTRICTION: Private and labeled AI-adapted; never tested, indexed or in public search unless the owner rules
+otherwise. Allergen warnings carry over.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the schema, labels and the public-search question for the owner; wait for
+approval; implement; verify with an evaluation set per adaptation; report anything that differs from what was
+asked.
+```
+
+## RP.7.4 Review summary — v1
+
+```text
+SCOPE: An AI summary at the top of reviews ("what most cooks changed"), refreshed as reviews arrive.
+CONSTRAINT: service: AI; AI-05; builds on RP.3.7 (CM-03), RP.3.3 (AI-09); .claude/rules/ai.md; add-ai-capability
+skill.
+RESTRICTION: It only states what reviews say, and is labeled.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the prompt and refresh rule; wait for approval; implement; verify with an
+evaluation set; report anything that differs from what was asked.
+```
+
+## RP.7.5 Paste or import text into a submission — v1
+
+```text
+SCOPE: A paste-or-import box on the submission form that drafts a structured recipe for the author to edit.
+CONSTRAINT: service: Recipes; CM-02; builds on RP.3.5 (CM-01), RP.3.3 (AI-09); .claude/rules/ai.md;
+add-ai-capability skill.
+RESTRICTION: The author confirms every field and the draft still goes through moderation.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with an evaluation set;
+report anything that differs from what was asked.
+```
+
+---
+
+# Phase 8 — Lists and planning, v1
+
+## RP.8.1 Lines remember their recipes — v1
+
+```text
+SCOPE: Each line remembers which recipes it came from; removing a recipe removes its lines.
+CONSTRAINT: service: Household; SL-08; builds on RP.5.3 (SL-02); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Never removes an amount another recipe or the user also added.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the provenance model; wait for approval; implement; verify with tests;
+report anything that differs from what was asked.
+```
+
+## RP.8.2 Offline lists in store — v1
+
+```text
+SCOPE: Lists work offline and sync on reconnect.
+CONSTRAINT: service: Household; SL-09; builds on RP.5.7 (SL-06); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Offline edits merge by the SL-06 rules.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the offline store; wait for approval; implement; verify with offline tests;
+report anything that differs from what was asked.
+```
+
+## RP.8.3 Preferred brand and size — v1
+
+```text
+SCOPE: A preferred brand and size per item, carried into grocery orders later.
+CONSTRAINT: service: Household; SL-11; builds on RP.5.2 (SL-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Per household.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the field; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.8.4 Recurring items — v1
+
+```text
+SCOPE: Items that reappear every week or month.
+CONSTRAINT: service: Household; SL-13; builds on RP.5.5 (SL-05); add-background-job skill.
+RESTRICTION: A recurring item already on the list is not added twice.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the schedule; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.8.5 Household profile — v1
+
+```text
+SCOPE: Members, servings per meal, and each member's diets, allergens and dislikes, used by plans, lists and AI.
+CONSTRAINT: service: Household; MP-03; builds on RP.5.1 (AC-02), RP.0.7 (AC-03); .claude/rules/tenancy.md
+(household is the tenant for shared data).
+RESTRICTION: A member's allergens are visible to the household only with that member's consent; AC-03's
+sensitive-data rules apply.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the model and consent rule; wait for approval; implement; verify with tests;
+report anything that differs from what was asked.
+```
+
+## RP.8.6 Plan AI: candidate re-rank and explanations — v1
+
+```text
+SCOPE: The AI step plan generation and swaps share: re-rank candidate recipes against the household's goals and
+explain each pick in a line.
+CONSTRAINT: service: AI, used by Household; AI-06; builds on RP.3.3 (AI-09), RP.8.5 (MP-03);
+.claude/rules/ai.md; add-ai-capability skill.
+RESTRICTION: It ranks existing recipes only; allergens are filtered before it sees anything.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the prompt and inputs; wait for approval; implement; verify with an
+evaluation set; report anything that differs from what was asked.
+```
+
+## RP.8.7 Generate a week's plan — v1
+
+```text
+SCOPE: Generate a plan from goals (time per night, budget, diets, variety, use the pantry first).
+CONSTRAINT: service: Household; MP-04; builds on RP.8.6 (AI-06), RP.6.5 (SR-04), RP.5.8 (MP-01);
+.claude/rules/backend.md, api-contract.md; add-endpoint skill.
+RESTRICTION: Every member's allergens are hard constraints. The user accepts the plan before anything reaches a
+list.
+UTILIZATION: ai-safety-reviewer and test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the constraint solver and the AI step; wait for approval; implement; verify
+with constraint tests and an evaluation set; report anything that differs from what was asked.
+```
+
+## RP.8.8 Swap one meal — v1
+
+```text
+SCOPE: Swap a single meal for alternatives that meet the same constraints.
+CONSTRAINT: service: Household; MP-05; builds on RP.8.7 (MP-04); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Same hard constraints as MP-04.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the swap UI; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.8.9 Leftover planning — v1
+
+```text
+SCOPE: Cook once and schedule the leftovers later in the week.
+CONSTRAINT: service: Household; MP-06; builds on RP.5.8 (MP-01); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Leftovers add nothing to the list.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.8.10 Plan templates — v1
+
+```text
+SCOPE: Save a week as a template, reuse it, and share it publicly.
+CONSTRAINT: service: Household; MP-10; builds on RP.5.8 (MP-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: A public template shows recipes only, never household details.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.8.11 Shared household plan — v1
+
+```text
+SCOPE: Comments on plan slots and a "who's cooking" assignment.
+CONSTRAINT: service: Household; MP-11; builds on RP.5.8 (MP-01), RP.5.1 (AC-02); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Visible to the household only.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the UI; wait for approval; implement; verify with specs; report anything
+that differs from what was asked.
+```
+
+## RP.8.12 Calendar export and prep reminders — v1
+
+```text
+SCOPE: iCal and Google Calendar export, plus reminders to thaw or marinate.
+CONSTRAINT: service: Household; MP-12; builds on RP.5.8 (MP-01), RP.6.11 (AC-04); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Calendar links are secret and revocable.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the feed and reminders; wait for approval; implement; verify with tests;
+report anything that differs from what was asked.
+```
+
+---
+
+# Phase 9 — Grocery commerce
+
+## RP.9.1 Grocery partner decision and gateway — v1
+
+```text
+SCOPE: Read each candidate partner's current developer documentation (Instacart, Walmart, Kroger, Amazon Fresh),
+record which to launch with and their terms, and add an application-owned grocery gateway interface with the
+first partner's adapter.
+CONSTRAINT: service: Commerce; GR-12; .claude/rules/external.md; add-external-integration skill.
+RESTRICTION: No partner type outside its adapter. Partner tokens are secrets. Adding a partner changes no client
+code.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the documentation review and the decision; wait for approval; implement;
+verify with recorded fixtures; report anything that differs from what was asked.
+```
+
+## RP.9.2 Connect a store — v1
+
+```text
+SCOPE: Connect a grocery account or pick a store by ZIP code.
+CONSTRAINT: service: Commerce; GR-01; builds on RP.9.1 (GR-12); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Only what the partner needs is sent.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the connection flow; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.9.3 Product matching — v1
+
+```text
+SCOPE: Map each list line to a store product (brand, size, price), let the user swap, and remember choices.
+CONSTRAINT: service: Commerce; GR-03; builds on RP.9.2 (GR-01), RP.8.3 (SL-11); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Remembered choices are per household and per store.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show the matching rules and swap UI; wait for approval; implement; verify with
+fixtures; report anything that differs from what was asked.
+```
+
+## RP.9.4 Live price and availability — v1
+
+```text
+SCOPE: Live prices and availability; out-of-stock lines get alternatives.
+CONSTRAINT: service: Commerce; GR-04; builds on RP.9.3 (GR-03); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Prices show their time and are not cached past the partner's terms.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the freshness rule; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.9.5 Send a list or recipe to the cart — v1
+
+```text
+SCOPE: Send a list or one recipe to the partner cart in one action (the mockup's "Send N items to cart").
+CONSTRAINT: service: Commerce; GR-02; builds on RP.9.3 (GR-03); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Checkout happens on the partner's site; this product never takes payment for groceries.
+UTILIZATION: integration-reviewer; playwright-cli in the partner's sandbox after implementation.
+BEHAVIOR: Inspect what exists; show the hand-off and what data leaves; wait for approval; implement; verify with
+tests and one sandbox run; report anything that differs from what was asked.
+```
+
+## RP.9.6 "Shop this recipe" for visitors — v1
+
+```text
+SCOPE: A "Shop this recipe" button on recipe pages for signed-out visitors.
+CONSTRAINT: service: Commerce; GR-05; builds on RP.9.5 (GR-02); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: No account data is created or sent.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the button and flow; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.9.7 Grocery referral revenue — v1
+
+```text
+SCOPE: Track referral and affiliate revenue from cart hand-offs.
+CONSTRAINT: service: Commerce; MN-03; builds on RP.9.5 (GR-02); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Attribution carries no personal data.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the attribution model; wait for approval; implement; verify with tests;
+report anything that differs from what was asked.
+```
+
+## RP.9.8 Sponsored products and brand recipes — v1
+
+```text
+SCOPE: Sponsored products and brand recipes, clearly labeled, with frequency caps.
+CONSTRAINT: service: Commerce; GR-10; builds on RP.9.3 (GR-03); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Sponsored never outranks organic without a label. No sensitive data in targeting.
+UTILIZATION: design-review after implementation.
+BEHAVIOR: Inspect what exists; show placements and labels; wait for approval; implement; verify with specs;
+report anything that differs from what was asked.
+```
+
+## RP.9.9 Brand partnerships — v1
+
+```text
+SCOPE: Sponsored content and brand partnerships with disclosure labels across recipes and articles.
+CONSTRAINT: service: Commerce; MN-04; builds on RP.9.8 (GR-10), RP.4.4 (ED-02); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Disclosure is always visible.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the content types; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.9.10 Attribution and revenue reporting — v1
+
+```text
+SCOPE: Reports of attribution and revenue per partner, recipe and creator.
+CONSTRAINT: service: Commerce; GR-11; builds on RP.9.7 (MN-03); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Aggregates only.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the report; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+---
+
+# Phase 10 — Community, content and admin, v1
+
+## RP.10.1 Structured tweaks — v1
+
+```text
+SCOPE: Tweaks on reviews (swap, add, change amount, change time) shown as a filterable list and the mockup's
+tweak chip.
+CONSTRAINT: service: Community; CM-05; builds on RP.3.7 (CM-03); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: Tweaks reference canonical ingredients where they can.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the tweak model; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.10.2 Helpful sorting and review filters — v1
+
+```text
+SCOPE: Helpful votes, sort by most helpful, and filters by tweaks, photos and diet.
+CONSTRAINT: service: Community; CM-06; builds on RP.10.1 (CM-05); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: One vote per account per review.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the filters; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.10.3 Recipe Q&A — v1
+
+```text
+SCOPE: Questions and answers on each recipe with an accepted answer.
+CONSTRAINT: service: Community; CM-07; builds on RP.3.2 (AD-02); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Through moderation.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the thread; wait for approval; implement; verify with specs; report anything
+that differs from what was asked.
+```
+
+## RP.10.4 Comment threads — v1
+
+```text
+SCOPE: Threaded comments with mentions on recipes and articles.
+CONSTRAINT: service: Community; CM-14; builds on RP.3.2 (AD-02), RP.6.11 (AC-04); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Mentions notify only accounts that allow it. Blocked users can't mention or reply.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the threads; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.10.5 Follows and activity feed — v1
+
+```text
+SCOPE: Follow cooks and see their new recipes and made-its in a feed.
+CONSTRAINT: service: Community; CM-09; builds on RP.3.9 (CM-08); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: Private profiles never appear in feeds.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the feed rules; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.6 Reputation and badges — v1
+
+```text
+SCOPE: Badges (first recipe, 100 reviews, top contributor, test-kitchen featured) and reputation.
+CONSTRAINT: service: Community; CM-11; builds on RP.3.9 (CM-08); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Badge rules are configuration.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the badge list; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.7 Public and shared collections — v1
+
+```text
+SCOPE: Public and shared collections that others can follow.
+CONSTRAINT: service: Community; BR-04; builds on RP.1.19 (BR-03); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: A collection shows only public recipes to others.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.10.8 Import a recipe from a URL — v1
+
+```text
+SCOPE: Import a recipe from any URL into the user's own box using the page's schema.org data.
+CONSTRAINT: service: Recipes; BR-05; builds on RP.1.19 (BR-03); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Private to the importer, keeps its source link, never published, indexed or shown to anyone else.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the import flow and its legal boundary; wait for approval; implement; verify
+with tests; report anything that differs from what was asked.
+```
+
+## RP.10.9 Similar and "goes well with" — v1
+
+```text
+SCOPE: Similar-recipe and "goes well with" recommendations on each recipe.
+CONSTRAINT: service: Search; BR-06; builds on RP.1.13 (SR-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Computed in the Worker.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the signals; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.10 Saved searches and alerts — v1
+
+```text
+SCOPE: Save a search (search.html's "Save this search") and get alerts for new matches.
+CONSTRAINT: service: Search; SR-05; builds on RP.1.16 (SR-03), RP.6.11 (AC-04); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Alerts are batched and can be turned off.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the alert rule; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.11 Nutrition per serving — v1
+
+```text
+SCOPE: Nutrition per serving computed from canonical ingredients and a nutrition source.
+CONSTRAINT: service: Recipes; RC-08; builds on RP.0.9 (AD-03); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Decide the source with the owner first. Values say "estimated"; missing data shows as missing,
+never as zero.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the source options with coverage and cost; wait for approval; implement;
+verify with fixtures; report anything that differs from what was asked.
+```
+
+## RP.10.12 Nutrition panel — v1
+
+```text
+SCOPE: A nutrition panel that updates when servings or substitutions change.
+CONSTRAINT: service: Recipes; CK-07; builds on RP.10.11 (RC-08), RP.2.1 (CK-01); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Labeled as estimated.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the panel; wait for approval; implement; verify with specs; report anything
+that differs from what was asked.
+```
+
+## RP.10.13 Recipe version history — v1
+
+```text
+SCOPE: Version history, with edits reviewed before they replace the published version.
+CONSTRAINT: service: Recipes; RC-11; builds on RP.3.2 (AD-02); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: The published version stays stable while an edit is in review.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the version model; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.14 Substitutions — v1
+
+```text
+SCOPE: Substitutions per ingredient, curated plus community-sourced, flagged by diet and allergen.
+CONSTRAINT: service: Recipes; CK-06; builds on RP.0.9 (AD-03), RP.10.1 (CM-05); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: A substitution that adds an allergen is flagged.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the table; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.10.15 Private notes and personal edits — v1
+
+```text
+SCOPE: Private notes and personal edits on any recipe, shown only to their author.
+CONSTRAINT: service: Recipes; CK-10; builds on RP.1.19 (BR-03); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Never public.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the edit model; wait for approval; implement; verify with isolation tests;
+report anything that differs from what was asked.
+```
+
+## RP.10.16 Equipment list — v1
+
+```text
+SCOPE: An equipment list on each recipe linked to technique guides.
+CONSTRAINT: service: Recipes; CK-12; builds on RP.1.6 (RC-06), RP.4.4 (ED-02); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Equipment terms come from the taxonomy.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the list; wait for approval; implement; verify with specs; report anything
+that differs from what was asked.
+```
+
+## RP.10.17 Video — v1
+
+```text
+SCOPE: Step videos, short clips and technique lessons, with transcoding, adaptive streaming and captions.
+CONSTRAINT: service: Editorial; ED-03; builds on RP.1.1 (NF-10); .claude/rules/media.md; add-media-feature
+skill.
+RESTRICTION: No video publishes without captions.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the pipeline; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.18 Curated menus — v1
+
+```text
+SCOPE: Curated menus (Thanksgiving, date night, weeknight week) that add straight to a meal plan.
+CONSTRAINT: service: Editorial; ED-04; builds on RP.5.8 (MP-01), RP.4.1 (AD-01); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Adding is idempotent.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the menu page; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.10.19 Seasonal and holiday hubs — v1
+
+```text
+SCOPE: Seasonal and holiday hubs scheduled ahead in the CMS.
+CONSTRAINT: service: Editorial; ED-05; builds on RP.4.1 (AD-01), RP.1.18 (BR-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Scheduling runs in the Worker.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the schedule; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.20 Newsletters — v1
+
+```text
+SCOPE: A weekly digest and topic newsletters (weeknight, baking, healthy).
+CONSTRAINT: service: Editorial, sending by Notifications; ED-10; builds on RP.6.11 (AC-04), RP.0.8 (NF-09);
+.claude/rules/external.md; add-external-integration skill.
+RESTRICTION: Consent and one-click unsubscribe.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the sign-up and send; wait for approval; implement; verify with tests;
+report anything that differs from what was asked.
+```
+
+## RP.10.21 Duplicate detection and merge — v1
+
+```text
+SCOPE: Detect duplicate recipes and merge them.
+CONSTRAINT: service: Recipes; AD-05; builds on RP.3.4 (AI-07); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: A merge keeps both recipes' reviews and redirects the loser's URL. Audited.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the detection and merge; wait for approval; implement; verify with tests;
+report anything that differs from what was asked.
+```
+
+## RP.10.22 User management — v1
+
+```text
+SCOPE: Warn, suspend, shadow-ban and appeals.
+CONSTRAINT: service: Identity; AD-06; builds on RP.3.1 (AD-09); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Audited and MFA-gated.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the actions; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.23 Home and hub curation — v1
+
+```text
+SCOPE: Curate home and hub layouts with scheduling.
+CONSTRAINT: service: Editorial; AD-07; builds on RP.1.17 (BR-01), RP.4.5 (AD-04); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Audited.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the curation screen; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.24 Partner and placement management — v1
+
+```text
+SCOPE: Manage partners, ads and sponsored placements.
+CONSTRAINT: service: Commerce; AD-08; builds on RP.9.8 (GR-10), RP.4.7 (MN-01); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Audited.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the screens; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.10.25 PantryPress syndication — v1
+
+```text
+SCOPE: PantryPress creators syndicate recipes here with canonical links, attribution and an author profile.
+CONSTRAINT: service: Recipes; PF-02; builds on RP.0.10 (PF-04), RP.3.2 (AD-02); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Syndicated pages carry the source's canonical URL. Through moderation.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the contract; wait for approval; implement; verify with contract tests;
+report anything that differs from what was asked.
+```
+
+## RP.10.26 CreatorPantry publishing — v1
+
+```text
+SCOPE: CreatorPantry publishes finished recipes directly to a creator's profile after review.
+CONSTRAINT: service: Recipes; PF-03; builds on RP.0.10 (PF-04), RP.3.2 (AD-02); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Nothing publishes without moderation. AI-assisted recipes say so.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the contract; wait for approval; implement; verify with contract tests;
+report anything that differs from what was asked.
+```
+
+---
+
+# Phase 11 — Premium, apps and the v1 gate
+
+## RP.11.1 Premium subscription — v1
+
+```text
+SCOPE: A premium tier sold through Stripe Checkout with the Customer Portal and verified, idempotent webhooks;
+monthly and annual, with a free trial.
+CONSTRAINT: service: Commerce; MN-02; .claude/rules/external.md; add-external-integration skill; CreatorPantry's
+AP.6 Stripe pattern.
+RESTRICTION: Prices are configuration. Test mode until the owner says otherwise. Keys are secrets, never logged.
+UTILIZATION: integration-reviewer and test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the price and trial questions for the owner, the plan and the webhook
+events; wait for approval; implement; verify with replay and signature tests; report anything that differs from
+what was asked.
+```
+
+## RP.11.2 Premium benefits — v1
+
+```text
+SCOPE: Premium unlocks ad-free pages, premium collections, advanced meal planning and a higher AI allowance.
+CONSTRAINT: service: Commerce; ED-07; builds on RP.11.1 (MN-02); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Checked on the server.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the entitlement map; wait for approval; implement; verify with tests per
+benefit; report anything that differs from what was asked.
+```
+
+## RP.11.3 Metered paywall — v1
+
+```text
+SCOPE: A metered paywall on premium editorial with a configurable free-view count.
+CONSTRAINT: service: Editorial; ED-08; builds on RP.11.2 (ED-07); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system
+skills.
+RESTRICTION: Crawlers see premium pages as the rules for paywalled content allow.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the meter; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.11.4 Native apps or PWA — v1
+
+```text
+SCOPE: Decide native apps versus a PWA with the owner, then ship the shell with barcode scanning, offline lists,
+push and wake lock on iOS and Android.
+CONSTRAINT: service: web and mobile; builds on RP.6.7 (PN-04), RP.8.2 (SL-09), RP.6.11 (AC-04); NF-01 (its v1
+part); .claude/rules/frontend.md, design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Same API and design tokens. Store billing rules are followed if premium is sold in-app.
+UTILIZATION: architecture-reviewer and design-review after implementation.
+BEHAVIOR: Inspect what exists; show the trade-offs (capability, cost, store rules); wait for approval;
+implement; verify with a smoke test per platform; report anything that differs from what was asked.
+```
+
+## RP.11.5 v1 release audit — v1
+
+```text
+SCOPE: Audit everything Phases 6–11 delivered against every v1 requirement and the NFs.
+CONSTRAINT: service: every service; all v1 IDs; NF-01..NF-13.
+RESTRICTION: Report first; no unrelated redesign.
+UTILIZATION: architecture-reviewer, api-contract-checker, workspace-isolation-auditor, integration-reviewer,
+ai-safety-reviewer, design-review and test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show findings ranked; wait for approval; implement; verify with the fixes, then
+focused and end-to-end tests rerun, and a delivery note here; report anything that differs from what was asked.
+```
+
+---
+
+# Phase 12 — v2
+
+## RP.12.1 Natural-language search — v2
+
+```text
+SCOPE: Search in plain language ("something cozy with leftover rice under 30 minutes"), turned into structured
+filters.
+CONSTRAINT: service: Search; SR-06; builds on RP.1.16 (SR-03), RP.3.3 (AI-09); .claude/rules/ai.md;
+add-ai-capability skill.
+RESTRICTION: The parsed filters are shown and editable.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the parsing schema; wait for approval; implement; verify with an evaluation
+set; report anything that differs from what was asked.
+```
+
+## RP.12.2 Image recognition — v2
+
+```text
+SCOPE: Recognize ingredients and dishes in a photo, for pantry add and photo search.
+CONSTRAINT: service: AI; AI-08; builds on RP.3.3 (AI-09); .claude/rules/ai.md; add-ai-capability skill.
+RESTRICTION: Photos are not stored after use.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the model choice; wait for approval; implement; verify with an evaluation
+set; report anything that differs from what was asked.
+```
+
+## RP.12.3 Search by photo — v2
+
+```text
+SCOPE: Search by a photo of ingredients or a dish (search.html's camera button).
+CONSTRAINT: service: Search; SR-07; builds on RP.12.2 (AI-08), RP.12.1 (SR-06); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Same as AI-08.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with specs; report anything
+that differs from what was asked.
+```
+
+## RP.12.4 Cost per serving — v2
+
+```text
+SCOPE: Estimated cost per serving from regional grocery prices.
+CONSTRAINT: service: Recipes; RC-09; builds on RP.9.4 (GR-04); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Labeled as an estimate with its store and date.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the price source; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.5 List total and budget warning — v2
+
+```text
+SCOPE: An estimated list total from partner prices, with a budget warning.
+CONSTRAINT: service: Commerce; SL-10; builds on RP.9.4 (GR-04); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Labeled as an estimate.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the total; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.12.6 Compare stores — v2
+
+```text
+SCOPE: Compare cart totals across connected stores.
+CONSTRAINT: service: Commerce; GR-06; builds on RP.9.4 (GR-04); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Same freshness rules as GR-04.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the comparison; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.7 Sales and coupons — v2
+
+```text
+SCOPE: Suggest recipes that use items on sale near the user.
+CONSTRAINT: service: Commerce; GR-08; builds on RP.9.4 (GR-04); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Location stays at ZIP level.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the signals; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.8 Delivered orders fill the pantry — v2
+
+```text
+SCOPE: A delivered grocery order syncs into the pantry.
+CONSTRAINT: service: Commerce; GR-07; builds on RP.9.5 (GR-02), RP.6.9 (PN-06); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Proposals the user confirms, as in PN-06.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the sync; wait for approval; implement; verify with fixtures; report
+anything that differs from what was asked.
+```
+
+## RP.12.9 Smart-fridge import — v2
+
+```text
+SCOPE: Import from smart fridges and connected devices where a partner API exists.
+CONSTRAINT: service: Household; PN-13; builds on RP.6.1 (PN-01); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Proposals the user confirms.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the integrations; wait for approval; implement; verify with fixtures; report
+anything that differs from what was asked.
+```
+
+## RP.12.10 Leftovers in the pantry — v2
+
+```text
+SCOPE: A cooked dish becomes a pantry item with a use-by date.
+CONSTRAINT: service: Household; PN-14; builds on RP.6.10 (PN-07); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Use-by dates are the user's to change.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.12.11 Waste log — v2
+
+```text
+SCOPE: Log what was thrown out or expired, with a monthly savings and waste summary.
+CONSTRAINT: service: Household; PN-12; builds on RP.6.2 (PN-02); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Private to the household.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the summary; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.12 Ingredient overlap — v2
+
+```text
+SCOPE: Plans favor recipes that share perishables to cut waste.
+CONSTRAINT: service: Household; MP-07; builds on RP.8.7 (MP-04); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: A preference, never a hard constraint.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the scoring; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.13 Nutrition summary — v2
+
+```text
+SCOPE: Nutrition per day and week against optional targets the user sets.
+CONSTRAINT: service: Household; MP-08; builds on RP.10.11 (RC-08), RP.5.8 (MP-01); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: No medical advice and no default targets.
+UTILIZATION: ai-safety-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the summary; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.14 Batch and meal prep — v2
+
+```text
+SCOPE: Combine several recipes into one prep schedule.
+CONSTRAINT: service: Household; MP-09; builds on RP.5.8 (MP-01), RP.2.4 (CK-04); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill; .claude/rules/frontend.md, design-system.md; new-component and
+pantrycooks-design-system skills.
+RESTRICTION: Steps keep their timers.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the schedule; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.15 Remixes — v2
+
+```text
+SCOPE: Fork a recipe into a new version that credits and links the original.
+CONSTRAINT: service: Community; CM-10; builds on RP.3.5 (CM-01); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Always credits the original.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.12.16 Challenges and contests — v2
+
+```text
+SCOPE: Themed challenges with a gallery and winners.
+CONSTRAINT: service: Community; CM-12; builds on RP.3.8 (CM-04); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Rules and prizes reviewed by the owner before launch.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with specs; report anything
+that differs from what was asked.
+```
+
+## RP.12.17 Cooking school — v2
+
+```text
+SCOPE: Multi-lesson courses with progress tracking.
+CONSTRAINT: service: Editorial; ED-06; builds on RP.10.17 (ED-03), RP.11.2 (ED-07); .claude/rules/frontend.md,
+design-system.md; new-component and pantrycooks-design-system skills.
+RESTRICTION: Every lesson video captioned.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the course model; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.12.18 Voice control in cook mode — v2
+
+```text
+SCOPE: Hands-free "next", "repeat", "start timer".
+CONSTRAINT: service: web; CK-08; builds on RP.2.3 (CK-03); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Opt-in; listening is always visible; no audio stored.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the commands; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.19 Cast and smart displays — v2
+
+```text
+SCOPE: Cast to TV and smart-display layouts.
+CONSTRAINT: service: web; CK-11; builds on RP.2.3 (CK-03); .claude/rules/frontend.md, design-system.md;
+new-component and pantrycooks-design-system skills.
+RESTRICTION: Same content rules as cook mode.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the layouts; wait for approval; implement; verify with specs; report
+anything that differs from what was asked.
+```
+
+## RP.12.20 Voice assistants — v2
+
+```text
+SCOPE: "Add eggs to my list" through Alexa and Google Assistant.
+CONSTRAINT: service: Household; SL-12; builds on RP.5.2 (SL-01); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Account linking is revocable.
+UTILIZATION: integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the skills; wait for approval; implement; verify with tests; report anything
+that differs from what was asked.
+```
+
+## RP.12.21 Creator analytics — v2
+
+```text
+SCOPE: Views, saves, made-its, grocery conversions and revenue share per recipe for creators.
+CONSTRAINT: service: Commerce; PF-05; builds on RP.9.10 (GR-11), RP.10.25 (PF-02); .claude/rules/backend.md,
+api-contract.md; add-endpoint skill.
+RESTRICTION: Aggregates only, never individual users.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the dashboards; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.22 Creator revenue share — v2
+
+```text
+SCOPE: Revenue share for syndicated PantryPress content.
+CONSTRAINT: service: Commerce; MN-05; builds on RP.12.21 (PF-05); .claude/rules/backend.md, api-contract.md;
+add-endpoint skill.
+RESTRICTION: Terms are configuration.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the payout model; wait for approval; implement; verify with tests; report
+anything that differs from what was asked.
+```
+
+## RP.12.23 Community signals to CreatorPantry — v2
+
+```text
+SCOPE: Send ratings, tweaks and common substitutions to CreatorPantry to improve recipes.
+CONSTRAINT: service: Community; PF-06; builds on RP.10.26 (PF-03), RP.10.1 (CM-05); .claude/rules/external.md;
+add-external-integration skill.
+RESTRICTION: Aggregates only.
+UTILIZATION: test-gap-analyzer after implementation.
+BEHAVIOR: Inspect what exists; show the contract; wait for approval; implement; verify with contract tests;
+report anything that differs from what was asked.
+```
+
+---
+
+# Phase 13 — Non-functional and final audits
+
+## RP.13.1 Core Web Vitals audit — MVP, v1, v2
+
+```text
+SCOPE: Measure and fix LCP, INP and CLS on mid-range mobile across page types with ads on.
+CONSTRAINT: service: web (SSR); NF-02; NF-02.
+RESTRICTION: Report first.
+UTILIZATION: design-review; Lighthouse after implementation.
+BEHAVIOR: Inspect what exists; show the measurements; wait for approval; implement; verify with fixes and
+remeasurement; report anything that differs from what was asked.
+```
+
+## RP.13.2 Security audit — MVP, v1, v2
+
+```text
+SCOPE: OWASP Top 10 review, auth and MFA, rate limits, secrets handling and dependency scan.
+CONSTRAINT: service: every service; NF-08; NF-08; .claude/rules/auth.md.
+RESTRICTION: Report first.
+UTILIZATION: architecture-reviewer and integration-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show findings ranked; wait for approval; implement; verify with fixes and
+retests; report anything that differs from what was asked.
+```
+
+## RP.13.3 Scale test — MVP, v1, v2
+
+```text
+SCOPE: Load test at millions of recipes and tens of millions of reviews and pantry items.
+CONSTRAINT: service: every service; NF-13; NF-13.
+RESTRICTION: Report first.
+UTILIZATION: architecture-reviewer after implementation.
+BEHAVIOR: Inspect what exists; show the load profile; wait for approval; implement; verify with measurements and
+fixes; report anything that differs from what was asked.
+```
+
+## RP.13.4 Final audit — MVP, v1, v2
+
+```text
+SCOPE: Audit the whole product against every requirement and NF-01..NF-13.
+CONSTRAINT: service: every service; every requirement ID.
+RESTRICTION: Report first; no unrelated redesign.
+UTILIZATION: every reviewer after implementation.
+BEHAVIOR: Inspect what exists; show findings ranked; wait for approval; implement; verify with the fixes, then
+tests rerun, and a delivery note here; report anything that differs from what was asked.
+```

@@ -1,0 +1,48 @@
+# Pantry, Shopping Lists and Meal Plans
+
+These are household-owned and live in the **Household** service (`.claude/rules/services.md`). They close the loop the recipe page shows: what you have, what
+to buy, what to cook this week.
+
+## Pantry
+
+- A `PantryItem` is a canonical ingredient in a location (pantry, fridge, freezer, spice rack, custom) with quantity,
+  unit, optional purchase date, best-by date, price and store.
+- "Always have" staples never create a need unless marked low.
+- Quantities change by **deltas** (added, used, thrown out), so concurrent edits from several members merge without
+  loss; a quantity never goes below zero — an over-use empties the item and says so.
+- Barcode, receipt, checked-off list lines, delivered orders and "I cooked this" all produce **proposals** the user
+  confirms before anything is added or deducted.
+- Expiry alerts and low-stock additions fire once per crossing, batched daily.
+
+## Pantry match
+
+- Household keeps a projection of each published recipe version's requirements (canonical ingredient, quantity, unit)
+  from Recipes' `RecipeVersionPublished`, and of ingredient densities and aliases from Catalog's events, so a match
+  never calls another service.
+- Search ranks by pantry by asking Household's internal API for the household's ingredient set (one synchronous hop);
+  Search never stores a pantry.
+
+- One server-side service decides, per ingredient line, `Have`, `Low`, `Missing` or `AlwaysHave`, and a recipe's
+  `have of need` count. The recipe page chips and banner, search's "Cook from my pantry" ranking and card bar, list
+  subtraction and "what can I make?" all read it; none recomputes it.
+- Unit-incompatible amounts count as "have, amount unknown", never as enough; unknown amounts are never subtracted.
+- Pantry ranking keeps search inside its p95 budget.
+
+## Shopping lists
+
+- A household has several named lists. Lines are canonical ingredients or free text (including non-food items).
+- Adding a recipe lets the user choose lines; each line remembers the recipes it came from, and removing a recipe
+  removes only what that recipe added.
+- Merging converts units within a dimension and never loses an amount; incompatible units stay separate lines under
+  one name.
+- Lines group by aisle, with an aisle order per store; unknown ingredients go to "Other", never hidden.
+- Real-time sync reaches every member's devices in under 2 s with who-added attribution; two members checking one
+  line leave it checked once; offline edits merge on reconnect.
+
+## Meal plans
+
+- A weekly plan with breakfast, lunch, dinner and snack slots; eating-out and skip markers add nothing to a list.
+- Building the week's list is **idempotent**.
+- Generated plans and swaps use existing recipes only; every member's allergens are hard constraints checked by code;
+  the user accepts a plan before anything reaches a list.
+- Calendar feeds use secret, revocable links. A public plan template shows recipes only, never household details.
