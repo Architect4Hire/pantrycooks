@@ -1,0 +1,659 @@
+<pc-loading-bar [active]="navigating()" label="Opening the page" />
+
+<div class="showcase">
+  <pc-page-head
+    heading="Design system"
+    lede="Every part @pantry-cooks/ui exports, drawn with a real recipe, a pantry with mixed statuses and a shared list. Switch the theme to see both."
+  >
+    <a pcPageHeadBreadcrumb pcBackLink href="/">PantryCooks</a>
+    <pc-segmented
+      pcPageHeadActions
+      label="Theme"
+      [options]="themeOptions"
+      [value]="theme.preference()"
+      (valueChange)="setTheme($event)"
+    />
+  </pc-page-head>
+
+  <pc-anchor-nav ariaLabel="Showcase sections" [items]="sections" (activated)="jumpTo($event)" />
+
+  <!-- ============================== Foundations ============================== -->
+  <section id="foundations" tabindex="-1" aria-labelledby="foundations-heading">
+    <h2 id="foundations-heading">Foundations</h2>
+    <p class="note">
+      The logo's palette: Pantry teal is the one action colour, Cooks orange marks commerce, and basil, amber and tomato
+      complete the set. Every text pair holds 4.5:1 and every control edge 3:1, in both themes
+      (<code>design-system.spec.ts</code>).
+    </p>
+
+    <h3>Colour</h3>
+    <ul class="swatches" aria-label="Colour tokens">
+      @for (token of colourTokens; track token) {
+        <li>
+          <span class="swatch" [style.background]="'var(--pc-' + token + ')'"></span>
+          <code>--pc-{{ token }}</code>
+        </li>
+      }
+    </ul>
+
+    <h3>Pantry status</h3>
+    <p class="note">Four fixed families, used by every match chip, banner and bar and nowhere else.</p>
+    <p class="row">
+      @for (status of statuses; track status) {
+        <pc-pantry-status [status]="status" />
+      }
+    </p>
+
+    <h3>Type</h3>
+    <p class="type-display">Fredoka sets every heading</p>
+    <p>DM Sans sets controls, labels, content and data — 1½ lb boneless chicken thighs, 45 min, serves 4.</p>
+
+    <h3>Area tones</h3>
+    <p class="note">
+      A route's <code>data: {{ '{' }} tone {{ '}' }}</code> sets the tone on the page frame. The tone marks the area,
+      never the primary action or a status.
+    </p>
+    <ul pcCardGrid minColumn="14rem" aria-label="Area tones">
+      @for (t of tones; track t.tone) {
+        <li [attr.data-pc-tone]="t.tone">
+          <pc-card>
+            <p class="tone-name">{{ t.area }}</p>
+            <p class="row">
+              <pc-badge [tone]="$any(t.tone)">{{ t.tone }}</pc-badge>
+              <button pcButton size="sm" type="button">Primary stays teal</button>
+            </p>
+            <pc-progress label="Flow progress" [value]="60" tone="tool" />
+          </pc-card>
+        </li>
+      }
+    </ul>
+
+    <h3>Icons and illustrations</h3>
+    <p class="row icons">
+      @for (name of icons; track name) {
+        <span class="icon-sample"
+          ><pc-icon [name]="name" /><code>{{ name }}</code></span
+        >
+      }
+    </p>
+    <ul class="illustrations" aria-label="Illustrations">
+      @for (name of illustrations; track name) {
+        <li
+          ><pc-illustration [name]="name" /><code>{{ name }}</code></li
+        >
+      }
+    </ul>
+  </section>
+
+  <!-- ============================== Kitchen parts ============================== -->
+  <section id="kitchen" tabindex="-1" aria-labelledby="kitchen-heading">
+    <h2 id="kitchen-heading">Kitchen parts</h2>
+    <p class="note">
+      The parts the recipe page and search are built from. Every figure here stands in for the server's: the browser
+      counts, scales and converts nothing.
+    </p>
+
+    <h3>Pantry match</h3>
+    <pc-pantry-match
+      [have]="9"
+      [need]="12"
+      [missing]="['fresh ginger', 'heavy cream', 'cilantro']"
+      [low]="['ground cumin']"
+    >
+      <button pcPantryMatchAction pcButton type="button">Add 3 missing to list</button>
+    </pc-pantry-match>
+
+    <div class="two-up">
+      <pc-card>
+        <div class="card-head">
+          <h3>Ingredients</h3>
+          <pc-segmented label="Units" [options]="unitOptions" [(value)]="units" />
+        </div>
+        <pc-servings-stepper [(value)]="servings" />
+        <div class="lines">
+          @for (line of lines; track line.id) {
+            <pc-check-row
+              [label]="line.text"
+              [quantity]="line.quantity"
+              [checked]="prepped().has(line.id)"
+              (checkedChange)="togglePrepped(line.id, $event)"
+            >
+              <pc-pantry-status pcCheckRowStatus [status]="line.status" [label]="line.where ?? ''" />
+            </pc-check-row>
+          }
+        </div>
+        <pc-check-row label="A line that cannot be ticked" [disabled]="true" />
+      </pc-card>
+
+      <pc-card>
+        <h3>Method</h3>
+        <ol pcRuledList>
+          <li>
+            Stir the yogurt with half the garam masala, the cumin, garlic, ginger and salt. Coat the chicken and
+            marinate at least 15 minutes.
+            <p>
+              <pc-timer-button
+                [minutes]="15"
+                [state]="timerState()"
+                remaining="12:34"
+                step="step 1"
+                (action)="onTimer($event)"
+              />
+            </p>
+          </li>
+          <li>Broil the chicken on a lined sheet pan until charred in spots, turning once.</li>
+        </ol>
+        <p class="note">Every state of the timer:</p>
+        <p class="row">
+          @for (state of timerStates; track state) {
+            <pc-timer-button [minutes]="10" [state]="state" remaining="04:10" [step]="'step ' + state" />
+          }
+        </p>
+      </pc-card>
+    </div>
+
+    <h3>Recipe cards</h3>
+    <ul pcCardGrid minColumn="16rem" aria-label="Recipe cards">
+      <li pcEnter>
+        <pc-recipe-card
+          title="Weeknight Chicken Tikka Masala"
+          [tested]="true"
+          [rating]="4.8"
+          ratingCount="1.2k"
+          time="45 min"
+          level="Easy"
+          [saved]="saved()"
+          (saveToggled)="saved.set(!saved())"
+        >
+          <a pcRecipeCardTitle href="#kitchen">Weeknight Chicken Tikka Masala</a>
+          <pc-match-bar [have]="9" [need]="12" [toBuy]="3" />
+          <button pcRecipeCardActions pcButton variant="secondary" size="sm" type="button">Add to plan</button>
+        </pc-recipe-card>
+      </li>
+      <li>
+        <pc-recipe-card
+          title="Honey-Soy Chicken Thighs"
+          [rating]="4.7"
+          ratingCount="2.1k"
+          time="30 min"
+          level="Easy"
+          [saved]="true"
+        >
+          <a pcRecipeCardTitle href="#kitchen">Honey-Soy Chicken Thighs</a>
+          <pc-match-bar [have]="5" [need]="9" [toBuy]="4" />
+          <button pcRecipeCardActions pcButton variant="secondary" size="sm" type="button">Add to plan</button>
+        </pc-recipe-card>
+      </li>
+      <li>
+        <pc-recipe-card title="Black Bean Tacos with a Title Long Enough to Wrap" time="20 min" level="Easy">
+          <a pcRecipeCardTitle href="#kitchen">Black Bean Tacos with a Title Long Enough to Wrap</a>
+        </pc-recipe-card>
+      </li>
+    </ul>
+
+    <div class="two-up">
+      <pc-card>
+        <div class="card-head">
+          <h3>Shopping list</h3>
+          <span class="note">4 to buy · shared with Sam</span>
+        </div>
+        <pc-aisle-group name="Produce">
+          <pc-check-row
+            label="Fresh ginger"
+            quantity="1 knob"
+            [checked]="bought().has('ginger')"
+            (checkedChange)="toggleBought('ginger', $event)"
+          />
+          <pc-check-row
+            label="Limes"
+            quantity="3"
+            [checked]="bought().has('limes')"
+            (checkedChange)="toggleBought('limes', $event)"
+          />
+        </pc-aisle-group>
+        <pc-aisle-group name="Dairy">
+          <pc-check-row
+            label="Heavy cream"
+            quantity="1 pint"
+            [checked]="bought().has('cream')"
+            (checkedChange)="toggleBought('cream', $event)"
+          />
+        </pc-aisle-group>
+        <pc-aisle-group name="Other">
+          <pc-check-row
+            label="Dish soap"
+            quantity="1"
+            [checked]="bought().has('soap')"
+            (checkedChange)="toggleBought('soap', $event)"
+          />
+        </pc-aisle-group>
+        <p class="actions-row">
+          <button pcButton variant="secondary" type="button"> Send 4 items to cart </button>
+          <button pcButton variant="ghost" type="button" aria-label="Shopping list, 4 items" class="with-count">
+            <pc-icon name="bookmark" />
+            <pc-count-badge [count]="4" />
+          </button>
+          <button pcButton variant="ghost" type="button" aria-label="Shopping list, 140 items" class="with-count">
+            <pc-icon name="bookmark" />
+            <pc-count-badge [count]="140" />
+          </button>
+        </p>
+      </pc-card>
+
+      <pc-card>
+        <div class="card-head">
+          <h3>This week's dinners</h3>
+        </div>
+        <ul class="plan" aria-label="This week's dinners">
+          <li>
+            <pc-plan-day day="Mon" dayName="Monday" note="Today" [today]="true">
+              <a href="#kitchen">Chicken tikka masala</a>
+            </pc-plan-day>
+          </li>
+          <li>
+            <pc-plan-day day="Tue" dayName="Tuesday" note="Leftovers">Leftover tikka bowls</pc-plan-day>
+          </li>
+          <li><pc-plan-day day="Fri" dayName="Friday" note="Skipped">Eating out</pc-plan-day></li>
+          <li>
+            <pc-plan-day day="Sun" dayName="Sunday" [empty]="true">
+              <button pcButton variant="text" size="sm" type="button">+ Add a dinner</button>
+            </pc-plan-day>
+          </li>
+        </ul>
+      </pc-card>
+    </div>
+
+    <h3>Search filters</h3>
+    <div class="two-up">
+      <pc-card>
+        <pc-switch label="Cook from my pantry" description="Rank by what you already have" [(checked)]="pantryOnly" />
+        <pc-switch label="A setting that cannot change" [disabled]="true" />
+        <div pcChipGroup label="Time">
+          @for (option of timeFilters; track option.value) {
+            <button
+              pcChip
+              type="button"
+              [pressed]="timeFilter() === option.value"
+              (click)="timeFilter.set(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </pc-card>
+      <pc-card>
+        <p class="note">Active filters</p>
+        <p class="row">
+          @for (token of tokens(); track token.label) {
+            <pc-token-chip [label]="token.label" [kind]="token.kind" (removed)="removeToken(token.label)" />
+          } @empty {
+            <span class="note">No filters on.</span>
+          }
+        </p>
+      </pc-card>
+    </div>
+
+    <h3>Ratings and people</h3>
+    <div class="row">
+      <pc-rating [value]="4.8" />
+      <strong>4.8</strong>
+      <span class="note">1,240 ratings</span>
+    </div>
+    <pc-rating mode="input" label="Your rating" [(value)]="myRating" />
+    <p class="row">
+      <pc-avatar name="Dana Kim" size="sm" />
+      <pc-avatar name="Maya Patel" />
+      <pc-avatar name="Sam Okafor" size="lg" />
+      <span class="byline"><pc-avatar name="Dana Kim" [decorative]="true" /> Dana K. · Made it 3 days ago</span>
+    </p>
+  </section>
+
+  <!-- ============================== Actions ============================== -->
+  <section id="actions" tabindex="-1" aria-labelledby="actions-heading">
+    <h2 id="actions-heading">Actions</h2>
+    <h3>Buttons</h3>
+    <p class="row">
+      <button pcButton type="button">Start cook mode</button>
+      <button pcButton variant="secondary" type="button">Add to plan</button>
+      <button pcButton variant="ghost" type="button">Share</button>
+      <button pcButton variant="text" type="button">See substitutions</button>
+      <button pcButton variant="danger" type="button">Delete list</button>
+    </p>
+    <p class="row">
+      <button pcButton size="sm" type="button">Small</button>
+      <button pcButton size="md" type="button">Medium</button>
+      <button pcButton size="lg" type="button">Large</button>
+      <button pcButton type="button" disabled>Disabled</button>
+      <button pcButton type="button" [busy]="busy()" (click)="pressBusy()">
+        {{ busy() ? 'Saving…' : 'Save (shows busy)' }}
+      </button>
+      <span class="row">Something on its way <pc-spinner /></span>
+    </p>
+    <h3>Quick actions</h3>
+    <ul pcCardGrid minColumn="14rem" aria-label="Quick actions">
+      <li><pc-quick-action icon="🥫" title="Pantry" description="What you have, and what runs low." tone="basil" /></li>
+      <li><pc-quick-action icon="🛒" title="Shopping list" description="One list, shared." tone="orange" /></li>
+      <li><pc-quick-action icon="🗓" title="Meal plan" description="Plan the week's dinners." tone="amber" /></li>
+      <li><pc-quick-action icon="🍳" title="Cook mode" description="One step at a time." tone="tomato" /></li>
+    </ul>
+  </section>
+
+  <!-- ============================== Status and loading ============================== -->
+  <section id="status" tabindex="-1" aria-labelledby="status-heading">
+    <h2 id="status-heading">Status and loading</h2>
+    <h3>Badges and pills</h3>
+    <p class="row">
+      <pc-badge tone="basil"><pc-icon name="check" />Tested</pc-badge>
+      <pc-badge>Gluten-free</pc-badge>
+      <pc-badge tone="success">Published</pc-badge>
+      <pc-badge tone="orange">Sponsored</pc-badge>
+      <pc-badge tone="amber">Seasonal</pc-badge>
+      <pc-badge tone="tomato">Spicy</pc-badge>
+    </p>
+    <p class="row">
+      <pc-status-pill>Draft</pc-status-pill>
+      <pc-status-pill tone="progress" [busy]="true">Scanning receipt</pc-status-pill>
+      <pc-status-pill tone="success">In review</pc-status-pill>
+      <pc-status-pill tone="warning">Needs a look</pc-status-pill>
+      <pc-status-pill tone="error">Rejected</pc-status-pill>
+      <pc-status-pill tone="stale">Out of date</pc-status-pill>
+    </p>
+    <pc-generated-label kind="words" provenance="Summarised from 1,240 reviews" />
+    <pc-generated provenance="From your pantry and this week's plan">
+      <p
+        >Most cooks say it's a keeper. The top tweaks: a squeeze of lime at the end, and half-and-half to lighten it.</p
+      >
+      <div pcGeneratedActions class="row">
+        <button pcButton size="sm" type="button">Keep</button>
+        <button pcButton variant="ghost" size="sm" type="button">Discard</button>
+      </div>
+    </pc-generated>
+
+    <h3>Progress and figures</h3>
+    <div class="two-up">
+      <pc-progress label="AI allowance used" [value]="40" valueText="40 of 100 left" />
+      <pc-progress label="Receipt upload" [value]="85" tone="warning" />
+    </div>
+    <div class="two-up">
+      <pc-match-bar [have]="10" [need]="11" [toBuy]="1" />
+      <pc-match-bar [have]="3" [need]="12" [toBuy]="9" />
+    </div>
+    <ul pcCardGrid minColumn="14rem" aria-label="Figures">
+      <li>
+        <pc-stat-tile value="34" label="items in your pantry" context="5 run out this week.">
+          <a pcStatTileLink href="#status">Open the pantry</a>
+        </pc-stat-tile>
+      </li>
+      <li><pc-stat-tile value="12" label="recipes you can make now" /></li>
+    </ul>
+
+    <h3>Notices and toasts</h3>
+    <pc-notice>Your list syncs with everyone in the household.</pc-notice>
+    <pc-notice tone="success">3 items added to your list.</pc-notice>
+    <pc-notice tone="warning">Prices are estimates from your store, as of 9:40am.</pc-notice>
+    <pc-notice tone="error">We couldn't reach your grocery partner. <a href="#status">Try again</a>.</pc-notice>
+    <p class="row">
+      <button pcButton variant="secondary" size="sm" type="button" (click)="toast('info')">Info toast</button>
+      <button pcButton variant="secondary" size="sm" type="button" (click)="toast('success')">Success toast</button>
+      <button pcButton variant="secondary" size="sm" type="button" (click)="toast('warning')">Warning toast</button>
+      <button pcButton variant="secondary" size="sm" type="button" (click)="toast('error')">Error toast</button>
+      <button pcButton variant="secondary" size="sm" type="button" (click)="flashLoadingBar()">Loading bar</button>
+    </p>
+
+    <h3>Skeletons</h3>
+    <ul pcCardGrid minColumn="14rem" aria-label="Skeletons">
+      <li><pc-skeleton shape="card" /></li>
+      <li>
+        <pc-card>
+          <pc-skeleton shape="circle" />
+          <pc-skeleton shape="line" [count]="3" />
+        </pc-card>
+      </li>
+      <li><pc-skeleton shape="block" pictureAspect="4 / 3" /></li>
+    </ul>
+    <pc-diff-legend />
+  </section>
+
+  <!-- ============================== Content ============================== -->
+  <section id="content" tabindex="-1" aria-labelledby="content-heading">
+    <h2 id="content-heading">Content</h2>
+    <h3>Cards</h3>
+    <ul pcCardGrid minColumn="14rem" aria-label="Card surfaces">
+      <li><pc-card>Standard sheet</pc-card></li>
+      <li><pc-card [interactive]="true">Interactive</pc-card></li>
+      <li><pc-card [flush]="true">Flush</pc-card></li>
+      <li><pc-card [featured]="true">Featured — at most one per page</pc-card></li>
+    </ul>
+    <ul pcCardGrid minColumn="16rem" aria-label="Media cards">
+      <li>
+        <pc-media-card illustration="article" description="Five ways with a can of chickpeas.">
+          <a pcMediaCardTitle href="#content">Pantry staples, five ways</a>
+          <pc-badge pcMediaCardBadges tone="amber">Seasonal</pc-badge>
+          <dl pcFacts layout="inline">
+            <div pcFact label="Read">6 min</div>
+          </dl>
+        </pc-media-card>
+      </li>
+      <li>
+        <pc-option-card
+          heading="Weeknight plan"
+          [facts]="[
+            { label: 'Dinners', value: '5' },
+            { label: 'Time', value: 'Under 30 min' },
+          ]"
+          summary="Quick dinners from what you have."
+          chooseLabel="Choose the weeknight plan"
+        />
+      </li>
+      <li>
+        <pc-option-card heading="Family plan" summary="Already chosen." [selected]="true" />
+      </li>
+      <li>
+        <pc-option-card
+          heading="Batch-cook plan"
+          summary="Cook twice, eat all week."
+          [disabled]="true"
+          disabledReason="Needs a premium plan."
+        />
+      </li>
+    </ul>
+
+    <pc-topic-card heading="Yield and timing" [headingLevel]="3">
+      <pc-overflow-menu
+        pcTopicCardMenu
+        label="More for this recipe"
+        [items]="[
+          { id: 'note', label: 'Add a note' },
+          { id: 'print', label: 'Print' },
+        ]"
+        (itemChosen)="overflowChoice.set($event)"
+      />
+      <dl pcFacts layout="across">
+        <div pcFact label="Prep">15 min</div>
+        <div pcFact label="Cook">30 min</div>
+        <div pcFact label="Total">45 min</div>
+        <div pcFact label="Serves">4</div>
+      </dl>
+      <p class="note" role="status">{{ overflowChoice() ? 'Chose “' + overflowChoice() + '”.' : '' }}</p>
+    </pc-topic-card>
+
+    <h3>Sheet and ruled list</h3>
+    <pc-sheet>
+      <h4>Ingredients</h4>
+      <ul pcRuledList>
+        <li>1½ lb boneless chicken thighs</li>
+        <li>1 cup plain whole-milk yogurt</li>
+        <li>2 tbsp garam masala</li>
+      </ul>
+      <h4>Method</h4>
+      <ol pcRuledList>
+        <li>Marinate the chicken.</li>
+        <li>Broil until charred in spots, turning once, then fold into the sauce and warm through.</li>
+      </ol>
+    </pc-sheet>
+
+    <h3>Empty states</h3>
+    <div class="two-up">
+      <pc-empty-state
+        illustration="pantry"
+        title="Your pantry is empty"
+        description="Add what you have, and recipes will tell you what you're missing."
+      >
+        <button pcEmptyStateActions pcButton type="button">Add items</button>
+      </pc-empty-state>
+      <pc-empty-state variant="no-results" title="No recipes match" description="Try removing a filter." />
+    </div>
+  </section>
+
+  <!-- ============================== Forms ============================== -->
+  <section id="forms" tabindex="-1" aria-labelledby="forms-heading">
+    <h2 id="forms-heading">Forms</h2>
+    <pc-validation-summary [issues]="issues" [labelOf]="labelOf" [announce]="false" />
+    <pc-form-section heading="Details" intro="The essentials, as they appear on the recipe page.">
+      <pc-field label="Title" forId="sc-title" [required]="true" error="Give the recipe a title.">
+        <input id="sc-title" />
+      </pc-field>
+      <pc-field label="Description" forId="sc-desc" hint="A line or two about the dish.">
+        <textarea id="sc-desc"></textarea>
+      </pc-field>
+      <pc-field-row [columns]="3" minColumn="8rem">
+        <pc-field label="Prep (min)" forId="sc-prep"><input id="sc-prep" type="number" value="15" /></pc-field>
+        <pc-field label="Cook (min)" forId="sc-cook"><input id="sc-cook" type="number" value="30" /></pc-field>
+        <pc-field label="Serves" forId="sc-serves" warning="Say how many it serves, so it can be scaled.">
+          <input id="sc-serves" type="number" />
+        </pc-field>
+      </pc-field-row>
+      <pc-field label="Unit" forId="sc-unit" hint="Type to find a unit.">
+        <pc-combobox
+          inputId="sc-unit"
+          [options]="unitChoices"
+          [(value)]="unitText"
+          [(selected)]="unitChoice"
+          mode="restricted"
+          placeholder="cup, gram…"
+        />
+      </pc-field>
+      <pc-field label="Cuisine" forId="sc-cuisine">
+        <select id="sc-cuisine">
+          <option>Indian</option>
+          <option>Mexican</option>
+        </select>
+      </pc-field>
+    </pc-form-section>
+    <pc-checkbox label="Keep the screen awake while cooking" [(checked)]="keepAwake" />
+    <pc-choice-group label="Diets" [options]="dietOptions" [multiple]="true" [(value)]="diet" />
+    <pc-uploader
+      label="Recipe photos"
+      hint="JPG or PNG, up to 10 MB each"
+      accept="image/*"
+      [multiple]="true"
+      [items]="uploads()"
+    />
+    <pc-toolbar ariaLabel="Recipe box toolbar">
+      <pc-search-field pcToolbarSearch label="Search your recipe box">
+        <input type="search" placeholder="Search your recipe box" />
+      </pc-search-field>
+      <pc-select-field pcToolbarFilters label="Sort">
+        <select>
+          <option>Best match</option>
+          <option>Newest</option>
+        </select>
+      </pc-select-field>
+      <button pcToolbarActions pcButton size="sm" type="button">Import a recipe</button>
+    </pc-toolbar>
+    <div class="row">
+      <pc-menu-select
+        label="Switch household"
+        [options]="households"
+        [value]="household()"
+        [actions]="[{ id: 'create', label: '+ Create household…' }]"
+        (selected)="household.set($event)"
+      />
+    </div>
+  </section>
+
+  <!-- ============================== Navigation ============================== -->
+  <section id="navigation" tabindex="-1" aria-labelledby="navigation-heading">
+    <h2 id="navigation-heading">Navigation</h2>
+    <pc-tabs ariaLabel="Recipe sections" [tabs]="tabs" [(selectedId)]="tab">
+      <pc-tab-panel id="ingredients"><p>12 ingredients, three of them missing.</p></pc-tab-panel>
+      <pc-tab-panel id="method"><p>Five steps, two with timers.</p></pc-tab-panel>
+      <pc-tab-panel id="notes"><p>Disabled — never reachable.</p></pc-tab-panel>
+    </pc-tabs>
+    <nav aria-label="Submit a recipe">
+      <pc-stepper label="Submit a recipe" [steps]="steps" />
+    </nav>
+    <div pcBoard>
+      <pc-board-column heading="This week" [count]="2" [countLabel]="['recipe', 'recipes']" [headingLevel]="3">
+        <ul aria-label="This week">
+          <li><pc-card>Chicken tikka masala</pc-card></li>
+          <li><pc-card>Shakshuka</pc-card></li>
+        </ul>
+      </pc-board-column>
+      <pc-board-column heading="Next week" [count]="0" [countLabel]="['recipe', 'recipes']" [headingLevel]="3">
+        <p class="note">Nothing planned yet.</p>
+      </pc-board-column>
+    </div>
+    <div class="row">
+      @for (state of listStates; track state) {
+        <button pcChip type="button" [pressed]="listState() === state" (click)="listState.set(state)">
+          {{ state }}
+        </button>
+      }
+    </div>
+    <pc-list-shell
+      heading="Recently cooked"
+      [state]="listState()"
+      errorMessage="Couldn't load what you've cooked. Check your connection and try again."
+      emptyMessage="Nothing cooked yet."
+    >
+      <ul class="plain">
+        <li>Chicken tikka masala · Monday</li>
+        <li>Black bean tacos · Thursday</li>
+      </ul>
+    </pc-list-shell>
+  </section>
+
+  <!-- ============================== Overlays ============================== -->
+  <section id="overlays" tabindex="-1" aria-labelledby="overlays-heading">
+    <h2 id="overlays-heading">Overlays</h2>
+    <p class="row">
+      <button pcButton variant="secondary" type="button" (click)="dialogOpen.set(true)">Open a dialog</button>
+      <button pcButton variant="secondary" type="button" (click)="drawerOpen.set(true)">Open a drawer</button>
+      <button pcButton variant="secondary" type="button" (click)="lightboxOpen.set(true)">View larger</button>
+    </p>
+  </section>
+</div>
+
+<pc-toast-region [toasts]="toasts()" (dismissed)="dismissToast($event)" />
+
+<pc-dialog
+  [open]="dialogOpen()"
+  title="Leave the household?"
+  description="Your own recipe box stays yours."
+  (closed)="dialogOpen.set(false)"
+>
+  <p>You'll stop seeing this household's pantry, lists and plans.</p>
+  <div pcDialogActions>
+    <button pcButton variant="ghost" type="button" (click)="dialogOpen.set(false)">Stay</button>
+    <button pcButton variant="danger" type="button" (click)="dialogOpen.set(false)">Leave</button>
+  </div>
+</pc-dialog>
+
+<pc-drawer
+  [open]="drawerOpen()"
+  heading="Edit pantry item"
+  description="Ground cumin, in the spice rack."
+  (closeRequested)="drawerOpen.set(false)"
+>
+  <pc-field label="Best by" forId="sc-best-by">
+    <input id="sc-best-by" type="date" />
+  </pc-field>
+  <button pcDrawerActions pcButton variant="ghost" type="button" (click)="drawerOpen.set(false)">Cancel</button>
+  <button pcDrawerActions pcButton type="button" (click)="drawerOpen.set(false)">Save</button>
+</pc-drawer>
+
+<pc-lightbox [open]="lightboxOpen()" heading="Made it: Dana's tikka" (closeRequested)="lightboxOpen.set(false)">
+  <pc-illustration name="picture" />
+  <p pcLightboxCaption class="pc-muted">A stand-in for the reviewer's own photo.</p>
+</pc-lightbox>

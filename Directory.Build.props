@@ -16,8 +16,25 @@
   </PropertyGroup>
 
   <!--
-    RP.0.3 adds BannedSymbols.txt here with the BannedApiAnalyzers reference, once BuildingBlocks owns IClock:
-    there is no application time to ban the system clock in favour of yet.
+    One application clock (PantryCooks.BuildingBlocks.Time.IClock): the system and server-local clocks are banned
+    everywhere but in tests, which set the time rather than read it, and the AppHost, which is not application
+    code. BannedSymbols.txt says what to use instead of each.
   -->
+  <PropertyGroup>
+    <IsTestLikeProject Condition="$(MSBuildProjectName.EndsWith('.Tests')) Or $(MSBuildProjectName.EndsWith('.EndToEnd')) Or $(MSBuildProjectName.EndsWith('.Testing'))">true</IsTestLikeProject>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsTestLikeProject)' != 'true' And '$(MSBuildProjectName)' != 'PantryCooks.AppHost'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+
+  <!--
+    The outbox is the only way to publish (.claude/rules/messaging.md): outside BuildingBlocks.Messaging, no code
+    may name the Service Bus client, sender, processor or receiver, even though the client is in DI.
+  -->
+  <ItemGroup Condition="'$(IsTestLikeProject)' != 'true' And '$(MSBuildProjectName)' != 'PantryCooks.AppHost' And '$(MSBuildProjectName)' != 'PantryCooks.BuildingBlocks.Messaging'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.ServiceBus.txt" />
+  </ItemGroup>
 
 </Project>

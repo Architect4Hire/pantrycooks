@@ -5,7 +5,10 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+
+import { PageRequestContext } from './app/core/csp-nonce';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
@@ -61,11 +64,23 @@ app.use(
 );
 
 /**
- * Handle all other requests by rendering the Angular application.
+ * The header the gateway sends this response's CSP nonce in (`DocumentNonce` in ServiceDefaults). The gateway
+ * replaces whatever a visitor sent there and names the same value in the response's policy, so the page's inline
+ * styles and its event-replay script run and nothing else inline does.
+ */
+const NONCE_HEADER = 'x-pantrycooks-csp-nonce';
+const WELL_FORMED_NONCE = /^[A-Za-z0-9+/]{22}==$/;
+
+/**
+ * Handle all other requests by rendering the Angular application, with this response's nonce: the gateway's, or —
+ * when this host is reached directly in development, where no policy is sent — one of its own.
  */
 app.use((req, res, next) => {
+  const sent = req.headers[NONCE_HEADER];
+  const cspNonce = typeof sent === 'string' && WELL_FORMED_NONCE.test(sent) ? sent : randomBytes(16).toString('base64');
+  const context: PageRequestContext = { cspNonce };
   angularApp
-    .handle(req)
+    .handle(req, context)
     .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
     .catch(next);
 });

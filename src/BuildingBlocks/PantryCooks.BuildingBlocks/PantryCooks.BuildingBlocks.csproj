@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What every service shares and nothing a service owns: results, problems, time, the gateway-token contract
+    and its validation, and service-to-service tokens (.claude/rules/services.md, "Repository layout"). It
+    references no service, no ServiceDefaults and no other BuildingBlocks project; ServiceBoundaryShapeTests
+    holds that.
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,33 @@
+@if (mode() === 'input') {
+  <fieldset>
+    <legend>{{ label() }}</legend>
+    <span class="choices">
+      @for (star of stars(); track star) {
+        <label class="choice" [class.on]="star <= value()">
+          <input type="radio" [name]="name" [value]="star" [checked]="star === value()" (change)="choose(star)" />
+          <svg class="star" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" />
+          </svg>
+          <span class="pc-sr-only">{{ star }} {{ star === 1 ? 'star' : 'stars' }}</span>
+        </label>
+      }
+    </span>
+  </fieldset>
+} @else {
+  <span class="readout" role="img" [attr.aria-label]="readout()">
+    <span class="row empty" aria-hidden="true">
+      @for (star of stars(); track star) {
+        <svg class="star" viewBox="0 0 24 24" focusable="false">
+          <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" />
+        </svg>
+      }
+    </span>
+    <span class="row full" aria-hidden="true" [style.width.%]="fill()">
+      @for (star of stars(); track star) {
+        <svg class="star" viewBox="0 0 24 24" focusable="false">
+          <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" />
+        </svg>
+      }
+    </span>
+  </span>
+}

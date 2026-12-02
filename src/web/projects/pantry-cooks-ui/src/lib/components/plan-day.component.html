@@ -1,0 +1,8 @@
+<span class="day">
+  <span aria-hidden="true">{{ day() }}</span>
+  <span class="pc-sr-only">{{ dayName() || day() }}</span>
+</span>
+<span class="meal"><ng-content /></span>
+@if (note()) {
+  <span class="note">{{ note() }}</span>
+}

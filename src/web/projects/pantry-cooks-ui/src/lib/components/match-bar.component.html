@@ -1,0 +1,15 @@
+<div class="row">
+  <span class="have">You have {{ have() }} of {{ need() }}</span>
+  <span class="buy">{{ toBuy() }} to buy</span>
+</div>
+<div
+  class="track"
+  role="progressbar"
+  [attr.aria-label]="sentence()"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="need()"
+  [attr.aria-valuenow]="have()"
+  [attr.aria-valuetext]="have() + ' of ' + need()"
+>
+  <span class="bar" [style.width.%]="fraction() * 100"></span>
+</div>

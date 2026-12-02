@@ -37,7 +37,7 @@ public sealed class StaticAssetsBundleTests : IAsyncLifetime
     public ValueTask InitializeAsync()
     {
         Directory.CreateDirectory(bundleDirectory);
-        File.WriteAllText(Path.Combine(bundleDirectory, "index.html"), "<!doctype html><title>shell</title>");
+        File.WriteAllText(Path.Combine(bundleDirectory, "index.html"), "<!doctype html><title>shell</title><body><pc-root></pc-root></body>");
         File.WriteAllText(Path.Combine(bundleDirectory, "main-abcdefgh.js"), "export const app = 1;\n");
         File.WriteAllText(Path.Combine(bundleDirectory, "styles-abcdefgh.css"), ":root{}\n");
 

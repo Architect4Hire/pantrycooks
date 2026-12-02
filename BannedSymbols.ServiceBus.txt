@@ -1,0 +1,4 @@
+T:Azure.Messaging.ServiceBus.ServiceBusClient;Publish through IOutbox; only BuildingBlocks.Messaging talks to Service Bus
+T:Azure.Messaging.ServiceBus.ServiceBusSender;Publish through IOutbox; only BuildingBlocks.Messaging talks to Service Bus
+T:Azure.Messaging.ServiceBus.ServiceBusProcessor;Handle messages with IIntegrationMessageHandler and AddServiceMessaging
+T:Azure.Messaging.ServiceBus.ServiceBusReceiver;Handle messages with IIntegrationMessageHandler and AddServiceMessaging

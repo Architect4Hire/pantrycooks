@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What every service's tests share: an in-memory SQLite host for a service's context with the outbox dispatcher
+    and consumer pipeline but no broker, a test clock, gateway tokens minted with a throwaway key, and the guard
+    checks behind ServiceBoundaryTests, SchemaOwnershipTests, EventContractTests and ProblemCatalogTests.
+    Referenced by test projects only.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
+  </ItemGroup>
+
+</Project>

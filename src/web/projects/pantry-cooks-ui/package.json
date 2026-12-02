@@ -1,0 +1,16 @@
+{
+  "name": "@pantry-cooks/ui",
+  "version": "1.0.0",
+  "description": "Angular 22 design system for PantryCooks, the Pantry family consumer recipe platform.",
+  "peerDependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/core": "^22.3.0"
+  },
+  "sideEffects": ["**/*.scss"],
+  "exports": {
+    ".": "./src/public-api.ts",
+    "./styles/tokens.scss": "./styles/tokens.scss",
+    "./styles/themes.scss": "./styles/themes.scss",
+    "./styles/global.scss": "./styles/global.scss"
+  }
+}

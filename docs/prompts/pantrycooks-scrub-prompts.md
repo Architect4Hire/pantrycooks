@@ -129,7 +129,7 @@ No prompt may hard-code these. Until the owner rules, each lives in configuratio
 
 | Item | Proposed value |
 | --- | --- |
-| Service-to-service token issuer | The gateway's internal token endpoint (proposed in `.claude/rules/auth.md`); confirm before the building-blocks prompt. |
+| Service-to-service token issuer | **Decided** by the owner on 2026-12-02: the gateway's internal token endpoint (`docs/architecture-decisions/rp-0-3-building-blocks.md`, PC-19). |
 | Brand and domain | PantryCooks / `pantrycooks.com`. It was unregistered when checked on 2026-12-01; register it before anything public ships. |
 | Grocery partners at launch | Instacart, Walmart, Kroger and Amazon Fresh are candidates. API access and terms are decided in the grocery-gateway prompt. |
 | Nutrition source | USDA FoodData Central first, a licensed database if coverage falls short. Decided in the nutrition prompt. |
@@ -367,6 +367,56 @@ dead-letter policy; wait for approval; implement; verify with tests for outbox a
 out-of-order delivery, poison messages, and a cross-service journey in tests/PantryCooks.EndToEnd; report
 anything that differs from what was asked.
 ```
+
+- done
+- Delivery note: the owner chose, before implementation, the gateway's internal token endpoint as the service-token
+  issuer, the sample services always on, idempotency keys included, and backoff-then-abandon for transient handler
+  failures. Seven decisions are recorded in `docs/architecture-decisions/rp-0-3-building-blocks.md` (PC-19..PC-25,
+  with its known gaps). What differs from what was asked:
+  - **Five BuildingBlocks projects**, not three: the core, `.Persistence`, `.Messaging`, `.Testing` (helpers every
+    service's tests share: an in-memory SQLite host with the real outbox, dispatcher and consumer pipeline, a test
+    clock, test tokens, and the checks behind `ServiceBoundaryTests`, `SchemaOwnershipTests`, `EventContractTests`
+    and `ProblemCatalogTests`) and `.Tests`. The idempotency store needs EF, so it lives in `.Persistence`.
+  - **Idempotency keys and `IClock`** arrived here: the first by the owner's choice, the second because
+    `Directory.Build.props` was waiting for it. `BannedSymbols.txt` now bans the system clocks outside tests.
+  - **The gateway changed**: it mints service tokens on a second, non-external endpoint, only along the calls the
+    AppHost declares, and routes `/api/v1/sample/pings` and `/api/v1/sample/pongs` to the samples.
+    `ProblemRetry` and the HTTP problem codes moved from ServiceDefaults to BuildingBlocks, as RP.0.2's review asked.
+  - **Correlation filters, one rule per event type**: Aspire 17 exposes no SQL filter. A subscription created in
+    real Azure keeps a `$Default` rule unless removed (PC-22).
+  - **No OpenAPI snapshot** for the samples; `OpenApiContractTests` arrives with the first real route (RP.0.5).
+  - **A fix outside the scope**: the SSR resource had its own npm installer, which raced `web-build`'s in one
+    `node_modules` and failed the first `aspire start` with `ENOTEMPTY`; it now has none.
+  - **For RP.0.5**: delete everything marked `THROWAWAY (RP.0.3)` (PC-24) and replace the journey.
+- Review: `@service-boundary-auditor` and `@architecture-reviewer` found no critical defect. Applied:
+  - **A blocker**: the outbox entity and its set were public, so a service could add a row that skipped the
+    producer check. The transport entities are now internal, `BannedSymbols.ServiceBus.txt` bans the Service Bus
+    client, sender, processor and receiver outside `BuildingBlocks.Messaging`, and a test fails if either is undone.
+  - The on-behalf-of exchange accepted a user token minted for any service; now only the caller's own audience.
+  - Internal-route protection now covers `/api/v1/internal/**` and refuses to start on an internal endpoint with no
+    authorization, not only an anonymous one.
+  - A per-caller allow-list of audiences at the gateway, declared once in the AppHost.
+  - A consumer dead-letters an event whose `Producer` does not own it.
+  - The sample projection's newer-than check moved into the `UPDATE` itself; read-then-write lost to two concurrent
+    deliveries.
+  - A permanent broker refusal fails the outbox row at once; the dispatcher restores the trace parent on every path.
+  - The internal client has a 5 s ceiling on the whole call, retries included.
+  - The event-contract guard refuses a breaking change even while regenerating the snapshot.
+  - The broker settlement is a seam with its own tests; handler failures log the exception's type, not its text;
+    `TransportDataErasure` erases an account's keys and sent outbox rows; the sample routes are rate limited.
+  Recorded rather than changed, with reasons, under "Known gaps" in the record: TLS on the internal endpoint,
+  `MaxDeliveryCount` against a long outage, a `Failed` head blocking its ordered stream, cross-instance clock order,
+  and a backoff holding a processor slot.
+- Verification: `dotnet build` (Debug and Release) clean with warnings as errors; `dotnet format
+  --verify-no-changes` clean; tests — 72 BuildingBlocks, 9 SamplePublisher, 10 SampleConsumer, 105 platform, and
+  5 journeys in `tests/PantryCooks.EndToEnd` on SQL Server 2025 and the Service Bus emulator from empty containers
+  (a ping through the gateway reaches the consumer and is read back with a gateway-minted service token; `/internal`
+  is 404 at the gateway and 401 without a service token; a message delivered twice is handled once; a body that is
+  not the contract and a handler poison are dead-lettered with `body.invalid` and `handler.poison`). Each guard was
+  checked by breaking it on purpose: a table in another schema, a token field and a changed contract, a direct Service
+  Bus reference, another service's Domain, and the banned client. `aspire start` brings every resource healthy, and
+  one trace runs gateway → publisher → outbox publish → consumer (14 spans), with idle dispatcher polls no longer
+  exported. The CI workflow already runs every `*.Tests` project and the journey job; it has not run on GitHub.
 
 ## RP.0.4 Design system from the mockups — MVP
 

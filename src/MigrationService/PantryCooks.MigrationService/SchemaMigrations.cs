@@ -13,12 +13,11 @@ namespace PantryCooks.MigrationService;
 /// migrations into that service's schema.
 /// </para>
 /// <para>
-/// The registry is empty until the first service exists (RP.0.5 creates Identity). A service is added in its own
-/// prompt with one line in <c>Program.cs</c>:
+/// A service is added in its own prompt with two lines in <c>Program.cs</c>:
 /// </para>
 /// <code>
-/// builder.AddSqlServerDbContext&lt;IdentityDbContext&gt;(DatabaseResourceName);
-/// migrations.Add&lt;IdentityDbContext&gt;("identity");
+/// builder.AddMigrationTarget&lt;IdentityDbContext, HostApplicationBuilder&gt;();
+/// migrations.Add&lt;IdentityDbContext&gt;(IdentityDbContext.SchemaName);
 /// </code>
 /// </remarks>
 public sealed class SchemaMigrations

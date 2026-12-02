@@ -1,0 +1,4 @@
+// Resolves `@use '@pantry-cooks/ui/styles/themes'` to the library's source while the library is consumed from this
+// workspace rather than installed from a registry (angular.json, stylePreprocessorOptions.includePaths). An
+// installed package would answer the same name from its own exports, so a consumer's import never changes.
+@forward '../../../../projects/pantry-cooks-ui/src/lib/styles/themes';

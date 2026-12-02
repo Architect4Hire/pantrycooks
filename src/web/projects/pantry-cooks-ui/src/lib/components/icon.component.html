@@ -1,0 +1,43 @@
+<svg viewBox="0 0 24 24" focusable="false">
+  @switch (name()) {
+    @case ('trash') {
+      <path d="M4 7h16" />
+      <path d="M9.5 7V4.5h5V7" />
+      <path d="M6.5 7l.9 12.1a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4L17.5 7" />
+      <path d="M10.25 11v5.5M13.75 11v5.5" />
+    }
+    @case ('warning') {
+      <path d="M12 4 21.5 19.5h-19z" />
+      <path d="M12 10v4.5" />
+      <path d="M12 17.25h.01" />
+    }
+    @case ('menu') {
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    }
+    @case ('close') {
+      <path d="M6 6l12 12M18 6 6 18" />
+    }
+    @case ('more') {
+      <circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    }
+    @case ('check') {
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    }
+    @case ('plus') {
+      <path d="M12 5v14M5 12h14" />
+    }
+    @case ('minus') {
+      <path d="M5 12h14" />
+    }
+    @case ('timer') {
+      <circle cx="12" cy="13.5" r="7.5" />
+      <path d="M12 10v3.5l2.25 2.25" />
+      <path d="M9.5 3h5" />
+    }
+    @case ('bookmark') {
+      <path d="M6.5 4h11v16l-5.5-3.75L6.5 20z" />
+    }
+  }
+</svg>

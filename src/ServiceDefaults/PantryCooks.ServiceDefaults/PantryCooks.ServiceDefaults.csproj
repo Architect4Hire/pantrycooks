@@ -16,4 +16,9 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.18.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- ProblemCodes and ProblemRetry: one definition of a problem's code and retry advice for every host. -->
+    <ProjectReference Include="..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -63,6 +63,8 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource-variable/dm-sans/index.css",
+              "node_modules/@fontsource-variable/fredoka/index.css",
               "src/styles.scss"
             ],
             "server": "src/main.server.ts",
@@ -72,6 +74,11 @@
             },
             "ssr": {
               "entry": "src/server.ts"
+            },
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "style-paths"
+              ]
             }
           },
           "configurations": {
@@ -88,7 +95,15 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              }
             },
             "development": {
               "optimization": false,
@@ -113,6 +128,8 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource-variable/dm-sans/index.css",
+              "node_modules/@fontsource-variable/fredoka/index.css",
               "src/styles.scss"
             ],
             "fileReplacements": [
@@ -120,7 +137,12 @@
                 "replace": "src/app/app.routes.ts",
                 "with": "src/app/app.routes.app.ts"
               }
-            ]
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "style-paths"
+              ]
+            }
           },
           "configurations": {
             "production": {
@@ -136,7 +158,15 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              }
             },
             "development": {
               "optimization": false,
@@ -159,11 +189,59 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test",
+          "builder": "@angular/build:karma",
           "options": {
-            "runner": "karma",
-            "browsers": [
-              "ChromeHeadless"
+            "tsConfig": "tsconfig.spec.json",
+            "karmaConfig": "karma.conf.js",
+            "inlineStyleLanguage": "scss",
+            "styles": [
+              "node_modules/@fontsource-variable/dm-sans/index.css",
+              "node_modules/@fontsource-variable/fredoka/index.css",
+              "src/styles.scss"
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "style-paths"
+              ]
+            },
+            "include": [
+              "src/**/*.spec.ts"
+            ]
+          }
+        }
+      }
+    },
+    "pantry-cooks-ui": {
+      "projectType": "library",
+      "root": "projects/pantry-cooks-ui",
+      "sourceRoot": "projects/pantry-cooks-ui/src",
+      "prefix": "pc",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "projects/pantry-cooks-ui/tsconfig.lib.prod.json",
+            "outputPath": "dist/pantry-cooks-ui",
+            "inlineStyleLanguage": "scss",
+            "assets": [
+              {
+                "input": "projects/pantry-cooks-ui/src/lib/styles",
+                "glob": "*.scss",
+                "output": "styles"
+              }
+            ]
+          }
+        },
+        "test": {
+          "builder": "@angular/build:karma",
+          "options": {
+            "tsConfig": "projects/pantry-cooks-ui/tsconfig.spec.json",
+            "karmaConfig": "karma.conf.js",
+            "inlineStyleLanguage": "scss",
+            "styles": [
+              "projects/pantry-cooks-ui/src/lib/styles/tokens.scss",
+              "projects/pantry-cooks-ui/src/lib/styles/themes.scss",
+              "projects/pantry-cooks-ui/src/lib/styles/global.scss"
             ]
           }
         }

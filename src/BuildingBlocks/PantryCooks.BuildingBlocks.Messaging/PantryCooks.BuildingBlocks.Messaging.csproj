@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Service Bus for every service: the outbox dispatcher and publisher, and the consumer host with its inbox,
+    retry and dead-letter policy (.claude/rules/messaging.md). The only assembly that names Azure.Messaging.ServiceBus;
+    its sender is internal, so nothing outside the outbox can publish (ServiceBoundaryTests holds both).
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" Version="17.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Testing" />
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Tests" />
+  </ItemGroup>
+
+</Project>

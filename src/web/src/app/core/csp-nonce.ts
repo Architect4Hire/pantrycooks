@@ -1,0 +1,46 @@
+import { DOCUMENT } from '@angular/common';
+import { CSP_NONCE, EnvironmentProviders, REQUEST_CONTEXT, inject, makeEnvironmentProviders } from '@angular/core';
+import { BEFORE_APP_SERIALIZED } from '@angular/platform-server';
+
+/** What `server.ts` hands the Angular engine with each request it renders. */
+export interface PageRequestContext {
+  /** This response's CSP nonce: the gateway's, or the SSR host's own when it is reached directly. */
+  readonly cspNonce: string;
+}
+
+/**
+ * On the server, the nonce Angular puts on every `<style>` it writes and on the event-replay script, read from the
+ * request context `server.ts` passes (`.claude/rules/seo-ssr.md`). Null outside a request, which Angular reads as
+ * "no nonce".
+ *
+ * In the browser `CSP_NONCE` keeps Angular's own default — the `ngCspNonce` attribute on the root element — which
+ * the server writes (`AppComponent`) and the web host writes into the signed-in shell (`SpaShell`).
+ */
+export function provideServerCspNonce(): EnvironmentProviders {
+  return makeEnvironmentProviders([
+    {
+      provide: CSP_NONCE,
+      useFactory: (): string | null => {
+        const context = inject(REQUEST_CONTEXT, { optional: true }) as Partial<PageRequestContext> | null;
+        return typeof context?.cspNonce === 'string' ? context.cspNonce : null;
+      },
+    },
+    {
+      // The event-dispatch contract is the one inline script the build writes into index.html itself, so nothing at
+      // render time gives it a nonce; it is given one here, just before the page is serialized. The bootstrap script
+      // Angular adds beside it already carries one.
+      provide: BEFORE_APP_SERIALIZED,
+      multi: true,
+      useFactory: () => {
+        const document = inject(DOCUMENT);
+        const nonce = inject(CSP_NONCE, { optional: true });
+        return () => {
+          if (nonce) document.getElementById(EVENT_DISPATCH_SCRIPT_ID)?.setAttribute('nonce', nonce);
+        };
+      },
+    },
+  ]);
+}
+
+/** The id Angular's build gives the inline event-dispatch contract script. */
+const EVENT_DISPATCH_SCRIPT_ID = 'ng-event-dispatch-contract';

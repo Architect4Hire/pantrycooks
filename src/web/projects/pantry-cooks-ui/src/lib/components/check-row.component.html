@@ -1,0 +1,21 @@
+<label [attr.for]="resolvedId()">
+  <input
+    type="checkbox"
+    [id]="resolvedId()"
+    [checked]="checked()"
+    [disabled]="disabled()"
+    (change)="onToggle($event)"
+  />
+  <span class="box" aria-hidden="true">
+    @if (checked()) {
+      <span class="tick">✓</span>
+    }
+  </span>
+  <span class="text">
+    @if (quantity()) {
+      <span class="quantity">{{ quantity() }}</span>
+    }
+    {{ label() }}
+  </span>
+</label>
+<span class="status"><ng-content select="[pcCheckRowStatus]" /></span>

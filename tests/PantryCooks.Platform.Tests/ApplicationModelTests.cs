@@ -33,6 +33,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("ssr")]
     [InlineData("web")]
     [InlineData("gateway")]
+    [InlineData("internal-token-signing-key")]
+    [InlineData("idempotency-fingerprint-key")]
     public void The_resource_is_declared(string name) => Assert.NotNull(model.Resource(name));
 
     [Fact]
@@ -136,12 +138,148 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.Empty(offenders);
     }
 
+    /// <summary>Every service Api the AppHost declares, by the <c>-api</c> suffix every one carries.</summary>
+    private IReadOnlyList<string> ServiceApis => model.Model.Resources
+        .Select(resource => resource.Name)
+        .Where(name => name.EndsWith("-api", StringComparison.Ordinal))
+        .Order(StringComparer.Ordinal)
+        .ToList();
+
     [Fact]
-    public void The_gateway_fronts_the_two_web_hosts_and_nothing_else_yet()
+    public void The_gateway_fronts_the_two_web_hosts_and_every_service()
     {
-        // It takes `cache` when it owns a browser session (RP.0.5) and a service when that service owns a
-        // route; a resource waits only for what it uses (.claude/rules/aspire.md).
-        Assert.Equal(["ssr", "web"], model.ReferencesOf("gateway").Order(StringComparer.Ordinal));
+        // It takes `cache` when it owns a browser session (RP.0.5); a resource waits only for what it uses
+        // (.claude/rules/aspire.md).
+        Assert.NotEmpty(ServiceApis);
+        // Parameters handed to it (the signing key, each service's credential) are references too; this is about
+        // the hosts it routes to.
+        var parameters = model.NamesOf<ParameterResource>();
+        Assert.Equal(
+            new[] { "ssr", "web" }.Concat(ServiceApis).Order(StringComparer.Ordinal),
+            model.ReferencesOf("gateway").Except(parameters, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void The_gateways_token_endpoint_is_internal()
+    {
+        // Services fetch service tokens from it; a browser must not be able to reach it at all
+        // (.claude/rules/auth.md). Only its public endpoints are external.
+        var endpoints = model.Resource("gateway").Annotations.OfType<EndpointAnnotation>().ToList();
+        var internalEndpoint = Assert.Single(endpoints, endpoint => endpoint.Name == "internal");
+
+        Assert.False(internalEndpoint.IsExternal);
+        Assert.Contains(endpoints, endpoint => endpoint.IsExternal);
+    }
+
+    [Fact]
+    public void Every_service_waits_for_its_data_and_messaging_and_never_for_another_service()
+    {
+        // A service starts degraded and recovers rather than waiting on a neighbour (.claude/rules/aspire.md,
+        // "Dependency order").
+        foreach (var service in ServiceApis)
+        {
+            var waits = model.Resource(service).Annotations.OfType<WaitAnnotation>()
+                .Select(wait => wait.Resource.Name).ToList();
+
+            Assert.Contains("migrations", waits);
+            Assert.Contains("pantrycooks", waits);
+            Assert.Contains("messaging", waits);
+            Assert.DoesNotContain(waits, wait => wait.EndsWith("-api", StringComparison.Ordinal) || wait == "gateway");
+            Assert.NotEmpty(model.Resource(service).Annotations.OfType<HealthCheckAnnotation>());
+        }
+    }
+
+    [Fact]
+    public async Task Only_the_gateway_holds_the_signing_key_and_every_service_its_own_credential()
+    {
+        foreach (var name in new[] { "gateway", "ssr", "web" }.Concat(ServiceApis))
+        {
+            var environment = await EnvironmentOf(name);
+            var holdsSigningKey = environment.Values.Any(value =>
+                value.Contains("{internal-token-signing-key.", StringComparison.Ordinal));
+
+            Assert.Equal(name == "gateway", holdsSigningKey);
+        }
+
+        foreach (var service in ServiceApis)
+        {
+            var credential = $"service-credential-{service[..^"-api".Length]}";
+            var environment = await EnvironmentOf(service);
+
+            Assert.Equal($"{{{credential}.value}}", environment["ServiceIdentity__Secret"]);
+            Assert.DoesNotContain(environment, variable =>
+                variable.Value.Contains("{service-credential-", StringComparison.Ordinal) && variable.Key != "ServiceIdentity__Secret");
+        }
+    }
+
+    [Fact]
+    public async Task The_gateway_mints_service_tokens_only_along_the_calls_the_app_host_declares()
+    {
+        // Each declared edge is both a reference (service discovery) and an allowed audience at the gateway; a
+        // reference without an allowance would fail at runtime, and an allowance without one would be unused trust.
+        var allowed = (await EnvironmentOf("gateway"))
+            .Where(variable => variable.Key.StartsWith("InternalTokens__AllowedAudiences__", StringComparison.Ordinal))
+            .Select(variable => $"{variable.Key.Split("__")[2]}->{variable.Value}")
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        var referenced = ServiceApis
+            .SelectMany(caller => model.ReferencesOf(caller)
+                .Where(reference => reference.EndsWith("-api", StringComparison.Ordinal))
+                .Select(callee => $"{caller[..^"-api".Length]}->{callee[..^"-api".Length]}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(["sampleconsumer->samplepublisher"], allowed);
+        Assert.Equal(allowed, referenced);
+    }
+
+    private async Task<IReadOnlyDictionary<string, string>> EnvironmentOf(string name)
+    {
+        var resolved = await ExecutionConfigurationBuilder.Create(model.Resource(name))
+            .WithEnvironmentVariablesConfig()
+            .BuildAsync(
+                new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish),
+                NullLogger.Instance,
+                TestContext.Current.CancellationToken);
+
+        return resolved.EnvironmentVariables.ToDictionary(variable => variable.Key, variable => variable.Value);
+    }
+
+    [Fact]
+    public void Every_subscription_is_its_consumers_own_and_filtered_to_the_types_it_handles()
+    {
+        // One subscription per consuming service, named for it, with a correlation rule per event type
+        // (.claude/rules/messaging.md, "Topology"), and Service Bus's own dead-lettering after ten deliveries.
+        var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>().ToList();
+        Assert.NotEmpty(subscriptions);
+
+        foreach (var subscription in subscriptions)
+        {
+            Assert.Equal($"{subscription.Parent.Name}-{subscription.SubscriptionName}", subscription.Name);
+            Assert.Contains(subscription.SubscriptionName + "-api", ServiceApis);
+            Assert.EndsWith("-events", subscription.Parent.TopicName, StringComparison.Ordinal);
+            Assert.Equal(10, subscription.MaxDeliveryCount);
+            Assert.True(subscription.DeadLetteringOnMessageExpiration);
+            Assert.NotEmpty(subscription.Rules);
+            Assert.All(subscription.Rules, rule =>
+            {
+                Assert.Equal(AzureServiceBusFilterType.CorrelationFilter, rule.FilterType);
+                Assert.Matches(
+                    @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*\.v\d+$",
+                    rule.CorrelationFilter!.Properties["EventType"].ToString());
+            });
+        }
+    }
+
+    [Fact]
+    public void Every_command_queue_dead_letters_after_ten_deliveries()
+    {
+        foreach (var queue in model.Model.Resources.OfType<AzureServiceBusQueueResource>())
+        {
+            Assert.Equal(10, queue.MaxDeliveryCount);
+            Assert.True(queue.DeadLetteringOnMessageExpiration);
+        }
     }
 
     [Fact]
@@ -201,6 +339,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [Theory]
     [InlineData("sql-password")]
     [InlineData("redis-password")]
+    [InlineData("internal-token-signing-key")]
+    [InlineData("idempotency-fingerprint-key")]
+    [InlineData("service-credential-samplepublisher")]
+    [InlineData("service-credential-sampleconsumer")]
     public void Every_generated_credential_is_a_secret_parameter(string name)
     {
         var parameter = Assert.IsType<ParameterResource>(model.Resource(name));
@@ -226,8 +368,13 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         string[] expected =
         [
-            "blobs", "cache", "gateway", "messaging", "migrations", "pantrycooks", "redis-password", "sql",
-            "sql-password", "ssr", "storage", "web", "web-build", .. CommandQueues,
+            "blobs", "cache", "gateway", "idempotency-fingerprint-key", "internal-token-signing-key", "messaging",
+            "migrations", "pantrycooks", "redis-password", "sql", "sql-password", "ssr", "storage", "web", "web-build",
+            .. CommandQueues,
+
+            // THROWAWAY (RP.0.3): the sample services, their credentials and their topic, deleted by RP.0.5.
+            "sampleconsumer-api", "samplepublisher-api", "samplepublisher-events", "samplepublisher-events-sampleconsumer",
+            "service-credential-sampleconsumer", "service-credential-samplepublisher",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

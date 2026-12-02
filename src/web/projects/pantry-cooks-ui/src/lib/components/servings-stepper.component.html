@@ -1,0 +1,12 @@
+<div class="stepper" role="group" [attr.aria-labelledby]="labelId">
+  <span class="label" [id]="labelId">{{ label() }}</span>
+  <span class="controls">
+    <button type="button" [attr.aria-label]="decreaseLabel()" [attr.aria-disabled]="atMin() || null" (click)="step(-1)">
+      <pc-icon name="minus" />
+    </button>
+    <output aria-live="polite">{{ value() }}</output>
+    <button type="button" [attr.aria-label]="increaseLabel()" [attr.aria-disabled]="atMax() || null" (click)="step(1)">
+      <pc-icon name="plus" />
+    </button>
+  </span>
+</div>

@@ -1,0 +1,44 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+  min-height: 1.5rem;
+  padding: 0 var(--pc-space-2);
+  border-radius: var(--pc-radius-full);
+  font-size: var(--pc-font-size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: var(--pc-status-have-soft);
+  color: var(--pc-status-have-text);
+}
+
+:host([data-status='low']) {
+  background: var(--pc-status-low-soft);
+  color: var(--pc-status-low-text);
+}
+
+:host([data-status='missing']) {
+  background: var(--pc-status-missing-soft);
+  color: var(--pc-status-missing-text);
+}
+
+/* Always-have is neutral: it never creates a need, so it should not draw the eye the way the other three do. An
+   edge keeps it a chip on the subtle surface it shares a value with. */
+:host([data-status='always']) {
+  background: var(--pc-status-always-soft);
+  color: var(--pc-status-always-text);
+  box-shadow: inset 0 0 0 1px var(--pc-status-always);
+}
+
+.glyph {
+  font-size: 0.95em;
+  line-height: 1;
+}
+
+/* Forced colours drop the fills; an edge keeps each chip a chip, and the glyph and word carry the state. */
+@media (forced-colors: active) {
+  :host {
+    border: 1px solid CanvasText;
+  }
+}

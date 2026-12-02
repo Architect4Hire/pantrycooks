@@ -13,7 +13,7 @@ The reusable package is `@pantry-cooks/ui` at `src/web/projects/pantry-cooks-ui`
 `public-api.ts`, with one line on each in `.claude/rules/design-system.md`. Reuse or compose what is there before
 adding anything.
 
-## Installing the design system (RP.0.3)
+## Installing the design system (RP.0.4, done)
 
 When the library does not exist yet, build it this way:
 

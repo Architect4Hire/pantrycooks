@@ -12,7 +12,7 @@ The installed Angular 22 design system is the visual source of truth. Do not cre
 - Themes: `src/web/projects/pantry-cooks-ui/src/lib/styles/themes.scss`
 - Global styles: `src/web/projects/pantry-cooks-ui/src/lib/styles/global.scss`
 - Showcase: `src/web/src/app/showcase/`
-- Palette seed: `.claude/skills/pantrycooks-design-system/references/` (`themes.scss`, `tokens.scss`, `palette.md`) — what RP.0.3 installs; once installed, the library files above win
+- Palette seed: `.claude/skills/pantrycooks-design-system/references/` (`themes.scss`, `tokens.scss`, `palette.md`) — what RP.0.4 installed; the library files above now win
 
 ## Visual contract
 
@@ -60,7 +60,7 @@ Consumers `@use` the SCSS foundation exactly once, in this order:
 ## Public API
 
 The library ports CreatorPantry's components, renamed `Pc*` / `pc-`, as its baseline, and adds the PantryCooks parts
-below them. Until RP.0.3 has built a part, this list is its specification; once built, `public-api.ts` is the record
+below them. RP.0.4 built every part listed here; `public-api.ts` is the record
 and this list is kept in step with it.
 
 - `PcThemeService`
@@ -82,7 +82,7 @@ and this list is kept in step with it.
 - `PcTabsComponent` / `PcTabPanelComponent`: ARIA tabs pattern, roving tabindex, disabled tabs, lazy-mounted panels
 - `PcToolbarComponent`: search/filters/actions/overflow slots, loading/disabled states, roving-tabindex keyboard nav
 - `PcEmptyStateComponent`: title/description, `illustration` (one of the drawn set; wins over the older `icon` glyph), projected actions slot, `first-use | no-results` variants. Drawn, a first use is the roomy layout in `--pc-tone-text`; no-results stays compact and uses `search`
-- `PcIconComponent` (`pc-icon`): a control's picture — `trash` for removing, `warning` beside a line that needs a second look, `menu` and `close` for the shell's menu on a phone, `more` (three dots) for a `pc-overflow-menu` — a line icon in `currentColor`, `1.25em`, `aria-hidden` so its button carries the name (`aria-label` on an icon-only `pcButton`). Grown one icon at a time. Use it rather than an inline `<svg>` in a feature
+- `PcIconComponent` (`pc-icon`): a control's picture — `trash` for removing, `warning` beside a line that needs a second look, `menu` and `close` for the shell's menu on a phone, `more` (three dots) for a `pc-overflow-menu`, `check` for something confirmed (the test kitchen's Tested badge), `plus` and `minus` for a count, `timer` for a step's timer, `bookmark` for saving a recipe — a line icon in `currentColor`, `1.25em`, `aria-hidden` so its button carries the name (`aria-label` on an icon-only `pcButton`). Grown one icon at a time. Use it rather than an inline `<svg>` in a feature
 - `PcIllustrationComponent` (`pc-illustration`): the drawn set — `recipe`, `picture`, `pantry`, `basket`, `article`, `calendar`, `pot`, `search`, `sparkle` — inline SVG in `currentColor`, `aria-hidden`, `--pc-illustration-size` (7rem). Drawn for this library; no claims on food. Use it rather than an `.illustration` or a drawing in a feature
 - `PcUploaderComponent`: browse/drag-drop shell, per-item queued/uploading/success/error rendering, retry/cancel/remove — no transport of its own
 - `PcDiffLegendComponent`: legend for `added | removed | changed | moved | unchanged | warning | selected`; presentation only, no diff computation
@@ -139,6 +139,8 @@ and this list is kept in step with it.
 - `PcAisleGroupComponent` (`pc-aisle-group`): a named group of `pc-check-row`s under an uppercase aisle label
 - `PcPlanDayComponent` (`pc-plan-day`): one day of a plan — day, meal, note, `today` and `empty` states
 - `PcCountBadgeComponent` (`pc-count-badge`): the header cart count on `--pc-orange`, read with its button's label
+- `PcAvatarComponent` (`pc-avatar`): a person's initials on the primary's tint, or the consumer's projected
+  `<img pcAvatarPicture>` (never a URL); `sm | md | lg`; a named `role="img"`, or `decorative` beside the name in text
 
 Use these exports from `@pantry-cooks/ui`; deep imports from `src/lib` are defects.
 

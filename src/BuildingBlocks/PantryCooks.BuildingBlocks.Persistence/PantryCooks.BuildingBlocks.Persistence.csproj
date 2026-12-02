@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The schema-aware DbContext base every service derives from, with the outbox, inbox and idempotency tables
+    it brings into the service's own schema (.claude/rules/services.md, "Data ownership"). References no service.
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Messaging" />
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Testing" />
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Tests" />
+  </ItemGroup>
+
+</Project>

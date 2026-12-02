@@ -1,0 +1,40 @@
+:host {
+  display: inline-block;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--pc-border-control);
+  border-radius: var(--pc-radius-full);
+  background: var(--pc-field-bg);
+}
+
+button {
+  min-width: 4rem;
+  min-height: calc(var(--pc-target-min) - 6px);
+  padding: 0 var(--pc-space-4);
+  border: 0;
+  border-radius: var(--pc-radius-full);
+  background: transparent;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-control);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button:hover {
+  color: var(--pc-text);
+}
+
+button[aria-pressed='true'] {
+  background: var(--pc-primary);
+  color: var(--pc-primary-ink);
+  font-weight: 700;
+}
+
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    outline: 2px solid CanvasText;
+  }
+}

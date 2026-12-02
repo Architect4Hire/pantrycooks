@@ -1,0 +1,129 @@
+:host {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+/* Drawn like the library's native controls (native-control.scss): the control edge, the field fill, the hover
+   edge, and on focus the action-colour ring inside a transparent outline, so a forced-colours user, for whom
+   box-shadow is not painted, still gets the system's own focus line. 44px, the minimum target. */
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pc-space-2);
+  width: 100%;
+  min-height: var(--pc-target-min);
+  padding: 0 var(--pc-space-3);
+  border: 1px solid var(--pc-border-control);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-field-bg);
+  color: var(--pc-text);
+  font: 600 var(--pc-font-size-sm) / 1.2 var(--pc-font-sans);
+  text-align: start;
+  cursor: pointer;
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--pc-text) 6%, transparent);
+  transition:
+    border-color var(--pc-duration-fast) var(--pc-ease),
+    box-shadow var(--pc-duration-fast) var(--pc-ease);
+}
+.trigger:hover {
+  border-color: var(--pc-text-muted);
+}
+.trigger:is(:focus-visible, [aria-expanded='true']) {
+  border-color: var(--pc-primary);
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  box-shadow: 0 0 0 var(--pc-ring-width) var(--pc-focus);
+}
+
+.trigger-text,
+.item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A chevron that turns over while the menu is open, in the muted ink so it follows the theme. */
+.caret {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.2rem;
+  border-right: 2px solid var(--pc-text-muted);
+  border-bottom: 2px solid var(--pc-text-muted);
+  transform: rotate(45deg);
+  transition: transform var(--pc-duration-fast) var(--pc-ease);
+}
+.trigger[aria-expanded='true'] .caret {
+  margin-top: 0.2rem;
+  transform: rotate(225deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .caret,
+  .item {
+    transition: none;
+  }
+}
+
+.menu {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--pc-space-1));
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  padding: var(--pc-space-1);
+  border: 1px solid var(--pc-card-edge);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-surface);
+  box-shadow: var(--pc-shadow-md);
+}
+
+/* A quiet fill on hover and focus; the chosen one a soft action-colour fill with a heavier label and a ✓, so
+   it is never told by colour alone. */
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pc-space-2);
+  width: 100%;
+  min-height: var(--pc-target-min);
+  padding: var(--pc-space-2) var(--pc-space-3);
+  border: 0;
+  border-radius: var(--pc-radius-sm);
+  background: transparent;
+  color: var(--pc-text);
+  font: 500 var(--pc-font-size-sm) / 1.2 var(--pc-font-sans);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background var(--pc-duration-fast),
+    color var(--pc-duration-fast);
+}
+.item:is(:hover, :focus-visible) {
+  background: var(--pc-surface-subtle);
+}
+.item:focus-visible {
+  outline: 2px solid var(--pc-focus);
+  outline-offset: -2px;
+}
+.item[aria-checked='true'] {
+  background: var(--pc-primary-soft);
+  color: var(--pc-primary-text);
+  font-weight: 700;
+}
+.check {
+  flex: none;
+}
+.separator {
+  height: 1px;
+  margin: var(--pc-space-1) var(--pc-space-2);
+  background: var(--pc-border);
+}
+.item--action {
+  color: var(--pc-primary-text);
+  font-weight: 600;
+}

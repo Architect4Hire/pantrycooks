@@ -312,7 +312,8 @@ Extended for PantryCooks' services (PC-14):
 **Options considered:** OpenIddict hosted in Identity (the gateway as a confidential code + PKCE client) was
 rejected for this phase in favour of fewer moving parts.
 **Consequences:** the gateway's internal token endpoint becomes a dependency of every service-to-service call,
-which is why its ownership is listed as *proposed* below. Cross-product single sign-on (PF-01) needs its own record
+which is why its ownership was listed as *proposed* below; the owner confirmed it on 2026-12-02
+([`rp-0-3-building-blocks.md`](rp-0-3-building-blocks.md), PC-19). Cross-product single sign-on (PF-01) needs its own record
 and probably an authorization server.
 **Rules:** `auth.md`, `gateway.md`.
 
@@ -323,7 +324,7 @@ owner rules. A prompt that meets one stops and asks rather than choosing.
 
 | Item | Proposed value | Status | Where it lives until decided | Decided by |
 | --- | --- | --- | --- | --- |
-| Service-to-service token issuer | The gateway's internal token endpoint (`.claude/rules/auth.md`). | **Proposed** | This record and `auth.md`; confirm before the building-blocks prompt. | RP.0.3 (building blocks) |
+| Service-to-service token issuer | The gateway's internal token endpoint (`.claude/rules/auth.md`). | **Decided** by the owner, 2026-12-02 | [`rp-0-3-building-blocks.md`](rp-0-3-building-blocks.md), PC-19. | RP.0.3 (building blocks) |
 | Brand and domain | PantryCooks / `pantrycooks.com`. Unregistered when checked on 2026-12-01. | **Proposed** | Configuration and this record. Register before anything public ships. | Owner |
 | Grocery partners at launch | Instacart, Walmart, Kroger and Amazon Fresh are candidates. | **Proposed** | Configuration behind the `Grocery:Partners` switch; no partner name in core code. | RP.9.1 (grocery partner decision and gateway) |
 | Nutrition source | USDA FoodData Central first; a licensed database if coverage falls short. | **Proposed** | Configuration behind `Nutrition:Usda`. | RP.10.11 (nutrition per serving) |

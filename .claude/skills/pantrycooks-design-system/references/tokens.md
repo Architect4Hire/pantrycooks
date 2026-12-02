@@ -1,6 +1,6 @@
 # PantryCooks Tokens
 
-Before RP.0.3 installs the library, the seed values live beside this file:
+These were the seed values RP.0.4 installed:
 
 - `themes.scss`: every semantic colour token, light, dark, print and the four area tones.
 - `tokens.scss`: type, space, radius, motion, measures and layout scales (ported from CreatorPantry, renamed `--pc-*`,

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using PantryCooks.AppHost;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -10,13 +11,21 @@ var builder = DistributedApplication.CreateBuilder(args);
 // its login URL carries a single-use token, and a browser reload after that token is spent can drop a pending
 // prompt permanently (.claude/rules/aspire.md, "First run on a new machine").
 //
-// The rest of that table arrives with the prompt that needs it: internal-token-signing-key and
-// idempotency-fingerprint-key with BuildingBlocks (RP.0.3), one service-credential-<service> per service as
-// each service is created, and every off-by-default provider switch with its own integration prompt. Nothing
-// here is ever a literal: if a key would be typed into this file or into appsettings.json, it is a parameter.
+// One service-credential-<service> per service is generated beside the service (PantryServices.AddPantryService),
+// and every off-by-default provider switch arrives with its own integration prompt. Nothing here is ever a
+// literal: if a key would be typed into this file or into appsettings.json, it is a parameter.
 // ---------------------------------------------------------------------------------------------------------
 var sqlPassword = builder.AddParameter("sql-password", new GenerateParameterDefault(), secret: true, persist: true);
 var redisPassword = builder.AddParameter("redis-password", new GenerateParameterDefault(), secret: true, persist: true);
+
+// The gateway's ECDSA P-256 signing key. Only the gateway holds it; every service is given the public half,
+// derived from it at startup (PantryServices.DerivePublicKeyPem), so the pair cannot drift (auth.md, B-13).
+var signingKey = builder.AddParameter(
+    "internal-token-signing-key", new EcdsaP256PrivateKeyDefault(), secret: true, persist: true);
+
+// Keys the HMAC of an idempotent request's fingerprint (.claude/rules/api-contract.md). Base64, 32 bytes.
+var fingerprintKey = builder.AddParameter(
+    "idempotency-fingerprint-key", new Base64KeyDefault(), secret: true, persist: true);
 
 // ---------------------------------------------------------------------------------------------------------
 // Data, cache, object storage and messaging
@@ -79,15 +88,16 @@ string[] commandQueues =
 
 foreach (var queue in commandQueues)
 {
-    messaging.AddServiceBusQueue(queue);
+    // Ten deliveries before Service Bus dead-letters a message, and a one-minute lock the consumer host renews.
+    messaging.AddCommandQueue(queue);
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // Migrations
 //
 // Run-once: it applies every service's migrations into that service's own schema and exits, and every host
-// that touches the database waits for it to complete (.claude/rules/aspire.md, "Dependency order"). No service
-// is registered with it yet, so today it starts, says so and exits.
+// that touches the database waits for it to complete (.claude/rules/aspire.md, "Dependency order"). Each service's
+// context is registered with it in its own Program.cs.
 // ---------------------------------------------------------------------------------------------------------
 var migrations = builder
     .AddDotnetProject("migrations", "../../MigrationService/PantryCooks.MigrationService/PantryCooks.MigrationService.csproj")
@@ -112,6 +122,9 @@ var webBuild = builder.AddJavaScriptApp("web-build", "../../web", "build")
 // never acts as a user (.claude/rules/aspire.md, auth.md). It reads public data from the owning services'
 // anonymous APIs, and a reference to one is added by the prompt for the page that needs it.
 var ssr = builder.AddNodeApp("ssr", "../../web", "dist/pantry-cooks/server/server.mjs")
+    // No installer of its own: `web-build` installs the workspace and ssr waits for it. Two installers in one
+    // node_modules race, and the loser fails the run with ENOTEMPTY (seen in RP.0.3's first `aspire start`).
+    .WithNpm(install: false)
     .WithHttpEndpoint(env: "PORT")
     // The hostnames the SSR host answers for. Angular refuses any other, forwarded or not, so a request
     // carrying someone else's host is never rendered as if it came from this site. A port is not part of the
@@ -132,10 +145,17 @@ var web = builder
 //
 // The only externally reachable resource: the browser reaches everything through it, and the web is served
 // through it alone (.claude/rules/gateway.md). API routes are added to it one service at a time.
+//
+// It owns the signing key, and mints service-to-service tokens on a second endpoint, `internal`, which is not
+// external: services reach it by service discovery and a browser cannot reach it at all (.claude/rules/auth.md;
+// the owner confirmed the gateway as issuer for RP.0.3). Declared before the services because each is given that
+// endpoint; the gateway's references to the services follow them.
 // ---------------------------------------------------------------------------------------------------------
-builder
+var gateway = builder
     .AddDotnetProject("gateway", "../../Gateway/PantryCooks.Gateway/PantryCooks.Gateway.csproj")
     .WithExternalHttpEndpoints()
+    .WithHttpEndpoint(name: "internal", env: "INTERNAL_HTTP_PORT")
+    .WithEnvironment("InternalTokens__SigningKeyPem", signingKey)
     .WithHttpHealthCheck("/health")
     .WithReference(ssr).WaitFor(ssr)
     .WithReference(web).WaitFor(web);
@@ -143,5 +163,55 @@ builder
 // The gateway takes `cache` when it owns a browser session: Redis-backed session tickets and Data Protection
 // keys (RP.0.5, .claude/rules/auth.md). A resource waits only for what it uses (.claude/rules/aspire.md), so
 // the reference belongs to that prompt and not to this one.
+
+var platform = new PantryPlatform(
+    database, messaging, migrations, signingKey, fingerprintKey, gateway.GetEndpoint("internal"));
+
+// ---------------------------------------------------------------------------------------------------------
+// Services
+//
+// Each is declared with PantryServices.AddPantryService, and its topic with its first subscriber
+// (.claude/rules/services.md, messaging.md).
+//
+// THROWAWAY (RP.0.3): SamplePublisher and SampleConsumer exist only to prove the building blocks end to end —
+// a request through the gateway, an outbox row, a publish on the emulator, a consumer's inbox and projection,
+// and one service-token call back. The first real service (RP.0.5, Identity) deletes both, their topic, their
+// gateway routes and their schemas' registration in the migration service.
+// ---------------------------------------------------------------------------------------------------------
+messaging.AddEventTopic("samplepublisher", firstSubscriber: "sampleconsumer", ordered: false, "SamplePublisher.Pinged.v1");
+
+var samplePublisher = builder.AddPantryService(
+    platform, "samplepublisher", "../../Services/SamplePublisher/PantryCooks.SamplePublisher.Api/PantryCooks.SamplePublisher.Api.csproj");
+
+var sampleConsumer = builder.AddPantryService(
+    platform, "sampleconsumer", "../../Services/SampleConsumer/PantryCooks.SampleConsumer.Api/PantryCooks.SampleConsumer.Api.csproj");
+
+PantryService[] services = [samplePublisher, sampleConsumer];
+
+// The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
+// gateway mints a service token only along an edge declared here.
+(PantryService Caller, PantryService Callee)[] internalCalls =
+[
+    (sampleConsumer, samplePublisher),
+];
+
+foreach (var service in services)
+{
+    // Every service's credential, so the gateway can check who is asking for a token and mint only for a
+    // PantryCooks service's audience; and a route to each, once it is up.
+    gateway
+        .WithEnvironment($"InternalTokens__ServiceCredentials__{service.Name}", service.Credential)
+        .WithReference(service.Api).WaitFor(service.Api);
+}
+
+foreach (var calls in internalCalls.GroupBy(call => call.Caller))
+{
+    var index = 0;
+    foreach (var (caller, callee) in calls)
+    {
+        caller.Api.WithReference(callee.Api);
+        gateway.WithEnvironment($"InternalTokens__AllowedAudiences__{caller.Name}__{index++}", callee.Name);
+    }
+}
 
 builder.Build().Run();

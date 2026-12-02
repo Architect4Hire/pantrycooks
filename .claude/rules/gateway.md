@@ -16,7 +16,11 @@ directly.
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/account/**` → Identity; `/api/v1/media` → Media; `/api/v1/ai/**` → AI;
   `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
-- **Internal routes** (`/internal/**`) are never routed from browsers.
+  Until RP.0.5 deletes them, `/api/v1/sample/pings` → SamplePublisher and `/api/v1/sample/pongs` → SampleConsumer,
+  the throwaway services that prove the building blocks (`docs/architecture-decisions/rp-0-3-building-blocks.md`).
+- **Internal routes** (`/internal/**`) are never routed from browsers. The gateway's own internal route, the service
+  token endpoint `POST /internal/v1/tokens`, answers only on its internal endpoint, which the AppHost does not
+  expose (PC-19).
 - The gateway does no composition and holds no business logic. A page that needs several services calls them from
   the browser or the SSR host; a hot composite read that genuinely needs one round trip gets a decision record.
 - **Webhooks** (`/api/v1/webhooks/{provider}`, routed to the service that owns the provider — Stripe and grocery
@@ -30,8 +34,13 @@ directly.
 - CORS names the configured SPA origin and allows credentials; never reflect arbitrary origins.
 - Apply security headers, request-size limits, rate limits and correlation identifiers at the edge. Public search
   and anonymous reads have their own rate-limit policy.
+- The document CSP carries a per-response nonce the gateway makes (`DocumentNonce`, RP.0.4): it replaces any
+  `X-PantryCooks-Csp-Nonce` a caller sent, forwards its own to the SSR and web hosts, and names the same value in the
+  policy. Scripts and style elements need the nonce; nothing inline runs without it. `style-src-attr` alone allows
+  inline style attributes, which a server-rendered page carries from Angular's style bindings.
 - Public SSR responses may be cached at the edge **only** when the response is identical for every visitor; a
-  response that varies by session is never cached at a shared layer.
+  response that varies by session is never cached at a shared layer. A page carrying a nonce is caching it with
+  that nonce, so a cached public page needs the hash-based policy a caching prompt designs, not this one.
 - Upload routes use explicit size/type policy and streaming; a raised limit is set on both the API action and the
   gateway route (`UploadRouteLimitDriftTests`).
 - Development and production preserve the same browser security model even if hosting differs.

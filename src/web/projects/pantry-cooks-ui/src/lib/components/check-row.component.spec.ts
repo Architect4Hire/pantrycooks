@@ -1,0 +1,66 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { PcCheckRowComponent } from './check-row.component';
+import { PcPantryStatusComponent } from './pantry-status.component';
+
+@Component({
+  imports: [PcCheckRowComponent, PcPantryStatusComponent],
+  template: `<pc-check-row label="fresh ginger, grated" quantity="1 tbsp" [(checked)]="done">
+    <pc-pantry-status pcCheckRowStatus status="missing" />
+  </pc-check-row>`,
+})
+class HostComponent {
+  readonly done = signal(false);
+}
+
+describe('PcCheckRowComponent', () => {
+  function mount() {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, el, input: el.querySelector('input')! };
+  }
+
+  it('is a real checkbox labelled by the quantity and the words', () => {
+    const { el, input } = mount();
+    expect(input.type).toBe('checkbox');
+    const label = el.querySelector(`label[for="${input.id}"]`)!;
+    expect(label.textContent!.replace(/\s+/g, ' ').trim()).toBe('1 tbsp fresh ginger, grated');
+  });
+
+  it('keeps the status outside the label, so it is not read as the item', () => {
+    const { el } = mount();
+    expect(el.querySelector('label pc-pantry-status')).toBeNull();
+    expect(el.querySelector('.status pc-pantry-status')).not.toBeNull();
+  });
+
+  it('ticks, strikes the line through and keeps it announced as checked', () => {
+    const { fixture, el, input } = mount();
+    document.body.appendChild(el);
+    input.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.done()).toBeTrue();
+    expect(input.checked).toBeTrue();
+    expect(el.querySelector('pc-check-row')!.hasAttribute('data-checked')).toBeTrue();
+    expect(getComputedStyle(el.querySelector('.text')!).textDecorationLine).toBe('line-through');
+    expect(el.querySelector('.tick')!.textContent).toBe('✓');
+    el.remove();
+  });
+
+  it('toggles from the keyboard with Space, which is the browser checkbox’s own', () => {
+    const { fixture, input } = mount();
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    input.click(); // what Space does to a focused checkbox
+    fixture.detectChanges();
+    expect(fixture.componentInstance.done()).toBeTrue();
+  });
+
+  it('is a 44px line', () => {
+    const { el } = mount();
+    document.body.appendChild(el);
+    expect(el.querySelector('label')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    el.remove();
+  });
+});

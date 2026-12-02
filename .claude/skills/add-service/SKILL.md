@@ -28,3 +28,21 @@ A new service, or a split, needs an approved decision record first (`.claude/rul
 9. **Account deletion.** If it stores account or household data, subscribe to `AccountDeletionRequested` and publish
    `AccountDataErased`.
 10. Run `@service-boundary-auditor` and `@architecture-reviewer`.
+
+## The building blocks to use (RP.0.3)
+
+- **Context:** `<Name>DbContext : ServiceDbContext` with `Schema`, calling `base.OnModelCreating` first; a one-line
+  `ServiceDesignTimeDbContextFactory<TContext>` in the Domain; `builder.AddServiceDbContext<TContext, …>("<Name>")`
+  in the Api; `builder.AddMigrationTarget<TContext, …>()` and `migrations.Add<TContext>(schema)` in the
+  MigrationService.
+- **Api `Program.cs`:** `AddServiceDefaults()`, the Domain's registration, `AddServiceMessaging(...)`,
+  `AddServiceIdentity("<name>")` and `AddInternalServiceClient<TClient>(callee, resource)` when it calls another
+  service, `AddServiceApi("<name>")`; then `MapDefaultEndpoints()` and `UseServiceApi()`.
+- **AppHost:** `builder.AddPantryService(platform, "<name>", path)` (database, Service Bus, gateway public key, its
+  credential, the idempotency key, health check), then add it to the `services` array the gateway is wired from.
+- **Tests:** the `ServiceBoundaryTests`, `SchemaOwnershipTests`, `EventContractTests` and `ProblemCatalogTests`
+  classes over the helpers in `PantryCooks.BuildingBlocks.Testing` (the sample services show each one), and
+  `ServiceTestHost<TContext>` for behaviour. `ServiceBoundaryShapeTests.Every_service_has_its_guard_tests` fails
+  without them.
+- **First real service (RP.0.5):** delete everything marked `THROWAWAY (RP.0.3)` — the two sample services and
+  their topic, routes, registrations and test entries (`rp-0-3-building-blocks.md`, PC-24).

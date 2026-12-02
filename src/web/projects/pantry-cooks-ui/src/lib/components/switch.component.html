@@ -1,0 +1,26 @@
+<div class="row">
+  <span class="text">
+    <label class="label" [id]="labelId" [attr.for]="buttonId">{{ label() }}</label>
+    @if (description()) {
+      <span class="description" [id]="descriptionId">{{ description() }}</span>
+    }
+  </span>
+  <button
+    type="button"
+    role="switch"
+    [id]="buttonId"
+    [attr.aria-checked]="checked()"
+    [attr.aria-labelledby]="labelId"
+    [attr.aria-describedby]="description() ? descriptionId : null"
+    [disabled]="disabled()"
+    (click)="toggle()"
+  >
+    <span class="track" aria-hidden="true">
+      <span class="thumb">
+        @if (checked()) {
+          ✓
+        }
+      </span>
+    </span>
+  </button>
+</div>

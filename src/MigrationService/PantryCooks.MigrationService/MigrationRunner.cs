@@ -29,8 +29,7 @@ internal sealed class MigrationRunner(
         {
             if (migrations.Registrations.Count == 0)
             {
-                // The ordinary state until RP.0.5 creates the first service. Said plainly, so an empty run is
-                // never read as a failed one.
+                // Said plainly, so an empty run is never read as a failed one.
                 logger.LogInformation(
                     "No service migrations are registered. Nothing to apply; add a service's DbContext in Program.cs.");
             }

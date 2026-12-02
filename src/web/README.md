@@ -15,8 +15,8 @@ The two share every component, service and model under `src/app/`; only the rout
 
 ```bash
 npm ci
-npm run build          # app bundle, then the SSR server (RP.0.4 adds the library build ahead of both)
-npm test               # specs, headless
+npm run build          # @pantry-cooks/ui, then the app bundle, then the SSR server
+npm test               # the page contract, then the library's specs, then the app's — headless
 npm run format:check   # prettier over every .ts, .html and .scss in the repository
 npm start              # the Angular dev server
 ```
@@ -34,9 +34,26 @@ src/app/
 ├── features/    lazy signed-in workflows: pantry, lists, plans, recipe box, submissions, settings, CMS
 ├── models/      API models aligned with ServiceModels, decoded at the boundary
 ├── services/    typed BFF/API services — components never inject HttpClient
-└── showcase/    the design-system showcase                            (RP.0.4)
+└── showcase/    the design-system showcase, served at /design-system (noindex)
 projects/
-└── pantry-cooks-ui/   @pantry-cooks/ui, the one reusable library      (RP.0.4)
+└── pantry-cooks-ui/   @pantry-cooks/ui, the one reusable library
+scripts/
+└── check-page-contract.mjs   fails a page that redraws a library part (run first by `npm test`)
+style-paths/           resolves `@use '@pantry-cooks/ui/styles/…'` to the library's source
 ```
+
+## The design system
+
+`@pantry-cooks/ui` (`projects/pantry-cooks-ui`) is the one reusable library: the logo's palette in a light and a
+dark theme, Fredoka over DM Sans (self-hosted), 44px targets, CreatorPantry's ported components and the
+PantryCooks parts from the recipe page and search mockups. `DESIGN-SYSTEM.md` is its contract and `CLAUDE.md` the
+working rules; `src/app/showcase/` draws every part, in both themes, at `/design-system` on the public site.
+
+The app consumes the library from source: `tsconfig.json` maps `@pantry-cooks/ui` to `public-api.ts`, and
+`style-paths/` lets `src/styles.scss` import the foundation by its package name. `npm run build:lib` builds the
+package itself (`@angular/build:library`) into `dist/pantry-cooks-ui`, which proves it packages.
+
+Every inline `<style>` and `<script>` in a document carries the response's CSP nonce, which the gateway makes;
+see `DESIGN-SYSTEM.md`, "Fonts and the document CSP".
 
 `.claude/rules/frontend.md` and `.claude/rules/design-system.md` are the rules this workspace follows.

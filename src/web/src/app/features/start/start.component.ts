@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { PcPageHeadComponent } from '@pantry-cooks/ui';
 
 /**
  * Where the signed-in app starts. Its pages — pantry, lists, plans, recipe box, settings — arrive with their
@@ -8,6 +9,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 @Component({
   selector: 'pc-start',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PcPageHeadComponent],
   templateUrl: './start.component.html',
   styleUrl: './start.component.scss',
 })

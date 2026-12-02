@@ -3,6 +3,7 @@ extern alias Gateway;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.ServiceDefaults;
 
 namespace PantryCooks.Platform.Tests;
@@ -26,7 +27,7 @@ namespace PantryCooks.Platform.Tests;
 /// </remarks>
 public sealed class EdgeProblemShapeTests : IDisposable
 {
-    private readonly WebApplicationFactory<Gateway::Program> factory = new();
+    private readonly WebApplicationFactory<Gateway::Program> factory = GatewayFactory.Create();
 
     public void Dispose() => factory.Dispose();
 

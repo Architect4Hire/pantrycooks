@@ -1,0 +1,18 @@
+<button type="button" [attr.aria-label]="name()" (click)="press()">
+  @switch (state()) {
+    @case ('running') {
+      <span class="glyph" aria-hidden="true">❚❚</span>
+    }
+    @case ('paused') {
+      <span class="glyph" aria-hidden="true">▶</span>
+    }
+    @case ('done') {
+      <span class="glyph" aria-hidden="true">✓</span>
+    }
+    @default {
+      <pc-icon name="timer" />
+    }
+  }
+  <span class="words">{{ words() }}</span>
+</button>
+<span class="pc-sr-only" role="alert">{{ announcement() }}</span>

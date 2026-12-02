@@ -2,7 +2,7 @@
 
 The colours come from the PantryCooks logo (light and dark versions, 2026-12-01), sampled from the image and then
 tuned only as far as WCAG 2.2 AA requires. `themes.scss` beside this file holds the exact values; this page records
-where each came from and what it measures. RP.0.3 installs `themes.scss` and `tokens.scss` into
+where each came from and what it measures. RP.0.4 installed `themes.scss` and `tokens.scss` into
 `src/web/projects/pantry-cooks-ui/src/lib/styles/`; after that, the library files are the source of truth and this page
 is updated with them.
 

@@ -1,0 +1,10 @@
+<span class="text">
+  <span class="pc-sr-only">{{ kindWord() }} </span>
+  @if (glyph()) {
+    <span class="glyph" aria-hidden="true">{{ glyph() }}</span>
+  }
+  {{ label() }}
+</span>
+<button type="button" [attr.aria-label]="buttonName()" (click)="removed.emit()">
+  <pc-icon name="close" />
+</button>

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace PantryCooks.ServiceDefaults;
+namespace PantryCooks.BuildingBlocks.Problems;
 
 /// <summary>
 /// The <c>retry</c> extension every problem carries: what a client should do before sending the request again
@@ -13,7 +13,7 @@ namespace PantryCooks.ServiceDefaults;
 /// </para>
 /// <para>
 /// It is advice about recovery and never a disclosure: every value here is decided by the status alone, so it
-/// cannot say anything about a record the status does not already say. RP.0.3's <c>ProblemResults.RetryFor</c>
+/// cannot say anything about a record the status does not already say. <see cref="ProblemResults.RetryFor"/>
 /// decides it for application error codes and is the only other place that sets it.
 /// </para>
 /// </remarks>

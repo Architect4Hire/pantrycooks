@@ -179,6 +179,9 @@ Grocery partners, Stripe, email and nutrition data are each behind an off-by-def
 # The platform guards: the Aspire application model and the repository's own shape
 dotnet run --project tests/PantryCooks.Platform.Tests
 
+# The building blocks: outbox, dispatcher, consumer host, idempotency, tokens
+dotnet run --project src/BuildingBlocks/PantryCooks.BuildingBlocks.Tests
+
 # One service (use dotnet run, not dotnet test, with xunit.v3 on .NET 10)
 dotnet run --project src/Services/Recipes/PantryCooks.Recipes.Tests
 

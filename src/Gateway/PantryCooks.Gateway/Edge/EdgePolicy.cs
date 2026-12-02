@@ -83,8 +83,11 @@ public static class EdgePolicy
         // First, so the identifier is on an error response too.
         app.UseCorrelationId();
 
-        // Documents, not data: the gateway returns the SSR host's and the web host's own pages.
-        app.UseSecurityHeaders(EdgeHardening.DocumentContentSecurityPolicy);
+        // Documents, not data: the gateway returns the SSR host's and the web host's own pages. The gateway makes
+        // each response's nonce, forwards it to the host that renders the page, and names it in the policy, so the
+        // page's inline styles and scripts run and nothing else inline does (DocumentNonce).
+        app.UseDocumentNonceAtEdge();
+        app.UseDocumentSecurityHeaders();
 
         // An error the gateway makes itself looks like every other PantryCooks error. Without these two, a
         // host that cannot be reached is answered with a bare 502 or 504 — no body, no content type, no error

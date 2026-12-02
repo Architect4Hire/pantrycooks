@@ -6,7 +6,27 @@
     <Project Path="src/ServiceDefaults/PantryCooks.ServiceDefaults/PantryCooks.ServiceDefaults.csproj" />
     <Project Path="src/WebHost/PantryCooks.Web/PantryCooks.Web.csproj" />
   </Folder>
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks/PantryCooks.BuildingBlocks.csproj" />
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Messaging/PantryCooks.BuildingBlocks.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Persistence/PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Testing/PantryCooks.BuildingBlocks.Testing.csproj" />
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Tests/PantryCooks.BuildingBlocks.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/SampleConsumer/">
+    <Project Path="src/Services/SampleConsumer/PantryCooks.SampleConsumer.Api/PantryCooks.SampleConsumer.Api.csproj" />
+    <Project Path="src/Services/SampleConsumer/PantryCooks.SampleConsumer.Contracts/PantryCooks.SampleConsumer.Contracts.csproj" />
+    <Project Path="src/Services/SampleConsumer/PantryCooks.SampleConsumer.Domain/PantryCooks.SampleConsumer.Domain.csproj" />
+    <Project Path="src/Services/SampleConsumer/PantryCooks.SampleConsumer.Tests/PantryCooks.SampleConsumer.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/SamplePublisher/">
+    <Project Path="src/Services/SamplePublisher/PantryCooks.SamplePublisher.Api/PantryCooks.SamplePublisher.Api.csproj" />
+    <Project Path="src/Services/SamplePublisher/PantryCooks.SamplePublisher.Contracts/PantryCooks.SamplePublisher.Contracts.csproj" />
+    <Project Path="src/Services/SamplePublisher/PantryCooks.SamplePublisher.Domain/PantryCooks.SamplePublisher.Domain.csproj" />
+    <Project Path="src/Services/SamplePublisher/PantryCooks.SamplePublisher.Tests/PantryCooks.SamplePublisher.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/PantryCooks.EndToEnd/PantryCooks.EndToEnd.csproj" />
     <Project Path="tests/PantryCooks.Platform.Tests/PantryCooks.Platform.Tests.csproj" />
   </Folder>
 </Solution>

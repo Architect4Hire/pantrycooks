@@ -1,0 +1,42 @@
+<pc-media-card illustration="recipe" [headingLevel]="headingLevel()">
+  <ng-container ngProjectAs="[pcMediaCardPicture]"><ng-content select="[pcRecipeCardPicture]" /></ng-container>
+  <ng-container ngProjectAs="[pcMediaCardTitle]"><ng-content select="[pcRecipeCardTitle]" /></ng-container>
+  <span pcMediaCardBadges class="badges">
+    @if (tested()) {
+      <pc-badge tone="basil"><pc-icon name="check" />Tested</pc-badge>
+    }
+  </span>
+  <div class="facts">
+    @if (rating() > 0) {
+      <span class="rating">
+        <pc-rating [value]="rating()" />
+        <strong>{{ rating() }}</strong>
+        @if (ratingCount()) {
+          <span class="muted">({{ ratingCount() }})</span>
+        }
+      </span>
+    }
+    @if (time()) {
+      <span>{{ time() }}</span>
+    }
+    @if (level()) {
+      <span>{{ level() }}</span>
+    }
+  </div>
+  <ng-content />
+  <span pcMediaCardActions class="actions">
+    <ng-content select="[pcRecipeCardActions]" />
+    @if (saved() !== null) {
+      <button
+        type="button"
+        class="save"
+        [attr.aria-pressed]="saved()"
+        [attr.aria-label]="saveName()"
+        (click)="saveToggled.emit()"
+      >
+        <pc-icon name="bookmark" />
+        <span aria-hidden="true">{{ saved() ? 'Saved' : 'Save' }}</span>
+      </button>
+    }
+  </span>
+</pc-media-card>

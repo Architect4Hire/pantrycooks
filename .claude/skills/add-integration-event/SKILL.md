@@ -5,7 +5,24 @@ description: Publish or consume a PantryCooks integration event or command over 
 
 # Add an Integration Event or Command
 
-Read `.claude/rules/messaging.md` and `.claude/rules/services.md` first.
+Read `.claude/rules/messaging.md` and `.claude/rules/services.md` first. The building blocks and their policies are
+recorded in `docs/architecture-decisions/rp-0-3-building-blocks.md` (PC-20..PC-22).
+
+## The building blocks to use
+
+- Contract: a `<Name>V1` record implementing `IIntegrationEvent` (or `IIntegrationCommand`) with
+  `[IntegrationEvent("Service.Name", 1)]` (or `[IntegrationCommand("Service.Name", 1, "queue")]`), from
+  `PantryCooks.BuildingBlocks.Messages`. Add `IHouseholdMessage`/`IAccountMessage` for owner data and
+  `IOrderedMessage` when a consumer needs per-aggregate order.
+- Publish: `IOutbox.Enqueue(message)` in the DataLayer, then the same `SaveChanges` (or transaction) as the change.
+- Consume: an `IIntegrationMessageHandler<T>` in the consumer's Api, registered in `Program.cs` with
+  `builder.AddServiceMessaging(m => m.Subscribe<TEvent, THandler>())` (or `Receive<TCommand, THandler>()`); throw
+  `PoisonMessageException` for what can never succeed. Projections use `ProjectionGuard`.
+- Topology: `messaging.AddEventTopic(...)` for a topic's first subscriber, then `topic.AddSubscriber(consumer, ordered,
+  "Service.Name.v1", …)` in `src/AppHost/PantryCooks.AppHost/AppHost.cs` (`PantryServices`).
+- Tests: `ServiceTestHost<TContext>` from `PantryCooks.BuildingBlocks.Testing` — `DispatchAsync()` and `Published`
+  for the producer test, `DeliverAsync(message, envelope => …)` for duplicate, out-of-order, unknown-field and poison
+  deliveries; `EventContract.Differences` for the snapshot.
 
 ## Publishing
 

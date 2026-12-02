@@ -1,0 +1,101 @@
+:host {
+  display: block;
+}
+
+/*
+ * A soft box tinted with the severity's colour. The tint is mixed here, against whatever surface the summary
+ * sits on — a parchment card in the dark theme sets its own --pc-surface — and not taken from --pc-danger-soft,
+ * which is mixed once against the page's surface and comes out as a dark block on a light card.
+ */
+section {
+  --pc-summary-tone: var(--pc-danger);
+
+  padding: var(--pc-space-1) var(--pc-space-4);
+  border: 1px solid color-mix(in srgb, var(--pc-summary-tone) 40%, var(--pc-border));
+  border-inline-start: 4px solid var(--pc-summary-tone);
+  border-radius: var(--pc-radius-md);
+  background: color-mix(in srgb, var(--pc-summary-tone) 7%, var(--pc-surface));
+  color: var(--pc-text);
+  font-size: var(--pc-font-size-sm);
+  /* A form that scrolls or focuses this on a refusal can clear a bar fixed across its top. */
+  scroll-margin-top: var(--pc-form-section-scroll-margin, var(--pc-space-6));
+}
+
+/* Advice and nothing worse: the same box in the advice colour, so it never reads as a refusal. */
+section.advice-only {
+  --pc-summary-tone: var(--pc-amber-text);
+}
+
+/* The box is a focus target of last resort for a refusal; the ring belongs to the field it leads to. */
+section:focus {
+  outline: none;
+}
+
+/* A plain bulleted list, stacked with a gap rather than spaced by padding. The bullet is red for an error and
+   orange for advice; advice also says so in a word, so the two never differ by colour alone. */
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-1);
+  margin: 0;
+  padding-inline-start: var(--pc-space-5);
+  list-style: disc;
+}
+
+li::marker {
+  color: var(--pc-danger);
+}
+
+li.advice::marker {
+  color: var(--pc-amber-text);
+}
+
+/*
+ * Each line is a button that reads as text: no underline, no hover fill. 44px tall for a thumb, with its text
+ * centred in that height so a one-line list is not top-heavy; wrapping rather than overflowing, and the global
+ * focus ring for the keyboard.
+ */
+button {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 var(--pc-space-2);
+  min-height: var(--pc-target-min);
+  padding: var(--pc-space-1) 0;
+  border: 0;
+  border-radius: var(--pc-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: var(--pc-leading-normal);
+  text-align: start;
+  cursor: pointer;
+}
+
+.kind,
+.where {
+  font-weight: 600;
+}
+
+.kind {
+  color: var(--pc-amber-text);
+}
+
+.where::after {
+  content: ':';
+}
+
+.message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

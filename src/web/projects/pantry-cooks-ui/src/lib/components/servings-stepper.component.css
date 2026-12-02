@@ -1,0 +1,58 @@
+:host {
+  display: block;
+}
+
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pc-space-3);
+}
+
+.label {
+  font-size: var(--pc-font-size-md);
+  font-weight: 700;
+  color: var(--pc-text);
+}
+
+.controls {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--pc-border-control);
+  border-radius: var(--pc-radius-full);
+  background: var(--pc-field-bg);
+}
+
+button {
+  display: grid;
+  place-items: center;
+  width: var(--pc-target-min);
+  height: var(--pc-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--pc-radius-full);
+  background: transparent;
+  color: var(--pc-primary-text);
+  font-size: var(--pc-font-size-lg);
+  cursor: pointer;
+}
+
+button:hover:not([aria-disabled]) {
+  background: var(--pc-primary-soft);
+}
+
+button[aria-disabled] {
+  color: var(--pc-text-faint);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+output {
+  min-width: 2.5ch;
+  font-size: var(--pc-font-size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--pc-text);
+}

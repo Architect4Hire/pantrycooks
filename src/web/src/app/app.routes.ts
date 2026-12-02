@@ -14,4 +14,11 @@ export const routes: Routes = [
     pathMatch: 'full',
     loadComponent: () => import('./public/home/home.component').then((m) => m.HomeComponent),
   },
+  {
+    // The design-system showcase (RP.0.4): every part of @pantry-cooks/ui, server-rendered so each is proven safe
+    // to render on the server, and marked noindex by the page itself. Outside the page contract by design.
+    path: 'design-system',
+    title: 'Design system · PantryCooks',
+    loadComponent: () => import('./showcase/showcase.component').then((m) => m.ShowcaseComponent),
+  },
 ];

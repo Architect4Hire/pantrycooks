@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.ServiceDefaults;
 
 namespace PantryCooks.Gateway.Edge;

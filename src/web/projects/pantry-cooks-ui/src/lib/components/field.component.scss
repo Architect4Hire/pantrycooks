@@ -1,0 +1,97 @@
+/* Rows sized to their content: a field in a grid row beside a taller one keeps its control at its own height. */
+:host {
+  display: grid;
+  align-content: start;
+  gap: var(--pc-space-2);
+}
+
+label {
+  font-size: var(--pc-font-size-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--pc-text);
+}
+
+label span {
+  margin-inline-start: 0.125rem;
+  color: var(--pc-danger);
+}
+
+small {
+  font-size: var(--pc-font-size-sm);
+  line-height: 1.45;
+  color: var(--pc-text-muted);
+}
+
+/* An error says so with a glyph as well as a colour, so it never depends on telling two hues apart. */
+.error {
+  display: flex;
+  gap: var(--pc-space-2);
+  font-size: var(--pc-font-size-sm);
+  font-weight: 600;
+  color: var(--pc-danger);
+}
+
+.error::before {
+  content: '!';
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: var(--pc-radius-full);
+  background: var(--pc-danger);
+  color: var(--pc-ink-on-accent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: translateY(0.1rem);
+}
+
+/*
+ * The field's size. How the control is drawn — edge, fill, focus, a refused or disabled state, a select's
+ * caret — is `native-control.css`, which the toolbar fields share.
+ */
+:host ::ng-deep input,
+:host ::ng-deep textarea,
+:host ::ng-deep select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--pc-target-min);
+  padding: 0.65rem 0.85rem;
+  line-height: 1.4;
+}
+
+:host ::ng-deep textarea {
+  min-height: 6rem;
+  line-height: var(--pc-leading-normal);
+  resize: vertical;
+}
+
+/* A warning is advice, not a refusal: a different glyph (a triangle against the error's disc) and the warning
+   ink, so the two differ in shape and not only in hue. It never changes the control's own edge. */
+.warning {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pc-space-2);
+  font-size: var(--pc-font-size-sm);
+  font-weight: 600;
+  color: var(--pc-amber-text);
+}
+
+.warning::before {
+  content: '\25B2';
+  flex: none;
+  font-size: 0.7rem;
+  line-height: 1;
+  transform: translateY(-0.05rem);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

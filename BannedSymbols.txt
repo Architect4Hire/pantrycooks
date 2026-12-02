@@ -1,0 +1,10 @@
+P:System.DateTime.Now;Use IClock.UtcNow; server-local time is prohibited
+P:System.DateTime.UtcNow;Use IClock.UtcNow
+P:System.DateTime.Today;Derive a local date from IClock.UtcNow with an explicit IANA zone
+P:System.DateTimeOffset.Now;Use IClock.UtcNow; server-local time is prohibited
+P:System.DateTimeOffset.UtcNow;Use IClock.UtcNow
+M:System.DateTime.ToLocalTime;Convert with an explicit IANA zone
+M:System.DateTimeOffset.ToLocalTime;Convert with an explicit IANA zone
+P:System.TimeZoneInfo.Local;Server-local time is prohibited; use an explicit IANA zone
+M:System.TimeProvider.GetLocalNow;Use IClock.UtcNow
+P:System.TimeProvider.LocalTimeZone;Server-local time is prohibited; use an explicit IANA zone

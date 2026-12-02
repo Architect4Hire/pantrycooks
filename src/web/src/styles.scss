@@ -1,9 +1,6 @@
-// The design system's three imports land here in RP.0.4, once and in this order
-// (.claude/rules/design-system.md):
-//
-//   @use '@pantry-cooks/ui/styles/tokens';
-//   @use '@pantry-cooks/ui/styles/themes';
-//   @use '@pantry-cooks/ui/styles/global';
-//
-// Until then this file is deliberately empty: a colour or a type choice written here would be a second token
-// vocabulary to unpick.
+// The design system's foundation, once and in this order (.claude/rules/design-system.md). Fredoka and DM Sans
+// are self-hosted from @fontsource (angular.json `styles`, ahead of this file): no request leaves this origin
+// for a font, so no visitor's address reaches a font host (NF-09) and the document CSP stays `font-src 'self'`.
+@use '@pantry-cooks/ui/styles/tokens';
+@use '@pantry-cooks/ui/styles/themes';
+@use '@pantry-cooks/ui/styles/global';

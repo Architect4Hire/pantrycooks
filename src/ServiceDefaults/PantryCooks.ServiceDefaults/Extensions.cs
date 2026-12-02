@@ -64,6 +64,11 @@ public static class Extensions
             .WithTracing(tracing =>
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
+
+                    // The application's own sources by prefix: the outbox dispatcher, the consumer host and
+                    // anything a service adds, so one trace runs from the gateway through a request, its outbox
+                    // message and every consumer (.claude/rules/aspire.md, "Verification").
+                    .AddSource("PantryCooks.*")
                     .AddAspNetCoreInstrumentation(options =>
                         // Probes are polled constantly and say nothing about a request.
                         options.Filter = context =>

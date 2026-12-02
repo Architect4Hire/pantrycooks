@@ -1,0 +1,62 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.badges {
+  display: contents;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-1) var(--pc-space-3);
+  margin-bottom: var(--pc-space-2);
+  font-size: var(--pc-font-size-sm);
+  color: var(--pc-text-muted);
+}
+
+.facts:empty {
+  display: none;
+}
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+}
+
+.rating strong {
+  color: var(--pc-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2);
+  width: 100%;
+}
+
+.save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+  min-height: var(--pc-target-min);
+  margin-left: auto;
+  padding: 0 var(--pc-space-3);
+  border: 1px solid var(--pc-border-control);
+  border-radius: var(--pc-radius-full);
+  background: var(--pc-surface);
+  color: var(--pc-text);
+  font-size: var(--pc-font-size-control);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save[aria-pressed='true'] {
+  border-color: var(--pc-primary);
+  background: var(--pc-primary-soft);
+  color: var(--pc-primary-text);
+}

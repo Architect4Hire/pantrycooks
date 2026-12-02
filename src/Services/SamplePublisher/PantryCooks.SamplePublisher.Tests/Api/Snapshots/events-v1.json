@@ -1,0 +1,21 @@
+[
+  {
+    "eventType": "SamplePublisher.Pinged.v1",
+    "kind": "event",
+    "destination": "samplepublisher-events",
+    "type": "PantryCooks.SamplePublisher.Contracts.PingedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "pingId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "message",
+        "type": "String",
+        "nullable": false
+      }
+    ]
+  }
+]

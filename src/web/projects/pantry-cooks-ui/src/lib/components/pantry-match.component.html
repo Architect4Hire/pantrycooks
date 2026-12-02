@@ -1,0 +1,33 @@
+<section class="banner" [attr.aria-label]="label()">
+  <div class="body">
+    <p class="title">You have {{ have() }} of {{ need() }} ingredients</p>
+    <div
+      class="track"
+      role="progressbar"
+      aria-label="Ingredients in your pantry"
+      aria-valuemin="0"
+      [attr.aria-valuemax]="need()"
+      [attr.aria-valuenow]="have()"
+      [attr.aria-valuetext]="have() + ' of ' + need()"
+    >
+      <span class="bar" [style.width.%]="fraction() * 100"></span>
+    </div>
+    @if (missing().length || low().length) {
+      <ul class="lines">
+        @if (missing().length) {
+          <li>
+            <pc-pantry-status status="missing" />
+            <span>{{ missing().join(', ') }}</span>
+          </li>
+        }
+        @if (low().length) {
+          <li>
+            <pc-pantry-status status="low" />
+            <span>{{ low().join(', ') }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+  <div class="action"><ng-content select="[pcPantryMatchAction]" /></div>
+</section>

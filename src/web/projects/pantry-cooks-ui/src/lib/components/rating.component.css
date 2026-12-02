@@ -1,0 +1,102 @@
+:host {
+  display: inline-block;
+  --pc-rating-star: 1rem;
+}
+
+:host([data-mode='input']) {
+  --pc-rating-star: 1.75rem;
+}
+
+.star {
+  display: block;
+  flex: none;
+  width: var(--pc-rating-star);
+  height: var(--pc-rating-star);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.readout {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.row {
+  display: flex;
+  gap: 0.125rem;
+}
+
+.empty .star {
+  fill: none;
+  stroke: var(--pc-border-control);
+}
+
+.full {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+}
+
+.full .star {
+  fill: var(--pc-rating);
+  stroke: var(--pc-amber-text);
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--pc-space-1);
+  padding: 0;
+  font-size: var(--pc-font-size-sm);
+  font-weight: 700;
+  color: var(--pc-text);
+}
+
+.choices {
+  display: inline-flex;
+}
+
+.choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--pc-target-min);
+  height: var(--pc-target-min);
+  border-radius: var(--pc-radius-md);
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.choice .star {
+  fill: none;
+  stroke: var(--pc-border-control);
+}
+
+.choice.on .star {
+  fill: var(--pc-rating);
+  stroke: var(--pc-amber-text);
+}
+
+.choice:has(input:focus-visible) {
+  outline: 3px solid var(--pc-focus);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .full .star,
+  .choice.on .star {
+    fill: CanvasText;
+  }
+}

@@ -1,0 +1,126 @@
+/*
+ * How a native control a cook types into or picks from is drawn, wherever it is projected: `pc-field` in a
+ * form and `pc-search-field` / `pc-select-field` in a toolbar. One sheet, so a select in a toolbar cannot drift
+ * from the one in a form — it had: no caret of its own, a different fill and a different focus. Each component
+ * keeps its own sizing; this is everything else.
+ *
+ * A sheet with a border dark enough to find (--pc-border-control, 3:1), a hairline of inset depth, and on focus
+ * a soft ring of the action colour inside the global outline. The outline is made transparent rather than
+ * removed so a forced-colours user, for whom box-shadow is not painted, still gets the system's own focus line.
+ */
+:host ::ng-deep :is(input, textarea, select) {
+  border: 1px solid var(--pc-border-control);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-field-bg);
+  color: var(--pc-text);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--pc-text) 6%, transparent);
+  transition:
+    border-color var(--pc-duration-fast) var(--pc-ease),
+    box-shadow var(--pc-duration-fast) var(--pc-ease),
+    background-color var(--pc-duration-fast);
+}
+
+:host ::ng-deep :is(input, textarea)::placeholder {
+  color: var(--pc-text-faint);
+  opacity: 1;
+}
+
+:host ::ng-deep :is(input, textarea, select):hover {
+  border-color: var(--pc-text-muted);
+}
+
+:host ::ng-deep :is(input, textarea, select):is(:focus, :focus-visible) {
+  border-color: var(--pc-primary);
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  box-shadow: 0 0 0 var(--pc-ring-width) var(--pc-focus);
+}
+
+:host ::ng-deep [aria-invalid='true'] {
+  border-color: var(--pc-danger);
+}
+
+/* A refused field keeps the ordinary ring. The ring says where the keyboard is, and a colour mixed with
+   transparent cannot say it: at 28% the danger tint measured 1.62:1 on a white field and 1.60:1 on a dark one,
+   against the 3:1 of WCAG 2.2 1.4.11 — the worst ring in the system, on the one field the form has just
+   refused. The error is still said three other ways that do not depend on this: the `--pc-danger` border above,
+   the `!` glyph, and the message in `role=alert`. Solid `--pc-danger` was the other candidate; it was ruled out
+   when a dark card was parchment (2.22:1 on it), and the ring stays the ring now that it is not. */
+:host ::ng-deep [aria-invalid='true']:focus {
+  box-shadow: 0 0 0 var(--pc-ring-width) var(--pc-focus);
+}
+
+:host ::ng-deep :is(input, textarea, select):disabled,
+:host ::ng-deep :is(input, textarea)[readonly] {
+  border-color: var(--pc-border-strong);
+  background: var(--pc-surface-subtle);
+  color: var(--pc-text-muted);
+  box-shadow: none;
+}
+
+:host ::ng-deep :is(input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+
+/* A drawn caret, so a select reads as a choice and not as a text box. Two gradient triangles in the muted
+   ink rather than an image, so it follows the theme with no second asset. After the disabled rule, which
+   resets the background, so a disabled select keeps its caret. */
+:host ::ng-deep select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--pc-text-muted) 50%),
+    linear-gradient(135deg, var(--pc-text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.15rem) 52%,
+    calc(100% - 0.8rem) 52%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+/* A number's steppers. The browser draws its own pair of arrows, in the operating system's colours, that no
+   stylesheet can reach — a pale grey box with black glyphs in a dark theme — so they are replaced the way the
+   select's caret is: a pair of wedges drawn in the muted ink from gradients, which follow the theme with no
+   second asset.
+
+   What is drawn is only the picture. The browser's own spin buttons are kept, laid invisibly over the same
+   corner, so a click, a held press and the wheel still step the value exactly as the browser does it, with its
+   min, max and step; nothing here counts for it. Only where the engine has those buttons to restyle: Firefox
+   has none to reach, so it keeps its own, which its colour scheme already draws correctly. After the disabled
+   rule, which resets the background, so a disabled field keeps its arrows. */
+@supports selector(::-webkit-inner-spin-button) {
+  :host ::ng-deep input[type='number'] {
+    position: relative;
+    padding-inline-end: 2.5rem;
+    background-image:
+      linear-gradient(315deg, var(--pc-text-muted) 50%, transparent 50%),
+      linear-gradient(45deg, var(--pc-text-muted) 50%, transparent 50%),
+      linear-gradient(45deg, transparent 50%, var(--pc-text-muted) 50%),
+      linear-gradient(135deg, var(--pc-text-muted) 50%, transparent 50%);
+    background-position:
+      calc(100% - 1.15rem) 34%,
+      calc(100% - 0.8rem) 34%,
+      calc(100% - 1.15rem) 68%,
+      calc(100% - 0.8rem) 68%;
+    background-size: 0.35rem 0.35rem;
+    background-repeat: no-repeat;
+  }
+
+  /* Laid over the whole right edge, which the browser splits into an up half and a down half at the middle.
+     The browser holds this button to its own width (15px) whatever `width` says, which left the drawn arrows
+     only half over it: a click had to land on the very edge to step the value. Stretching it sideways from the
+     right edge widens what a click reaches to the whole of the room kept for the arrows, and a transform is the
+     one thing the browser does not hold it to; hit-testing follows it. */
+  :host ::ng-deep input[type='number']::-webkit-inner-spin-button {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    height: auto;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    transform: scaleX(2.6);
+    transform-origin: right center;
+  }
+}

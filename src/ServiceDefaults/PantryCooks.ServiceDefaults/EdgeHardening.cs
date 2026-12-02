@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using PantryCooks.BuildingBlocks.Problems;
 
 namespace PantryCooks.ServiceDefaults;
 
@@ -20,29 +21,14 @@ public static class EdgeHardening
     /// <summary>Default body limit for every route. Upload routes raise it with <c>[RequestSizeLimit]</c>.</summary>
     public const long DefaultMaxRequestBodyBytes = 4 * 1024 * 1024;
 
-    public const string RequestTooLargeCode = "request_too_large";
+    public const string RequestTooLargeCode = ProblemCodes.RequestTooLarge;
 
     /// <summary>
     /// The stable code for a framework-generated problem (no application code), shared by every HTTP host so
-    /// gateway- and service-generated problems look the same to a browser. Application codes are dotted
-    /// (<c>area.reason</c>); these HTTP-level codes are single snake_case words.
+    /// gateway- and service-generated problems look the same to a browser. Defined by
+    /// <see cref="ProblemCodes.ForStatus"/> in BuildingBlocks, which services use directly.
     /// </summary>
-    public static string CodeForStatus(int status) => status switch
-    {
-        >= StatusCodes.Status500InternalServerError and not StatusCodes.Status502BadGateway
-            and not StatusCodes.Status503ServiceUnavailable and not StatusCodes.Status504GatewayTimeout => "internal_error",
-        StatusCodes.Status502BadGateway or StatusCodes.Status504GatewayTimeout => "upstream_unavailable",
-        StatusCodes.Status503ServiceUnavailable => "service_unavailable",
-        StatusCodes.Status400BadRequest => "bad_request",
-        StatusCodes.Status401Unauthorized => "unauthorized",
-        StatusCodes.Status403Forbidden => "forbidden",
-        StatusCodes.Status404NotFound => "not_found",
-        StatusCodes.Status405MethodNotAllowed => "method_not_allowed",
-        StatusCodes.Status413PayloadTooLarge => RequestTooLargeCode,
-        StatusCodes.Status415UnsupportedMediaType => "unsupported_media_type",
-        StatusCodes.Status429TooManyRequests => "rate_limited",
-        _ => $"http_{status}",
-    };
+    public static string CodeForStatus(int status) => ProblemCodes.ForStatus(status);
 
     /// <summary>
     /// Adds <see cref="CodeForStatus"/> and the status's <see cref="ProblemRetry"/> advice to problems that do
@@ -100,8 +86,27 @@ public static class EdgeHardening
     /// Adds baseline browser security headers to every response (set as the response starts, so proxied
     /// responses are covered too) and HSTS outside Development.
     /// </summary>
-    public static WebApplication UseSecurityHeaders(this WebApplication app, string contentSecurityPolicy)
+    public static WebApplication UseSecurityHeaders(this WebApplication app, string contentSecurityPolicy) =>
+        app.UseSecurityHeaders(_ => contentSecurityPolicy);
+
+    /// <summary>
+    /// The security headers for a host that returns PantryCooks' documents: <see cref="DocumentContentSecurityPolicyFor"/>
+    /// with this response's <see cref="DocumentNonce"/>. Put a <c>UseDocumentNonce…</c> middleware ahead of it.
+    /// </summary>
+    public static WebApplication UseDocumentSecurityHeaders(this WebApplication app) =>
+        app.UseSecurityHeaders(context => DocumentContentSecurityPolicyFor(DocumentNonce.For(context)));
+
+    /// <summary>
+    /// Adds baseline browser security headers to every response, with a policy chosen per response, and HSTS
+    /// outside Development.
+    /// </summary>
+    public static WebApplication UseSecurityHeaders(
+        this WebApplication app,
+        Func<HttpContext, string> contentSecurityPolicy)
     {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(contentSecurityPolicy);
+
         if (!app.Environment.IsDevelopment())
         {
             app.UseHsts();
@@ -112,7 +117,7 @@ public static class EdgeHardening
             context.Response.OnStarting(() =>
             {
                 var headers = context.Response.Headers;
-                headers.ContentSecurityPolicy = contentSecurityPolicy;
+                headers.ContentSecurityPolicy = contentSecurityPolicy(context);
                 headers.XContentTypeOptions = "nosniff";
                 headers.XFrameOptions = "DENY";
                 headers["Referrer-Policy"] = "no-referrer";
@@ -136,20 +141,43 @@ public static class EdgeHardening
 
     /// <summary>
     /// CSP for the hosts that return PantryCooks' own documents — the SSR host's public pages and the signed-in
-    /// bundle. One origin serves everything through the gateway, so every source is <c>'self'</c>; the font
-    /// sources are Google Fonts, which is where Fredoka and DM Sans come from
-    /// (<c>.claude/rules/design-system.md</c>). Revisited when ads and embedded video land (MN-01, ED-03).
+    /// bundle — with this response's nonce (<see cref="DocumentNonce"/>). One origin serves everything through the
+    /// gateway, so every source is <c>'self'</c>; Fredoka and DM Sans are self-hosted (RP.0.4), so no font host is
+    /// named. Revisited when ads and embedded video land (MN-01, ED-03).
     /// </summary>
-    public const string DocumentContentSecurityPolicy =
-        "default-src 'self'; "
-        + "script-src 'self'; "
-        + "style-src 'self' https://fonts.googleapis.com; "
-        + "font-src 'self' https://fonts.gstatic.com; "
-        + "img-src 'self' data: blob:; "
-        + "connect-src 'self'; "
-        + "frame-ancestors 'none'; "
-        + "base-uri 'self'; "
-        + "form-action 'self'";
+    /// <remarks>
+    /// <para>
+    /// Scripts and style <em>elements</em> load from this origin or carry the nonce: Angular's component styles and
+    /// the server-rendered page's event-replay script do, and nothing else inline runs. There is no
+    /// <c>'unsafe-inline'</c> for either.
+    /// </para>
+    /// <para>
+    /// Style <em>attributes</em> are allowed inline (<c>style-src-attr 'unsafe-inline'</c>). A nonce cannot name an
+    /// attribute, and a server-rendered page carries the ones Angular's style bindings wrote — a progress bar's
+    /// width — which hydration does not write again. An attribute holds declarations for one element and no
+    /// selectors, so it cannot read the page the way an injected style element can.
+    /// </para>
+    /// </remarks>
+    public static string DocumentContentSecurityPolicyFor(string nonce)
+    {
+        if (!DocumentNonce.IsWellFormed(nonce))
+        {
+            throw new ArgumentException("A document nonce is 16 bytes of base64.", nameof(nonce));
+        }
+
+        return "default-src 'self'; "
+            + $"script-src 'self' 'nonce-{nonce}'; "
+            + $"style-src 'self' 'nonce-{nonce}'; "
+            + $"style-src-elem 'self' 'nonce-{nonce}'; "
+            + "style-src-attr 'unsafe-inline'; "
+            + "font-src 'self'; "
+            + "img-src 'self' data: blob:; "
+            + "connect-src 'self'; "
+            + "object-src 'none'; "
+            + "frame-ancestors 'none'; "
+            + "base-uri 'self'; "
+            + "form-action 'self'";
+    }
 
     internal static void ConfigureServerHeader(IServiceCollection services) =>
         services.Configure<KestrelServerOptions>(options => options.AddServerHeader = false);

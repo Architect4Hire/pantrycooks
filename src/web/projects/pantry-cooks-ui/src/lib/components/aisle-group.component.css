@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+.name {
+  margin: var(--pc-space-3) 0 0;
+  font-size: var(--pc-font-size-xs);
+  font-weight: 700;
+  letter-spacing: var(--pc-tracking-kicker);
+  text-transform: uppercase;
+  color: var(--pc-text-muted);
+}
+
+.rows {
+  display: grid;
+}

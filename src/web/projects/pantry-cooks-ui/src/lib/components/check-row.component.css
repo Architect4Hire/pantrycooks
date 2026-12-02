@@ -1,0 +1,82 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-3);
+  min-height: var(--pc-target-min);
+  border-bottom: 1px dashed var(--pc-border);
+}
+
+label {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--pc-space-3);
+  min-width: 0;
+  min-height: var(--pc-target-min);
+  padding: var(--pc-space-1) 0;
+  color: var(--pc-text);
+  font-size: var(--pc-font-size-md);
+  cursor: pointer;
+}
+
+input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1.5px solid var(--pc-border-control);
+  border-radius: var(--pc-radius-sm);
+  background: var(--pc-field-bg);
+  color: var(--pc-primary-ink);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+input:checked + .box {
+  border-color: var(--pc-primary);
+  background: var(--pc-primary);
+}
+
+label:hover input:not(:disabled) + .box {
+  border-color: var(--pc-primary);
+}
+
+input:focus-visible + .box {
+  outline: 3px solid var(--pc-focus);
+  outline-offset: 2px;
+}
+
+.quantity {
+  font-weight: 700;
+}
+
+:host([data-checked]) .text {
+  color: var(--pc-text-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+:host([data-disabled]) label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.status {
+  flex: none;
+}
+
+.status:empty {
+  display: none;
+}

@@ -1,0 +1,183 @@
+// The showcase frames itself: there is no shell around a public page. It uses the public tokens a public page's
+// section does, so it reads as the site will.
+.showcase {
+  display: grid;
+  gap: var(--pc-space-8);
+  max-width: var(--pc-public-width-wide);
+  margin: 0 auto;
+  padding: var(--pc-public-section-space) var(--pc-public-gutter);
+}
+
+section {
+  display: grid;
+  gap: var(--pc-space-4);
+  padding-top: var(--pc-space-6);
+  border-top: 1px solid var(--pc-border);
+  scroll-margin-top: var(--pc-space-4);
+}
+
+section:focus {
+  outline: none;
+}
+
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--pc-font-display);
+  font-weight: 600;
+  line-height: var(--pc-leading-tight);
+}
+
+h2 {
+  font-size: var(--pc-font-size-xl);
+}
+
+h3 {
+  margin-top: var(--pc-space-2);
+  font-size: var(--pc-font-size-lg);
+}
+
+p {
+  margin: 0;
+}
+
+.note {
+  max-width: var(--pc-measure-prose);
+  font-size: var(--pc-font-size-sm);
+  color: var(--pc-text-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2) var(--pc-space-3);
+}
+
+.two-up {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--pc-space-4);
+  align-items: start;
+}
+
+.two-up > pc-card,
+pc-card {
+  display: block;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pc-space-3);
+  margin-bottom: var(--pc-space-3);
+}
+
+.lines {
+  display: grid;
+  margin-block: var(--pc-space-3);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--pc-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pc-font-size-xs);
+}
+
+.swatches li {
+  display: grid;
+  gap: var(--pc-space-1);
+}
+
+.swatch {
+  display: block;
+  height: 2.5rem;
+  border: 1px solid var(--pc-border-strong);
+  border-radius: var(--pc-radius-md);
+}
+
+.type-display {
+  font-family: var(--pc-font-display);
+  font-size: var(--pc-font-size-2xl);
+  font-weight: 600;
+  line-height: var(--pc-leading-display);
+}
+
+.tone-name {
+  margin-bottom: var(--pc-space-2);
+  font-weight: 700;
+  color: var(--pc-tone-text);
+}
+
+.icon-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+  font-size: var(--pc-font-size-sm);
+}
+
+.illustrations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--pc-primary-text);
+  --pc-illustration-size: 4.5rem;
+}
+
+.illustrations li {
+  display: grid;
+  justify-items: center;
+  gap: var(--pc-space-1);
+  font-size: var(--pc-font-size-xs);
+}
+
+.plan,
+.plain {
+  display: grid;
+  gap: var(--pc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2);
+  margin-top: var(--pc-space-4);
+}
+
+.with-count {
+  position: relative;
+}
+
+.with-count pc-count-badge {
+  position: absolute;
+  top: calc(-1 * var(--pc-space-2));
+  right: calc(-1 * var(--pc-space-2));
+}
+
+.byline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  font-size: var(--pc-font-size-sm);
+}
+
+pc-pantry-match,
+pc-notice,
+pc-generated,
+pc-generated-label {
+  display: block;
+}

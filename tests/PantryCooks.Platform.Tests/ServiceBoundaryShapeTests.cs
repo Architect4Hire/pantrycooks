@@ -20,10 +20,27 @@ public class ServiceBoundaryShapeTests
     private static readonly string[] KnownProjects =
     [
         "src/AppHost/PantryCooks.AppHost/PantryCooks.AppHost.csproj",
+        "src/BuildingBlocks/PantryCooks.BuildingBlocks.Messaging/PantryCooks.BuildingBlocks.Messaging.csproj",
+        "src/BuildingBlocks/PantryCooks.BuildingBlocks.Persistence/PantryCooks.BuildingBlocks.Persistence.csproj",
+        "src/BuildingBlocks/PantryCooks.BuildingBlocks.Testing/PantryCooks.BuildingBlocks.Testing.csproj",
+        "src/BuildingBlocks/PantryCooks.BuildingBlocks.Tests/PantryCooks.BuildingBlocks.Tests.csproj",
+        "src/BuildingBlocks/PantryCooks.BuildingBlocks/PantryCooks.BuildingBlocks.csproj",
         "src/Gateway/PantryCooks.Gateway/PantryCooks.Gateway.csproj",
         "src/MigrationService/PantryCooks.MigrationService/PantryCooks.MigrationService.csproj",
         "src/ServiceDefaults/PantryCooks.ServiceDefaults/PantryCooks.ServiceDefaults.csproj",
+
+        // THROWAWAY (RP.0.3): the two sample services, deleted by the first real service (RP.0.5).
+        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Api/PantryCooks.SampleConsumer.Api.csproj",
+        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Contracts/PantryCooks.SampleConsumer.Contracts.csproj",
+        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Domain/PantryCooks.SampleConsumer.Domain.csproj",
+        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Tests/PantryCooks.SampleConsumer.Tests.csproj",
+        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Api/PantryCooks.SamplePublisher.Api.csproj",
+        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Contracts/PantryCooks.SamplePublisher.Contracts.csproj",
+        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Domain/PantryCooks.SamplePublisher.Domain.csproj",
+        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Tests/PantryCooks.SamplePublisher.Tests.csproj",
+
         "src/WebHost/PantryCooks.Web/PantryCooks.Web.csproj",
+        "tests/PantryCooks.EndToEnd/PantryCooks.EndToEnd.csproj",
         "tests/PantryCooks.Platform.Tests/PantryCooks.Platform.Tests.csproj",
     ];
 
@@ -165,6 +182,71 @@ public class ServiceBoundaryShapeTests
                 {
                     offenders.Add($"{project.RelativePath}: Compile Include '{include}'");
                 }
+            }
+        }
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Building_blocks_reference_no_service_and_no_host()
+    {
+        // BuildingBlocks is what every service shares and nothing a service owns (.claude/rules/services.md); a
+        // reference from it to a service, or to ServiceDefaults, would make every service depend on that one.
+        var offenders = Repository.Projects
+            .Where(project => project.RelativePath.StartsWith("src/BuildingBlocks/", StringComparison.Ordinal))
+            .SelectMany(project => project.ReferencedProjects
+                .Where(reference => !reference.StartsWith("PantryCooks.BuildingBlocks", StringComparison.Ordinal))
+                .Select(reference => $"{project.RelativePath} references {reference}"))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Only_building_blocks_messaging_names_the_service_bus_sdk()
+    {
+        // The outbox is the only way to publish (.claude/rules/messaging.md), and the sender behind it is
+        // internal to BuildingBlocks.Messaging. A service with its own Service Bus package would have a second
+        // way. ServiceBoundaryTests in each service also reads its compiled assemblies for the same thing.
+        var offenders = Repository.Projects
+            .Where(project => project.Name != "PantryCooks.BuildingBlocks.Messaging" && project.Name != "PantryCooks.AppHost"
+                && project.Name != "PantryCooks.EndToEnd")
+            .Where(project => project.Document.Descendants("PackageReference").Any(reference =>
+                (reference.Attribute("Include")?.Value ?? string.Empty).Contains("Messaging.ServiceBus", StringComparison.Ordinal)))
+            .Select(project => project.RelativePath)
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Every_service_has_its_guard_tests()
+    {
+        // ServiceBoundaryTests, SchemaOwnershipTests and EventContractTests in every service's test project, and
+        // its reviewed events-v1.json beside them (.claude/rules/services.md, messaging.md).
+        var offenders = new List<string>();
+
+        foreach (var tests in Repository.Projects.Where(project =>
+            project.RelativePath.StartsWith("src/Services/", StringComparison.Ordinal)
+            && project.Name.EndsWith(".Tests", StringComparison.Ordinal)))
+        {
+            var directory = tests.File.Directory!;
+            var source = string.Join(Environment.NewLine, directory.EnumerateFiles("*.cs", SearchOption.AllDirectories)
+                .Where(file => !file.FullName.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                .Select(file => File.ReadAllText(file.FullName)));
+
+            foreach (var guard in new[] { "class ServiceBoundaryTests", "class SchemaOwnershipTests", "class EventContractTests" })
+            {
+                if (!source.Contains(guard, StringComparison.Ordinal))
+                {
+                    offenders.Add($"{tests.RelativePath} has no {guard["class ".Length..]}");
+                }
+            }
+
+            if (!File.Exists(Path.Combine(directory.FullName, "Api", "Snapshots", "events-v1.json")))
+            {
+                offenders.Add($"{tests.RelativePath} has no Api/Snapshots/events-v1.json");
             }
         }
 

@@ -27,23 +27,37 @@ builder.Services.AddHealthChecks().AddTypeActivatedCheck<BundleHealthCheck>(
 
 var app = builder.Build();
 
-// The signed-in app is a document, not data.
-app.UseSecurityHeaders(EdgeHardening.DocumentContentSecurityPolicy);
+// The signed-in app is a document, not data: the gateway's nonce for this response (or this host's own, when it
+// is reached directly), named in the policy and written onto the shell (SpaShell).
+app.UseDocumentNonceBehindEdge();
+app.UseDocumentSecurityHeaders();
 
 if (Directory.Exists(bundleDirectory))
 {
     var bundle = new PhysicalFileProvider(bundleDirectory);
+    var shell = new SpaShell(Path.Combine(bundleDirectory, "index.html"));
+    var shellFile = $"{spa.BasePath}/index.html";
 
-    // Hashed assets are immutable; index.html is revalidated so a new deployment's bundles load.
+    // The shell is written per response with its nonce, never served as a static file: a request for it by name
+    // goes to the same place as the app's own routes.
+    app.Use((context, next) =>
+    {
+        if (context.Request.Path.Equals(shellFile, StringComparison.OrdinalIgnoreCase))
+        {
+            context.Request.Path = $"{spa.BasePath}/";
+        }
+
+        return next(context);
+    });
+
+    // Hashed assets are immutable; the shell is revalidated so a new deployment's bundles load.
     app.UseStaticFiles(new StaticFileOptions
     {
         FileProvider = bundle,
         RequestPath = spa.BasePath,
         ContentTypeProvider = new FileExtensionContentTypeProvider(),
         OnPrepareResponse = context => context.Context.Response.Headers.CacheControl =
-            context.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase)
-                ? "no-cache"
-                : "public, max-age=31536000, immutable",
+            "public, max-age=31536000, immutable",
     });
 
     // Explicit, and it has to come after the static files: WebApplication otherwise inserts routing at the top
@@ -55,11 +69,7 @@ if (Directory.Exists(bundleDirectory))
     app.MapDefaultEndpoints();
 
     // Deep links inside the signed-in app resolve to its shell; the browser router takes it from there.
-    app.MapFallbackToFile($"{spa.BasePath}/{{**rest}}", "index.html", new StaticFileOptions
-    {
-        FileProvider = bundle,
-        OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
-    });
+    app.MapFallback($"{spa.BasePath}/{{**rest}}", (Delegate)shell.RenderAsync);
 }
 else
 {

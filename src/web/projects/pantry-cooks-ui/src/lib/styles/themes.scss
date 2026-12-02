@@ -1,0 +1,265 @@
+/* PantryCooks themes — the logo's palette (see palette.md for sources and measured contrast).
+   Light: the logo's cream outline as the page, white sheets, teal-ink text. Dark: the logo's own deep teal-black
+   background with cream text — tinted on purpose, unlike CreatorPantry's neutral charcoal.
+   Pantry teal (the "Pantry" wordmark) is the primary action colour; Cooks orange (the wordmark and the pot) is the
+   commerce accent; basil, amber (the pepper) and tomato complete the set. Every -text token clears 4.5:1 on every
+   surface, every -on token 4.5:1 on its fill, and --pc-border-control 3:1 on every surface, in both themes.
+   Structure mirrors CreatorPantry's themes.scss: light, dark, print, then tones last. */
+
+:root,
+[data-pc-theme='light'] {
+  color-scheme: light;
+  --pc-bg: #fbf6ea;
+  --pc-surface: #ffffff;
+  --pc-surface-subtle: #f5eedc;
+  --pc-surface-raised: #e4eff0;
+  --pc-text: #13262b;
+  --pc-text-muted: #4b5c60;
+  --pc-text-faint: #56676b;
+  --pc-border: #eae2cf;
+  --pc-border-strong: #d6cab0;
+  --pc-border-control: #7a8789;
+  --pc-card-edge: var(--pc-border);
+  --pc-field-bg: #ffffff;
+  --pc-primary: #0b5f6e;
+  --pc-primary-hover: #084b57;
+  --pc-primary-ink: #ffffff;
+  --pc-primary-soft: #ddeef0;
+  --pc-primary-text: var(--pc-primary);
+  --pc-orange: #c8430a;
+  --pc-orange-soft: #fdeadf;
+  --pc-orange-text: #ae3a06;
+  --pc-orange-on: #ffffff;
+  --pc-amber: #f2a900;
+  --pc-amber-soft: #fff3d6;
+  --pc-amber-text: #835500;
+  --pc-amber-on: #13262b;
+  --pc-basil: #2e7d32;
+  --pc-basil-soft: #e3f1e1;
+  --pc-basil-text: #276a2a;
+  --pc-basil-on: #ffffff;
+  --pc-tomato: #c42a1c;
+  --pc-tomato-soft: #fbe4e0;
+  --pc-tomato-text: #b22617;
+  --pc-tomato-on: #ffffff;
+  --pc-rating: var(--pc-amber);
+  --pc-status-have: var(--pc-basil);
+  --pc-status-have-soft: var(--pc-basil-soft);
+  --pc-status-have-text: var(--pc-basil-text);
+  --pc-status-low: var(--pc-amber);
+  --pc-status-low-soft: var(--pc-amber-soft);
+  --pc-status-low-text: var(--pc-amber-text);
+  --pc-status-missing: var(--pc-orange);
+  --pc-status-missing-soft: var(--pc-orange-soft);
+  --pc-status-missing-text: var(--pc-orange-text);
+  --pc-status-always: var(--pc-border-strong);
+  --pc-status-always-soft: var(--pc-surface-subtle);
+  --pc-status-always-text: var(--pc-text-muted);
+  --pc-tone: var(--pc-primary);
+  --pc-tone-soft: var(--pc-primary-soft);
+  --pc-tone-text: var(--pc-primary-text);
+  --pc-tone-on: var(--pc-primary-ink);
+  --pc-tone-rule: var(--pc-border);
+  --pc-tone-rule-width: 1px;
+  --pc-tone-panel: var(--pc-surface-subtle);
+  --pc-tone-panel-ink: var(--pc-text-muted);
+  --pc-skeleton-base: #ece3cf;
+  --pc-skeleton-shine: #f7f1e3;
+  --pc-danger: #b3261e;
+  --pc-danger-soft: color-mix(in srgb, var(--pc-danger) 14%, var(--pc-surface));
+  --pc-ink-on-accent: #ffffff;
+  --pc-ink-on-scrim: #ffffff;
+  --pc-scrim: rgba(4, 20, 24, 0.66);
+  --pc-focus: var(--pc-primary);
+  --pc-shadow-sm: 0 1px 2px rgba(19, 38, 43, 0.05), 0 4px 14px rgba(19, 38, 43, 0.05);
+  --pc-shadow-md: 0 2px 4px rgba(19, 38, 43, 0.05), 0 12px 28px rgba(19, 38, 43, 0.08);
+  --pc-shadow-lg: 0 4px 10px rgba(19, 38, 43, 0.05), 0 28px 60px rgba(19, 38, 43, 0.13);
+}
+
+[data-pc-theme='dark'] {
+  color-scheme: dark;
+  --pc-bg: #0b1a1d;
+  --pc-surface: #11252a;
+  --pc-surface-subtle: #152c31;
+  --pc-surface-raised: #1a3439;
+  --pc-text: #f3eee2;
+  --pc-text-muted: #b7c3c3;
+  --pc-text-faint: #a4b3b3;
+  --pc-border: #22393e;
+  --pc-border-strong: #2f4a50;
+  --pc-border-control: #7f9599;
+  --pc-card-edge: var(--pc-border-strong);
+  --pc-field-bg: #08151a;
+  --pc-primary: #4fc3d3;
+  --pc-primary-hover: #7ad6e2;
+  --pc-primary-ink: #04222a;
+  --pc-primary-soft: #12404a;
+  --pc-primary-text: var(--pc-primary);
+  --pc-orange: #ff8a4c;
+  --pc-orange-soft: #3a2216;
+  --pc-orange-text: #ff8a4c;
+  --pc-orange-on: #0b1a1d;
+  --pc-amber: #ffc53d;
+  --pc-amber-soft: #3a2e10;
+  --pc-amber-text: #ffc53d;
+  --pc-amber-on: #0b1a1d;
+  --pc-basil: #7bd389;
+  --pc-basil-soft: #173822;
+  --pc-basil-text: #7bd389;
+  --pc-basil-on: #0b1a1d;
+  --pc-tomato: #ff7a6b;
+  --pc-tomato-soft: #3e1d1a;
+  --pc-tomato-text: #ff7a6b;
+  --pc-tomato-on: #0b1a1d;
+  --pc-rating: var(--pc-amber);
+  --pc-status-have: var(--pc-basil);
+  --pc-status-have-soft: var(--pc-basil-soft);
+  --pc-status-have-text: var(--pc-basil-text);
+  --pc-status-low: var(--pc-amber);
+  --pc-status-low-soft: var(--pc-amber-soft);
+  --pc-status-low-text: var(--pc-amber-text);
+  --pc-status-missing: var(--pc-orange);
+  --pc-status-missing-soft: var(--pc-orange-soft);
+  --pc-status-missing-text: var(--pc-orange-text);
+  --pc-status-always: var(--pc-border-strong);
+  --pc-status-always-soft: var(--pc-surface-subtle);
+  --pc-status-always-text: var(--pc-text-muted);
+  --pc-tone: var(--pc-primary);
+  --pc-tone-soft: var(--pc-primary-soft);
+  --pc-tone-text: var(--pc-primary-text);
+  --pc-tone-on: var(--pc-primary-ink);
+  --pc-tone-rule: var(--pc-border);
+  --pc-tone-rule-width: 1px;
+  --pc-tone-panel: var(--pc-surface-subtle);
+  --pc-tone-panel-ink: var(--pc-text-muted);
+  --pc-skeleton-base: #1e3a40;
+  --pc-skeleton-shine: #28474e;
+  --pc-danger: #ff7a68;
+  --pc-danger-soft: color-mix(in srgb, var(--pc-danger) 12%, var(--pc-surface));
+  --pc-ink-on-accent: #0b1a1d;
+  --pc-ink-on-scrim: #ffffff;
+  --pc-scrim: rgba(0, 0, 0, 0.66);
+  --pc-focus: var(--pc-primary);
+  --pc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24), 0 4px 14px rgba(0, 0, 0, 0.18);
+  --pc-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.26), 0 12px 28px rgba(0, 0, 0, 0.28);
+  --pc-shadow-lg: 0 4px 10px rgba(0, 0, 0, 0.28), 0 28px 60px rgba(0, 0, 0, 0.42);
+}
+
+/* Paper is light whatever the screen was; values repeat the light block because a media query cannot share a rule
+   with a selector. Change them together. */
+@media print {
+  [data-pc-theme='dark'] {
+    color-scheme: light;
+    --pc-bg: #fbf6ea;
+    --pc-surface: #ffffff;
+    --pc-surface-subtle: #f5eedc;
+    --pc-surface-raised: #e4eff0;
+    --pc-text: #13262b;
+    --pc-text-muted: #4b5c60;
+    --pc-text-faint: #56676b;
+    --pc-border: #eae2cf;
+    --pc-border-strong: #d6cab0;
+    --pc-border-control: #7a8789;
+    --pc-card-edge: var(--pc-border);
+    --pc-field-bg: #ffffff;
+    --pc-primary: #0b5f6e;
+    --pc-primary-hover: #084b57;
+    --pc-primary-ink: #ffffff;
+    --pc-primary-soft: #ddeef0;
+    --pc-primary-text: var(--pc-primary);
+    --pc-orange: #c8430a;
+    --pc-orange-soft: #fdeadf;
+    --pc-orange-text: #ae3a06;
+    --pc-orange-on: #ffffff;
+    --pc-amber: #f2a900;
+    --pc-amber-soft: #fff3d6;
+    --pc-amber-text: #835500;
+    --pc-amber-on: #13262b;
+    --pc-basil: #2e7d32;
+    --pc-basil-soft: #e3f1e1;
+    --pc-basil-text: #276a2a;
+    --pc-basil-on: #ffffff;
+    --pc-tomato: #c42a1c;
+    --pc-tomato-soft: #fbe4e0;
+    --pc-tomato-text: #b22617;
+    --pc-tomato-on: #ffffff;
+    --pc-rating: var(--pc-amber);
+    --pc-status-have: var(--pc-basil);
+    --pc-status-have-soft: var(--pc-basil-soft);
+    --pc-status-have-text: var(--pc-basil-text);
+    --pc-status-low: var(--pc-amber);
+    --pc-status-low-soft: var(--pc-amber-soft);
+    --pc-status-low-text: var(--pc-amber-text);
+    --pc-status-missing: var(--pc-orange);
+    --pc-status-missing-soft: var(--pc-orange-soft);
+    --pc-status-missing-text: var(--pc-orange-text);
+    --pc-status-always: var(--pc-border-strong);
+    --pc-status-always-soft: var(--pc-surface-subtle);
+    --pc-status-always-text: var(--pc-text-muted);
+    --pc-tone: var(--pc-primary);
+    --pc-tone-soft: var(--pc-primary-soft);
+    --pc-tone-text: var(--pc-primary-text);
+    --pc-tone-on: var(--pc-primary-ink);
+    --pc-tone-rule: var(--pc-border);
+    --pc-tone-rule-width: 1px;
+    --pc-tone-panel: var(--pc-surface-subtle);
+    --pc-tone-panel-ink: var(--pc-text-muted);
+    --pc-skeleton-base: #ece3cf;
+    --pc-skeleton-shine: #f7f1e3;
+    --pc-danger: #b3261e;
+    --pc-danger-soft: color-mix(in srgb, var(--pc-danger) 14%, var(--pc-surface));
+    --pc-ink-on-accent: #ffffff;
+    --pc-ink-on-scrim: #ffffff;
+    --pc-scrim: rgba(4, 20, 24, 0.66);
+    --pc-focus: var(--pc-primary);
+    --pc-shadow-sm: 0 1px 2px rgba(19, 38, 43, 0.05), 0 4px 14px rgba(19, 38, 43, 0.05);
+    --pc-shadow-md: 0 2px 4px rgba(19, 38, 43, 0.05), 0 12px 28px rgba(19, 38, 43, 0.08);
+    --pc-shadow-lg: 0 4px 10px rgba(19, 38, 43, 0.05), 0 28px 60px rgba(19, 38, 43, 0.13);
+  }
+}
+
+/* An area's tone, set by the route on the page frame: Pantry basil, Shopping list and grocery orange, Meal plan amber,
+   Cook mode tomato. Last in the file so a toned frame keeps its tone on paper. */
+[data-pc-tone='basil'] {
+  --pc-tone: var(--pc-basil);
+  --pc-tone-soft: var(--pc-basil-soft);
+  --pc-tone-text: var(--pc-basil-text);
+  --pc-tone-on: var(--pc-basil-on);
+  --pc-tone-rule: var(--pc-tone);
+  --pc-tone-rule-width: 2px;
+  --pc-tone-panel: var(--pc-tone-soft);
+  --pc-tone-panel-ink: var(--pc-tone-text);
+}
+
+[data-pc-tone='orange'] {
+  --pc-tone: var(--pc-orange);
+  --pc-tone-soft: var(--pc-orange-soft);
+  --pc-tone-text: var(--pc-orange-text);
+  --pc-tone-on: var(--pc-orange-on);
+  --pc-tone-rule: var(--pc-tone);
+  --pc-tone-rule-width: 2px;
+  --pc-tone-panel: var(--pc-tone-soft);
+  --pc-tone-panel-ink: var(--pc-tone-text);
+}
+
+[data-pc-tone='amber'] {
+  --pc-tone: var(--pc-amber);
+  --pc-tone-soft: var(--pc-amber-soft);
+  --pc-tone-text: var(--pc-amber-text);
+  --pc-tone-on: var(--pc-amber-on);
+  --pc-tone-rule: var(--pc-tone);
+  --pc-tone-rule-width: 2px;
+  --pc-tone-panel: var(--pc-tone-soft);
+  --pc-tone-panel-ink: var(--pc-tone-text);
+}
+
+[data-pc-tone='tomato'] {
+  --pc-tone: var(--pc-tomato);
+  --pc-tone-soft: var(--pc-tomato-soft);
+  --pc-tone-text: var(--pc-tomato-text);
+  --pc-tone-on: var(--pc-tomato-on);
+  --pc-tone-rule: var(--pc-tone);
+  --pc-tone-rule-width: 2px;
+  --pc-tone-panel: var(--pc-tone-soft);
+  --pc-tone-panel-ink: var(--pc-tone-text);
+}

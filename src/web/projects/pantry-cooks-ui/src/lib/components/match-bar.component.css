@@ -1,0 +1,51 @@
+:host {
+  display: grid;
+  gap: var(--pc-space-1);
+  font-size: var(--pc-font-size-xs);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--pc-space-1) var(--pc-space-2);
+}
+
+.have {
+  font-weight: 700;
+  color: var(--pc-text);
+}
+
+:host([data-good]) .have {
+  color: var(--pc-status-have-text);
+}
+
+.buy {
+  color: var(--pc-text-muted);
+}
+
+/* Edged, so the track's extent is seen whatever the bar's fill. */
+.track {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--pc-radius-full);
+  background: var(--pc-surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--pc-border-strong);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pc-text-muted);
+}
+
+:host([data-good]) .bar {
+  background: var(--pc-status-have);
+}
+
+@media (forced-colors: active) {
+  .bar {
+    background: CanvasText;
+  }
+}
