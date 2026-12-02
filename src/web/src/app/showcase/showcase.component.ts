@@ -9,6 +9,7 @@ import {
   PcAvatarComponent,
   PcBackLinkComponent,
   PcBadgeComponent,
+  PcBannerComponent,
   PcBoardColumnComponent,
   PcBoardComponent,
   PcButtonComponent,
@@ -124,6 +125,7 @@ interface SampleToken {
     PcAvatarComponent,
     PcBackLinkComponent,
     PcBadgeComponent,
+    PcBannerComponent,
     PcBoardColumnComponent,
     PcBoardComponent,
     PcButtonComponent,
@@ -334,6 +336,13 @@ export class ShowcaseComponent {
   protected readonly dialogOpen = signal(false);
   protected readonly drawerOpen = signal(false);
   protected readonly lightboxOpen = signal(false);
+
+  /**
+   * The site's own bar across the foot of the window. Shown from the start, like every other part on this page:
+   * it is the one part whose showing is entirely the consumer's, so a page that drew it only on demand would
+   * leave it undrawn — and the showcase spec, rightly, fails a part with no example on it.
+   */
+  protected readonly bannerShown = signal(true);
   protected readonly navigating = signal(false);
   protected readonly busy = signal(false);
 

@@ -1,0 +1,204 @@
+<pc-account-frame>
+  <pc-page-head
+    heading="Privacy and your data"
+    lede="What PantryCooks may do with your data, a copy of everything it holds about you, and the way out. We never sell or share your personal data."
+  >
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  </pc-page-head>
+
+  <p class="pc-sr-only" role="status">{{ state().status === 'reading' ? 'Reading your privacy choices.' : '' }}</p>
+
+  @switch (state().status) {
+    @case ('reading') {
+      <div aria-busy="true">
+        <pc-skeleton shape="line" [count]="3" />
+        <pc-skeleton shape="block" />
+      </div>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error" role="alert">
+        We could not read your privacy choices.
+        <button pcButton type="button" variant="text" size="sm" (click)="read()">Try again</button>
+      </pc-notice>
+    }
+    @default {
+      <div class="topics">
+        <pc-topic-card heading="Your choices">
+          <form novalidate (submit)="$event.preventDefault(); saveConsent()">
+            <div role="alert">
+              @if (consentProblem(); as refused) {
+                <pc-notice tone="error">{{ refused.title }}</pc-notice>
+              }
+            </div>
+
+            <div role="status">
+              @if (consentSaved()) {
+                <pc-notice tone="success">Saved. This takes effect straight away.</pc-notice>
+              }
+            </div>
+
+            <pc-form-section
+              heading="What you allow"
+              intro="Nothing here is on until you say so, and you can turn any of it off again."
+            >
+              <pc-choice-group
+                label="What PantryCooks may do"
+                [multiple]="true"
+                [options]="purposeOptions()"
+                [value]="granted()"
+                (valueChange)="granted.set($event)"
+              />
+            </pc-form-section>
+
+            @if (essential(); as required) {
+              <pc-form-section heading="What is not a choice">
+                <dl pcFacts layout="stacked">
+                  <div pcFact [label]="essentialWords().label">{{ essentialWords().hint }}</div>
+                </dl>
+              </pc-form-section>
+            }
+
+            <div class="pc-actions">
+              <button pcButton type="submit" [busy]="savingConsent()">Save my choices</button>
+            </div>
+          </form>
+        </pc-topic-card>
+
+        <pc-topic-card heading="Download your data">
+          <p>
+            One archive of everything PantryCooks holds about your account. It is built when you download it, so it
+            holds your data as it stands then, and the link stops working after two days.
+          </p>
+
+          <div role="alert">
+            @if (exportProblem(); as refused) {
+              <pc-notice tone="error">{{ refused.title }}</pc-notice>
+            }
+          </div>
+
+          @if (exportState(); as asked) {
+            <div role="status">
+              @if (exportReady()) {
+                <pc-notice tone="success">Your export is ready.</pc-notice>
+              } @else if (exportExpired()) {
+                <pc-notice tone="warning">That export has expired. Ask for a new one.</pc-notice>
+              }
+            </div>
+
+            <dl pcFacts layout="inline">
+              <div pcFact label="Asked for">{{ asked.requestedAt }}</div>
+              <div pcFact label="Works until">{{ asked.expiresAt }}</div>
+              <div pcFact label="Downloaded">{{ asked.downloads }}</div>
+            </dl>
+
+            <h3 class="what">What is in it</h3>
+            <ul pcRuledList>
+              @for (group of exportContents(); track group.name) {
+                <li>
+                  <strong>{{ group.file }}</strong>
+                  — {{ group.holds }}
+                </li>
+              }
+            </ul>
+          }
+
+          <div class="pc-actions">
+            @if (exportReady()) {
+              <button pcButton type="button" [busy]="downloading()" (click)="download()">Download the archive</button>
+              <button pcButton type="button" variant="secondary" [busy]="requesting()" (click)="requestExport()">
+                Ask for a fresh one
+              </button>
+            } @else {
+              <button pcButton type="button" [busy]="requesting()" (click)="requestExport()"> Ask for my data </button>
+            }
+          </div>
+        </pc-topic-card>
+
+        <pc-topic-card heading="Delete your account">
+          @if (deleted(); as erased) {
+            <pc-notice tone="success" role="status">
+              Your account has been deleted, and you have been signed out. We have emailed the address it had.
+            </pc-notice>
+            <h3 class="what">What was erased</h3>
+            <ul pcRuledList>
+              @for (group of erased; track group.name) {
+                <li>{{ group.holds }}</li>
+              }
+            </ul>
+          } @else {
+            <p>
+              This cannot be undone. Everything your account holds is erased straight away, every device signed in to it
+              is signed out, and we email the address it had to say so. Your email address is free again afterwards:
+              signing up with it makes a new account, not this one.
+            </p>
+            <p>Download your data first if you want to keep a copy.</p>
+            <div class="pc-actions">
+              <button pcButton type="button" variant="danger" (click)="openDelete()">Delete my account</button>
+            </div>
+          }
+        </pc-topic-card>
+      </div>
+    }
+  }
+</pc-account-frame>
+
+<pc-dialog
+  [open]="deleteOpen()"
+  title="Delete your account?"
+  description="This erases everything it holds and cannot be undone."
+  (closed)="deleteOpen.set(false)"
+>
+  <form class="delete-form" novalidate (submit)="$event.preventDefault(); deleteAccount()">
+    <div role="alert">
+      @if (deleteProblem(); as refused) {
+        <pc-notice tone="error">{{ refused.title }}</pc-notice>
+      }
+    </div>
+
+    <pc-field
+      label="Your password"
+      forId="delete-account-password"
+      [error]="fieldError('currentPassword')"
+      [required]="true"
+    >
+      <input
+        id="delete-account-password"
+        type="password"
+        name="currentPassword"
+        autocomplete="current-password"
+        [value]="deletePassword()"
+        (input)="deletePassword.set($any($event.target).value)"
+      />
+    </pc-field>
+
+    <pc-field
+      [label]="'Type “' + confirmationPhrase + '” to confirm'"
+      forId="delete-account-confirmation"
+      hint="So this cannot happen by accident."
+      [required]="true"
+    >
+      <input
+        id="delete-account-confirmation"
+        type="text"
+        name="confirmation"
+        autocomplete="off"
+        [value]="deleteConfirmation()"
+        (input)="deleteConfirmation.set($any($event.target).value)"
+      />
+    </pc-field>
+  </form>
+
+  <div pcDialogActions>
+    <button pcButton type="button" variant="ghost" (click)="deleteOpen.set(false)">Keep my account</button>
+    <button
+      pcButton
+      variant="danger"
+      type="button"
+      [disabled]="!canDelete()"
+      [busy]="deleting()"
+      (click)="deleteAccount()"
+    >
+      Delete my account
+    </button>
+  </div>
+</pc-dialog>

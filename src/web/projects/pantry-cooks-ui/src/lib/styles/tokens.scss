@@ -65,6 +65,9 @@
   --pc-ring-width: 4px;
   --pc-z-topbar: 15;
   --pc-z-sidebar: 20;
+  /* The site's own bar across the foot of the window (pc-banner): above the page and the sidebar, and below
+     an overlay, so a question about the site never covers a dialog the visitor has just opened. */
+  --pc-z-banner: 30;
   --pc-z-overlay: 90;
   --pc-z-modal: 100;
   --pc-sidebar-width: 15rem;

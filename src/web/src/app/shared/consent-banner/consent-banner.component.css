@@ -1,0 +1,6 @@
+/* The one sentence the banner adds to its own body when a save was refused. */
+.refused {
+  display: block;
+  margin-block-start: var(--pc-space-1);
+  color: var(--pc-danger);
+}

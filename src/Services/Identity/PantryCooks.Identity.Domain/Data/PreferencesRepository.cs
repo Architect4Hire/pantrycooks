@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PantryCooks.Identity.Domain.Managers.Accounts;
 using PantryCooks.Identity.Domain.Managers.Preferences;
 
 namespace PantryCooks.Identity.Domain.Data;
@@ -44,7 +45,7 @@ internal sealed class PreferencesRepository(IdentityDbContext context) : IPrefer
             .FirstOrDefaultAsync(preferences => preferences.AccountId == accountId, cancellationToken);
 
     public Task<bool> AccountExistsAsync(Guid accountId, CancellationToken cancellationToken) =>
-        context.Accounts.AnyAsync(account => account.Id == accountId, cancellationToken);
+        context.Accounts.Living().AnyAsync(account => account.Id == accountId, cancellationToken);
 
     public async Task<PreferencesSaveStatus> SaveAsync(
         AccountPreferences preferences, Guid readVersion, CancellationToken cancellationToken)

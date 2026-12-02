@@ -1,0 +1,65 @@
+:host {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: var(--pc-z-banner);
+  display: block;
+  padding: var(--pc-space-3);
+  /* Above the page's own backgrounds, and never over a dialog: the z-index token orders the two. */
+  background: var(--pc-surface);
+  border-block-start: 2px solid var(--pc-card-edge);
+  box-shadow: var(--pc-shadow-lg);
+  color: var(--pc-text);
+}
+.sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-3) var(--pc-space-5);
+  align-items: center;
+  justify-content: space-between;
+  /* The bar spans the window; its words keep the page's own measure so they stay readable on a wide screen. */
+  max-inline-size: var(--pc-page-width-standard);
+  margin-inline: auto;
+}
+.words {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+.heading {
+  margin: 0 0 var(--pc-space-1);
+  font-family: var(--pc-font-display);
+  font-size: var(--pc-font-size-md);
+  font-weight: 600;
+  line-height: var(--pc-leading-tight);
+}
+.body {
+  max-inline-size: var(--pc-measure-prose);
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  line-height: var(--pc-leading-normal);
+}
+/* In the order the consumer gave them, wrapping together rather than one answer at a time: the refusal is as
+   easy to reach as the acceptance. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  align-items: center;
+}
+/* On a phone the bar is a stack, and every answer takes the full width so none is harder to hit than another. */
+@media (width <= 32rem) {
+  .sheet {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+/* A question nobody can answer on paper, and nothing a reader of a printed recipe needs. */
+@media print {
+  :host {
+    display: none;
+  }
+}

@@ -141,6 +141,22 @@ internal static class AccountMessageComposer
                 If this was not you, reset your password straight away from the sign-in page.
                 """),
 
+            AccountMessageKind.AccountDeleted => (
+                "Your PantryCooks account has been deleted",
+                $"""
+                Hi {message.DisplayName},
+
+                Your PantryCooks account has been deleted, as you asked. Everything it held — your preferences,
+                your diets and allergens, your privacy choices and any data export you had asked for — has been
+                erased, and every device signed in to it has been signed out.
+
+                This email address is free again: you can sign up with it whenever you like, and it will be a new
+                account.
+
+                If this was not you, sign up again with this address and then reply to this email: it is the last
+                one this account will ever be sent.
+                """),
+
             _ => throw new ArgumentOutOfRangeException(nameof(message), message.Kind, "Unknown account message kind."),
         };
 

@@ -40,6 +40,15 @@ public static class EdgePolicy
     /// </summary>
     public const string AccountDataPolicy = "account-data";
 
+    /// <summary>
+    /// Asking for and downloading a data export (RP.0.8: <c>/api/v1/me/exports…</c>). Its own policy because the
+    /// work is not like reading a record: each archive is built from the account's rows at the moment it is asked
+    /// for, so it is the one route here that costs something to answer. The account's own daily cap is a separate
+    /// bound, counted in Identity from the rows the work writes (<c>.claude/rules/backend.md</c>, "Limits");
+    /// this one bounds a client.
+    /// </summary>
+    public const string AccountExportPolicy = "account-export";
+
     public static WebApplicationBuilder AddEdgePolicy(this WebApplicationBuilder builder)
     {
         builder.Services.AddOptions<EdgePolicyOptions>()
@@ -73,6 +82,7 @@ public static class EdgePolicy
             limiter.AddPolicy(SignInPolicy, context => PerAddress(context, options => options.SignInPermitsPerMinute));
             limiter.AddPolicy(AccountPolicy, context => PerAddress(context, options => options.AccountPermitsPerMinute));
             limiter.AddPolicy(AccountDataPolicy, context => PerAddress(context, options => options.AccountDataPermitsPerMinute));
+            limiter.AddPolicy(AccountExportPolicy, context => PerAddress(context, options => options.AccountExportPermitsPerMinute));
 
             limiter.OnRejected = async (context, cancellationToken) =>
             {

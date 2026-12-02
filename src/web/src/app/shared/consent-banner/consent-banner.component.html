@@ -1,0 +1,18 @@
+@if (asks()) {
+  <pc-banner heading="Your privacy choices">
+    PantryCooks needs one cookie to keep you signed in. Analytics and advertising are your choice, and so is email about
+    new recipes — we never sell or share your data, and you can change your mind at any time.
+    @if (refused()) {
+      <span class="refused" role="alert"
+        >That could not be saved. Try again, or choose each one on the privacy page.</span
+      >
+    }
+    <div pcBannerActions>
+      <button pcButton type="button" [busy]="saving()" (click)="acceptAll()">Accept all</button>
+      <button pcButton type="button" variant="secondary" [busy]="saving()" (click)="rejectAll()">Reject all</button>
+      <!-- A plain href, not a routerLink: the banner is drawn on the public half as well, where the privacy
+           page is not a route. /app/account/privacy is the one address that works from either half. -->
+      <a pcButton variant="text" href="/app/account/privacy">Choose</a>
+    </div>
+  </pc-banner>
+}

@@ -33,6 +33,13 @@ internal interface IAccountRepository
     Task<CredentialCheckResult> CheckCredentialsAsync(string email, string password, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Whether this is the signed-in account's own password, for an operation that needs proof the person at the
+    /// keyboard owns it (deleting the account). A wrong one counts toward lockout, exactly as a password change's
+    /// does, so a session left open on someone else's screen cannot be used to guess it.
+    /// </summary>
+    Task<bool> CheckOwnPasswordAsync(Guid accountId, string password, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Records that a link of this kind is being sent now, unless one was sent within <paramref name="cooldown"/>;
     /// false when it was, and nothing should be sent.
     /// </summary>
@@ -107,14 +114,14 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
     public async Task<AccountRecord?> FindByEmailAsync(string email, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var account = await accounts.FindByEmailAsync(email).ConfigureAwait(false);
+        var account = (await accounts.FindByEmailAsync(email).ConfigureAwait(false)).Living();
         return account is null ? null : new AccountRecord(account.Id, account.Email!, account.DisplayName, account.EmailConfirmed);
     }
 
     public async Task<SessionAccountRecord?> FindSessionAccountAsync(Guid accountId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var account = await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false);
+        var account = (await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false)).Living();
         return account is null ? null : await ToSessionAccountAsync(account).ConfigureAwait(false);
     }
 
@@ -128,7 +135,7 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var account = await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false);
+        var account = (await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false)).Living();
         if (account is null)
         {
             return EmailConfirmationStatus.NotFound;
@@ -162,7 +169,7 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var account = await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false);
+        var account = (await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false)).Living();
         if (account is null)
         {
             return PasswordUpdateResult.Of(PasswordUpdateStatus.NotFound);
@@ -201,7 +208,7 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var account = await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false);
+        var account = (await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false)).Living();
         if (account is null)
         {
             return PasswordUpdateResult.Of(PasswordUpdateStatus.NotFound);
@@ -242,7 +249,7 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var account = await accounts.FindByEmailAsync(email).ConfigureAwait(false);
+        var account = (await accounts.FindByEmailAsync(email).ConfigureAwait(false)).Living();
         if (account is null)
         {
             // Spend a hash so an unknown address takes as long as a wrong password.
@@ -277,6 +284,39 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
 
         logger.LogInformation("Verified credentials for account {AccountId}.", account.Id);
         return new CredentialCheckResult(CredentialCheckStatus.Succeeded, await ToSessionAccountAsync(account).ConfigureAwait(false));
+    }
+
+    public async Task<bool> CheckOwnPasswordAsync(Guid accountId, string password, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var account = (await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false)).Living();
+        if (account is null)
+        {
+            return false;
+        }
+
+        if (await accounts.IsLockedOutAsync(account).ConfigureAwait(false))
+        {
+            // The same cost as a real check, and no lockout side effect.
+            accounts.PasswordHasher.VerifyHashedPassword(account, account.PasswordHash ?? string.Empty, password);
+            logger.LogInformation("Password re-check refused for locked account {AccountId}.", account.Id);
+            return false;
+        }
+
+        if (!await accounts.CheckPasswordAsync(account, password).ConfigureAwait(false))
+        {
+            await accounts.AccessFailedAsync(account).ConfigureAwait(false);
+            logger.LogInformation("Wrong password re-check for account {AccountId}.", account.Id);
+            return false;
+        }
+
+        if (await accounts.GetAccessFailedCountAsync(account).ConfigureAwait(false) > 0)
+        {
+            await accounts.ResetAccessFailedCountAsync(account).ConfigureAwait(false);
+        }
+
+        return true;
     }
 
     public async Task<bool> TryReserveLinkAsync(
@@ -327,7 +367,7 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
     private async Task<Account> RequireAsync(Guid accountId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false)
+        return (await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false)).Living()
             ?? throw new InvalidOperationException($"Account {accountId} does not exist.");
     }
 

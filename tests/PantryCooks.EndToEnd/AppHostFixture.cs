@@ -56,8 +56,23 @@ public sealed class AppHostFixture : IAsyncLifetime
 
         // The gateway checks each session with Identity on every request rather than every five minutes, so a journey
         // can see a password reset end a session signed in elsewhere without waiting the interval out.
-        builder.Resources.Single(resource => resource.Name == "gateway").Annotations
-            .Add(new EnvironmentCallbackAnnotation("Session__RevalidationInterval", () => "00:00:00"));
+        var gateway = builder.Resources.Single(resource => resource.Name == "gateway");
+        gateway.Annotations.Add(new EnvironmentCallbackAnnotation("Session__RevalidationInterval", () => "00:00:00"));
+
+        // The edge's per-minute limits are per client address, and every journey here is one address: the whole
+        // suite shares the budget one browser would have, and journeys sign in, sign up and confirm far more often
+        // in a minute than a person does. They are raised for the test run only — the limits themselves are what
+        // EdgePolicyOptions says, and GatewayRouteTableTests holds every route to having one.
+        foreach (var (setting, value) in new[]
+        {
+            ("Edge__SignInPermitsPerMinute", "200"),
+            ("Edge__AccountPermitsPerMinute", "400"),
+            ("Edge__AccountDataPermitsPerMinute", "400"),
+            ("Edge__AccountExportPermitsPerMinute", "200"),
+        })
+        {
+            gateway.Annotations.Add(new EnvironmentCallbackAnnotation(setting, () => value));
+        }
 
         application = await builder.BuildAsync(startup.Token);
         await application.StartAsync(startup.Token);

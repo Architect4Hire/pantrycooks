@@ -37,4 +37,12 @@ public sealed class EdgePolicyOptions
     /// </summary>
     [Range(1, 1_000)]
     public int AccountDataPermitsPerMinute { get; init; } = 60;
+
+    /// <summary>
+    /// Export requests and downloads one address may make in a minute
+    /// (<see cref="EdgePolicy.AccountExportPolicy"/>). Lower than the rest, because each download builds an
+    /// archive of the account's rows; a person downloads their data once, not repeatedly.
+    /// </summary>
+    [Range(1, 1_000)]
+    public int AccountExportPermitsPerMinute { get; init; } = 10;
 }

@@ -9,6 +9,7 @@ using PantryCooks.Identity.Domain;
 using PantryCooks.Identity.Domain.Facade;
 using PantryCooks.Identity.Domain.Gateways;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.DataRights;
 using PantryCooks.Identity.Domain.Managers.Preferences;
 
 namespace PantryCooks.Identity.Tests.Support;
@@ -72,6 +73,51 @@ public sealed class IdentityHost : IAsyncDisposable
     {
         Caller.SignedIn(accountId);
         return Preferences(preferences => preferences.SaveOwnPreferencesAsync(input, CancellationToken.None));
+    }
+
+    /// <summary>The consent facade, acting for whoever <see cref="Caller"/> currently is.</summary>
+    public Task<T> Consent<T>(Func<IConsentFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IConsentFacade>()));
+
+    /// <summary>The export and deletion facade, acting for whoever <see cref="Caller"/> currently is.</summary>
+    public Task<T> DataRights<T>(Func<IDataRightsFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IDataRightsFacade>()));
+
+    public Task<OperationResult<ConsentServiceModel>> ReadConsentAsync(Guid accountId)
+    {
+        Caller.SignedIn(accountId);
+        return Consent(consent => consent.GetOwnConsentAsync(CancellationToken.None));
+    }
+
+    public Task<OperationResult<ConsentServiceModel>> SaveConsentAsync(Guid accountId, SaveConsentViewModel input)
+    {
+        Caller.SignedIn(accountId);
+        return Consent(consent => consent.SaveOwnConsentAsync(input, CancellationToken.None));
+    }
+
+    public Task<OperationResult<AccountExportServiceModel>> RequestExportAsync(Guid accountId)
+    {
+        Caller.SignedIn(accountId);
+        return DataRights(dataRights => dataRights.RequestOwnExportAsync(CancellationToken.None));
+    }
+
+    public Task<OperationResult<AccountExportServiceModel>> ReadExportAsync(Guid accountId, string exportId)
+    {
+        Caller.SignedIn(accountId);
+        return DataRights(dataRights => dataRights.GetOwnExportAsync(exportId, CancellationToken.None));
+    }
+
+    public Task<OperationResult<AccountExportArchiveServiceModel>> DownloadExportAsync(Guid accountId, string exportId)
+    {
+        Caller.SignedIn(accountId);
+        return DataRights(dataRights => dataRights.DownloadOwnExportAsync(exportId, CancellationToken.None));
+    }
+
+    public Task<OperationResult<AccountDeletedServiceModel>> DeleteAccountAsync(Guid accountId, string? password = Password)
+    {
+        Caller.SignedIn(accountId);
+        return DataRights(dataRights =>
+            dataRights.DeleteOwnAccountAsync(new DeleteAccountViewModel(password), CancellationToken.None));
     }
 
     public Task<OperationResult<AccountRequestAcceptedServiceModel>> RegisterAsync(string email, string password = Password, string name = "Sam") =>

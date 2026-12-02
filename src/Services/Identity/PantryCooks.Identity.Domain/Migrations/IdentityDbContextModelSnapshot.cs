@@ -295,6 +295,9 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -346,6 +349,8 @@ namespace PantryCooks.Identity.Domain.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DeletedAt");
+
                     b.HasIndex("NormalizedEmail")
                         .IsUnique()
                         .HasDatabaseName("EmailIndex")
@@ -357,6 +362,72 @@ namespace PantryCooks.Identity.Domain.Migrations
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                     b.ToTable("Accounts", "identity");
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.AccountConsentDecision", b =>
+                {
+                    b.Property<Guid>("DecisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("PolicyVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("DecisionId");
+
+                    b.HasIndex("AccountId", "Purpose", "DecidedAt")
+                        .IsDescending(false, false, true);
+
+                    b.ToTable("AccountConsentDecisions", "identity");
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.AccountExport", b =>
+                {
+                    b.Property<Guid>("ExportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Downloads")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("LastDownloadedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ReadyAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ExportId");
+
+                    b.HasIndex("AccountId", "RequestedAt")
+                        .IsDescending(false, true);
+
+                    b.ToTable("AccountExports", "identity");
                 });
 
             modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.Preferences.AccountPreferences", b =>
@@ -416,6 +487,24 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.AccountConsentDecision", b =>
+                {
+                    b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.AccountExport", b =>
+                {
+                    b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

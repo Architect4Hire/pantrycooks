@@ -22,6 +22,7 @@ export * from './lib/components/icon.component';
 export * from './lib/components/uploader.component';
 export * from './lib/components/diff-legend.component';
 export * from './lib/components/toast-region.component';
+export * from './lib/components/banner.component';
 export * from './lib/components/anchor-nav.component';
 export * from './lib/components/checkbox.component';
 export * from './lib/components/choice-group.component';

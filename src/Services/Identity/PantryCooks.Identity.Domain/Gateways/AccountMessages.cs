@@ -7,6 +7,9 @@ public enum AccountMessageKind
     EmailConfirmation,
     PasswordReset,
     PasswordChanged,
+
+    /// <summary>The account has been deleted. The last email it will ever be sent.</summary>
+    AccountDeleted,
 }
 
 /// <summary>
@@ -46,6 +49,14 @@ public sealed class AccountMessage
 
     public static AccountMessage PasswordChanged(Guid accountId, string email, string displayName) =>
         new(AccountMessageKind.PasswordChanged, accountId, email, displayName, null);
+
+    /// <summary>
+    /// Sent after the account has been erased, to the address it had: the person is told, at the address that was
+    /// on the account, that it is gone. Nothing is kept in order to send it — the address is read before the
+    /// erasure and held only for the length of the call.
+    /// </summary>
+    public static AccountMessage AccountDeleted(Guid accountId, string email, string displayName) =>
+        new(AccountMessageKind.AccountDeleted, accountId, email, displayName, null);
 
     public override string ToString() => $"AccountMessage {{ Kind = {Kind}, AccountId = {AccountId} }}";
 }

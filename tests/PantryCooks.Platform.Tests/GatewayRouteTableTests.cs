@@ -1,5 +1,9 @@
+extern alias Gateway;
+
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Gateway::PantryCooks.Gateway.Edge;
 
 namespace PantryCooks.Platform.Tests;
 
@@ -119,6 +123,29 @@ public class GatewayRouteTableTests
 
             var policy = route["RateLimiterPolicy"]?.GetValue<string>();
             Assert.False(string.IsNullOrWhiteSpace(policy), $"Route '{name}' ('{path}') has no rate-limit policy.");
+        }
+    }
+
+    [Fact]
+    public void Every_rate_limit_policy_a_route_names_is_one_the_edge_registers()
+    {
+        // A route naming a policy the limiter does not have is a route with no limit at all, and the table is
+        // configuration while the policies are code: only a test holds the two together.
+        var registered = typeof(EdgePolicy)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .ToList();
+
+        Assert.NotEmpty(registered);
+
+        foreach (var (name, route) in ReverseProxy["Routes"]!.AsObject())
+        {
+            if (route!["RateLimiterPolicy"]?.GetValue<string>() is { } policy)
+            {
+                Assert.Contains(policy, registered, StringComparer.Ordinal);
+                Assert.NotNull(name);
+            }
         }
     }
 

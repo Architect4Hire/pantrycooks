@@ -34,6 +34,35 @@ public sealed class Account : IdentityUser<Guid>
 
     /// <summary>When a reset link was last sent, for <see cref="AccountPolicy.LinkCooldown"/>.</summary>
     public DateTimeOffset? ResetLinkSentAt { get; set; }
+
+    /// <summary>
+    /// When the account was deleted (RP.0.8, AC-05). Set, the row is a <strong>tombstone</strong>: it holds its
+    /// id and this instant and nothing else — no address, no name, no password hash — so the id is never issued
+    /// to another person (PC-40) while the address is free to sign up with again.
+    /// </summary>
+    /// <remarks>
+    /// Nothing may read a tombstone as an account: every query goes through
+    /// <see cref="AccountQueries.Living"/>, and the two paths that cannot (ASP.NET Core Identity's own
+    /// <c>UserManager</c> lookups) check it themselves. A session held when the account was deleted ends at the
+    /// gateway's next revalidation, because the erasure rotates the security stamp.
+    /// </remarks>
+    public DateTimeOffset? DeletedAt { get; set; }
+}
+
+/// <summary>
+/// The one definition of "an account that still exists". A deleted account leaves a tombstone row, so a query
+/// that forgets this reads a deleted person as a live one with no address.
+/// </summary>
+public static class AccountQueries
+{
+    public static IQueryable<Account> Living(this IQueryable<Account> accounts)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        return accounts.Where(account => account.DeletedAt == null);
+    }
+
+    /// <summary>For the paths that hold the entity rather than a query: <c>UserManager</c>'s lookups.</summary>
+    public static Account? Living(this Account? account) => account is { DeletedAt: null } ? account : null;
 }
 
 /// <summary>

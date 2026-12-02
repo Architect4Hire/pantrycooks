@@ -621,11 +621,26 @@
       <button pcButton variant="secondary" type="button" (click)="dialogOpen.set(true)">Open a dialog</button>
       <button pcButton variant="secondary" type="button" (click)="drawerOpen.set(true)">Open a drawer</button>
       <button pcButton variant="secondary" type="button" (click)="lightboxOpen.set(true)">View larger</button>
+      <button pcButton variant="secondary" type="button" (click)="bannerShown.set(!bannerShown())">
+        {{ bannerShown() ? 'Hide the site banner' : 'Show the site banner' }}
+      </button>
     </p>
   </section>
 </div>
 
 <pc-toast-region [toasts]="toasts()" (dismissed)="dismissToast($event)" />
+
+@if (bannerShown()) {
+  <pc-banner heading="Your privacy choices">
+    PantryCooks keeps you signed in with a cookie it needs. Analytics and advertising are your choice, and you can
+    change your mind at any time.
+    <div pcBannerActions>
+      <button pcButton type="button" (click)="bannerShown.set(false)">Accept all</button>
+      <button pcButton variant="secondary" type="button" (click)="bannerShown.set(false)">Reject all</button>
+      <button pcButton variant="text" type="button" (click)="bannerShown.set(false)">Choose</button>
+    </div>
+  </pc-banner>
+}
 
 <pc-dialog
   [open]="dialogOpen()"

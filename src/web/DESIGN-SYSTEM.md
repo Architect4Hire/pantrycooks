@@ -426,6 +426,8 @@ Three surfaces can hold a task, and which one is decided by what the cook needs 
 
 **A lightbox** (`PcLightboxComponent`) shows one picture larger than the page has room for, and nothing else: no form, no task, no second picture beside it. The picture is the consumer's own `<img>`, held to the window's height and to its own pixels, so it is never scaled past the size it was made at. What is known about the picture goes in its caption, and a consumer with a set of pictures puts Previous and Next in its footer and moves between them itself. The control that opens it is a button beside the picture reading "View larger", not the picture itself: a picture can hold a control of its own, and its alt text is not the name of an action. `QuickRecipeComponent` is the reference for one picture, `ContentPipelineImageLightboxComponent` for a set.
 
+**A banner** (`PcBannerComponent`) is the one surface that is about the site rather than the page: a bar across the foot of the window, carrying a question the visitor has to settle once and that outlives the page under it. The privacy choices are the only one in PantryCooks (RP.0.8). It is deliberately *not* a dialog — no scrim, no focus trap, nothing made inert, no close control — because a visitor must be able to read the page, a crawler must be able to index it, and dismissing a question is not answering it. It sits on `--pc-z-banner` (`30`), above the page and the sidebar and below an overlay, so it never covers a dialog. The shell draws it; a page does not.
+
 **A confirmation** is none of these. It is `ConfirmService`; see "Confirmations".
 
 When two fit, ask in order: does the cook need to see the page to do this? Then a drawer. Would they want its address? Then a page. Otherwise a dialog.

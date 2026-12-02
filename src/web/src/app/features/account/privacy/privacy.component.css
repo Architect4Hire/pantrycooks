@@ -1,0 +1,17 @@
+/* The page's topics, spaced apart; the gutter and the width are the frame's. */
+.topics {
+  display: grid;
+  gap: var(--pc-space-6);
+}
+form {
+  display: grid;
+  gap: var(--pc-space-6);
+}
+.delete-form {
+  gap: var(--pc-space-4);
+}
+/* The heading over a list of what an export carries or a deletion erased. */
+.what {
+  margin: var(--pc-space-4) 0 var(--pc-space-2);
+  font-size: var(--pc-font-size-md);
+}

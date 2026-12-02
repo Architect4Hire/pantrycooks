@@ -737,6 +737,110 @@ approval; implement; verify with tests for export completeness, deletion and the
 anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: the records are `identity.AccountConsentDecisions` and `identity.AccountExports` (migration
+  `20261202182023_DataRights`, which also adds `Accounts.DeletedAt`); the routes are `GET`/`PUT
+  /api/v1/me/consent`, `GET /api/v1/consent-policy`, `POST /api/v1/me/exports`, `GET
+  /api/v1/me/exports/{exportId}`, `GET /api/v1/me/exports/{exportId}/archive` and `POST
+  /api/v1/account/deletions`; the page is `/app/account/privacy` and the banner is in the application root. What
+  differs from what was asked, or is worth knowing:
+  - **The three choices the owner made when the design was shown.** Deletion is **immediate** rather than a
+    30-day grace period, because a grace period needs the durable-job infrastructure that does not exist yet.
+    The archive is **built from the live rows when it is downloaded** rather than snapshotted at request time,
+    so one account's diets and allergens are never copied into a second place at rest that no scheduled job
+    sweeps up — the cost, stated in the archive's own README, is that it holds the data as it stands at download.
+    All three purposes ship (`analytics`, `advertising`, `marketing-email`), because RP.0.11 and ED-10 both say
+    they build on this record.
+  - **Consent is one append-only table**, not a current-state table plus a history. The latest row per purpose
+    *is* the current state, and the rest is the proof of when consent was given and withdrawn that GDPR Article 7
+    asks for. An answer identical to the one standing writes nothing, so the record keeps the instant the person
+    actually decided rather than the instant a page last confirmed it for them, and a toggled switch cannot grow
+    the table.
+  - **A purpose with no answer reads as refused, and `essential` is not a choice.** A `PUT` must carry every
+    optional purpose — one left out is refused, not read as a refusal, for the same reason RP.0.7 refuses an
+    omitted allergen list. `essential` (the session cookie and its antiforgery token) is stated in words and
+    refused as an input. The **policy version** is part of every decision: raising
+    `ConsentVocabulary.PolicyVersion` makes every earlier answer read as undecided and the banner ask again.
+  - **There is no "do not sell or share" switch**, and that is deliberate: PantryCooks sells and shares nothing,
+    so the CCPA right is met by the statement on the page rather than by a choice that would always have one
+    answer.
+  - **One route the prompt did not ask for: `GET /api/v1/consent-policy`, anonymous.** The banner has to ask a
+    visitor who has no account, and record their answer against the version of the policy they were shown. Public
+    pages are server-rendered with no session and the gateway forwards no cookie to the SSR host, so the server
+    cannot know what this visitor chose and must not — a page that varied by choice could not be cached for
+    everyone. Without this route the browser would have had to keep its own copy of the policy version, which
+    would drift from the server's the first time the policy changed. It is the only Identity route a visitor with
+    no session may read, and the only one that is cacheable.
+  - **An anonymous visitor's answer lives in `localStorage`**, under one key, holding the purposes and the policy
+    version and no identifier of any kind: nothing is recorded against a person who has not signed up. Signing in
+    reconciles the two — the account's answer wins where it has one, and where it has none the answer made in this
+    browser is offered to the account, so nobody is asked twice. Signing out or deleting the account clears the
+    browser's copy, so the next person at that keyboard inherits nobody's choices.
+  - **The banner is a new library part, `PcBannerComponent`**, because `position: fixed` in a feature stylesheet is
+    a page-contract failure and a bar about the *site* rather than the page is a shape the library did not have.
+    It is deliberately not a dialog: no scrim, no focus trap, nothing made `inert` and **no close control**, so the
+    page under it stays readable and crawlable and the question can only be answered, never dismissed. "Accept
+    all" and "Reject all" are drawn alike and sit next to each other.
+  - **Deletion tombstones the `Accounts` row and erases everything else in one transaction.** The id and
+    `DeletedAt` stay, because the id is the account's Pantry family subject and must never be issued to another
+    person (PC-40); every personal column is cleared, so the address is free to sign up with again — as a new
+    account, with a new id, which an end-to-end journey proves. `AccountQueries.Living()` is the one definition of
+    "an account that still exists", and every repository query and every `UserManager` lookup goes through it, so
+    nothing reads a tombstone as an account.
+  - **`RP.0.6`'s loose end was not a defect after all.** Its review left "RP.0.8's erasure must free both
+    normalized columns while keeping the id", which implied `UserNameIndex` needed to become filtered before a
+    second account could be deleted. It already was: EF Core's SQL Server convention adds `IS NOT NULL` to a
+    unique index on a nullable column, and the initial migration shows it. The filter is now **stated** in
+    `AccountConfiguration` with the reason, so turning the convention off cannot silently take it away, and a test
+    deletes two accounts to prove it.
+  - **`AccountDataMap` is the list the restriction asks for**, and three things read it — the erasure, every
+    export manifest, and the answer the page shows before anything is deleted — so none keeps a list of its own.
+    `AccountDataMapTests` compares it with the live model in both directions: a table added without a disposition
+    fails, and so does a disposition for a table that no longer exists.
+  - **No `AccountDeletionRequested` event, and no audit entry.** `.claude/rules/tenancy.md` makes deletion a
+    choreographed workflow, but there is no second service that holds account data and the emulator refuses a
+    topic with no subscription (PC-18); a test holds that the outbox stays empty, and the first service that
+    stores account data adds the event, its subscription and that test's opposite in the same change. AD-09's
+    admin audit log has no infrastructure yet, so the tombstone and its `DeletedAt` are the whole record of the
+    deletion.
+  - **No scheduled sweep of expired exports**, for the same reason: an expired request is pruned when the account
+    next asks for one. Each account may ask for ten in a day (`DataRightsPolicy`), counted from the rows the work
+    writes inside its own filter, and the refusal carries the caller's own figures only.
+  - **Two findings about things outside this prompt, both recorded in the journey rather than fixed.** After a
+    deletion the browser cannot even sign itself out — the antiforgery token was bound to a session that no longer
+    validates, so `POST /bff/sign-out` answers 400; it does not matter, because `SessionService.signOut` treats
+    the page as signed out whatever the answer and the cookie left behind names a session the gateway will not
+    revalidate, but clearing a cookie whose validation failed is the gateway's own business. And the end-to-end
+    fixture now raises the edge's per-minute limits **for the test run only**: those limits are per client
+    address, every journey is one address, and the suite was failing on the sign-in limit rather than on anything
+    it was testing.
+  - **Two improvements to shared test code this prompt forced.** `LinkFromEmailAsync` now takes an instant and
+    reads only email sent after it: one address can hold two confirmation links once a deletion has freed it, and
+    the older token is no longer good. `GatewayRouteTableTests` now holds every route's `RateLimiterPolicy` to a
+    constant on `EdgePolicy`, which nothing checked — the table is configuration and the policies are code.
+- Verification: `dotnet build -c Release` (warnings as errors) and `dotnet format --verify-no-changes` clean;
+  tests — **159 Identity** (103 before, plus 56 for the consent defaults, a recorded answer with its moment and
+  place, an identical answer writing nothing, a withdrawal keeping the row that granted it, an older policy
+  version reading as undecided, each of the five refused bodies, two-account isolation, the export's operation
+  resource and its contents, the archive's five entries and their contents, an archive carrying no account id or
+  credential, an account that saved nothing, an archive built at download, the download count, expiry, the daily
+  cap and its figures, one account's export refused to another, the full erasure, the tombstone's every cleared
+  column, a deleted account unreadable and unsignable, the freed address, two deletions, the other account
+  untouched, a wrong password erasing nothing and counting toward lockout, the notice email, a mail server that is
+  down not undoing the deletion, an empty outbox, and the six guard tests over `AccountDataMap`), 77
+  BuildingBlocks and **149 platform** (140 before, plus two theories for each of the four new gateway routes and
+  the test that every route's rate-limit policy is one the edge registers),
+  all passing. **5 journeys** in `tests/PantryCooks.EndToEnd` on SQL Server 2025, Redis, the Service Bus emulator
+  and Mailpit, where the migration service logs `Applying migration '20261202182023_DataRights'` and the new
+  journey reads the policy with no session, records choices, downloads a real ZIP holding the account's own rows
+  and not its id, deletes the account, finds its session and password dead, signs up again with the freed address
+  as a new account, and leaves a second account's session and choices untouched. In `src/web`, `npm run build`,
+  `npm run format:check` and `npm test` pass: the page contract with **no new exemption**, **604 library specs**
+  (599 before, plus 5 for `pc-banner`) and **71 app specs** (48 before, plus 12 for the consent service and 11 for
+  the privacy page). The OpenAPI diff is additive — six paths and ten schemas, nothing renamed or removed — and
+  `events-v1.json` is still empty. `aspire run` was not started by hand; the end-to-end fixture brings the same
+  application model up.
+
 ## RP.0.9 Canonical ingredient catalogue — MVP
 
 ```text

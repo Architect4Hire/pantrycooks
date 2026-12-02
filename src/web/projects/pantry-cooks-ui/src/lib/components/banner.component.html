@@ -1,0 +1,11 @@
+<div class="sheet">
+  <div class="words">
+    @if (headingLevel() === 2) {
+      <h2 class="heading">{{ heading() }}</h2>
+    } @else {
+      <h3 class="heading">{{ heading() }}</h3>
+    }
+    <div class="body"><ng-content /></div>
+  </div>
+  <div class="actions"><ng-content select="[pcBannerActions]" /></div>
+</div>

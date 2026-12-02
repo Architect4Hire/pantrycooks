@@ -18,7 +18,17 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         // The user name is the email address, so this unique index is also what makes one account per address
         // hold under two registrations racing each other.
-        builder.HasIndex(account => account.NormalizedUserName).HasDatabaseName("UserNameIndex").IsUnique();
+        //
+        // The filter is stated rather than left to EF Core's SQL Server convention, which adds the same one to a
+        // unique index on a nullable column. It is not decoration: a deleted account is a tombstone whose user
+        // name is null (AccountDataMap), SQL Server's unique index counts nulls as equal, and without the filter
+        // exactly one account could ever be deleted. Saying it here means turning the convention off cannot
+        // silently take it away. This is also the loose end RP.0.6's review left for RP.0.8 ("the erasure must
+        // free both normalized columns while keeping the id"): the index needed no change, and now says why.
+        builder.HasIndex(account => account.NormalizedUserName)
+            .HasDatabaseName("UserNameIndex")
+            .IsUnique()
+            .HasFilter("[NormalizedUserName] IS NOT NULL");
 
         // Identity's own EmailIndex is not unique, and its unique-email check runs only in UserManager. Uniqueness
         // held anyway, because the user name is the email, but it held on the wrong column: a change-of-address flow
@@ -39,6 +49,10 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         builder.Property(account => account.DisplayName).HasMaxLength(AccountPolicy.DisplayNameMaxLength).IsRequired();
         builder.Property(account => account.CreatedAt).IsRequired();
+
+        // Indexed because every account read filters on it (AccountQueries.Living), and a tombstone must never
+        // be read as an account.
+        builder.HasIndex(account => account.DeletedAt);
 
         builder.HasMany<IdentityUserRole<Guid>>().WithOne().HasForeignKey(role => role.UserId).IsRequired();
     }

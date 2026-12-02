@@ -42,7 +42,8 @@ public static class IdentityDomain
         AddAccounts(builder.Services);
         AddAccountMessages(builder.Services, builder.Configuration);
 
-        // One scan of the Domain assembly: every *ErrorCodes class in it, PreferencesErrorCodes included.
+        // One scan of the Domain assembly: every *ErrorCodes class in it, PreferencesErrorCodes and
+        // DataRightsErrorCodes included.
         ProblemResults.RegisterCodes(typeof(AccountErrorCodes).Assembly);
         return builder;
     }
@@ -87,6 +88,18 @@ public static class IdentityDomain
         services.AddScoped<IPreferencesBusiness, PreferencesBusiness>();
         services.AddScoped<IPreferencesDataLayer, PreferencesDataLayer>();
         services.AddScoped<IPreferencesRepository, PreferencesRepository>();
+
+        // Consent, the data export and the account's deletion (RP.0.8): the same seam, keyed by the session's
+        // account, over the account's own rows.
+        services.AddScoped<IConsentFacade, ConsentFacade>();
+        services.AddScoped<IConsentBusiness, ConsentBusiness>();
+        services.AddScoped<IConsentDataLayer, ConsentDataLayer>();
+        services.AddScoped<IConsentRepository, ConsentRepository>();
+
+        services.AddScoped<IDataRightsFacade, DataRightsFacade>();
+        services.AddScoped<IDataRightsBusiness, DataRightsBusiness>();
+        services.AddScoped<IDataRightsDataLayer, DataRightsDataLayer>();
+        services.AddScoped<IDataRightsRepository, DataRightsRepository>();
         return services;
     }
 
