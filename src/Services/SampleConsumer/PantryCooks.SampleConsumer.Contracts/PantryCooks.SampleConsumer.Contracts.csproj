@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <!-- THROWAWAY (RP.0.3): deleted with the sample services by the first real service (RP.0.5). -->
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
-  </ItemGroup>
-
-</Project>
