@@ -29,4 +29,12 @@ public sealed class EdgePolicyOptions
     /// <summary>Requests to Identity's account routes one address may make in a minute (<see cref="EdgePolicy.AccountPolicy"/>).</summary>
     [Range(1, 1_000)]
     public int AccountPermitsPerMinute { get; init; } = 30;
+
+    /// <summary>
+    /// Requests to a signed-in account's own data one address may make in a minute
+    /// (<see cref="EdgePolicy.AccountDataPolicy"/>). Higher than the anonymous routes', because a page here reads
+    /// and saves repeatedly and several people may share one address.
+    /// </summary>
+    [Range(1, 1_000)]
+    public int AccountDataPermitsPerMinute { get; init; } = 60;
 }

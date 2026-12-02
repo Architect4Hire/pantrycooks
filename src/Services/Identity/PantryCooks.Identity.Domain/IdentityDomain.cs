@@ -13,6 +13,7 @@ using PantryCooks.Identity.Domain.Facade;
 using PantryCooks.Identity.Domain.Gateways;
 using PantryCooks.Identity.Domain.Gateways.Smtp;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Preferences;
 
 namespace PantryCooks.Identity.Domain;
 
@@ -40,6 +41,8 @@ public static class IdentityDomain
 
         AddAccounts(builder.Services);
         AddAccountMessages(builder.Services, builder.Configuration);
+
+        // One scan of the Domain assembly: every *ErrorCodes class in it, PreferencesErrorCodes included.
         ProblemResults.RegisterCodes(typeof(AccountErrorCodes).Assembly);
         return builder;
     }
@@ -78,6 +81,12 @@ public static class IdentityDomain
         services.AddScoped<IAccountBusiness, AccountBusiness>();
         services.AddScoped<IAccountDataLayer, AccountDataLayer>();
         services.AddScoped<IAccountRepository, AccountRepository>();
+
+        // The account's own preferences (RP.0.7): the same seam, keyed by the session's account.
+        services.AddScoped<IPreferencesFacade, PreferencesFacade>();
+        services.AddScoped<IPreferencesBusiness, PreferencesBusiness>();
+        services.AddScoped<IPreferencesDataLayer, PreferencesDataLayer>();
+        services.AddScoped<IPreferencesRepository, PreferencesRepository>();
         return services;
     }
 

@@ -32,6 +32,14 @@ public static class EdgePolicy
     /// </summary>
     public const string AccountPolicy = "account";
 
+    /// <summary>
+    /// A signed-in account's own data (RP.0.7: <c>/api/v1/me/preferences</c>). Separate from
+    /// <see cref="AccountPolicy"/> on purpose: sharing it would let a household saving its preferences spend the
+    /// budget that keeps sign-up and the two link routes from being abused, and the two have nothing else in
+    /// common.
+    /// </summary>
+    public const string AccountDataPolicy = "account-data";
+
     public static WebApplicationBuilder AddEdgePolicy(this WebApplicationBuilder builder)
     {
         builder.Services.AddOptions<EdgePolicyOptions>()
@@ -64,6 +72,7 @@ public static class EdgePolicy
 
             limiter.AddPolicy(SignInPolicy, context => PerAddress(context, options => options.SignInPermitsPerMinute));
             limiter.AddPolicy(AccountPolicy, context => PerAddress(context, options => options.AccountPermitsPerMinute));
+            limiter.AddPolicy(AccountDataPolicy, context => PerAddress(context, options => options.AccountDataPermitsPerMinute));
 
             limiter.OnRejected = async (context, cancellationToken) =>
             {

@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain;
@@ -22,6 +23,11 @@ namespace PantryCooks.Identity.Tests.Support;
 /// are left out, because there is no broker. Tokens are minted with <see cref="Tokens"/>, whose public key the
 /// service is given exactly as the AppHost gives it the gateway's.
 /// </summary>
+/// <remarks>
+/// Its logging goes to <see cref="Logs"/> as well as anywhere else, at every level, so a test can assert what
+/// the service did and did not write about a request (NF-09: a diet, an allergen and a disliked ingredient
+/// never reach a log).
+/// </remarks>
 public sealed class IdentityApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("DataSource=:memory:");
@@ -29,6 +35,9 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
     public TestGatewayTokens Tokens { get; } = new();
 
     public RecordingAccountMessages Messages { get; } = new();
+
+    /// <summary>Every line the service logged, for the tests that assert what is <em>not</em> in one.</summary>
+    public RecordingLogs Logs { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -41,6 +50,12 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("GatewayToken:PublicKeyPem", Tokens.PublicKeyPem);
         builder.UseSetting("Idempotency:FingerprintKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("AccountMessages:LinkBaseUrl", "https://localhost:7260");
+
+        builder.ConfigureLogging(logging =>
+        {
+            logging.AddProvider(Logs);
+            logging.SetMinimumLevel(LogLevel.Trace);
+        });
 
         builder.ConfigureTestServices(services =>
         {
@@ -104,6 +119,7 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
         {
             connection.Dispose();
             Tokens.Dispose();
+            Logs.Dispose();
         }
     }
 }

@@ -101,6 +101,71 @@ public class GatewayRouteTableTests
     }
 
     [Fact]
+    public void Every_api_route_names_the_service_it_belongs_to_and_limits_how_often_it_may_be_called()
+    {
+        // A route that belongs to a service names it in Metadata.Service, which is the audience of the user
+        // token the gateway attaches; a route without one is given no token (.claude/rules/gateway.md,
+        // "Routing"). An /api route with no rate-limit policy is unlimited, which no route should be.
+        foreach (var (name, route) in ReverseProxy["Routes"]!.AsObject())
+        {
+            var path = route!["Match"]!["Path"]!.GetValue<string>();
+            if (!path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var service = route["Metadata"]?["Service"]?.GetValue<string>();
+            Assert.False(string.IsNullOrWhiteSpace(service), $"Route '{name}' ('{path}') names no service.");
+
+            var policy = route["RateLimiterPolicy"]?.GetValue<string>();
+            Assert.False(string.IsNullOrWhiteSpace(policy), $"Route '{name}' ('{path}') has no rate-limit policy.");
+        }
+    }
+
+    [Fact]
+    public void An_api_route_that_carries_a_session_strips_the_antiforgery_header_a_caller_sent()
+    {
+        // The gateway validates the token itself and forwards nothing: a service never sees X-XSRF-TOKEN.
+        foreach (var (name, route) in ReverseProxy["Routes"]!.AsObject())
+        {
+            var path = route!["Match"]!["Path"]!.GetValue<string>();
+            if (!path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var removed = Transforms(name)
+                .Where(transform => transform!["RequestHeaderRemove"] is not null)
+                .Select(transform => transform!["RequestHeaderRemove"]!.GetValue<string>())
+                .ToList();
+
+            Assert.Contains("X-XSRF-TOKEN", removed, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void Every_api_route_carries_the_same_header_transforms_as_the_others()
+    {
+        // The transform block is copied per route, because YARP configures each route on its own. Copies drift:
+        // a route added later can quietly keep one header the others strip. This holds them identical, so a
+        // deliberate difference has to be made here as well as there.
+        var apiRoutes = ReverseProxy["Routes"]!.AsObject()
+            .Where(route => route.Value!["Match"]!["Path"]!.GetValue<string>()
+                .StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        Assert.NotEmpty(apiRoutes);
+
+        var first = apiRoutes[0];
+        var expected = Transforms(first.Key).Select(transform => transform!.ToJsonString()).ToList();
+
+        foreach (var (name, _) in apiRoutes.Skip(1))
+        {
+            Assert.Equal(expected, Transforms(name).Select(transform => transform!.ToJsonString()).ToList());
+        }
+    }
+
+    [Fact]
     public void No_route_sends_a_browser_to_an_internal_endpoint()
     {
         // Internal service-to-service routes are never routed from browsers (.claude/rules/gateway.md).

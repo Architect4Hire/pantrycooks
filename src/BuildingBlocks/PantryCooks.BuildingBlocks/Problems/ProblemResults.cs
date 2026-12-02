@@ -19,6 +19,9 @@ public static class ProblemResults
 {
     public const string MalformedRequestCode = "request.malformed";
 
+    /// <summary>What is said about a field the binder could not read, in place of the framework's own words.</summary>
+    public const string UnreadableFieldMessage = "This value could not be read. Check it and try again.";
+
     /// <summary>
     /// A write lost an optimistic-concurrency check that no business layer caught. Answered by the exception
     /// handler (<c>BuildingBlocks.Persistence</c>), never by a facade: a safety net for a path that should have
@@ -175,12 +178,30 @@ public static class ProblemResults
         };
     }
 
-    /// <summary>Used for requests that fail before reaching a facade, such as unreadable JSON.</summary>
+    /// <summary>
+    /// Used for requests that fail before reaching a facade, such as unreadable JSON.
+    /// </summary>
+    /// <remarks>
+    /// The fields the binder could not read are named; <strong>what it said about them is not</strong>. The
+    /// framework's own message for a JSON type error carries the fully-qualified name of the ViewModel it was
+    /// binding and the byte offset it stopped at — exception text and internal structure, which a problem body
+    /// never carries (<c>.claude/rules/api-contract.md</c>, "Shapes"). Each message is replaced by one fixed
+    /// sentence, so a client still learns which field to look at and nothing about the server.
+    /// </remarks>
     public static IActionResult MalformedRequest(ActionContext context)
     {
+        ArgumentNullException.ThrowIfNull(context);
+
+        // The keys the binder reported, each with one fixed sentence in place of what it said.
+        var named = new ModelStateDictionary();
+        foreach (var field in context.ModelState.Keys)
+        {
+            named.AddModelError(field, UnreadableFieldMessage);
+        }
+
         var factory = context.HttpContext.RequestServices.GetRequiredService<ProblemDetailsFactory>();
         var problem = factory.CreateValidationProblemDetails(
-            context.HttpContext, context.ModelState, StatusCodes.Status400BadRequest, title: "The request body could not be read.");
+            context.HttpContext, named, StatusCodes.Status400BadRequest, title: "The request body could not be read.");
         problem.Extensions[ProblemCodes.Extension] = MalformedRequestCode;
         problem.Extensions[ProblemRetry.Extension] = ProblemRetry.None;
 

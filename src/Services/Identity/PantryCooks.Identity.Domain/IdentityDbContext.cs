@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Preferences;
 
 namespace PantryCooks.Identity.Domain;
 
@@ -20,7 +21,9 @@ namespace PantryCooks.Identity.Domain;
 /// </para>
 /// <para>
 /// No account here is household- or account-filtered: every read is by the account's own id, from the session or
-/// from a token the account was sent, and nothing lists accounts.
+/// from a token the account was sent, and nothing lists accounts. <see cref="AccountPreferences"/> is
+/// account-owned data (RP.0.7) and is keyed by that same id, so the owner key is its primary key and no read can
+/// widen past one account.
 /// </para>
 /// </remarks>
 public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
@@ -31,6 +34,9 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     public override string Schema => SchemaName;
 
     public DbSet<Account> Accounts => Set<Account>();
+
+    /// <summary>One row per account: its diets, allergens, dislikes and the rest (AC-03). Account-owned.</summary>
+    public DbSet<AccountPreferences> AccountPreferences => Set<AccountPreferences>();
 
     public DbSet<IdentityRole<Guid>> Roles => Set<IdentityRole<Guid>>();
 
@@ -43,6 +49,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
+        modelBuilder.ApplyConfiguration(new PreferencesConfiguration());
         modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new AccountRoleConfiguration());
         modelBuilder.Entity<DataProtectionKey>().ToTable("DataProtectionKeys");

@@ -1,0 +1,6 @@
+// The form's sections, ruled off from one another by pc-form-section itself; this only spaces them
+// (DESIGN-SYSTEM.md, "The shape of a form"). The gutter and the width are the frame's.
+.preferences-form {
+  display: grid;
+  gap: var(--pc-space-8);
+}

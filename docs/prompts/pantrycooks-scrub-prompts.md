@@ -646,6 +646,82 @@ BEHAVIOR: Inspect what exists; show the model and the page; wait for approval; i
 a test that sensitive fields never reach a log; report anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: the record is `identity.AccountPreferences` (migration `20261202171230_AccountPreferences`), the
+  routes are `GET` and `PUT /api/v1/me/preferences`, and the page is `/app/account/preferences`. What differs from
+  what was asked, or is worth knowing:
+  - **The diet and allergen vocabulary is in Identity, deliberately and temporarily** (the owner's choice when the
+    model was shown). Catalog owns `DietaryTag` and `Allergen` as platform reference data, and Catalog does not
+    exist until RP.0.9 — but an account has to be able to say "no peanuts" before there is a recipe to say it
+    about. `Managers/Preferences/PreferenceVocabulary` holds ten diet keys and the fourteen allergens the EU
+    requires declared (a superset of the United States' nine), validates every key, and is served to the page
+    inside the `GET` response as `options`, so the page holds no vocabulary of its own. When Catalog lands,
+    Identity validates against a projection of its terms and that file is deleted; the stored keys are the slugs
+    Catalog's starter catalogue will use, so no value has to be rewritten.
+  - **Household size is the account's own answer**, not the size of a household: shared households and their
+    membership are the Household service's (RP.5.1). **Default store is free text** until Commerce owns grocery
+    partners and their stores, where a store becomes an integration record rather than a column here.
+  - **No `AccountPreferencesChanged` event**, though `.claude/rules/services.md` names one. There is no consumer,
+    and the emulator refuses a topic with no subscription (PC-18), so `identity-events` cannot be declared yet; a
+    test holds that a save writes nothing to the outbox. When the first consumer exists the event carries the
+    units, the skill level and the household size and **no diet, allergen or dislike** — only Identity, Household
+    (with consent) and AI (per call) may ever hold those.
+  - **Concurrency is a `version` in the body, not an `ETag` and `If-Match`.** It meets api-contract.md's
+    "equivalent explicit check" and the owner approved it with the model, but the v1 mobile apps cannot be
+    updated in step with the API: if they want the HTTP precondition instead, that is a decision record and a
+    change made before they ship, not after.
+  - **One sensitive field is checked in the browser**, against the rule that the browser does no domain
+    arithmetic: a household size that is not a whole number is refused on the page. `householdSize` is an `int` on
+    the wire, so a fraction cannot be refused by field — the body would not deserialize and the answer would be
+    about the body rather than about that control.
+  - **The three lists must be sent on every save.** A `PUT` replaces, and a list left out is refused rather than
+    read as "none", because absence read as absence of an allergen is exactly what `.claude/rules/recipes.md`
+    forbids. Stating absence works: an empty list clears.
+  - **One fix outside this prompt's scope, in BuildingBlocks**, which this prompt surfaced: `ProblemResults`
+    `MalformedRequest` copied the model binder's own messages into the problem body, and the framework's message
+    for a JSON type error carries the fully-qualified name of the ViewModel it was binding and the byte offset it
+    stopped at. It now names the fields the binder could not read and replaces every message with one fixed
+    sentence. RP.0.7 is the first route with a typed body field, which is how a shipped violation of
+    api-contract.md's "problem bodies never carry exception text" came to light; it applied to every service.
+- Review: `@api-contract-checker` found two blockers and seven warnings; all are fixed or accepted with a reason
+  above.
+  - **Blocker: an omitted list was silently read as empty**, so a client that left `allergens` out cleared the
+    account's allergens — and the test helper hid it by defaulting every list to empty, so no test ever sent one
+    absent. Every part of the record is now required on a save, with a field error naming what was left out and
+    nothing written; a theory covers each of the five, and a separate test covers an empty list meaning none.
+  - **Blocker: "Reload latest" discarded the person's unsaved edits**, against `.claude/rules/frontend.md`'s rule
+    that an unsaved edit survives a recoverable error. A conflict now keeps every field as it was and offers two
+    named choices — **Keep my changes**, which takes the newer version and leaves the form alone so the next save
+    is accepted, and **Discard mine and show the latest** — with the notice saying in words that keeping them
+    writes over what was saved elsewhere, so nothing is overwritten silently either.
+  - Warnings acted on: the malformed-body leak above; the EF converters for the units and the skill level now
+    throw on a stored value outside their list, which is what their comment already claimed (they had read as the
+    first option, silently turning a person's metric setting into US); the browser's decoder now requires the
+    chosen units and skill level to be among the lists sent with them, so a server that disagrees with itself is a
+    refusal rather than a form with nothing selected; a new test holds every `/api` route's header transforms
+    identical, so the copied block cannot drift; and tests were added for each gap the review named.
+  - **Writing the review's test for the whole-number rule found a defect the review had passed**: `ngModel` on a
+    `type="number"` control emits a number, so the string signal held a number and `submit()` threw on `.trim()`.
+    Any person who typed a household size would have pressed Save and had nothing happen, with no message. The
+    value is now normalised at the boundary.
+  - Accepted with the reason stated above: the body `version` rather than an `ETag`, and the vocabulary's home
+    until RP.0.9.
+- Verification: `dotnet build -c Release` (warnings as errors) and `dotnet format --verify-no-changes` clean;
+  tests — **103 Identity** (72 before, plus 31 for the defaults, a round trip, replace-not-merge, each refused
+  field, de-duplication, the five omitted parts, an empty list, the stale save, two-account isolation, a caller
+  that is not a user, an account id in the body changing nothing, `no-store` on both answers, no account id in
+  the response, no outbox row, the unreadable body naming the field and not the server, and the regenerated
+  OpenAPI snapshot), 77 BuildingBlocks and **140 platform** (135 before, plus the route table naming its service,
+  its rate-limit policy, its stripped antiforgery header and its transforms matching every other `/api` route),
+  all passing. **4 journeys** in `tests/PantryCooks.EndToEnd` on SQL Server 2025, Redis, the Service Bus emulator
+  and Mailpit, where the migration service logs `Applying migration '20261202171230_AccountPreferences'` and the
+  new journey then signs an account in through the gateway, reads its defaults, saves, reads back, is refused for
+  a stale version and for an incomplete body, and finds a second account reading only its own defaults and a
+  visitor refused. In `src/web`, `npm run build`, `npm run format:check` and `npm test` pass: the page contract
+  with no new exemption, 599 library specs and **48 app specs** (37 before, plus 11 for this page). The OpenAPI
+  diff is additive — two paths and three schemas, nothing renamed or removed. `aspire run` was not started by
+  hand for this prompt; the end-to-end fixture brings the same application model up.
+
 ## RP.0.8 Consent, data export and account deletion — MVP
 
 ```text

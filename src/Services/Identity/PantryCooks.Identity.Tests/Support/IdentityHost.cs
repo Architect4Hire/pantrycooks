@@ -9,6 +9,7 @@ using PantryCooks.Identity.Domain;
 using PantryCooks.Identity.Domain.Facade;
 using PantryCooks.Identity.Domain.Gateways;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Preferences;
 
 namespace PantryCooks.Identity.Tests.Support;
 
@@ -54,6 +55,24 @@ public sealed class IdentityHost : IAsyncDisposable
 
     public Task<T> Sessions<T>(Func<ISessionFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ISessionFacade>()));
+
+    /// <summary>The preferences facade, acting for whoever <see cref="Caller"/> currently is.</summary>
+    public Task<T> Preferences<T>(Func<IPreferencesFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IPreferencesFacade>()));
+
+    /// <summary>Reads the signed-in account's preferences.</summary>
+    public Task<OperationResult<PreferencesServiceModel>> ReadPreferencesAsync(Guid accountId)
+    {
+        Caller.SignedIn(accountId);
+        return Preferences(preferences => preferences.GetOwnPreferencesAsync(CancellationToken.None));
+    }
+
+    /// <summary>Saves the signed-in account's preferences.</summary>
+    public Task<OperationResult<PreferencesServiceModel>> SavePreferencesAsync(Guid accountId, SavePreferencesViewModel input)
+    {
+        Caller.SignedIn(accountId);
+        return Preferences(preferences => preferences.SaveOwnPreferencesAsync(input, CancellationToken.None));
+    }
 
     public Task<OperationResult<AccountRequestAcceptedServiceModel>> RegisterAsync(string email, string password = Password, string name = "Sam") =>
         Accounts(accounts => accounts.RegisterAsync(new RegisterAccountViewModel(email, password, name), CancellationToken.None));

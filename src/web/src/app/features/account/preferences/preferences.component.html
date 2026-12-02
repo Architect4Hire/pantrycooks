@@ -1,0 +1,169 @@
+<pc-account-frame>
+  <pc-page-head
+    heading="Your preferences"
+    lede="What you eat, what you avoid and how you like a recipe written. PantryCooks uses these to rank what it shows you."
+  >
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  </pc-page-head>
+
+  <p class="pc-sr-only" role="status">{{ state().status === 'reading' ? 'Reading your preferences.' : '' }}</p>
+
+  @switch (state().status) {
+    @case ('reading') {
+      <div aria-busy="true">
+        <pc-skeleton shape="line" [count]="3" />
+        <pc-skeleton shape="block" />
+      </div>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error" role="alert">
+        We could not read your preferences.
+        <button pcButton type="button" variant="text" size="sm" (click)="read()">Try again</button>
+      </pc-notice>
+    }
+    @default {
+      <pc-card>
+        <form class="preferences-form" novalidate (submit)="$event.preventDefault(); submit()">
+          <div role="alert">
+            @if (problem(); as refused) {
+              <pc-notice tone="error">
+                {{ refused.title }}
+                @if (stale()) {
+                  Nothing on this page has been lost. Keeping your changes will write them over what was saved
+                  elsewhere.
+                  <button pcButton type="button" variant="text" size="sm" (click)="keepMyChanges()">
+                    Keep my changes
+                  </button>
+                  <button pcButton type="button" variant="text" size="sm" (click)="read()">
+                    Discard mine and show the latest
+                  </button>
+                }
+              </pc-notice>
+            }
+          </div>
+
+          <div role="status">
+            @if (saved()) {
+              <pc-notice tone="success">Saved.</pc-notice>
+            }
+          </div>
+
+          <pc-form-section heading="How you cook" intro="Everything on this page is optional.">
+            <pc-choice-group
+              label="Units"
+              layout="segmented"
+              [options]="unitOptions()"
+              [value]="units()"
+              (valueChange)="units.set($event)"
+            />
+
+            <pc-choice-group
+              label="How much a recipe should explain"
+              [options]="skillOptions()"
+              [value]="skill()"
+              (valueChange)="skill.set($event)"
+            />
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Diets"
+            intro="Recipes that fit these come first. Nothing is hidden from you because of them."
+            [problem]="fieldError('diets')"
+          >
+            <pc-choice-group
+              label="Diets you follow"
+              layout="fit"
+              [multiple]="true"
+              [options]="dietOptions()"
+              [value]="diets()"
+              (valueChange)="diets.set($event)"
+            />
+          </pc-form-section>
+
+          <pc-form-section heading="Allergens" [problem]="fieldError('allergens')">
+            <pc-notice tone="warning">
+              PantryCooks hides recipes it can match to an allergen you name here, and marks a recipe it cannot be sure
+              about as <em>not confirmed</em>. It never tells you a recipe is free of anything. Check the ingredients
+              yourself, every time.
+            </pc-notice>
+
+            <pc-choice-group
+              label="Allergens to keep out of what you are shown"
+              layout="fit"
+              [multiple]="true"
+              [options]="allergenOptions()"
+              [value]="allergens()"
+              (valueChange)="allergens.set($event)"
+            />
+          </pc-form-section>
+
+          <pc-form-section heading="Ingredients you would rather avoid">
+            <pc-field
+              label="One ingredient a line"
+              forId="preferences-dislikes"
+              [hint]="
+                'A preference, not an allergy — put an allergy above. Up to ' +
+                (options()?.maxDislikes ?? 0) +
+                ' ingredients.'
+              "
+              [error]="fieldError('dislikes')"
+            >
+              <textarea
+                id="preferences-dislikes"
+                name="dislikes"
+                rows="5"
+                [ngModel]="dislikes()"
+                (ngModelChange)="dislikes.set($event)"
+              ></textarea>
+            </pc-field>
+          </pc-form-section>
+
+          <pc-form-section heading="Your kitchen">
+            <pc-field-row [columns]="4">
+              <pc-field
+                label="People you cook for"
+                forId="preferences-household-size"
+                [error]="fieldError('householdSize')"
+              >
+                <input
+                  id="preferences-household-size"
+                  type="number"
+                  name="householdSize"
+                  inputmode="numeric"
+                  step="1"
+                  [min]="options()?.minHouseholdSize ?? 1"
+                  [max]="options()?.maxHouseholdSize ?? 20"
+                  [ngModel]="householdSize()"
+                  (ngModelChange)="setHouseholdSize($event)"
+                />
+              </pc-field>
+            </pc-field-row>
+
+            <pc-field
+              label="Where you usually shop"
+              forId="preferences-store"
+              hint="The shop's name, as you would say it. Sending a list to a store comes later."
+              [error]="fieldError('defaultStoreName')"
+            >
+              <input
+                id="preferences-store"
+                type="text"
+                name="defaultStoreName"
+                autocomplete="off"
+                [maxlength]="options()?.storeNameMaxLength ?? 100"
+                [ngModel]="storeName()"
+                (ngModelChange)="storeName.set($event)"
+              />
+            </pc-field>
+          </pc-form-section>
+
+          <div class="pc-actions">
+            <button pcButton type="submit" [busy]="saving()" [attr.aria-disabled]="saving() || null">
+              {{ saving() ? 'Saving…' : 'Save preferences' }}
+            </button>
+          </div>
+        </form>
+      </pc-card>
+    }
+  }
+</pc-account-frame>

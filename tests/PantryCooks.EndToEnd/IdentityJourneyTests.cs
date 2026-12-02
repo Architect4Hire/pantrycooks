@@ -27,6 +27,17 @@ public sealed partial class IdentityJourneyTests(AppHostFixture app)
 
     private sealed record Account(string Email, string DisplayName, string[] Roles);
 
+    private sealed record Preferences(
+        string[] Diets,
+        string[] Allergens,
+        string[] Dislikes,
+        string Units,
+        string Skill,
+        int? HouseholdSize,
+        string? DefaultStoreName,
+        string Version,
+        DateTimeOffset? UpdatedAt);
+
     [Fact]
     public async Task A_visitor_signs_up_confirms_from_the_email_signs_in_and_reads_their_account()
     {
@@ -92,6 +103,84 @@ public sealed partial class IdentityJourneyTests(AppHostFixture app)
         Assert.True((await browser.GetAsync<Session>("/bff/session")).Authenticated);
     }
 
+    /// <summary>
+    /// The preferences record (RP.0.7, AC-03) through the whole stack: the gateway's new <c>/api/v1/me/preferences</c>
+    /// route, the antiforgery token on the save, Identity's own migration on SQL Server 2025, and one account's
+    /// record never reaching another's.
+    /// </summary>
+    [Fact]
+    public async Task An_account_saves_its_preferences_and_another_account_never_sees_them()
+    {
+        using var browser = new Browser(app);
+        await SignedInAsync(browser);
+
+        var defaults = await browser.GetAsync<Preferences>("/api/v1/me/preferences");
+        Assert.Empty(defaults.Diets);
+        Assert.Equal(string.Empty, defaults.Version);
+        Assert.Null(defaults.UpdatedAt);
+
+        using var saved = await browser.PutAsync("/api/v1/me/preferences", new
+        {
+            diets = new[] { "pescatarian" },
+            allergens = new[] { "crustaceans" },
+            dislikes = new[] { "fennel" },
+            units = "metric",
+            skill = "confident",
+            householdSize = 3,
+            defaultStoreName = "The corner shop",
+            version = defaults.Version,
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Contains("no-store", saved.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.Ordinal);
+
+        var read = await browser.GetAsync<Preferences>("/api/v1/me/preferences");
+        Assert.Equal(["pescatarian"], read.Diets);
+        Assert.Equal(["crustaceans"], read.Allergens);
+        Assert.Equal(["fennel"], read.Dislikes);
+        Assert.Equal("metric", read.Units);
+        Assert.Equal(3, read.HouseholdSize);
+        Assert.NotEqual(string.Empty, read.Version);
+        Assert.NotNull(read.UpdatedAt);
+
+        // The version it first read is no longer the stored one.
+        using var stale = await browser.PutAsync("/api/v1/me/preferences", new
+        {
+            diets = Array.Empty<string>(),
+            allergens = Array.Empty<string>(),
+            dislikes = Array.Empty<string>(),
+            units = "us",
+            skill = "beginner",
+            version = defaults.Version,
+        });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+
+        // A save that leaves a list out is refused rather than read as "none", so a thin client cannot clear an
+        // account's allergens by omission.
+        using var incomplete = await browser.PutAsync("/api/v1/me/preferences", new
+        {
+            diets = Array.Empty<string>(),
+            units = "us",
+            skill = "beginner",
+            version = read.Version,
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, incomplete.StatusCode);
+        Assert.Equal(["crustaceans"], (await browser.GetAsync<Preferences>("/api/v1/me/preferences")).Allergens);
+
+        // Another account, another browser: the defaults, and nothing of the first account's.
+        using var other = new Browser(app);
+        await SignedInAsync(other);
+        var theirs = await other.GetAsync<Preferences>("/api/v1/me/preferences");
+        Assert.Empty(theirs.Diets);
+        Assert.Empty(theirs.Allergens);
+        Assert.Null(theirs.DefaultStoreName);
+        Assert.Equal(string.Empty, theirs.Version);
+
+        // And a visitor with no session reaches neither.
+        using var visitor = new Browser(app);
+        using var anonymous = await visitor.Client.GetAsync("/api/v1/me/preferences", Cancel);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+    }
+
     [Fact]
     public async Task Identitys_internal_session_routes_cannot_be_reached_from_a_browser_or_without_a_service_token()
     {
@@ -103,6 +192,24 @@ public sealed partial class IdentityJourneyTests(AppHostFixture app)
         using var direct = await identity.PostAsJsonAsync("/api/v1/internal/sessions", new { email = "a@example.com", password = Password }, Cancel);
         Assert.Equal(HttpStatusCode.Unauthorized, direct.StatusCode);
         Assert.Equal("application/problem+json", direct.Content.Headers.ContentType?.MediaType);
+    }
+
+    /// <summary>A fresh account, confirmed from its email and signed in on <paramref name="browser"/>.</summary>
+    private async Task<string> SignedInAsync(Browser browser)
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+
+        using var registered = await browser.PostAsync("/api/v1/account/registrations",
+            new { email, password = Password, displayName = "Sam" });
+        Assert.Equal(HttpStatusCode.Accepted, registered.StatusCode);
+
+        var (_, token) = await LinkFromEmailAsync(email, "confirm-email");
+        using var confirmed = await browser.PostAsync("/api/v1/account/email-confirmations", new { email, token });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+
+        using var signedIn = await browser.PostAsync("/bff/sign-in", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+        return email;
     }
 
     /// <summary>
@@ -169,11 +276,15 @@ public sealed partial class IdentityJourneyTests(AppHostFixture app)
         public async Task<T> GetAsync<T>(string path) =>
             (await Client.GetFromJsonAsync<T>(path, Json, Cancel))!;
 
-        public async Task<HttpResponseMessage> PostAsync(string path, object body)
+        public Task<HttpResponseMessage> PostAsync(string path, object body) => SendAsync(HttpMethod.Post, path, body);
+
+        public Task<HttpResponseMessage> PutAsync(string path, object body) => SendAsync(HttpMethod.Put, path, body);
+
+        private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object body)
         {
             requestToken ??= (await GetAsync<Antiforgery>("/bff/antiforgery")).RequestToken;
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+            using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
             request.Headers.Add("X-XSRF-TOKEN", requestToken);
             var response = await Client.SendAsync(request, Cancel);
 

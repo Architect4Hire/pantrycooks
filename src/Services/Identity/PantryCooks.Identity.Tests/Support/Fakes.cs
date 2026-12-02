@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.Identity.Domain.Gateways;
 
@@ -57,5 +58,70 @@ public sealed class TestCaller : ICurrentCaller
     public void Anonymous()
     {
         (IsUser, IsService, AccountId, ServiceName) = (false, false, null, null);
+    }
+}
+
+/// <summary>
+/// Every line the service logged, as text: the message with its values filled in, each value on its own, each
+/// scope, and the exception. What the test for "a sensitive field never reaches a log" (NF-09) searches.
+/// </summary>
+public sealed class RecordingLogs : ILoggerProvider
+{
+    private readonly ConcurrentQueue<string> lines = new();
+
+    public IReadOnlyList<string> Lines => [.. lines];
+
+    /// <summary>Everything logged, as one string to search.</summary>
+    public string Text => string.Join("\n", lines);
+
+    public void Clear() => lines.Clear();
+
+    public ILogger CreateLogger(string categoryName) => new QueueLogger(categoryName, lines);
+
+    public void Dispose() => GC.SuppressFinalize(this);
+
+    private sealed class QueueLogger(string category, ConcurrentQueue<string> lines) : ILogger
+    {
+        public IDisposable BeginScope<TState>(TState state)
+            where TState : notnull
+        {
+            lines.Enqueue($"{category} scope: {state}");
+            return NullScope.Instance;
+        }
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            ArgumentNullException.ThrowIfNull(formatter);
+
+            // The formatted message, then the state itself — a structured log's values are what a sink writes,
+            // so a value that never appears in the message can still reach a log through them.
+            lines.Enqueue($"{category} {logLevel}: {formatter(state, exception)}");
+            lines.Enqueue($"{category} state: {state}");
+
+            if (state is IReadOnlyList<KeyValuePair<string, object?>> values)
+            {
+                foreach (var (key, value) in values)
+                {
+                    lines.Enqueue($"{category} {key}={value}");
+                }
+            }
+
+            if (exception is not null)
+            {
+                lines.Enqueue($"{category} exception: {exception}");
+            }
+        }
+
+        private sealed class NullScope : IDisposable
+        {
+            public static readonly NullScope Instance = new();
+
+            public void Dispose()
+            {
+            }
+        }
     }
 }
