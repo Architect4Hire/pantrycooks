@@ -51,19 +51,42 @@ internal sealed class DataRightsBusiness(IDataRightsDataLayer data, IClock clock
     public async Task<OperationResult<AccountExportServiceModel>> RequestExportAsync(
         Guid accountId, CancellationToken cancellationToken)
     {
-        var result = await data.RequestExportAsync(accountId, cancellationToken).ConfigureAwait(false);
-
-        if (result.AccountMissing)
+        if (await data.FindLivingAccountAsync(accountId, cancellationToken).ConfigureAwait(false) is null)
         {
             return AccountGone();
         }
 
-        if (result.Allowance is { } allowance)
+        var now = clock.UtcNow;
+
+        // Expired requests go first, so the allowance counts what is still useful and nothing accumulates unread.
+        await data.RemoveExpiredExportsAsync(accountId, now, cancellationToken).ConfigureAwait(false);
+
+        var used = await data.ExportsSinceAsync(accountId, now - DataRightsPolicy.ExportWindow, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (used.Count >= DataRightsPolicy.MaxExportsPerWindow)
         {
-            return Exhausted(allowance);
+            // One window after the oldest request still counted, not one window from now: the allowance frees a
+            // slot as each request falls out of the window, and saying otherwise overstates the wait.
+            var resetsAt = (used.Oldest ?? now) + DataRightsPolicy.ExportWindow;
+            return Exhausted(used.Count, resetsAt);
         }
 
-        return ToServiceModel(result.Export!, clock.UtcNow);
+        var export = await data.AddExportAsync(
+            new AccountExport
+            {
+                ExportId = Guid.CreateVersion7(now),
+                AccountId = accountId,
+                RequestedAt = now,
+
+                // Identity is the only service that holds anything today, so the archive can be built the moment
+                // it is asked for. When a second one does, this is the instant the last of them answered.
+                ReadyAt = now,
+                ExpiresAt = now + DataRightsPolicy.ExportLifetime,
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return ToServiceModel(export, now);
     }
 
     public async Task<OperationResult<AccountExportServiceModel>> GetExportAsync(
@@ -93,9 +116,16 @@ internal sealed class DataRightsBusiness(IDataRightsDataLayer data, IClock clock
                 "This export has expired. Ask for a new one and it will be ready straight away.");
         }
 
-        return await data.BuildArchiveAsync(accountId, found, cancellationToken).ConfigureAwait(false) is { } archive
-            ? archive
-            : AccountGone();
+        // The archive is built from the account's live rows now, so what it holds is what is stored at this
+        // moment rather than what was stored when the export was asked for (the owner's choice for RP.0.8).
+        if (await data.ReadExportDataAsync(accountId, cancellationToken).ConfigureAwait(false) is not { } contents)
+        {
+            return AccountGone();
+        }
+
+        var bytes = ExportArchive.Write(found.ExportId, found.RequestedAt, clock.UtcNow, contents);
+        await data.RecordDownloadAsync(found.ExportId, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        return new AccountExportArchiveServiceModel(bytes, DataRightsPolicy.ArchiveFileName(found.ExportId));
     }
 
     public async Task<OperationResult<AccountDeletedServiceModel>> DeleteAccountAsync(
@@ -110,18 +140,29 @@ internal sealed class DataRightsBusiness(IDataRightsDataLayer data, IClock clock
                 "Check the highlighted fields.", "currentPassword", "Enter your password to confirm.");
         }
 
-        return await data.DeleteAccountAsync(accountId, password, cancellationToken).ConfigureAwait(false) switch
+        // The address and the name are read before the erasure, because after it there is nothing to address.
+        if (await data.FindLivingAccountAsync(accountId, cancellationToken).ConfigureAwait(false) is not { } account)
         {
-            AccountDeletionStatus.Deleted => new AccountDeletedServiceModel(
-                AccountDeletedServiceModel.Deleted, Groups(AccountDataMap.Deleted)),
+            return AccountGone();
+        }
 
+        if (!await data.CheckPasswordAsync(accountId, password, cancellationToken).ConfigureAwait(false))
+        {
             // The same answer as a wrong password change: it says nothing beyond "that is not the password".
-            AccountDeletionStatus.WrongPassword => OperationError.ForField(DataRightsErrorCodes.DeletionInvalid,
-                "That password is not right.", "currentPassword", "That password is not right."),
+            return OperationError.ForField(DataRightsErrorCodes.DeletionInvalid,
+                "That password is not right.", "currentPassword", "That password is not right.");
+        }
 
-            AccountDeletionStatus.NotFound => AccountGone(),
-            var status => throw new InvalidOperationException($"Unhandled account deletion status {status}."),
-        };
+        if (!await data.EraseAccountAsync(accountId, clock.UtcNow, cancellationToken).ConfigureAwait(false))
+        {
+            return AccountGone();
+        }
+
+        // After the erasure has committed. A mail server that is down leaves the account deleted and the person
+        // un-emailed, which is the right way round: they asked, and have been told it is final.
+        await data.SendDeletionNoticeAsync(account, cancellationToken).ConfigureAwait(false);
+
+        return new AccountDeletedServiceModel(AccountDeletedServiceModel.Deleted, Groups(AccountDataMap.Deleted));
     }
 
     /// <summary>A well-formed id of this account's export, or null — an unreadable id is not found, not a 400.</summary>
@@ -152,16 +193,16 @@ internal sealed class DataRightsBusiness(IDataRightsDataLayer data, IClock clock
         _ => "not-account-data",
     };
 
-    private static OperationError Exhausted(ExportAllowance allowance) =>
+    private static OperationError Exhausted(int used, DateTimeOffset resetsAt) =>
         new(DataRightsErrorCodes.ExportExhausted,
-            $"You have asked for {allowance.Used.ToString(CultureInfo.InvariantCulture)} exports today, which is "
-            + $"as many as PantryCooks keeps at once. Download one of them, or try again tomorrow.",
+            $"You have asked for {used.ToString(CultureInfo.InvariantCulture)} exports today, which is as many as "
+            + "PantryCooks keeps at once. Download one of them, or try again tomorrow.",
             new Dictionary<string, string[]>(),
             new Dictionary<string, object?>
             {
-                ["used"] = allowance.Used,
-                ["limit"] = allowance.Limit,
-                [ProblemResults.RetryAtExtension] = allowance.ResetsAt,
+                ["used"] = used,
+                ["limit"] = DataRightsPolicy.MaxExportsPerWindow,
+                [ProblemResults.RetryAtExtension] = resetsAt,
             });
 
     private static OperationError ExportNotFound() =>

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Identity.Domain;
+using PantryCooks.Identity.Domain.Data;
 using PantryCooks.Identity.Domain.Managers.DataRights;
 
 namespace PantryCooks.Identity.Tests.Architecture;
@@ -86,6 +88,26 @@ public class AccountDataMapTests
             .ToList();
 
         Assert.Empty(exportedButKept);
+    }
+
+    [Fact]
+    public void The_erasure_handles_exactly_the_tables_the_map_marks_erased()
+    {
+        // The guard the map's own remarks promise: the erasure is keyed by table name, so a table classified as
+        // erased that nothing deletes — or a delete for a table nobody classified — fails here rather than
+        // leaving one account's rows behind after it asked to be forgotten.
+        var builder = new DbContextOptionsBuilder<IdentityDbContext>();
+        builder.UseServiceSqlServer(connectionString: null, IdentityDbContext.SchemaName);
+        using var context = new IdentityDbContext(builder.Options);
+
+        var erasure = new DataRightsRepository(context, NullLogger<DataRightsRepository>.Instance);
+
+        Assert.Equal(
+            [.. AccountDataMap.Tables
+                .Where(table => table.Disposition == AccountDataDisposition.Erased)
+                .Select(table => table.Table)
+                .Order(StringComparer.Ordinal)],
+            [.. erasure.ErasersFor(Guid.NewGuid()).Keys.Order(StringComparer.Ordinal)]);
     }
 
     [Fact]

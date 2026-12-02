@@ -1,4 +1,4 @@
-import { PLATFORM_ID, Injectable, computed, inject, signal } from '@angular/core';
+import { PLATFORM_ID, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 import { Consent, ConsentEdit, ConsentPolicy, ConsentSource } from '../models/consent.models';
@@ -11,6 +11,11 @@ export type ConsentState =
   | { readonly status: 'unknown' }
   /** Nothing has been answered under the current policy version, so the banner asks. */
   | { readonly status: 'unanswered'; readonly policyVersion: number }
+  /**
+   * The answer could not be read. Nothing is granted and nothing is asked: a signed-in person must not be asked
+   * a question their account may already have answered.
+   */
+  | { readonly status: 'unreadable' }
   | {
       readonly status: 'answered';
       readonly granted: Readonly<Record<string, boolean>>;
@@ -39,9 +44,11 @@ const STORAGE_KEY = 'pc.consent';
  * must not: a page that varied by choice could not be cached for everyone. The banner therefore draws nothing
  * on the server and asks, or stays away, once the browser has read the answer.
  *
- * **Signing in reconciles the two.** The account's answer wins where it has one, because it is the one a person
- * can see, export and withdraw; where it has none, the answer made in this browser is offered to the account, so
- * nobody is asked the same question twice.
+ * **Signing in and out change whose answer this is.** The service watches the session and re-reads: after a
+ * sign-in the account's record is the answer, and after a sign-out both it and this browser's copy are gone, so
+ * the next person at a shared keyboard inherits nobody's choices. An account's answer is never copied into the
+ * browser, and a browser's answer is never saved to an account by itself — a consent record is the account
+ * holder's own act, so an account that has answered nothing is asked, even if this browser has answered.
  *
  * **No answer is a refusal.** Until a purpose is granted under the current policy version, {@link allows} is
  * false for it. Nothing acts on silence, on a page view, or on a banner the visitor scrolled past.
@@ -71,6 +78,34 @@ export class ConsentService {
   readonly asks = computed(() => this.state().status === 'unanswered');
 
   private read: Promise<void> | null = null;
+
+  /** The last session status this service read under, so a change of session is noticed exactly once. */
+  private lastStatus: 'signed-in' | 'signed-out' | null = null;
+
+  constructor() {
+    // Signing in and out change whose answer this is, and the service has to notice: an answer saved after an
+    // in-app sign-in would otherwise go to this browser instead of to the account, and an account's grants would
+    // outlive its session. Watching the session's own signal rather than being called from `SessionService`
+    // keeps the dependency one way — this service reads the session, and the session knows nothing of consent.
+    effect(() => {
+      const status = this.session.session().status;
+      if (!this.isBrowser || status === 'checking' || status === 'degraded') return;
+      if (status === this.lastStatus) return;
+
+      const first = this.lastStatus === null;
+      this.lastStatus = status;
+      if (first) return;
+
+      // Signing out takes the account's record and this browser's copy with it; signing in reads the account's.
+      if (status === 'signed-out') {
+        this.forgetAccount();
+      } else {
+        this.read = null;
+      }
+
+      void this.ensureRead();
+    });
+  }
 
   /** Whether a purpose may be acted on. False for anything not granted under the current policy version. */
   allows(purpose: string): boolean {
@@ -102,7 +137,7 @@ export class ConsentService {
       const policy = await this.api.getPolicy();
       if (!policy.ok) {
         // The policy could not be read, so the banner has nothing honest to ask about and nothing is granted.
-        this.state.set({ status: 'answered', granted: {}, policyVersion: 0 });
+        this.state.set({ status: 'unreadable' });
         return;
       }
 
@@ -118,30 +153,26 @@ export class ConsentService {
 
     const outcome = await this.api.getConsent();
     if (!outcome.ok) {
-      // The account's answer could not be read. The banner stays away rather than asking a signed-in person a
-      // question their account may already have answered, and nothing is granted meanwhile.
+      // The account's answer could not be read. Nothing is granted, and the banner stays away rather than asking
+      // a signed-in person a question their account may already have answered.
       this.accountConsent.set(null);
-      this.state.set({ status: 'answered', granted: {}, policyVersion: 0 });
+      this.state.set({ status: 'unreadable' });
       return;
     }
 
     this.accountConsent.set(outcome.value);
-    if (outcome.value.answered) {
-      this.state.set(fromRecord(outcome.value));
-      // The browser mirrors the account's answer, so a public page honours it before any call is made.
-      this.store(outcome.value);
-      return;
-    }
 
-    // The account has not answered. An answer made in this browser before signing in is offered to it, so the
-    // person is not asked twice; otherwise the banner asks.
-    const stored = this.stored();
-    if (stored && stored.policyVersion === outcome.value.policyVersion) {
-      await this.save(stored.granted, 'banner');
-      return;
-    }
-
-    this.state.set({ status: 'unanswered', policyVersion: outcome.value.policyVersion });
+    // The account's own record, and nothing else. It is deliberately not mirrored into this browser: the copy
+    // would outlive the session and be read as the next visitor's own answer on a shared device.
+    //
+    // Nor is an answer made in this browser before signing in saved to the account by itself. That would be a
+    // consent record created without the account holder's act — and on a shared device it may not even be their
+    // answer. An account that has answered nothing is asked, which is the honest way round.
+    this.state.set(
+      outcome.value.answered
+        ? fromRecord(outcome.value)
+        : { status: 'unanswered', policyVersion: outcome.value.policyVersion },
+    );
   }
 
   /**
@@ -163,13 +194,19 @@ export class ConsentService {
 
       this.accountConsent.set(outcome.value);
       this.state.set(fromRecord(outcome.value));
-      this.store(outcome.value);
       return true;
     }
 
-    // No account: this browser is the only place the answer can live.
-    const policyVersion = this.policy()?.policyVersion ?? policyVersionOf(this.state());
-    const kept: StoredConsent = { policyVersion, granted: { ...granted }, decidedAt: new Date().toISOString() };
+    // No account: this browser is the only place the answer can live. Without the policy there is no version to
+    // record it against, and an answer with no policy behind it is worth nothing — so nothing is written.
+    const policy = this.policy();
+    if (!policy) return false;
+
+    const kept: StoredConsent = {
+      policyVersion: policy.policyVersion,
+      granted: { ...granted },
+      decidedAt: new Date().toISOString(),
+    };
     this.write(kept);
     this.state.set({ status: 'answered', granted: kept.granted, policyVersion: kept.policyVersion });
     return true;
@@ -196,6 +233,8 @@ export class ConsentService {
     this.read = null;
     this.state.set({ status: 'unknown' });
 
+    if (!this.isBrowser) return;
+
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -214,18 +253,6 @@ export class ConsentService {
       // A browser that refuses storage, or a value somebody else wrote: the visitor is simply asked again.
       return null;
     }
-  }
-
-  private store(consent: Consent): void {
-    this.write({
-      policyVersion: consent.policyVersion,
-      granted: Object.fromEntries(
-        consent.decisions
-          .filter((decision) => !decision.required)
-          .map((decision) => [decision.purpose, decision.granted]),
-      ),
-      decidedAt: new Date().toISOString(),
-    });
   }
 
   private write(stored: StoredConsent): void {
@@ -257,8 +284,4 @@ function fromRecord(consent: Consent): ConsentState {
     granted: Object.fromEntries(consent.decisions.map((decision) => [decision.purpose, decision.granted])),
     policyVersion: consent.policyVersion,
   };
-}
-
-function policyVersionOf(state: ConsentState): number {
-  return state.status === 'unknown' ? 0 : state.policyVersion;
 }

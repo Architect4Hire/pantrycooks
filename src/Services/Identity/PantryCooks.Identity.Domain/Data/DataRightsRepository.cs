@@ -20,8 +20,11 @@ internal interface IDataRightsRepository
 {
     Task<AccountExport> AddExportAsync(AccountExport export, CancellationToken cancellationToken);
 
-    /// <summary>How many exports the account has asked for since an instant, for its own daily cap.</summary>
-    Task<int> CountExportsSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken);
+    /// <summary>
+    /// How many exports the account has asked for since an instant, and when the oldest of them was asked for,
+    /// for its own daily cap and the instant that cap resolves at.
+    /// </summary>
+    Task<ExportWindowUse> ExportsSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken);
 
     /// <summary>One export of this account's. Null for an id that is unknown or belongs to another account.</summary>
     Task<AccountExport?> FindExportAsync(Guid accountId, Guid exportId, CancellationToken cancellationToken);
@@ -53,9 +56,19 @@ internal sealed class DataRightsRepository(IdentityDbContext context, ILogger<Da
         return export;
     }
 
-    public Task<int> CountExportsSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken) =>
-        context.AccountExports.CountAsync(
-            export => export.AccountId == accountId && export.RequestedAt >= since, cancellationToken);
+    public async Task<ExportWindowUse> ExportsSinceAsync(
+        Guid accountId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var window = context.AccountExports
+            .Where(export => export.AccountId == accountId && export.RequestedAt >= since);
+
+        var count = await window.CountAsync(cancellationToken).ConfigureAwait(false);
+        var oldest = count == 0
+            ? (DateTimeOffset?)null
+            : await window.MinAsync(export => export.RequestedAt, cancellationToken).ConfigureAwait(false);
+
+        return new ExportWindowUse(count, oldest);
+    }
 
     public Task<AccountExport?> FindExportAsync(Guid accountId, Guid exportId, CancellationToken cancellationToken) =>
         context.AccountExports
@@ -136,22 +149,14 @@ internal sealed class DataRightsRepository(IdentityDbContext context, ILogger<Da
                 return false;
             }
 
-            // Every table AccountDataMap marks Erased, in the order it lists them.
-            var erased = await context.AccountRoles
-                .Where(held => held.UserId == accountId)
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-
-            erased += await context.AccountPreferences
-                .Where(row => row.AccountId == accountId)
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-
-            erased += await context.AccountConsentDecisions
-                .Where(row => row.AccountId == accountId)
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-
-            erased += await context.AccountExports
-                .Where(row => row.AccountId == accountId)
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            // Every table AccountDataMap marks Erased, by name, so the map and the erasure cannot drift:
+            // AccountDataMapTests holds these keys to the map's own list, and a table added to one without the
+            // other fails the build.
+            var erased = 0;
+            foreach (var erase in ErasersFor(accountId).Values)
+            {
+                erased += await erase(cancellationToken).ConfigureAwait(false);
+            }
 
             // The transport tables the building blocks own, including every sent outbox message about this account.
             erased += await TransportDataErasure
@@ -166,6 +171,32 @@ internal sealed class DataRightsRepository(IdentityDbContext context, ILogger<Da
             return true;
         }).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// One delete per table <see cref="AccountDataMap"/> marks <see cref="AccountDataDisposition.Erased"/>, keyed
+    /// by the table's own name. The dictionary is what ties the erasure to the map: a table classified as erased
+    /// with no entry here, or an entry for a table the map does not classify, fails
+    /// <c>AccountDataMapTests</c>.
+    /// </summary>
+    internal IReadOnlyDictionary<string, Func<CancellationToken, Task<int>>> ErasersFor(Guid accountId) =>
+        new Dictionary<string, Func<CancellationToken, Task<int>>>(StringComparer.Ordinal)
+        {
+            ["AccountRoles"] = token => context.AccountRoles
+                .Where(held => held.UserId == accountId)
+                .ExecuteDeleteAsync(token),
+
+            ["AccountPreferences"] = token => context.AccountPreferences
+                .Where(row => row.AccountId == accountId)
+                .ExecuteDeleteAsync(token),
+
+            ["AccountConsentDecisions"] = token => context.AccountConsentDecisions
+                .Where(row => row.AccountId == accountId)
+                .ExecuteDeleteAsync(token),
+
+            ["AccountExports"] = token => context.AccountExports
+                .Where(row => row.AccountId == accountId)
+                .ExecuteDeleteAsync(token),
+        };
 
     /// <summary>
     /// Clears every personal column and keeps the row. The id stays because it is the account's Pantry family
@@ -188,6 +219,11 @@ internal sealed class DataRightsRepository(IdentityDbContext context, ILogger<Da
         account.ResetLinkSentAt = null;
         account.AccessFailedCount = 0;
         account.DeletedAt = now;
+
+        // When the person joined is their data too, and AccountDataMap says deletion erases it. The column is
+        // required, so it is overwritten rather than cleared: the epoch says "no date", and the only instant
+        // the row still carries is the one the deletion happened at.
+        account.CreatedAt = DateTimeOffset.UnixEpoch;
 
         // A new stamp ends every session signed in as this account at the gateway's next revalidation, and spends
         // every confirmation and reset token outstanding.

@@ -772,10 +772,10 @@ anything that differs from what was asked.
     would drift from the server's the first time the policy changed. It is the only Identity route a visitor with
     no session may read, and the only one that is cacheable.
   - **An anonymous visitor's answer lives in `localStorage`**, under one key, holding the purposes and the policy
-    version and no identifier of any kind: nothing is recorded against a person who has not signed up. Signing in
-    reconciles the two — the account's answer wins where it has one, and where it has none the answer made in this
-    browser is offered to the account, so nobody is asked twice. Signing out or deleting the account clears the
-    browser's copy, so the next person at that keyboard inherits nobody's choices.
+    version and no identifier of any kind: nothing is recorded against a person who has not signed up. The two
+    homes never copy from each other — the review below says why both directions are wrong. `ConsentService`
+    watches the session's own signal, so signing in makes the account's record the answer and signing out takes
+    it and the browser's copy away; the next person at a shared keyboard inherits nobody's choices.
   - **The banner is a new library part, `PcBannerComponent`**, because `position: fixed` in a feature stylesheet is
     a page-contract failure and a bar about the *site* rather than the page is a shape the library did not have.
     It is deliberately not a dialog: no scrim, no focus trap, nothing made `inert` and **no close control**, so the
@@ -818,8 +818,57 @@ anything that differs from what was asked.
     reads only email sent after it: one address can hold two confirmation links once a deletion has freed it, and
     the older token is no longer good. `GatewayRouteTableTests` now holds every route's `RateLimiterPolicy` to a
     constant on `EdgePolicy`, which nothing checked — the table is configuration and the policies are code.
+- Review: `@architecture-reviewer` found **three blockers and eleven warnings**. All three blockers and seven of
+  the warnings are fixed; the rest are accepted with the reasons below.
+  - **Blocker: consent was not kept in step with signing in and out.** `ConsentService.ensureRead()` is
+    memoised, and nothing re-read it when the session changed, so an answer given *after* an in-app sign-in was
+    written to `localStorage` instead of to Identity — the record of record simply missed it. Worse the other
+    way: the service mirrored an account's answer into `localStorage` on every read, and after a sign-out that
+    copy was read as the *next* visitor's own answer, so one person's grants followed another on a shared device.
+    The service now watches the session's signal (one-way: the session knows nothing of consent) and re-reads on
+    every change, forgetting both the record and the browser's copy on sign-out; **the mirror is gone**, so an
+    account's answer is never written to a browser at all. Two specs cover the sign-in and the sign-out.
+  - **Blocker: a browser's answer was saved into whichever account signed in next.** It was meant to spare
+    people a second question; what it actually did was create a consent record without the account holder's act —
+    on a shared device, possibly from someone else's answer — and record it as a `banner` decision timestamped
+    now. That contradicts the premise that silence is never consent. It is gone: an account that has answered
+    nothing is asked, even when this browser has answered.
+  - **Blocker: the tombstone kept the join date** while `AccountDataMap` told the person it had been erased, and
+    the test for "its id and nothing else" never checked the column. `CreatedAt` is now overwritten with the
+    epoch (the column is required) and asserted.
+  - **The erasure did not actually read the map**, though three comments said it did: it was four hand-written
+    deletes, so a table added as `Erased` later would have been silently kept. The deletes are now one dictionary
+    keyed by table name, and a new guard test holds its keys to the map's own `Erased` list in both directions.
+  - **Warnings acted on:** the DataLayer no longer decides the export allowance, builds the archive, chooses who
+    is emailed or returns a ServiceModel — Business sequences the password check, the erasure and the notice, and
+    the DataLayer's operations decide nothing; the 429's `resetsAt` is computed from the **oldest** request still
+    in the window rather than from now, which was overstating the wait, with a test for it; `forgetAccount()`
+    touched `localStorage` with no platform check; the consent repository's unused `HistoryAsync` is deleted; and
+    three pieces of copy that overclaimed are corrected — the deletion email and the page no longer say every
+    device "has been signed out" (the gateway revalidates every few minutes, so "no device can use the account
+    again" is what is true), the email no longer invites a reply to a no-reply address, and the archive's README
+    no longer points at an announcement nothing sends.
+  - **The banner could hide a focused control** at the foot of a page (WCAG 2.2, 2.4.11). It now marks the
+    document while it shows, and `global.scss` turns that into `scroll-padding-block-end`, so tabbing to the last
+    control on a page scrolls it above the bar; the mark is cleared when the bar goes and never set on the server.
+  - **Accepted, with the reason:** the erasure's transaction and its list of cleared columns stay in the
+    repository, because every statement in it is one EF operation on one context and the retrying execution
+    strategy has to wrap the whole of it — moving it to the DataLayer would mean a `DbContext` there or a new
+    unit-of-work abstraction, which is a larger change than this prompt should make. The export request is
+    counted and inserted without serialising the two, and takes no idempotency key, so a double-click can spend
+    two slots: an export row is tiny, the cap is a courtesy, and `api-contract.md` does not list exports among
+    the commands that carry a key. The archive's download count counts fetches of a URL that appears in no link
+    and no address bar. The deletion email's predecessor, the password-changed email from RP.0.5, carries the
+    same "has been signed out" overclaim and is left alone as that prompt's text.
+  - **One gap worth the owner's attention**, named by the review and left for the prompt that adds the deletion
+    choreography: an export or a consent decision written in the same instant as the erasure can land after the
+    children are deleted and survive against the tombstoned id. The window is milliseconds and needs the same
+    person deleting and saving at once; the real fix is a `Deleting` state that refuses writes, which belongs with
+    the `AccountDeletionRequested` workflow rather than beside it. The reviewer also holds that deviating from
+    `.claude/rules/tenancy.md`'s choreography deserves a decision record rather than only a code comment — that
+    is the owner's call, and this prompt did not ask for one.
 - Verification: `dotnet build -c Release` (warnings as errors) and `dotnet format --verify-no-changes` clean;
-  tests — **159 Identity** (103 before, plus 56 for the consent defaults, a recorded answer with its moment and
+  tests — **161 Identity** (103 before, plus 58 for the consent defaults, a recorded answer with its moment and
   place, an identical answer writing nothing, a withdrawal keeping the row that granted it, an older policy
   version reading as undecided, each of the five refused bodies, two-account isolation, the export's operation
   resource and its contents, the archive's five entries and their contents, an archive carrying no account id or
@@ -827,7 +876,9 @@ anything that differs from what was asked.
   cap and its figures, one account's export refused to another, the full erasure, the tombstone's every cleared
   column, a deleted account unreadable and unsignable, the freed address, two deletions, the other account
   untouched, a wrong password erasing nothing and counting toward lockout, the notice email, a mail server that is
-  down not undoing the deletion, an empty outbox, and the six guard tests over `AccountDataMap`), 77
+  down not undoing the deletion, an empty outbox, the allowance resolving one window after the oldest request
+  rather than one window from now, and the seven guard tests over `AccountDataMap` — one of which holds the
+  erasure's own table list to it), 77
   BuildingBlocks and **149 platform** (140 before, plus two theories for each of the four new gateway routes and
   the test that every route's rate-limit policy is one the edge registers),
   all passing. **5 journeys** in `tests/PantryCooks.EndToEnd` on SQL Server 2025, Redis, the Service Bus emulator
@@ -836,7 +887,7 @@ anything that differs from what was asked.
   and not its id, deletes the account, finds its session and password dead, signs up again with the freed address
   as a new account, and leaves a second account's session and choices untouched. In `src/web`, `npm run build`,
   `npm run format:check` and `npm test` pass: the page contract with **no new exemption**, **604 library specs**
-  (599 before, plus 5 for `pc-banner`) and **71 app specs** (48 before, plus 12 for the consent service and 11 for
+  (599 before, plus 5 for `pc-banner`) and **73 app specs** (48 before, plus 14 for the consent service and 11 for
   the privacy page). The OpenAPI diff is additive — six paths and ten schemas, nothing renamed or removed — and
   `events-v1.json` is still empty. `aspire run` was not started by hand; the end-to-end fixture brings the same
   application model up.

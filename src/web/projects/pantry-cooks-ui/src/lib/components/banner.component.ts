@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnDestroy, PLATFORM_ID, inject, input } from '@angular/core';
 
 /**
  * One thing the site has to settle before the visitor goes on reading: a bar across the foot of the window with
@@ -19,6 +20,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  *
  * **Presentation only.** When it shows, what it says and what the answers do are the consumer's; this draws no
  * close control of its own, because dismissing a question is not answering it.
+ *
+ * **It keeps the foot of the window clear for focus.** While it exists it marks the document `data-pc-banner`,
+ * which `global.scss` turns into `scroll-padding-block-end`: tabbing to a control at the bottom of a page scrolls
+ * it above the bar instead of under it (WCAG 2.2, 2.4.11). The mark is cleared when the bar goes, and is never
+ * set on the server.
  */
 @Component({
   selector: 'pc-banner',
@@ -28,10 +34,25 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   host: { role: 'region', '[attr.aria-label]': 'heading()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PcBannerComponent {
+export class PcBannerComponent implements OnDestroy {
   /** What the bar is about, shown and used as its region's name. Required in practice: it names the region. */
   readonly heading = input('');
 
   /** The heading's level, for a page whose outline it has to fit under. */
   readonly headingLevel = input<2 | 3>(2);
+
+  private readonly document = inject(DOCUMENT);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  constructor() {
+    if (this.isBrowser) {
+      this.document.documentElement.setAttribute('data-pc-banner', '');
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.isBrowser) {
+      this.document.documentElement.removeAttribute('data-pc-banner');
+    }
+  }
 }

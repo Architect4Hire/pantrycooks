@@ -1,8 +1,9 @@
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Consent, ConsentPolicy } from '../models/consent.models';
 import { ConsentApiService } from '../services/consent-api.service';
-import { SessionService } from '../services/session.service';
+import { SessionService, SessionState } from '../services/session.service';
 import { ConsentService } from './consent.service';
 
 const OPTIONS = {
@@ -12,6 +13,8 @@ const OPTIONS = {
 } as const;
 
 const POLICY: ConsentPolicy = { policyVersion: 1, options: OPTIONS };
+
+const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 function consent(granted: Partial<Record<string, boolean>>, answered: boolean, policyVersion = 1): Consent {
   return {
@@ -33,12 +36,14 @@ function consent(granted: Partial<Record<string, boolean>>, answered: boolean, p
 
 describe('the consent service (RP.0.8)', () => {
   let api: jasmine.SpyObj<ConsentApiService>;
-  let session: jasmine.SpyObj<SessionService>;
   let service: ConsentService;
+
+  /** The session as the service sees it: a real signal, because the service watches it as one. */
+  let status: WritableSignal<SessionState>;
 
   /** A session in whichever state the test needs. */
   const signedIn = (yes: boolean) =>
-    session.session.and.returnValue(yes ? { status: 'signed-in', displayName: 'Sam' } : { status: 'signed-out' });
+    status.set(yes ? { status: 'signed-in', displayName: 'Sam' } : { status: 'signed-out' });
 
   beforeEach(() => {
     localStorage.removeItem('pc.consent');
@@ -46,9 +51,11 @@ describe('the consent service (RP.0.8)', () => {
     api = jasmine.createSpyObj<ConsentApiService>('ConsentApiService', ['getPolicy', 'getConsent', 'saveConsent']);
     api.getPolicy.and.resolveTo({ ok: true, value: POLICY });
 
-    session = jasmine.createSpyObj<SessionService>('SessionService', ['ensureChecked', 'session']);
-    session.ensureChecked.and.resolveTo();
-    signedIn(false);
+    status = signal<SessionState>({ status: 'signed-out' });
+    const session = {
+      ensureChecked: () => Promise.resolve(),
+      session: status.asReadonly(),
+    } as unknown as SessionService;
 
     TestBed.configureTestingModule({
       providers: [
@@ -57,6 +64,10 @@ describe('the consent service (RP.0.8)', () => {
       ],
     });
     service = TestBed.inject(ConsentService);
+
+    // One flush, so the service's session effect has seen the session it starts under: from here a change of
+    // status is a sign-in or a sign-out, which is what it watches for.
+    TestBed.tick();
   });
 
   afterEach(() => localStorage.removeItem('pc.consent'));
@@ -119,7 +130,7 @@ describe('the consent service (RP.0.8)', () => {
     expect(service.allows('analytics')).toBe(false);
   });
 
-  it('reads a signed-in account’s own record, and mirrors it into this browser', async () => {
+  it('reads a signed-in account’s own record, and keeps no copy of it in this browser', async () => {
     signedIn(true);
     api.getConsent.and.resolveTo({ ok: true, value: consent({ analytics: true }, true) });
 
@@ -128,30 +139,25 @@ describe('the consent service (RP.0.8)', () => {
     expect(service.asks()).toBe(false);
     expect(service.allows('analytics')).toBe(true);
     expect(service.allows('advertising')).toBe(false);
-    expect(JSON.parse(localStorage.getItem('pc.consent')!).granted.analytics).toBe(true);
+
+    // A copy here would outlive the session and be read as the next visitor's own answer on a shared device.
+    expect(localStorage.getItem('pc.consent')).toBeNull();
   });
 
-  it('offers an answer made before signing in to an account that has none', async () => {
+  it('asks an account that has answered nothing, whatever this browser has answered', async () => {
     await service.ensureRead();
     await service.acceptAll(service.purposes(), 'banner');
 
     signedIn(true);
     api.getConsent.and.resolveTo({ ok: true, value: consent({}, false) });
-    api.saveConsent.and.resolveTo({
-      ok: true,
-      value: consent({ analytics: true, advertising: true, 'marketing-email': true }, true),
-    });
 
     await service.refresh();
 
-    // Asked once, not twice: the answer this browser already holds is saved to the account.
-    expect(api.saveConsent).toHaveBeenCalledTimes(1);
-    expect(api.saveConsent.calls.mostRecent().args[0].decisions).toEqual([
-      { purpose: 'analytics', granted: true },
-      { purpose: 'advertising', granted: true },
-      { purpose: 'marketing-email', granted: true },
-    ]);
-    expect(service.asks()).toBe(false);
+    // A consent record is the account holder's own act: an answer this browser holds — which on a shared device
+    // may not even be theirs — is never saved to their account by itself.
+    expect(api.saveConsent).not.toHaveBeenCalled();
+    expect(service.asks()).toBe(true);
+    expect(service.allows('analytics')).toBe(false);
   });
 
   it('lets the account’s own record win over this browser’s', async () => {
@@ -166,6 +172,46 @@ describe('the consent service (RP.0.8)', () => {
     // The account's answer is the one the person can see, export and withdraw, so it is the one that holds.
     expect(api.saveConsent).not.toHaveBeenCalled();
     expect(service.allows('analytics')).toBe(false);
+  });
+
+  it('saves to the account, not to this browser, once a session has started', async () => {
+    // The session signal is what the service watches, so this is a sign-in as the app performs one.
+    await service.ensureRead();
+    expect(service.asks()).toBe(true);
+
+    api.getConsent.and.resolveTo({ ok: true, value: consent({}, false) });
+    api.saveConsent.and.resolveTo({ ok: true, value: consent({ analytics: true }, true) });
+    status.set({ status: 'signed-in', displayName: 'Sam' });
+    TestBed.tick();
+    await settle();
+
+    expect(api.getConsent).toHaveBeenCalled();
+    expect(await service.save({ analytics: true, advertising: false, 'marketing-email': false }, 'settings')).toBe(
+      true,
+    );
+
+    // The answer went to Identity, which is the record of record, and not into this browser.
+    expect(api.saveConsent).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('pc.consent')).toBeNull();
+  });
+
+  it('forgets an account’s answer, and this browser’s, when the session ends', async () => {
+    api.getConsent.and.resolveTo({ ok: true, value: consent({ analytics: true }, true) });
+    signedIn(true);
+    TestBed.tick();
+
+    await service.ensureRead();
+    await settle();
+    expect(service.allows('analytics')).toBe(true);
+
+    signedIn(false);
+    TestBed.tick();
+    await settle();
+
+    // Nothing of the person who has just left: the next visitor is asked their own question.
+    expect(service.allows('analytics')).toBe(false);
+    expect(localStorage.getItem('pc.consent')).toBeNull();
+    expect(service.asks()).toBe(true);
   });
 
   it('states every optional purpose on a save, including the ones refused', async () => {
@@ -201,18 +247,23 @@ describe('the consent service (RP.0.8)', () => {
     expect(service.allows('analytics')).toBe(false);
   });
 
-  it('forgets the account’s answer, and this browser’s copy of it, when the account goes', async () => {
+  it('forgets everything when the account itself goes', async () => {
+    // As the privacy page leaves things after a deletion: an answer made in this browser before signing in, and
+    // the account's own record read since.
+    localStorage.setItem(
+      'pc.consent',
+      JSON.stringify({ policyVersion: 1, granted: { analytics: true }, decidedAt: '2026-12-02T12:00:00Z' }),
+    );
     signedIn(true);
     api.getConsent.and.resolveTo({ ok: true, value: consent({ analytics: true }, true) });
     await service.ensureRead();
-    expect(localStorage.getItem('pc.consent')).not.toBeNull();
+    expect(service.allows('analytics')).toBe(true);
 
     service.forgetAccount();
 
     // The next person at this keyboard has answered nothing and inherits nobody's choices.
     expect(localStorage.getItem('pc.consent')).toBeNull();
     expect(service.allows('analytics')).toBe(false);
-    expect(service.asks()).toBe(false);
   });
 
   it('says a refused save was refused, and records nothing', async () => {

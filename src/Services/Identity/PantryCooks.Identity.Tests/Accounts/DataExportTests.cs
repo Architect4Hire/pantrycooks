@@ -235,6 +235,31 @@ public sealed class DataExportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_allowance_resolves_one_window_after_the_oldest_request_not_one_window_from_now()
+    {
+        var accountId = await host.ConfirmedAccountAsync("sam@example.com");
+        var first = host.Host.Clock.UtcNow;
+
+        Assert.True((await host.RequestExportAsync(accountId)).Succeeded);
+
+        // The rest an hour later, so "when does this free up?" has two different answers and only one is right.
+        host.Host.Clock.Advance(TimeSpan.FromHours(1));
+        for (var asked = 1; asked < DataRightsPolicy.MaxExportsPerWindow; asked++)
+        {
+            Assert.True((await host.RequestExportAsync(accountId)).Succeeded);
+        }
+
+        var refused = await host.RequestExportAsync(accountId);
+
+        Assert.False(refused.Succeeded);
+
+        // A slot frees as each request falls out of the window: the oldest one's, not the newest one's.
+        Assert.Equal(
+            first + DataRightsPolicy.ExportWindow,
+            Assert.Contains("resetsAt", refused.Error.Extensions!));
+    }
+
+    [Fact]
     public async Task One_accounts_export_is_never_the_others_to_read_or_download()
     {
         var sam = await host.ConfirmedAccountAsync("sam@example.com");

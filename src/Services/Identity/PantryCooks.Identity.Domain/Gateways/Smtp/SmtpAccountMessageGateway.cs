@@ -148,13 +148,12 @@ internal static class AccountMessageComposer
 
                 Your PantryCooks account has been deleted, as you asked. Everything it held — your preferences,
                 your diets and allergens, your privacy choices and any data export you had asked for — has been
-                erased, and every device signed in to it has been signed out.
+                erased, and no device can use the account again.
 
                 This email address is free again: you can sign up with it whenever you like, and it will be a new
                 account.
 
-                If this was not you, sign up again with this address and then reply to this email: it is the last
-                one this account will ever be sent.
+                This is the last email this account will ever be sent.
                 """),
 
             _ => throw new ArgumentOutOfRangeException(nameof(message), message.Kind, "Unknown account message kind."),

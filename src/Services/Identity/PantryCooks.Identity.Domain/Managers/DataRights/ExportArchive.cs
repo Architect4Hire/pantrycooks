@@ -107,7 +107,7 @@ internal static class ExportArchive
         Your account's internal identifier is deliberately not in this archive, and neither is your password:
         PantryCooks never stores a password, only a hash it cannot read back.
 
-        Questions, or something missing? Reply to the address this export was announced from.
+        Something missing? Ask for a new export from Privacy and your data, in your account settings.
         """;
 
     private static ManifestFile Manifest(Guid exportId, DateTimeOffset requestedAt, DateTimeOffset builtAt) => new(

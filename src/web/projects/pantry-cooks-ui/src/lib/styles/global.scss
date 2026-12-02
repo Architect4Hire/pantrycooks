@@ -8,6 +8,13 @@ html {
   color: var(--pc-text);
   font-family: var(--pc-font-sans);
 }
+/* While pc-banner holds the foot of the window, scrolling to a control — which is what Tab does — stops short of
+   the bar rather than under it, so a focused control is never hidden behind it (WCAG 2.2, 2.4.11 Focus Not
+   Obscured). The banner sets and clears the attribute itself; the room it needs is its own height plus a margin,
+   and `scroll-padding` is the only way to reserve it without the page knowing the bar exists. */
+html[data-pc-banner] {
+  scroll-padding-block-end: var(--pc-banner-room, 11rem);
+}
 body {
   margin: 0;
   min-width: 320px;

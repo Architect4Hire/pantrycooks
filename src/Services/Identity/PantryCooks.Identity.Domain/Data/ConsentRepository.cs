@@ -20,9 +20,6 @@ internal interface IConsentRepository
     /// <summary>The account's latest decision about each purpose, newest first; purposes never answered are absent.</summary>
     Task<IReadOnlyList<AccountConsentDecision>> LatestAsync(Guid accountId, CancellationToken cancellationToken);
 
-    /// <summary>Every decision the account has ever made, for its export.</summary>
-    Task<IReadOnlyList<AccountConsentDecision>> HistoryAsync(Guid accountId, CancellationToken cancellationToken);
-
     /// <summary>Appends decisions. The table is append-only: nothing here updates or deletes a row.</summary>
     Task AppendAsync(IReadOnlyList<AccountConsentDecision> decisions, CancellationToken cancellationToken);
 }
@@ -59,14 +56,6 @@ internal sealed class ConsentRepository(IdentityDbContext context) : IConsentRep
 
         return latest;
     }
-
-    public async Task<IReadOnlyList<AccountConsentDecision>> HistoryAsync(Guid accountId, CancellationToken cancellationToken) =>
-        await context.AccountConsentDecisions
-            .AsNoTracking()
-            .Where(row => row.AccountId == accountId)
-            .OrderBy(row => row.DecidedAt)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
 
     public async Task AppendAsync(IReadOnlyList<AccountConsentDecision> decisions, CancellationToken cancellationToken)
     {

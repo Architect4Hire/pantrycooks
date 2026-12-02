@@ -117,7 +117,8 @@
         <pc-topic-card heading="Delete your account">
           @if (deleted(); as erased) {
             <pc-notice tone="success" role="status">
-              Your account has been deleted, and you have been signed out. We have emailed the address it had.
+              Your account has been deleted and you have been signed out. No device can use it again, and we have
+              emailed the address it had.
             </pc-notice>
             <h3 class="what">What was erased</h3>
             <ul pcRuledList>
@@ -127,8 +128,8 @@
             </ul>
           } @else {
             <p>
-              This cannot be undone. Everything your account holds is erased straight away, every device signed in to it
-              is signed out, and we email the address it had to say so. Your email address is free again afterwards:
+              This cannot be undone. Everything your account holds is erased straight away, no device can use the
+              account again, and we email the address it had to say so. Your email address is free again afterwards:
               signing up with it makes a new account, not this one.
             </p>
             <p>Download your data first if you want to keep a copy.</p>

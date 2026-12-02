@@ -97,6 +97,10 @@ public sealed class AccountDeletionTests : IAsyncLifetime
         Assert.False(tombstone.EmailConfirmed);
         Assert.Null(tombstone.ConfirmationLinkSentAt);
         Assert.Null(tombstone.ResetLinkSentAt);
+
+        // When the person joined is their data too. The column is required, so it is overwritten rather than
+        // cleared, and the only instant the row still carries is the deletion's own.
+        Assert.Equal(DateTimeOffset.UnixEpoch, tombstone.CreatedAt);
     }
 
     [Fact]

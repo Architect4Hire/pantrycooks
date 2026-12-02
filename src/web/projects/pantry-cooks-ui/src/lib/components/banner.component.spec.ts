@@ -35,7 +35,10 @@ describe('PcBannerComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => el.remove());
+  afterEach(() => {
+    el.remove();
+    document.documentElement.removeAttribute('data-pc-banner');
+  });
 
   it('is a region named by its own heading', () => {
     expect(banner()!.getAttribute('role')).toBe('region');
@@ -72,8 +75,12 @@ describe('PcBannerComponent', () => {
   it('sits at the foot of the window and leaves nothing behind when it goes', () => {
     expect(getComputedStyle(banner()!).position).toBe('fixed');
 
+    // While it holds the foot of the window, scrolling to a focused control stops above it (WCAG 2.2, 2.4.11).
+    expect(document.documentElement.hasAttribute('data-pc-banner')).toBe(true);
+
     fixture.componentInstance.shown.set(false);
     fixture.detectChanges();
     expect(banner()).toBeNull();
+    expect(document.documentElement.hasAttribute('data-pc-banner')).toBe(false);
   });
 });

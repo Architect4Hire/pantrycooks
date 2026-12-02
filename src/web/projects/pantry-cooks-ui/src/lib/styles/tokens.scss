@@ -66,8 +66,11 @@
   --pc-z-topbar: 15;
   --pc-z-sidebar: 20;
   /* The site's own bar across the foot of the window (pc-banner): above the page and the sidebar, and below
-     an overlay, so a question about the site never covers a dialog the visitor has just opened. */
+     an overlay, so a question about the site never covers a dialog the visitor has just opened. The room is
+     what scrolling leaves clear below a focused control while the bar shows (global.scss): the bar's own
+     height on a phone, where it is a stack of answers, plus a margin. */
   --pc-z-banner: 30;
+  --pc-banner-room: 11rem;
   --pc-z-overlay: 90;
   --pc-z-modal: 100;
   --pc-sidebar-width: 15rem;

@@ -1,153 +1,94 @@
-using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Identity.Domain.Gateways;
+using PantryCooks.Identity.Domain.Managers.Accounts;
 using PantryCooks.Identity.Domain.Managers.DataRights;
 
 namespace PantryCooks.Identity.Domain.Data;
 
-internal enum AccountDeletionStatus
-{
-    Deleted,
-
-    /// <summary>No password, or not this account's. The attempt counts toward lockout.</summary>
-    WrongPassword,
-
-    /// <summary>The account is gone already, or was never there.</summary>
-    NotFound,
-}
+/// <summary>How much of its export allowance an account has used, and since when.</summary>
+/// <param name="Oldest">
+/// When the oldest request still inside the window was made, or null when there is none. The allowance resolves
+/// one window after that request, not one window from now.
+/// </param>
+internal sealed record ExportWindowUse(int Count, DateTimeOffset? Oldest);
 
 /// <summary>
-/// The export and deletion operations, composed: the repositories, the clock, and the email that follows a
-/// deletion.
+/// The persistence and email operations the data-rights rules are composed from. Each one is a complete
+/// operation and decides nothing: how many exports an account may have, what the archive holds, whether a
+/// deletion may go ahead and who is told about it are all <c>DataRightsBusiness</c>'s.
 /// </summary>
 /// <remarks>
-/// The erasure's transaction belongs to <see cref="IDataRightsRepository.EraseAccountAsync"/>, because every
-/// statement in it is one EF operation on one context. The notice email is sent after that transaction has
-/// committed and is never part of it: an email that cannot be sent must not undo a deletion the person asked for
-/// and has been told is final.
+/// The erasure's transaction is <see cref="IDataRightsRepository.EraseAccountAsync"/>'s, because every statement
+/// in it is one EF operation on one context and the retrying execution strategy has to wrap the whole of it.
+/// Business calls it once and sends the notice afterwards, so an email nobody could send never undoes a
+/// deletion the person asked for and has been told is final.
 /// </remarks>
 internal interface IDataRightsDataLayer
 {
-    /// <summary>
-    /// Records a request for an export and returns it. Null when the account is gone; the count of recent
-    /// requests when the account has used its allowance up.
-    /// </summary>
-    Task<ExportRequestResult> RequestExportAsync(Guid accountId, CancellationToken cancellationToken);
+    /// <summary>The account as the flows here need it, or null when it is gone or a tombstone.</summary>
+    Task<AccountRecord?> FindLivingAccountAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>Removes the account's expired export requests, so nothing accumulates unread.</summary>
+    Task<int> RemoveExpiredExportsAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<ExportWindowUse> ExportsSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken);
+
+    Task<AccountExport> AddExportAsync(AccountExport export, CancellationToken cancellationToken);
 
     Task<AccountExport?> FindExportAsync(Guid accountId, Guid exportId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Builds the archive from the account's live rows and records the download. Null when the account is gone.
-    /// </summary>
-    Task<AccountExportArchiveServiceModel?> BuildArchiveAsync(
-        Guid accountId, AccountExport export, CancellationToken cancellationToken);
+    /// <summary>Everything the account owns in this service. Null when the account is gone.</summary>
+    Task<AccountExportData?> ReadExportDataAsync(Guid accountId, CancellationToken cancellationToken);
 
-    Task<AccountDeletionStatus> DeleteAccountAsync(Guid accountId, string currentPassword, CancellationToken cancellationToken);
+    Task RecordDownloadAsync(Guid exportId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Whether this is the account's own password. A wrong one counts toward lockout.</summary>
+    Task<bool> CheckPasswordAsync(Guid accountId, string password, CancellationToken cancellationToken);
+
+    /// <summary>Erases the account in one transaction. False when there was no living account to erase.</summary>
+    Task<bool> EraseAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Tells the address the account had that it is gone. Called after the erasure has committed.</summary>
+    Task SendDeletionNoticeAsync(AccountRecord account, CancellationToken cancellationToken);
 }
-
-/// <param name="Export">The request, or null when it was refused.</param>
-/// <param name="Allowance">
-/// How many requests the account has made in the window and when the oldest of them falls out of it, for the
-/// refusal that carries the caller's own figures.
-/// </param>
-internal sealed record ExportRequestResult(AccountExport? Export, ExportAllowance? Allowance, bool AccountMissing)
-{
-    public static readonly ExportRequestResult Missing = new(null, null, true);
-
-    public static ExportRequestResult Refused(ExportAllowance allowance) => new(null, allowance, false);
-
-    public static ExportRequestResult Accepted(AccountExport export) => new(export, null, false);
-}
-
-internal sealed record ExportAllowance(int Used, int Limit, DateTimeOffset ResetsAt);
 
 internal sealed class DataRightsDataLayer(
     IDataRightsRepository dataRights,
     IAccountRepository accounts,
-    IAccountMessageGateway messages,
-    IClock clock) : IDataRightsDataLayer
+    IAccountMessageGateway messages) : IDataRightsDataLayer
 {
-    public async Task<ExportRequestResult> RequestExportAsync(Guid accountId, CancellationToken cancellationToken)
-    {
-        if (await accounts.FindSessionAccountAsync(accountId, cancellationToken).ConfigureAwait(false) is null)
-        {
-            return ExportRequestResult.Missing;
-        }
+    public async Task<AccountRecord?> FindLivingAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
+        await accounts.FindSessionAccountAsync(accountId, cancellationToken).ConfigureAwait(false) is { } account
+            ? new AccountRecord(account.AccountId, account.Email, account.DisplayName, EmailConfirmed: true)
+            : null;
 
-        var now = clock.UtcNow;
+    public Task<int> RemoveExpiredExportsAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        dataRights.RemoveExpiredExportsAsync(accountId, now, cancellationToken);
 
-        // Expired requests go first, so the cap counts what is still useful and nothing accumulates unread.
-        await dataRights.RemoveExpiredExportsAsync(accountId, now, cancellationToken).ConfigureAwait(false);
+    public Task<ExportWindowUse> ExportsSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        dataRights.ExportsSinceAsync(accountId, since, cancellationToken);
 
-        var windowStart = now - DataRightsPolicy.ExportWindow;
-        var used = await dataRights.CountExportsSinceAsync(accountId, windowStart, cancellationToken).ConfigureAwait(false);
-        if (used >= DataRightsPolicy.MaxExportsPerWindow)
-        {
-            return ExportRequestResult.Refused(
-                new ExportAllowance(used, DataRightsPolicy.MaxExportsPerWindow, now + DataRightsPolicy.ExportWindow));
-        }
-
-        var export = await dataRights.AddExportAsync(
-            new AccountExport
-            {
-                ExportId = Guid.CreateVersion7(now),
-                AccountId = accountId,
-                RequestedAt = now,
-
-                // Identity is the only service that holds anything today, so the archive can be built the moment
-                // it is asked for. When a second one does, this is the instant the last of them answered.
-                ReadyAt = now,
-                ExpiresAt = now + DataRightsPolicy.ExportLifetime,
-            },
-            cancellationToken).ConfigureAwait(false);
-
-        return ExportRequestResult.Accepted(export);
-    }
+    public Task<AccountExport> AddExportAsync(AccountExport export, CancellationToken cancellationToken) =>
+        dataRights.AddExportAsync(export, cancellationToken);
 
     public Task<AccountExport?> FindExportAsync(Guid accountId, Guid exportId, CancellationToken cancellationToken) =>
         dataRights.FindExportAsync(accountId, exportId, cancellationToken);
 
-    public async Task<AccountExportArchiveServiceModel?> BuildArchiveAsync(
-        Guid accountId, AccountExport export, CancellationToken cancellationToken)
+    public Task<AccountExportData?> ReadExportDataAsync(Guid accountId, CancellationToken cancellationToken) =>
+        dataRights.ReadExportDataAsync(accountId, cancellationToken);
+
+    public Task RecordDownloadAsync(Guid exportId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        dataRights.RecordDownloadAsync(exportId, now, cancellationToken);
+
+    public Task<bool> CheckPasswordAsync(Guid accountId, string password, CancellationToken cancellationToken) =>
+        accounts.CheckOwnPasswordAsync(accountId, password, cancellationToken);
+
+    public Task<bool> EraseAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        dataRights.EraseAccountAsync(accountId, now, cancellationToken);
+
+    public Task SendDeletionNoticeAsync(AccountRecord account, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(export);
-
-        var data = await dataRights.ReadExportDataAsync(accountId, cancellationToken).ConfigureAwait(false);
-        if (data is null)
-        {
-            return null;
-        }
-
-        var bytes = ExportArchive.Write(export.ExportId, export.RequestedAt, clock.UtcNow, data);
-        await dataRights.RecordDownloadAsync(export.ExportId, clock.UtcNow, cancellationToken).ConfigureAwait(false);
-        return new AccountExportArchiveServiceModel(bytes, DataRightsPolicy.ArchiveFileName(export.ExportId));
-    }
-
-    public async Task<AccountDeletionStatus> DeleteAccountAsync(
-        Guid accountId, string currentPassword, CancellationToken cancellationToken)
-    {
-        // The address and the name are read before the erasure, because after it there is nothing to address.
-        var account = await accounts.FindSessionAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
-        if (account is null)
-        {
-            return AccountDeletionStatus.NotFound;
-        }
-
-        if (!await accounts.CheckOwnPasswordAsync(accountId, currentPassword, cancellationToken).ConfigureAwait(false))
-        {
-            return AccountDeletionStatus.WrongPassword;
-        }
-
-        if (!await dataRights.EraseAccountAsync(accountId, clock.UtcNow, cancellationToken).ConfigureAwait(false))
-        {
-            return AccountDeletionStatus.NotFound;
-        }
-
-        // After the commit. A mail server that is down leaves the account deleted and the person un-emailed,
-        // which is the right way round.
-        await messages.SendAsync(
-            AccountMessage.AccountDeleted(accountId, account.Email, account.DisplayName), cancellationToken)
-            .ConfigureAwait(false);
-
-        return AccountDeletionStatus.Deleted;
+        ArgumentNullException.ThrowIfNull(account);
+        return messages.SendAsync(
+            AccountMessage.AccountDeleted(account.AccountId, account.Email, account.DisplayName), cancellationToken);
     }
 }
