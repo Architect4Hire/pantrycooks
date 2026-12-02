@@ -1,8 +1,36 @@
+@let current = session();
+
 <pc-page-head
   heading="PantryCooks"
-  lede="The signed-in app: pantry, lists, plans and your recipe box. Signing in arrives in RP.0.5."
+  [lede]="
+    current.status === 'signed-in'
+      ? 'Welcome, ' + current.displayName + '. Your pantry, lists and plans arrive here as they are built.'
+      : 'Your pantry, shopping lists and meal plans, in one place.'
+  "
 />
-<p>
-  It is the same application as the public pages, built for the <code>/app/</code> base href and rendered in the
-  browser, served by <code>PantryCooks.Web</code> through the gateway.
-</p>
+
+<p class="pc-sr-only" role="status">{{ current.status === 'checking' ? 'Checking whether you are signed in.' : '' }}</p>
+
+@switch (current.status) {
+  @case ('checking') {
+    <div aria-busy="true"><pc-skeleton shape="line" [count]="2" /></div>
+  }
+  @case ('signed-in') {
+    <div class="pc-actions">
+      <a pcButton variant="secondary" routerLink="/account/password">Change password</a>
+      <button pcButton type="button" variant="ghost" (click)="signOut()">Sign out</button>
+    </div>
+  }
+  @case ('degraded') {
+    <pc-notice tone="warning" role="alert">
+      We could not check whether you are signed in.
+      <button pcButton type="button" variant="text" size="sm" (click)="retry()">Try again</button>
+    </pc-notice>
+  }
+  @default {
+    <div class="pc-actions">
+      <a pcButton routerLink="/account/sign-in">Sign in</a>
+      <a pcButton variant="secondary" routerLink="/account/sign-up">Create an account</a>
+    </div>
+  }
+}

@@ -28,16 +28,10 @@ public class ServiceBoundaryShapeTests
         "src/Gateway/PantryCooks.Gateway/PantryCooks.Gateway.csproj",
         "src/MigrationService/PantryCooks.MigrationService/PantryCooks.MigrationService.csproj",
         "src/ServiceDefaults/PantryCooks.ServiceDefaults/PantryCooks.ServiceDefaults.csproj",
-
-        // THROWAWAY (RP.0.3): the two sample services, deleted by the first real service (RP.0.5).
-        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Api/PantryCooks.SampleConsumer.Api.csproj",
-        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Contracts/PantryCooks.SampleConsumer.Contracts.csproj",
-        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Domain/PantryCooks.SampleConsumer.Domain.csproj",
-        "src/Services/SampleConsumer/PantryCooks.SampleConsumer.Tests/PantryCooks.SampleConsumer.Tests.csproj",
-        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Api/PantryCooks.SamplePublisher.Api.csproj",
-        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Contracts/PantryCooks.SamplePublisher.Contracts.csproj",
-        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Domain/PantryCooks.SamplePublisher.Domain.csproj",
-        "src/Services/SamplePublisher/PantryCooks.SamplePublisher.Tests/PantryCooks.SamplePublisher.Tests.csproj",
+        "src/Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj",
+        "src/Services/Identity/PantryCooks.Identity.Contracts/PantryCooks.Identity.Contracts.csproj",
+        "src/Services/Identity/PantryCooks.Identity.Domain/PantryCooks.Identity.Domain.csproj",
+        "src/Services/Identity/PantryCooks.Identity.Tests/PantryCooks.Identity.Tests.csproj",
 
         "src/WebHost/PantryCooks.Web/PantryCooks.Web.csproj",
         "tests/PantryCooks.EndToEnd/PantryCooks.EndToEnd.csproj",
@@ -223,8 +217,9 @@ public class ServiceBoundaryShapeTests
     [Fact]
     public void Every_service_has_its_guard_tests()
     {
-        // ServiceBoundaryTests, SchemaOwnershipTests and EventContractTests in every service's test project, and
-        // its reviewed events-v1.json beside them (.claude/rules/services.md, messaging.md).
+        // ServiceBoundaryTests, SchemaOwnershipTests, EventContractTests, ProblemCatalogTests and
+        // OpenApiContractTests in every service's test project, and its reviewed events-v1.json and openapi-v1.json
+        // beside them (.claude/rules/services.md, messaging.md, api-contract.md).
         var offenders = new List<string>();
 
         foreach (var tests in Repository.Projects.Where(project =>
@@ -236,7 +231,11 @@ public class ServiceBoundaryShapeTests
                 .Where(file => !file.FullName.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
                 .Select(file => File.ReadAllText(file.FullName)));
 
-            foreach (var guard in new[] { "class ServiceBoundaryTests", "class SchemaOwnershipTests", "class EventContractTests" })
+            foreach (var guard in new[]
+            {
+                "class ServiceBoundaryTests", "class SchemaOwnershipTests", "class EventContractTests",
+                "class ProblemCatalogTests", "class OpenApiContractTests",
+            })
             {
                 if (!source.Contains(guard, StringComparison.Ordinal))
                 {
@@ -244,9 +243,12 @@ public class ServiceBoundaryShapeTests
                 }
             }
 
-            if (!File.Exists(Path.Combine(directory.FullName, "Api", "Snapshots", "events-v1.json")))
+            foreach (var snapshot in new[] { "events-v1.json", "openapi-v1.json" })
             {
-                offenders.Add($"{tests.RelativePath} has no Api/Snapshots/events-v1.json");
+                if (!File.Exists(Path.Combine(directory.FullName, "Api", "Snapshots", snapshot)))
+                {
+                    offenders.Add($"{tests.RelativePath} has no Api/Snapshots/{snapshot}");
+                }
             }
         }
 

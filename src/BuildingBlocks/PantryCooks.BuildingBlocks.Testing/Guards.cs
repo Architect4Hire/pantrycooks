@@ -105,7 +105,7 @@ public static partial class SchemaOwnership
         foreach (Match match in QualifiedName().Matches(script))
         {
             var named = match.Groups["schema"].Value;
-            if (!string.Equals(named, schema, StringComparison.Ordinal))
+            if (!string.Equals(named, schema, StringComparison.Ordinal) && !IsEngineCatalogRead(named, match.Groups["object"].Value))
             {
                 offenders.Add($"a migration names [{named}].[{match.Groups["object"].Value}]");
             }
@@ -122,6 +122,15 @@ public static partial class SchemaOwnership
 
         return [.. offenders.Distinct(StringComparer.Ordinal)];
     }
+
+    /// <summary>
+    /// The one name outside the service's schema a migration may carry: SQL Server's own catalog view that EF Core
+    /// reads before every seed-data insert (<c>HasData</c>) to decide whether it needs <c>IDENTITY_INSERT</c>. It is
+    /// the engine's metadata, which no service owns, and it is only read. Anything else in <c>sys</c>, like anything
+    /// in another service's schema, is still refused.
+    /// </summary>
+    private static bool IsEngineCatalogRead(string schema, string objectName) =>
+        string.Equals(schema, "sys", StringComparison.Ordinal) && string.Equals(objectName, "identity_columns", StringComparison.Ordinal);
 
     [GeneratedRegex(@"\[(?<schema>[^\]]+)\]\.\[(?<object>[^\]]+)\]")]
     private static partial Regex QualifiedName();

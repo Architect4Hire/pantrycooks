@@ -78,7 +78,7 @@ flowchart LR
 
 | Service           | Owns                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------- |
-| **Identity**      | Accounts, sign-in, roles, MFA, preferences, consent, data rights                          |
+| **Identity**      | Accounts, sign-in, roles, preferences, consent, data rights                               |
 | **Catalog**       | Ingredients, units, conversions, aisles, taxonomy, diets, allergens, nutrition data       |
 | **Recipes**       | Recipes, versions, parsing, scaling, submissions, recipe box, notes, imports, AI variants |
 | **Search**        | Search index, facets, saved searches, recommendations, home feed                          |

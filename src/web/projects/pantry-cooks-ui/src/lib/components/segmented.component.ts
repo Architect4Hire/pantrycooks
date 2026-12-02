@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, isDevMode, model } from '@angular/core';
 
 /** One answer in a segmented control. */
 export interface PcSegmentedOption {
@@ -34,6 +34,21 @@ export class PcSegmentedComponent {
   readonly value = model<string>('');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // Two to four is the part's contract: one answer is not a choice, and five no longer fit a phone's width as one
+    // bar. Said in development, where the consumer can fix it; a production page still draws what it was given.
+    if (isDevMode()) {
+      effect(() => {
+        const count = this.options().length;
+        if (count < 2 || count > 4) {
+          console.error(
+            `pc-segmented "${this.label()}" has ${count} options; it takes two to four. Use pc-select-field for more.`,
+          );
+        }
+      });
+    }
+  }
 
   protected choose(option: PcSegmentedOption): void {
     this.value.set(option.value);

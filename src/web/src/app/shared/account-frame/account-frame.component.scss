@@ -1,0 +1,7 @@
+// One gutter and the reading width: a page here is one short form (DESIGN-SYSTEM.md, "The frame").
+.account-frame {
+  display: grid;
+  gap: var(--pc-space-6);
+  max-width: var(--pc-page-width-reading);
+  padding: var(--pc-space-8) var(--pc-page-gutter) var(--pc-page-gutter);
+}

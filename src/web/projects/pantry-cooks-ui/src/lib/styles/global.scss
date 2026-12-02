@@ -92,6 +92,17 @@ a {
 /* The picture in a pc-lightbox. Here rather than in the component because the picture is projected, and a
    component's own styles do not reach what it is given. Held to the window and to its own pixels: never
    scaled past the size it was made at, never needing a scroll to be seen whole. */
+// pc-avatar's projected picture fills the circle. Here, scoped to the part's own element, rather than through the
+// deprecated ::ng-deep in the part's stylesheet: a projected element belongs to the consumer's view, and this is the
+// one rule the part needs on it.
+pc-avatar > [pcAvatarPicture] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 pc-lightbox .pc-lightbox-stage img {
   display: block;
   width: auto;

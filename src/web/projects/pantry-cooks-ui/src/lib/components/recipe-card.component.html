@@ -10,7 +10,7 @@
     @if (rating() > 0) {
       <span class="rating">
         <pc-rating [value]="rating()" />
-        <strong>{{ rating() }}</strong>
+        <strong>{{ ratingText() }}</strong>
         @if (ratingCount()) {
           <span class="muted">({{ ratingCount() }})</span>
         }
@@ -27,15 +27,9 @@
   <span pcMediaCardActions class="actions">
     <ng-content select="[pcRecipeCardActions]" />
     @if (saved() !== null) {
-      <button
-        type="button"
-        class="save"
-        [attr.aria-pressed]="saved()"
-        [attr.aria-label]="saveName()"
-        (click)="saveToggled.emit()"
-      >
-        <pc-icon name="bookmark" />
-        <span aria-hidden="true">{{ saved() ? 'Saved' : 'Save' }}</span>
+      <button type="button" class="save" [attr.aria-pressed]="saved()" (click)="saveToggled.emit()">
+        <pc-icon [name]="saved() ? 'check' : 'bookmark'" />
+        Save<span class="pc-sr-only"> {{ title() }}</span>
       </button>
     }
   </span>

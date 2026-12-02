@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What other parts of PantryCooks may know about Identity: its internal session API's models, which the gateway
+    calls to sign a browser in and to revalidate its session (.claude/rules/auth.md). Identity publishes no event
+    yet: a topic is declared with its first subscriber (PC-18), and the first one is Household's (RP.5.1).
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

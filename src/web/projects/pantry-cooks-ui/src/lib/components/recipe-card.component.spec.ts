@@ -9,7 +9,7 @@ import { PcRecipeCardComponent } from './recipe-card.component';
   template: `<pc-recipe-card
     title="Weeknight Chicken Tikka Masala"
     [tested]="tested()"
-    [rating]="4.8"
+    [rating]="rating()"
     ratingCount="1.2k"
     time="45 min"
     level="Easy"
@@ -24,6 +24,7 @@ import { PcRecipeCardComponent } from './recipe-card.component';
 class HostComponent {
   readonly tested = signal(true);
   readonly saved = signal<boolean | null>(false);
+  readonly rating = signal(4.8);
   toggles = 0;
 }
 
@@ -49,6 +50,19 @@ describe('PcRecipeCardComponent', () => {
     expect(el.querySelector('pc-badge')).toBeNull();
   });
 
+  it('prints the rating rounded as the stars say it, so the screen and a screen reader agree', () => {
+    const { fixture, el } = mount();
+    fixture.componentInstance.rating.set(4.75);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.rating strong')!.textContent).toBe('4.8');
+    expect(el.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('4.8 out of 5');
+
+    fixture.componentInstance.rating.set(5);
+    fixture.detectChanges();
+    expect(el.querySelector('.rating strong')!.textContent).toBe('5');
+  });
+
   it('reads out the rating and prints the facts and the match', () => {
     const { el } = mount();
     expect(el.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('4.8 out of 5');
@@ -61,14 +75,22 @@ describe('PcRecipeCardComponent', () => {
   it('saves with a toggle named by the recipe, and hides it when the state is not known', () => {
     const { fixture, el } = mount();
     const save = el.querySelector<HTMLButtonElement>('button.save')!;
+    // The name is the button's own text, so it always contains the visible word (WCAG 2.2, 2.5.3).
+    const name = () => save.textContent!.replace(/\s+/g, ' ').trim();
+    const visible = () => save.querySelector('.pc-sr-only')!.previousSibling!.textContent!.trim();
+    expect(save.hasAttribute('aria-label')).toBeFalse();
     expect(save.getAttribute('aria-pressed')).toBe('false');
-    expect(save.getAttribute('aria-label')).toBe('Save Weeknight Chicken Tikka Masala');
+    expect(name()).toBe('Save Weeknight Chicken Tikka Masala');
     save.click();
     expect(fixture.componentInstance.toggles).toBe(1);
 
     fixture.componentInstance.saved.set(true);
     fixture.detectChanges();
     expect(save.getAttribute('aria-pressed')).toBe('true');
+    expect(name()).toBe('Save Weeknight Chicken Tikka Masala');
+    expect(name()).toContain(visible());
+    // Pressed is not colour alone: the glyph changes too.
+    expect(save.querySelector('pc-icon')!.getAttribute('data-name')).toBe('check');
 
     fixture.componentInstance.saved.set(null);
     fixture.detectChanges();

@@ -37,7 +37,10 @@ button {
   display: grid;
   place-items: center;
   width: var(--pc-target-min);
-  height: calc(var(--pc-target-min) - 2px);
+  /* A full 44px target, laid over the host's 1px border above and below so the chip stays 44px tall. */
+  height: var(--pc-target-min);
+  margin-block: -1px;
+  margin-inline-end: -1px;
   padding: 0;
   border: 0;
   border-radius: var(--pc-radius-full);

@@ -16,8 +16,11 @@ directly.
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/account/**` → Identity; `/api/v1/media` → Media; `/api/v1/ai/**` → AI;
   `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
-  Until RP.0.5 deletes them, `/api/v1/sample/pings` → SamplePublisher and `/api/v1/sample/pongs` → SampleConsumer,
-  the throwaway services that prove the building blocks (`docs/architecture-decisions/rp-0-3-building-blocks.md`).
+  A route that belongs to a service names it in its `Metadata.Service`, which is the audience of the user token the
+  gateway attaches; a route without one (the SSR and web hosts) is given no token and no session.
+- **The session's own routes** (`/bff/…`) are the gateway's, not a service's: `GET /bff/antiforgery`,
+  `GET /bff/session`, `POST /bff/sign-in` and `POST /bff/sign-out` (RP.0.5, PC-35). Every unsafe request to `/bff` or
+  `/api` carries the antiforgery token in `X-XSRF-TOKEN`.
 - **Internal routes** (`/internal/**`) are never routed from browsers. The gateway's own internal route, the service
   token endpoint `POST /internal/v1/tokens`, answers only on its internal endpoint, which the AppHost does not
   expose (PC-19).

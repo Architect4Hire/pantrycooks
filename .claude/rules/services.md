@@ -8,7 +8,7 @@ table or a domain assembly.
 
 | Service | Schema | Owns | Publishes (examples) |
 |---|---|---|---|
-| **Identity** | `identity` | accounts, ASP.NET Identity, platform roles, MFA, preferences (diets, allergens, units), consent, data-rights orchestration | `AccountRegistered`, `AccountPreferencesChanged`, `AccountDeletionRequested` |
+| **Identity** | `identity` | accounts, ASP.NET Identity, platform roles, preferences (diets, allergens, units), consent, data-rights orchestration | `AccountRegistered`, `AccountPreferencesChanged`, `AccountDeletionRequested` |
 | **Catalog** | `catalog` | ingredients, aliases, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition source data | `IngredientChanged`, `IngredientsMerged`, `TaxonomyTermChanged` |
 | **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `RecipeSubmitted`, `RecipeVersionPublished`, `RecipeHidden`, `RecipeSaved` |
 | **Search** | `search` | the search index, queries and facets, saved searches and alerts, recommendations, trending and the home feed | `SavedSearchMatched` |

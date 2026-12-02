@@ -23,8 +23,9 @@ A new service, or a split, needs an approved decision record first (`.claude/rul
 6. **AppHost.** Add the project with references to the database, Service Bus, Redis and only the resources it uses;
    `WaitFor` the MigrationService, not other services. Add health checks through ServiceDefaults.
 7. **Gateway.** Add its public route prefixes to the YARP table and to the route table in `.claude/rules/gateway.md`.
-8. **Tests.** OpenAPI snapshot, `SchemaOwnershipTests`, `ServiceBoundaryTests` entry, a two-household/two-account
-   isolation test for its first owner-scoped entity, and one journey in `tests/PantryCooks.EndToEnd`.
+8. **Tests.** `OpenApiContractTests` and its `openapi-v1.json`, `SchemaOwnershipTests`, `ServiceBoundaryTests`,
+   `EventContractTests`, `ProblemCatalogTests`, a two-household/two-account isolation test for its first owner-scoped
+   entity, and one journey in `tests/PantryCooks.EndToEnd`.
 9. **Account deletion.** If it stores account or household data, subscribe to `AccountDeletionRequested` and publish
    `AccountDataErased`.
 10. Run `@service-boundary-auditor` and `@architecture-reviewer`.
@@ -40,9 +41,11 @@ A new service, or a split, needs an approved decision record first (`.claude/rul
   service, `AddServiceApi("<name>")`; then `MapDefaultEndpoints()` and `UseServiceApi()`.
 - **AppHost:** `builder.AddPantryService(platform, "<name>", path)` (database, Service Bus, gateway public key, its
   credential, the idempotency key, health check), then add it to the `services` array the gateway is wired from.
-- **Tests:** the `ServiceBoundaryTests`, `SchemaOwnershipTests`, `EventContractTests` and `ProblemCatalogTests`
-  classes over the helpers in `PantryCooks.BuildingBlocks.Testing` (the sample services show each one), and
-  `ServiceTestHost<TContext>` for behaviour. `ServiceBoundaryShapeTests.Every_service_has_its_guard_tests` fails
-  without them.
-- **First real service (RP.0.5):** delete everything marked `THROWAWAY (RP.0.3)` — the two sample services and
-  their topic, routes, registrations and test entries (`rp-0-3-building-blocks.md`, PC-24).
+- **Tests:** the `ServiceBoundaryTests`, `SchemaOwnershipTests`, `EventContractTests`, `ProblemCatalogTests` and
+  `OpenApiContractTests` classes over the helpers in `PantryCooks.BuildingBlocks.Testing` (Identity's
+  `Architecture/GuardTests.cs` and `Api/AccountApiTests.cs` show each one), `ServiceTestHost<TContext>` for
+  behaviour, and a `WebApplicationFactory` over the real Api on SQLite for its HTTP contract (Identity's
+  `Support/IdentityApiFactory.cs`). `ServiceBoundaryShapeTests.Every_service_has_its_guard_tests` fails without the
+  five classes or the two snapshots.
+- **The gateway route:** give the service's YARP route `Metadata.Service` (its name), so the gateway attaches a user
+  token for its audience (RP.0.5).

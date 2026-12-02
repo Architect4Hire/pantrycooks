@@ -1,0 +1,61 @@
+<pc-account-frame>
+  <pc-page-head heading="Sign in" lede="Your pantry, shopping lists and meal plans are waiting." />
+
+  @if (reason) {
+    <pc-notice tone="neutral" role="status">{{ reason }}</pc-notice>
+  }
+
+  <pc-card>
+    <form class="account-form" novalidate (submit)="$event.preventDefault(); submit()">
+      <div role="alert">
+        @if (problem(); as refused) {
+          <pc-notice tone="error">
+            {{ refused.title }}
+            @if (unconfirmed()) {
+              <button pcButton type="button" variant="text" size="sm" [busy]="resending()" (click)="resend()">
+                Send the link again
+              </button>
+            }
+          </pc-notice>
+        }
+      </div>
+      <div role="status">
+        @if (resent()) {
+          <pc-notice tone="success">We have sent a new link to {{ email() }}. It works for one hour.</pc-notice>
+        }
+      </div>
+
+      <pc-field label="Email address" forId="sign-in-email" [required]="true">
+        <input
+          id="sign-in-email"
+          type="email"
+          name="email"
+          autocomplete="username"
+          inputmode="email"
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+        />
+      </pc-field>
+
+      <pc-field label="Password" forId="sign-in-password" [required]="true">
+        <input
+          id="sign-in-password"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+        />
+      </pc-field>
+
+      <div class="pc-actions">
+        <button pcButton type="submit" [busy]="submitting()" [attr.aria-disabled]="submitting() || null">
+          {{ submitting() ? 'Signing in…' : 'Sign in' }}
+        </button>
+        <a routerLink="/account/forgot-password">Forgot your password?</a>
+      </div>
+    </form>
+  </pc-card>
+
+  <p class="pc-muted">New to PantryCooks? <a routerLink="/account/sign-up">Create an account</a></p>
+</pc-account-frame>

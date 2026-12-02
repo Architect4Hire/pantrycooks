@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Identity service's domain: accounts on ASP.NET Core Identity in the `identity` schema, sign-up, email
+    confirmation, password reset and change, and the credential and session checks the gateway asks for
+    (.claude/rules/auth.md). No password, hash or reset token is stored or sent anywhere outside this service.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" Version="4.18.2" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Identity.Contracts\PantryCooks.Identity.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Identity.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Identity.Tests" />
+  </ItemGroup>
+
+</Project>

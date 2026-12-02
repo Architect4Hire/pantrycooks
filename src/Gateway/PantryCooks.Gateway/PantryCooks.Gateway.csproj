@@ -3,9 +3,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
     <ProjectReference Include="..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+    <!-- The internal session API's models: the gateway signs browsers in against Identity (RP.0.5). -->
+    <ProjectReference Include="..\..\Services\Identity\PantryCooks.Identity.Contracts\PantryCooks.Identity.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.ServiceDiscovery.Yarp" Version="10.10.0" />
     <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>

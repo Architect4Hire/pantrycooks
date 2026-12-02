@@ -38,7 +38,10 @@ describe('PcTokenChipComponent', () => {
     const { el, button } = mount('include', 'chicken');
     document.body.appendChild(el);
     expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    // The button itself, not only the chip around it: the chip's border once left it at 42px.
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(el.getBoundingClientRect().height).toBeLessThan(47);
     el.remove();
   });
 });

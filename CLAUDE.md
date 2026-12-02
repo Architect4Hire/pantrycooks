@@ -76,7 +76,7 @@ The same stack as CreatorPantry:
   Public pages render on the server through **Angular SSR** (`PantryCooks.Ssr`); the signed-in app (`/app/**`) is
   client-rendered and served by `PantryCooks.Web`.
 - **Edge:** YARP backend-for-frontend. The browser talks only to the gateway.
-- **Identity:** ASP.NET Core Identity with Google and Apple sign-in. Identity answers who the user is; household
+- **Identity:** ASP.NET Core Identity, local email-and-password accounts (PC-31). Identity answers who the user is; household
   membership answers what they may do with private data; platform roles gate moderation and editorial work.
 - **AI:** the AI service, on `Microsoft.Extensions.AI` (`IChatClient`, `IEmbeddingGenerator`) with Semantic Kernel.
   Microsoft Foundry is the provider (Foundry Local in development). Only `PantryCooks.Ai.Provider` names a provider
@@ -90,7 +90,7 @@ The same stack as CreatorPantry:
 
 | Service | Schema | Owns |
 |---|---|---|
-| Identity | `identity` | accounts, sign-in, roles, MFA, preferences, consent, data-rights orchestration |
+| Identity | `identity` | accounts, sign-in, roles, preferences, consent, data-rights orchestration |
 | Catalog | `catalog` | ingredients, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition data |
 | Recipes | `recipes` | recipes, versions, parsing, tags, scaling, nutrition, submissions, recipe box, notes, imports, AI variants, syndication intake |
 | Search | `search` | index, queries, facets, saved searches, recommendations, home feed |

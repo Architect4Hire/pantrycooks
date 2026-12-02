@@ -1,0 +1,61 @@
+using System.Collections.Concurrent;
+using PantryCooks.BuildingBlocks.Auth;
+using PantryCooks.Identity.Domain.Gateways;
+
+namespace PantryCooks.Identity.Tests.Support;
+
+/// <summary>Account email, kept instead of sent: what a test reads a confirmation or reset link from.</summary>
+public sealed class RecordingAccountMessages : IAccountMessageGateway
+{
+    private readonly ConcurrentQueue<AccountMessage> sent = new();
+
+    /// <summary>Set to make every send fail, as a mail server that is down would.</summary>
+    public bool Refuse { get; set; }
+
+    public IReadOnlyList<AccountMessage> Sent => [.. sent];
+
+    public Task<bool> SendAsync(AccountMessage message, CancellationToken cancellationToken)
+    {
+        if (Refuse)
+        {
+            return Task.FromResult(false);
+        }
+
+        sent.Enqueue(message);
+        return Task.FromResult(true);
+    }
+
+    /// <summary>The last message of a kind sent to an address, and the token it carried.</summary>
+    public AccountMessage Last(AccountMessageKind kind, string email) =>
+        sent.Last(message => message.Kind == kind && string.Equals(message.Email, email, StringComparison.OrdinalIgnoreCase));
+
+    public int Count(AccountMessageKind kind, string email) =>
+        sent.Count(message => message.Kind == kind && string.Equals(message.Email, email, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Who the request is from, set by the test: a user, a service, or nobody.</summary>
+public sealed class TestCaller : ICurrentCaller
+{
+    public string? AccountId { get; private set; }
+
+    public string? ServiceName { get; private set; }
+
+    public bool IsUser { get; private set; }
+
+    public bool IsService { get; private set; }
+
+    public void SignedIn(Guid accountId)
+    {
+        (IsUser, IsService, AccountId, ServiceName) = (true, false, accountId.ToString(), null);
+    }
+
+    public void Service(string name, Guid? onBehalfOf = null)
+    {
+        (IsUser, IsService, AccountId, ServiceName) = (false, true, onBehalfOf?.ToString(), name);
+    }
+
+    public void Anonymous()
+    {
+        (IsUser, IsService, AccountId, ServiceName) = (false, false, null, null);
+    }
+}

@@ -20,6 +20,18 @@ public static class EdgePolicy
     /// <summary>The rate-limit policy anonymous reads of public pages go through.</summary>
     public const string PublicReadPolicy = "public-read";
 
+    /// <summary>
+    /// The gateway's sign-in route (RP.0.5): a few attempts per address a minute, on top of Identity's own lockout of
+    /// one account, so neither guessing one account's password nor trying one password on many accounts is cheap.
+    /// </summary>
+    public const string SignInPolicy = "sign-in";
+
+    /// <summary>
+    /// Identity's account routes (RP.0.5): sign-up and the two links that send email are anonymous, so each address
+    /// may ask only so often.
+    /// </summary>
+    public const string AccountPolicy = "account";
+
     public static WebApplicationBuilder AddEdgePolicy(this WebApplicationBuilder builder)
     {
         builder.Services.AddOptions<EdgePolicyOptions>()
@@ -50,6 +62,9 @@ public static class EdgePolicy
                     });
             });
 
+            limiter.AddPolicy(SignInPolicy, context => PerAddress(context, options => options.SignInPermitsPerMinute));
+            limiter.AddPolicy(AccountPolicy, context => PerAddress(context, options => options.AccountPermitsPerMinute));
+
             limiter.OnRejected = async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -76,6 +91,23 @@ public static class EdgePolicy
         });
 
         return builder;
+    }
+
+    /// <summary>
+    /// A fixed one-minute window per connection address, for the routes that need a tighter bound than public reads.
+    /// The same partition caveat as <see cref="PublicReadPolicy"/>: RP.13.2 makes it trusted-proxy aware.
+    /// </summary>
+    private static RateLimitPartition<string> PerAddress(HttpContext context, Func<EdgePolicyOptions, int> permits)
+    {
+        var options = context.RequestServices.GetRequiredService<IOptions<EdgePolicyOptions>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permits(options),
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            });
     }
 
     public static WebApplication UseEdgePolicy(this WebApplication app)

@@ -26,6 +26,19 @@ describe('PcSegmentedComponent', () => {
 
   afterEach(() => document.querySelectorAll('ng-component, [ng-version]').forEach((n) => n.remove()));
 
+  it('says in development when it is given other than two to four answers', () => {
+    const error = spyOn(console, 'error');
+    const { fixture } = mount();
+    expect(error).not.toHaveBeenCalled();
+
+    const lone = TestBed.createComponent(PcSegmentedComponent);
+    lone.componentRef.setInput('label', 'Units');
+    lone.componentRef.setInput('options', [{ value: 'us', label: 'US' }]);
+    lone.detectChanges();
+    expect(error).toHaveBeenCalledWith(jasmine.stringContaining('takes two to four'));
+    fixture.destroy();
+  });
+
   it('is a named group of pressed buttons, not a tablist', () => {
     const { el, buttons } = mount();
     expect(el.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Units');

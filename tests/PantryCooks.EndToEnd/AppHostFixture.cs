@@ -27,9 +27,14 @@ public sealed class AppHostFixture : IAsyncLifetime
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(startup.Token);
 
-        foreach (var container in builder.Resources.OfType<ContainerResource>())
+        // Session-scoped and without data volumes: an empty database and an empty namespace every run, and never a
+        // developer's own containers or volumes. Every resource that runs as a container, not only ContainerResource:
+        // the storage emulator is an Azure resource that runs one, and kept the developer's volume when only
+        // ContainerResource was walked. Aspire 17 keeps a persistent lifetime apart from ContainerLifetimeAnnotation,
+        // so removing that annotation left SQL persistent and its data carried from one run to the next (RP.0.5);
+        // the session lifetime is now set outright.
+        foreach (var container in builder.Resources.Where(resource => resource.IsContainer()).ToList())
         {
-            // Session-scoped and without data volumes: an empty database and an empty namespace every run.
             foreach (var annotation in container.Annotations
                 .Where(annotation => annotation is ContainerLifetimeAnnotation
                     || annotation is ContainerMountAnnotation { Type: ContainerMountType.Volume })
@@ -37,14 +42,28 @@ public sealed class AppHostFixture : IAsyncLifetime
             {
                 container.Annotations.Remove(annotation);
             }
+
+            // A resource that takes no lifetime of its own (the storage emulator) is session-scoped once its lifetime
+            // annotation is gone. WithSessionLifetime is experimental in Aspire 17 (ASPIREPERSISTENCE001); test-only, and
+            // the one API that says what this means.
+            if (container is ContainerResource)
+            {
+#pragma warning disable ASPIREPERSISTENCE001
+                builder.CreateResourceBuilder(container).WithSessionLifetime();
+#pragma warning restore ASPIREPERSISTENCE001
+            }
         }
+
+        // The gateway checks each session with Identity on every request rather than every five minutes, so a journey
+        // can see a password reset end a session signed in elsewhere without waiting the interval out.
+        builder.Resources.Single(resource => resource.Name == "gateway").Annotations
+            .Add(new EnvironmentCallbackAnnotation("Session__RevalidationInterval", () => "00:00:00"));
 
         application = await builder.BuildAsync(startup.Token);
         await application.StartAsync(startup.Token);
 
         await application.ResourceNotifications.WaitForResourceHealthyAsync("gateway", startup.Token);
-        await application.ResourceNotifications.WaitForResourceHealthyAsync("samplepublisher-api", startup.Token);
-        await application.ResourceNotifications.WaitForResourceHealthyAsync("sampleconsumer-api", startup.Token);
+        await application.ResourceNotifications.WaitForResourceHealthyAsync("identity-api", startup.Token);
 
         Gateway = application.CreateHttpClient("gateway", "https");
     }

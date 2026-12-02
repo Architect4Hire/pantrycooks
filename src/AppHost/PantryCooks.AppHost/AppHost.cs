@@ -92,6 +92,13 @@ foreach (var queue in commandQueues)
     messaging.AddCommandQueue(queue);
 }
 
+// Mailpit: a local mail server that accepts every message and keeps it to be read in its own page, so the
+// account email Identity sends (a confirmation link, a reset link) can be opened on a developer's machine without
+// any message leaving it (PC-33). It is a development stand-in: a deployment gives Identity a real mail server
+// through the same `mail` connection string. Not externally reachable through the gateway; its page is opened
+// from the dashboard.
+var mail = builder.AddMailPit("mail");
+
 // ---------------------------------------------------------------------------------------------------------
 // Migrations
 //
@@ -157,12 +164,11 @@ var gateway = builder
     .WithHttpEndpoint(name: "internal", env: "INTERNAL_HTTP_PORT")
     .WithEnvironment("InternalTokens__SigningKeyPem", signingKey)
     .WithHttpHealthCheck("/health")
+    // The browser session (RP.0.5): its tickets and the Data Protection keys its cookie is protected with live in
+    // Redis, so every gateway instance shares them and a restart signs nobody out (.claude/rules/auth.md).
+    .WithReference(cache).WaitFor(cache)
     .WithReference(ssr).WaitFor(ssr)
     .WithReference(web).WaitFor(web);
-
-// The gateway takes `cache` when it owns a browser session: Redis-backed session tickets and Data Protection
-// keys (RP.0.5, .claude/rules/auth.md). A resource waits only for what it uses (.claude/rules/aspire.md), so
-// the reference belongs to that prompt and not to this one.
 
 var platform = new PantryPlatform(
     database, messaging, migrations, signingKey, fingerprintKey, gateway.GetEndpoint("internal"));
@@ -172,28 +178,23 @@ var platform = new PantryPlatform(
 //
 // Each is declared with PantryServices.AddPantryService, and its topic with its first subscriber
 // (.claude/rules/services.md, messaging.md).
-//
-// THROWAWAY (RP.0.3): SamplePublisher and SampleConsumer exist only to prove the building blocks end to end —
-// a request through the gateway, an outbox row, a publish on the emulator, a consumer's inbox and projection,
-// and one service-token call back. The first real service (RP.0.5, Identity) deletes both, their topic, their
-// gateway routes and their schemas' registration in the migration service.
 // ---------------------------------------------------------------------------------------------------------
-messaging.AddEventTopic("samplepublisher", firstSubscriber: "sampleconsumer", ordered: false, "SamplePublisher.Pinged.v1");
 
-var samplePublisher = builder.AddPantryService(
-    platform, "samplepublisher", "../../Services/SamplePublisher/PantryCooks.SamplePublisher.Api/PantryCooks.SamplePublisher.Api.csproj");
+// Identity (RP.0.5): accounts, sign-up, email confirmation and password reset. It publishes no event yet, so it has
+// no topic: a topic is declared with its first subscriber (PC-18), which is Household's (RP.5.1). Its account email
+// goes to `mail`, and the links in it lead to the gateway, the only address a browser knows.
+var identity = builder.AddPantryService(
+    platform, "identity", "../../Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj");
+identity.Api
+    .WithReference(mail).WaitFor(mail)
+    .WithEnvironment("AccountMessages__LinkBaseUrl", gateway.GetEndpoint("https"));
 
-var sampleConsumer = builder.AddPantryService(
-    platform, "sampleconsumer", "../../Services/SampleConsumer/PantryCooks.SampleConsumer.Api/PantryCooks.SampleConsumer.Api.csproj");
-
-PantryService[] services = [samplePublisher, sampleConsumer];
+PantryService[] services = [identity];
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
-// gateway mints a service token only along an edge declared here.
-(PantryService Caller, PantryService Callee)[] internalCalls =
-[
-    (sampleConsumer, samplePublisher),
-];
+// gateway mints a service token only along an edge declared here. None yet. The gateway's own calls to Identity's
+// internal session routes are not one of these: the gateway mints its own token for them, in process.
+(PantryService Caller, PantryService Callee)[] internalCalls = [];
 
 foreach (var service in services)
 {

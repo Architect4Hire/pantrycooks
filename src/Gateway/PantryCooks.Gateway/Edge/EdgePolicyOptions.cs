@@ -21,4 +21,12 @@ public sealed class EdgePolicyOptions
     /// <summary>Requests held while a client is at its limit, rather than refused outright.</summary>
     [Range(0, 1_000)]
     public int RateLimitQueueLimit { get; init; }
+
+    /// <summary>Sign-in attempts one address may make in a minute (<see cref="EdgePolicy.SignInPolicy"/>).</summary>
+    [Range(1, 1_000)]
+    public int SignInPermitsPerMinute { get; init; } = 10;
+
+    /// <summary>Requests to Identity's account routes one address may make in a minute (<see cref="EdgePolicy.AccountPolicy"/>).</summary>
+    [Range(1, 1_000)]
+    public int AccountPermitsPerMinute { get; init; } = 30;
 }

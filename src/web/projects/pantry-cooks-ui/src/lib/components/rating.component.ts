@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { formatRating } from './rating-format';
 
 let nextId = 0;
 
@@ -42,9 +43,4 @@ export class PcRatingComponent {
   protected choose(star: number): void {
     this.value.set(star);
   }
-}
-
-/** One decimal, dropped when it is zero: 4.8, 5. */
-function formatRating(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }

@@ -146,6 +146,14 @@ public class ContractTests
     }
 
     [Fact]
+    public void Seed_data_may_read_the_catalog_view_ef_core_checks_but_nothing_else_outside_the_schema()
+    {
+        // EF Core's own seed insert reads [sys].[identity_columns]; that read is allowed and nothing else in sys is.
+        Assert.Empty(SchemaOwnership.Violations<SeededDbContext>());
+        Assert.Equal(["a migration names [sys].[tables]"], SchemaOwnership.Violations<CatalogReadingDbContext>());
+    }
+
+    [Fact]
     public void The_event_contract_lists_what_a_service_owns_and_refuses_a_bad_declaration()
     {
         var description = EventContract.Describe(

@@ -5,14 +5,17 @@ does not receive or store bearer tokens. Anonymous visitors read public pages wi
 
 ## Identity
 
-- ASP.NET Core Identity owns users, credentials, recovery, lockout, external logins (Google, Apple) and platform
-  role assignment.
+- ASP.NET Core Identity owns users, credentials, recovery, lockout and platform role assignment. Accounts are
+  local — an email address and a password — with no external login (Google, Apple): the owner's decision for RP.0.5
+  (`docs/architecture-decisions/rp-0-5-identity.md`, PC-31). Adding one is a new decision record.
 - Platform roles: `Moderator`, `Editor`, `TestKitchen`, `PlatformAdmin`. Each is assigned explicitly and audited;
   none implies another.
 - Household authorization is always derived from `HouseholdMembership` (`.claude/rules/tenancy.md`).
 - Support impersonation or administrative access to private data requires a separate audited design; never infer it
   from a platform role.
-- MFA is available to every account and **required** for every platform role.
+- There is no multi-factor authentication, for any account or platform role: the owner's decision for RP.0.5
+  (PC-32), which sets aside NF-08's "MFA for admins". Platform roles are protected by their explicit, audited
+  assignment and by the session's revalidation. Adding MFA is a new decision record.
 
 ## Pantry family identity (PF-01)
 
@@ -23,10 +26,19 @@ clients, and do not read another product's user tables.
 
 ## Browser session
 
+- The gateway owns the session and its routes: `GET /bff/antiforgery`, `GET /bff/session`, `POST /bff/sign-in`,
+  `POST /bff/sign-out` (PC-35). Sign-in asks Identity's internal session route, which takes only the gateway's own
+  service token, and the session is checked with Identity again every few minutes, so a password change or reset
+  ends every session.
 - Cookie is `HttpOnly`, `Secure`, and configured with the narrowest viable domain/path and SameSite policy.
 - State-changing requests require CSRF protection.
 - Redis-backed session/ticket storage when more than one gateway instance runs.
 - Logout invalidates the server session and clears the cookie.
+- Every sign-in starts a session under a new key, ending any the browser had (PC-38).
+- Data Protection key rings kept in a database or Redis are encrypted at rest with
+  `DataProtection:KeyEncryptionCertificate`; outside Development a host without one refuses to start (PC-38).
+- Five wrong passwords lock an account for five minutes, a wrong current password included. Anyone who knows an
+  address can therefore lock it for a while: an accepted trade-off while there is no MFA (PC-32, PC-38).
 - No tokens in localStorage, sessionStorage, IndexedDB, URLs or frontend logs.
 - Server-side rendering of public pages runs **without** the user's session. A signed-in visitor's personal panels
   (pantry match, save state, plan, list) hydrate in the browser from BFF calls after render; the SSR host never

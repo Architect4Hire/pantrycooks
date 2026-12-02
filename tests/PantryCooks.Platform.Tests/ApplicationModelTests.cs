@@ -33,6 +33,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("ssr")]
     [InlineData("web")]
     [InlineData("gateway")]
+    [InlineData("identity-api")]
+    [InlineData("mail")]
     [InlineData("internal-token-signing-key")]
     [InlineData("idempotency-fingerprint-key")]
     public void The_resource_is_declared(string name) => Assert.NotNull(model.Resource(name));
@@ -96,7 +98,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     /// The resources a host that renders public pages, or serves a static bundle, has no business holding.
     /// </summary>
     private static readonly string[] PrivateResources =
-        ["sql", "pantrycooks", "cache", "storage", "blobs", "messaging", .. CommandQueues];
+        ["sql", "pantrycooks", "cache", "storage", "blobs", "messaging", "mail", .. CommandQueues];
 
     [Theory]
     [InlineData("ssr")]
@@ -146,17 +148,32 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         .ToList();
 
     [Fact]
-    public void The_gateway_fronts_the_two_web_hosts_and_every_service()
+    public void The_gateway_fronts_the_two_web_hosts_and_every_service_and_keeps_its_sessions_in_the_cache()
     {
-        // It takes `cache` when it owns a browser session (RP.0.5); a resource waits only for what it uses
-        // (.claude/rules/aspire.md).
+        // `cache` holds the browser session's tickets and the key ring its cookie is protected with (RP.0.5,
+        // .claude/rules/auth.md); nothing else private is the gateway's.
         Assert.NotEmpty(ServiceApis);
         // Parameters handed to it (the signing key, each service's credential) are references too; this is about
         // the hosts it routes to.
         var parameters = model.NamesOf<ParameterResource>();
         Assert.Equal(
-            new[] { "ssr", "web" }.Concat(ServiceApis).Order(StringComparer.Ordinal),
+            new[] { "cache", "ssr", "web" }.Concat(ServiceApis).Order(StringComparer.Ordinal),
             model.ReferencesOf("gateway").Except(parameters, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Assert.Contains("cache", model.Resource("gateway").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name));
+    }
+
+    [Fact]
+    public async Task Only_identity_is_given_the_mail_server_and_its_links_lead_to_the_gateway()
+    {
+        // Account email is Identity's alone until the Notifications service exists (PC-33), and a link in an email
+        // can only lead somewhere a browser can reach: the gateway.
+        var givenMail = model.Model.Resources
+            .Select(resource => resource.Name)
+            .Where(name => model.ReferencesOf(name).Contains("mail", StringComparer.Ordinal))
+            .ToList();
+
+        Assert.Equal(["identity-api"], givenMail);
+        Assert.Contains("{gateway.bindings.https.", (await EnvironmentOf("identity-api"))["AccountMessages__LinkBaseUrl"], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -230,7 +247,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(["sampleconsumer->samplepublisher"], allowed);
+        // None yet: the first one-hop read arrives with the first service that needs another's data.
+        Assert.Empty(allowed);
         Assert.Equal(allowed, referenced);
     }
 
@@ -251,8 +269,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     {
         // One subscription per consuming service, named for it, with a correlation rule per event type
         // (.claude/rules/messaging.md, "Topology"), and Service Bus's own dead-lettering after ten deliveries.
+        // None today: Identity publishes nothing yet and the samples are gone (RP.0.5). The first subscriber is
+        // Household's to Identity's events (RP.5.1), and every one from then on is held to these rules.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>().ToList();
-        Assert.NotEmpty(subscriptions);
 
         foreach (var subscription in subscriptions)
         {
@@ -341,8 +360,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("redis-password")]
     [InlineData("internal-token-signing-key")]
     [InlineData("idempotency-fingerprint-key")]
-    [InlineData("service-credential-samplepublisher")]
-    [InlineData("service-credential-sampleconsumer")]
+    [InlineData("service-credential-identity")]
     public void Every_generated_credential_is_a_secret_parameter(string name)
     {
         var parameter = Assert.IsType<ParameterResource>(model.Resource(name));
@@ -372,9 +390,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             "migrations", "pantrycooks", "redis-password", "sql", "sql-password", "ssr", "storage", "web", "web-build",
             .. CommandQueues,
 
-            // THROWAWAY (RP.0.3): the sample services, their credentials and their topic, deleted by RP.0.5.
-            "sampleconsumer-api", "samplepublisher-api", "samplepublisher-events", "samplepublisher-events-sampleconsumer",
-            "service-credential-sampleconsumer", "service-credential-samplepublisher",
+            // Identity (RP.0.5), its credential, and the local mail server its account email goes to (PC-33).
+            "identity-api", "mail", "service-credential-identity",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

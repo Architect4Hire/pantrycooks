@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { PcBadgeComponent } from './badge.component';
 import { PcIconComponent } from './icon.component';
 import { PcMediaCardComponent, PcMediaCardHeadingLevel } from './media-card.component';
+import { formatRating } from './rating-format';
 import { PcRatingComponent } from './rating.component';
 
 /**
@@ -17,7 +18,9 @@ import { PcRatingComponent } from './rating.component';
  * tested and never shows this badge (`.claude/rules/ai.md`).
  *
  * **Save is a toggle button.** `aria-pressed`, named "Save <title>" so a page of cards does not have twenty buttons
- * all called "Save". It emits `saveToggled`; saving is the feature's, and the pressed state is what the server says.
+ * all called "Save". The visible word stays "Save" in both states and the title is visually hidden text, so the
+ * name always contains what is shown (WCAG 2.2, 2.5.3); pressed swaps the bookmark for a check, so the state is not
+ * colour alone. It emits `saveToggled`; saving is the feature's, and the pressed state is what the server says.
  *
  * **The figures are the server's.** The rating, the count text, the time and the level arrive formatted.
  */
@@ -47,5 +50,6 @@ export class PcRecipeCardComponent {
 
   readonly saveToggled = output<void>();
 
-  protected readonly saveName = computed(() => `Save ${this.title()}`);
+  /** The figure beside the stars, rounded exactly as the stars' spoken label is ("4.8 out of 5"). */
+  protected readonly ratingText = computed(() => formatRating(this.rating()));
 }

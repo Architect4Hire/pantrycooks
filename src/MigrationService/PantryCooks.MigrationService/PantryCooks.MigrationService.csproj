@@ -11,9 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
     <ProjectReference Include="..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
-    <!-- THROWAWAY (RP.0.3): the sample services' Domains, removed with them by RP.0.5. -->
-    <ProjectReference Include="..\..\Services\SampleConsumer\PantryCooks.SampleConsumer.Domain\PantryCooks.SampleConsumer.Domain.csproj" />
-    <ProjectReference Include="..\..\Services\SamplePublisher\PantryCooks.SamplePublisher.Domain\PantryCooks.SamplePublisher.Domain.csproj" />
+    <ProjectReference Include="..\..\Services\Identity\PantryCooks.Identity.Domain\PantryCooks.Identity.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

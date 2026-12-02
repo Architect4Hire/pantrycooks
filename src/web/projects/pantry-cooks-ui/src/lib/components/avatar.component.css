@@ -26,14 +26,6 @@
   font-size: var(--pc-font-size-md);
 }
 
-:host ::ng-deep [pcAvatarPicture] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 @media (forced-colors: active) {
   :host {
     border: 1px solid CanvasText;

@@ -16,7 +16,10 @@ infrastructure in manual setup scripts or developer-specific configuration.
   exists, so a topic belongs to the prompt that first gives it a subscriber
   (`docs/architecture-decisions/rp-0-2-solution-skeleton.md`, PC-18). Queues are declared as soon as they are
   named.
-- Redis (sessions, cache, real-time backplane).
+- Redis (sessions, cache, real-time backplane). The gateway keeps its session tickets and its cookie's Data
+  Protection keys there (RP.0.5).
+- Mailpit (`mail`), the local mail server Identity sends account email to and a developer reads it from (PC-33).
+  Development only: a deployment gives Identity a real mail server through the same `mail` connection string.
 - Blob/object storage or a compatible local emulator, behind a CDN in deployment.
 - Configured chat and embedding model resources (Microsoft Foundry; Foundry Local in development).
 - The search index resource, once RP.1.x selects the engine.
@@ -93,3 +96,8 @@ dotnet user-secrets set "Parameters:<name>" "<value>" --project src/PantryCooks.
 ```
 
 `ops-api-key` stays unset by default (a clean clone has no ops credential).
+
+A deployment also supplies, as secrets: Identity's `mail` connection string (`Endpoint=smtp://host:port;Username=...;
+Password=...`, TLS required with credentials), and `DataProtection:KeyEncryptionCertificate` (a base64 PFX) for
+Identity and the gateway, which refuse to start outside Development without it (RP.0.5, PC-38). Neither is generated
+locally: Mailpit needs no credentials, and a local key ring stays on the developer's machine.

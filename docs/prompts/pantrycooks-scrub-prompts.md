@@ -438,6 +438,49 @@ approval; implement; verify with a spec per component for keyboard use and state
 both themes; report anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: `@pantry-cooks/ui` is installed at `src/web/projects/pantry-cooks-ui`, with its showcase at
+  `/design-system`, `src/web/CLAUDE.md`, `DESIGN-SYSTEM.md` and the page-contract check. Five decisions are recorded
+  in `docs/architecture-decisions/rp-0-4-design-system.md` (PC-26..PC-30). What differs from what was asked:
+  - **The whole CreatorPantry library, not eighteen parts** (PC-26, the owner's choice). Every part is ported and
+    renamed `Pc*` / `pc-`, and fifteen PantryCooks parts are added: the fourteen in `.claude/rules/design-system.md`
+    plus `pc-avatar`, which the prompt named and the rule now lists. The prompt's "tag and verified badge" is
+    `pc-badge` with the `check` icon (the Tested badge), its "pill" is `pc-status-pill`, and its "stepper" is
+    `pc-servings-stepper` (`pc-stepper` is the flow read-out).
+  - **No shade was adjusted.** Every pair `palette.md` lists and every pair CreatorPantry's `design-system.spec.ts`
+    measured passes AA in both themes, and the pantry-status pairs are added to that spec. Warnings moved from
+    orange to amber, because orange is commerce here.
+  - **`themes.scss` is the seed unchanged; `tokens.scss` is not quite.** Its font stacks name the self-hosted
+    variable families (`'Fredoka Variable'`, `'DM Sans Variable'`) first, and its header comment is rewritten.
+    PC-30's "installed unchanged" means the values.
+  - **Outside `service: web`**: the gateway now makes a per-response CSP nonce, and the SSR and web hosts use it
+    (PC-28), because the RP.0.2 policy refused Angular's own component styles and the SSR event-replay script. Fonts
+    are self-hosted (PC-27). The showcase is a public, server-rendered `noindex` page (PC-29).
+  - **Known gaps** (in the record): no Angular dev-server resource in the AppHost, no `ConfirmService`, no signed-in
+    shell or page frame yet, and comments that still explain rules by CreatorPantry's history.
+- Review: `@design-review` found no blocker. Two of its warnings broke this prompt's own restrictions and are fixed:
+  - **The recipe card's save toggle** was named "Save ‹title›" while it showed "Saved" when pressed, which fails
+    WCAG 2.2's 2.5.3 (Label in Name). The visible word is now always "Save", with the title as visually hidden text.
+    `aria-pressed` carries the state, and the bookmark becomes a check, so pressed is not colour alone.
+  - **The token chip's remove button** was 42px tall because of the chip's border. It is 44px now, laid over the
+    border so the chip does not grow, and its spec measures the button itself.
+  Three of its suggestions are fixed as well:
+  - **The recipe card's printed rating** now uses the same rounding as the stars' spoken label, so "4.75" is "4.8"
+    on screen and to a screen reader alike. The rule lives in `rating-format.ts`, outside the public API.
+  - **`pc-segmented` says in development** when it is given other than two to four answers.
+  - **`pc-avatar`'s picture** is positioned from `global.scss` (`pc-avatar > [pcAvatarPicture]`) rather than
+    through the deprecated `::ng-deep`, and its spec still measures it.
+  Left open, with the reason: **`pc-pantry-match` draws its own `progressbar`** rather than the "labelled
+  `pc-progress`" the rule describes. `pc-progress` prints a label-and-value row that repeats the banner's title, and
+  fills with the primary, not `--pc-status-have`. Making it fit means a new `pc-progress` variant, which is a design
+  decision for the recipe-page prompt that first uses the banner. `pc-match-bar` shares the pattern. The review also
+  said `pc-avatar` was missing from the rule's list. It was not, so nothing changed.
+- Verification: in `src/web`, `npm run format:check`, `npm run build` (library, signed-in bundle, SSR) and `npm test`
+  pass. The page contract holds with no exemption, and 599 library specs and 10 application specs pass, each
+  component's covering its keyboard use and states. Showcase screenshots in the light and dark themes, plus one at
+  phone width, were reviewed. A checkout with `core.autocrlf=true` writes eight workspace files with CRLF, which
+  fails `format:check` locally; the committed files are LF and CI's checkout is unaffected.
+
 ## RP.0.5 Sign-up and sign-in — MVP
 
 ```text
@@ -453,6 +496,55 @@ BEHAVIOR: Inspect what exists; show what identity exists today and the share-or-
 approval; implement; verify with tests for each sign-in method, reset, and an admin without MFA refused; report
 anything that differs from what was asked.
 ```
+
+- done
+- Delivery note: the Identity service exists (`src/Services/Identity`, schema `identity`), the gateway owns the browser
+  session, and the signed-in app has the account pages. Eight decisions are recorded in
+  `docs/architecture-decisions/rp-0-5-identity.md` (PC-31..PC-38). What differs from what was asked:
+  - **Local email-and-password accounts only; no Google or Apple sign-in** (PC-31, the owner's choice). AC-01's
+    external logins are set aside; `CLAUDE.md` and `.claude/rules/auth.md` are amended, and
+    `docs/requirements/requirements.md` is left as the owner wrote it.
+  - **No MFA anywhere, admin roles included** (PC-32, the owner's choice), setting aside AC-01's and NF-08's MFA for
+    admins. So the verification's "an admin without MFA refused" has no test: there is nothing to refuse.
+  - **Email through Mailpit** (PC-33, the owner's choice): Identity sends its three account emails itself over SMTP to
+    the AppHost's `mail` resource, queued off the request, rather than as a command to a Notifications service that
+    does not exist yet.
+  - **Nothing to reuse** (PC-34): PantryPress runs its own identity and rejects sharing one; CreatorPantry has email
+    and password only. CreatorPantry's gateway session and account rules are copied; Identity is built here.
+  - **More than one service's worth of change.** The gateway gained its session routes (`/bff/…`), a Redis ticket
+    store and the per-service user token on proxied routes (PC-35). BuildingBlocks gained the OpenAPI document and
+    its snapshot guard (PC-37), the key-encryption rule (PC-38), and a narrow allowance in the schema guard for EF's
+    seed read of `[sys].[identity_columns]` (PC-36). Every service's guard tests now include `ProblemCatalogTests`
+    and `OpenApiContractTests`.
+  - **The account pages** (sign in, sign up with "Check your email", confirm, forgot, reset, change password) sit
+    under `/app/account/…` in an `AccountFrameComponent`, because there is no signed-in shell yet; the start page
+    says who is signed in.
+  - **The samples are deleted** (PC-24), and with them the emulator-level proof of duplicate and poison delivery;
+    `BuildingBlocks.Tests` still covers both in-process, and an end-to-end messaging journey returns with the first
+    service that publishes (RP.5.1).
+  - **The end-to-end fixture was not isolating its containers**: under Aspire 17 SQL stayed persistent between runs,
+    and the storage emulator mounted the developer's own volume. It now walks every container-backed resource and
+    sets the session lifetime outright. The storage emulator still keeps a persistent container name between journey
+    runs (on an anonymous volume, not the developer's); nothing stores blobs yet.
+- Review: `@integration-reviewer` found one blocker and five warnings; all are fixed or accepted with a reason in
+  PC-38. Fixed: key rings encrypted at rest (a host outside Development refuses to start without the certificate);
+  email queued so no request waits on SMTP and timing does not reveal an account; one link of each kind a minute per
+  account; TLS required for SMTP with credentials; a wrong current password counts toward lockout; display names
+  refuse format characters; `returnUrl` is an allowlist; and tests for the staleness bound, a refused check, the
+  SMTP endpoint and headers. Writing the test for "each sign-in gets a new session" found a defect the review had
+  passed: signing in again reused the old session's ticket key, so the old cookie opened the new session; it is
+  fixed. Accepted: lockout as a lever to lock someone out (now stated in `auth.md`), sign-in's one-round-trip timing
+  difference, and the internal token endpoint's plain HTTP (RP.0.3's known gap).
+- Verification: `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` clean; tests —
+  77 BuildingBlocks, 56 Identity (sign-up, confirmation, sign-in, lockout, reset, change, two-account isolation, the
+  OpenAPI snapshot, the internal route accepting the gateway alone), 135 platform (the session, antiforgery, the user
+  token, the rate limit, the application model), and 3 journeys in `tests/PantryCooks.EndToEnd` on SQL Server 2025,
+  Redis, the Service Bus emulator and Mailpit (sign up, confirm from the email Mailpit holds, sign in, read the
+  account, sign out; a reset ending a session signed in elsewhere; the internal routes unreachable from a browser).
+  In `src/web`, `npm run build`, `npm run format:check` and `npm test` (page contract, 599 library and 37 app specs)
+  pass. `aspire start` brings every resource healthy, the migration service applies Identity's migration and exits 0,
+  and through the gateway the sign-up page is served, a sign-up is answered 202 and its confirmation email arrives in
+  Mailpit. The CI workflow has not run on GitHub.
 
 ## RP.0.6 One account across the Pantry family — MVP
 
