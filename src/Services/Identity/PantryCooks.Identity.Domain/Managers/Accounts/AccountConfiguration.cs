@@ -19,7 +19,16 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         // The user name is the email address, so this unique index is also what makes one account per address
         // hold under two registrations racing each other.
         builder.HasIndex(account => account.NormalizedUserName).HasDatabaseName("UserNameIndex").IsUnique();
-        builder.HasIndex(account => account.NormalizedEmail).HasDatabaseName("EmailIndex");
+
+        // Identity's own EmailIndex is not unique, and its unique-email check runs only in UserManager. Uniqueness
+        // held anyway, because the user name is the email, but it held on the wrong column: a change-of-address flow
+        // that set Email without UserName would have broken "one address, one account" silently. The Pantry family
+        // link joins accounts on a confirmed address (PC-39), so that invariant is the database's here, on the
+        // column the link reads. Null stays allowed, as Identity permits an account with no address.
+        builder.HasIndex(account => account.NormalizedEmail)
+            .HasDatabaseName("EmailIndex")
+            .IsUnique()
+            .HasFilter("[NormalizedEmail] IS NOT NULL");
 
         builder.Property(account => account.ConcurrencyStamp).IsConcurrencyToken();
         builder.Property(account => account.UserName).HasMaxLength(AccountPolicy.EmailMaxLength);

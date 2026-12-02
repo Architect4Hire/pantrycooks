@@ -560,6 +560,78 @@ BEHAVIOR: Inspect what exists; show the options with their cost and risk; wait f
 with a review of the record by the owner; report anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: the record is `docs/architecture-decisions/rp-0-6-pantry-family-identity.md` (PC-39 to PC-42). The
+  owner chose **linking by verified email** over a shared Identity store and over an OIDC provider, and chose to
+  reserve the account's **own `AccountId`** as the family subject rather than add a second column. What differs from
+  what was asked, or is worth knowing:
+  - **PF-01's wording is only partly met, by the owner's choice.** Linking delivers one *identity*, not one
+    *sign-in*: a person still signs in to each product. True single sign-on needs an authorization server, which
+    B-13 forbids and which this record defers to one of its own. `CLAUDE.md` and `.claude/rules/auth.md` now say
+    "one identity, not one sign-in" so no later prompt reads PF-01's MVP tag as licence to build sign-on.
+  - **The reservation is a form and a set of invariants, not a column.** Reusing `AccountId` means there is no new
+    identifier to migrate to, so `PantryFamilyAccount` (in `Identity.Contracts`) fixes the one spelling a subject
+    takes outside the product and the three invariants behind it — assigned once, never moved, never reissued. The
+    record states the costs the owner accepted: the internal key is now also an external subject, a v7 `Guid` leaks
+    its account's creation time, and it can never be re-keyed.
+  - **One migration, which the prompt did not ask for in those words** (`ReserveFamilySubject`): `EmailIndex` on
+    `identity.Accounts` is now unique and filtered. Linking joins accounts on a confirmed address, and that
+    uniqueness was riding on `UserNameIndex` because the user name is the email — Identity's own `EmailIndex` is not
+    unique and its check runs only in `UserManager`. Without this, the record that designs linking would have needed
+    exactly the migration PF-01 asked us to avoid.
+  - **PC-34 is corrected.** Its conclusion holds, but PantryPress's rejection of a shared account lives in BIZ-010
+    and in ADR 0015's context and rejected options, not in an identity ADR's decision, and it has only ever
+    considered PantryPress and CreatorPantry: **no PantryPress record mentions PantryCooks at all.** CreatorPantry's
+    B-13 says nothing about cross-product sign-on.
+  - **Sharper constraints than the prompt assumed**, found by reading both siblings: PantryPress's ADR 0001 forbids
+    any runtime call to a sibling, so an authority hosted by a product would stop PantryPress signing anyone in
+    alone; no cookie may be scoped above a host in any of the three, so a family sign-in could only be a redirect or
+    token flow; and PantryPress lets an unconfirmed account sign in, so the link scheme requires `EmailConfirmed` on
+    both sides rather than a matching address.
+  - **Nothing cross-product is built** (PC-42): no link record, no route, no event, no token claim, no sibling
+    client, and no subject is exposed anywhere — a test holds that the account a person reads carries no id.
+    B-13 and PC-12 stand, and the baseline's O-01 and O-03 are updated to say so.
+  - **Work the siblings need is named, not done**: PantryPress needs an outbound author identity and amendments to
+    BIZ-010 and ADR 0015; CreatorPantry needs a stable creator identity, a published-author projection, and the same
+    unique-address index. Each is that product's own record.
+- Review: `@integration-reviewer` found **two blockers, both in what the record claimed rather than in the code**,
+  and both are fixed:
+  - **"The subject is exposed nowhere" was false.** The gateway already carries `AccountId` as the `sub` of every
+    user token and as `NameIdentifier` in the session ticket (RP.0.5's design). PC-42 now states exactly where the
+    id does appear inside the platform and what is genuinely kept clean of it — the browser, every public and
+    account response, every event, and any sibling product — and `auth.md`, the `Account` doc comment, the
+    `PantryFamilyAccount` doc comment and the test's own summary are corrected to match. The practical effect: the
+    costs PC-40 records already apply internally today, which strengthens rather than weakens the case the record
+    makes.
+  - **"One *confirmed* address belongs to one account" overstated the index**, which is on the address whatever its
+    confirmation state. More seriously, the reviewer found that a confirmation flag is not proof of ownership: an
+    address can be squatted before its owner signs up, and a resend-confirmation request then mails a **live link
+    for the squatter's account** to the owner's mailbox, so the owner's click confirms someone else's account. It
+    predates RP.0.6 and the new index neither causes nor worsens it, but PC-39's whole premise rested on the
+    unqualified claim. It is now a stated known gap, a named prerequisite of the linking record, and a rule in
+    `auth.md`. **It is also a live weakness in Identity worth fixing on its own merits** — flagged for RP.0.8 or a
+    hardening prompt, not silently absorbed here.
+  - Warnings acted on: the record no longer claims all three reserved invariants are "held by tests" (only "never
+    moves" is; the other two are enforced by shape and by documentation), and a `MigrationDriftTests` guard now
+    fails if an EF configuration changes without a migration — the drift class that let the address index differ
+    from the model in the first place. Warnings left for their own prompts, each named in the record: the
+    change-of-address flow must move `UserName` and `Email` together and map the collision exception
+    `AccountRepository` maps only on creation, and RP.0.8's erasure must free both normalized columns while keeping
+    the id.
+  - Confirmed clean by the review: nothing B-13 or PC-12 forbids was added; both snapshots are still accurate and
+    needed no regeneration; no path accepts an account id from a request; and `PantryFamilyAccount` is strict — the
+    reviewer compiled it and ran 19 cases, with braces, parentheses, the undashed form, padding, a trailing
+    newline, non-hex letters, full-width digits, Unicode hyphens, `urn:uuid:`, the empty `Guid`, empty and null all
+    refused, and no non-canonical string resolving to an account.
+- Verification: `dotnet build -c Release` (warnings as errors) and `dotnet format --verify-no-changes` clean; tests —
+  **72 Identity** (56 before, plus 15 for the subject's form, its invariants across a reset and a password change,
+  one address refusing two accounts through the context rather than through `UserManager`, and the account response
+  carrying no id, plus the migration-drift guard), 77 BuildingBlocks and 135 platform, all passing, and 3 journeys
+  in `tests/PantryCooks.EndToEnd` on SQL Server 2025 — where the migration service logs
+  `Applying migration '20261202163733_ReserveFamilySubject'` and sign-up, confirmation and sign-in pass after it, so
+  the filtered unique index is verified on the real engine and not only on SQLite. No frontend change, so `src/web`
+  is untouched.
+
 ## RP.0.7 Account preferences — MVP
 
 ```text

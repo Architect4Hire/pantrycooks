@@ -7,6 +7,21 @@ namespace PantryCooks.Identity.Domain.Managers.Accounts;
 /// every other service knows the person by (<c>.claude/rules/services.md</c>, "Data ownership"). Its user name is
 /// its email address. Local accounts only: there is no external login (PC-31).
 /// </summary>
+/// <remarks>
+/// The id is also the account's **Pantry family subject** (PF-01, PC-40): the id a later link to a PantryPress or
+/// CreatorPantry account will be written against, so no migration is needed to add one. Three invariants hold it,
+/// and a change to any of them is a change to that reserved contract:
+/// <list type="bullet">
+/// <item>It is assigned once, server-side, at registration, and is never accepted from a request.</item>
+/// <item>It never changes — confirming an address, resetting or changing a password all leave it alone.</item>
+/// <item>It is never reissued. An erased account's id is not given to another person (RP.0.8 keeps the row or its
+/// tombstone for exactly this reason).</item>
+/// </list>
+/// The id is already carried **inside** the platform — the gateway's session ticket holds it, and so does the
+/// <c>sub</c> of every user token — so reserving it adds no internal exposure. What it must not reach is the
+/// browser, a public response, an event or another product; written for a sibling product only through
+/// <see cref="PantryCooks.Identity.Contracts.PantryFamilyAccount"/>, which nothing calls yet (PC-42).
+/// </remarks>
 public sealed class Account : IdentityUser<Guid>
 {
     /// <summary>The name to greet the person by, as they typed it.</summary>

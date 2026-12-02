@@ -41,7 +41,7 @@ free `PC-` number. A further decision copied from CreatorPantry keeps its `B-` i
 | PC-09 | AI never passes for tested content | AI-09, ED-01 | Decided | Everything a model makes is labeled, kept apart from test-kitchen and community content, and stays a proposal until the user accepts it. |
 | PC-10 | Household is the tenant | AC-02, AC-03, NF-09 | Decided | Pantry, lists and plans carry `HouseholdId`; recipe box, notes, drafts and AI variants carry `AccountId`; published content is public with an author. Routes are `/api/v1/households/{slug}/`, `/api/v1/me/` and public. |
 | PC-11 | Public pages render through Angular SSR | NF-01, NF-02, NF-06 | Decided | Public pages render in `PantryCooks.Ssr` behind the gateway, which forwards no session; the signed-in app under `/app/**` stays client-rendered. |
-| PC-12 | Identity copies CreatorPantry's B-13 | AC-01, PF-01, NF-08 | Decided | ASP.NET Core Identity plus a gateway-signed internal token, with no OIDC authorization server. One account across the Pantry family (PF-01) is a later decision record. See **B-13**. |
+| PC-12 | Identity copies CreatorPantry's B-13 | AC-01, PF-01, NF-08 | Decided | ASP.NET Core Identity plus a gateway-signed internal token, with no OIDC authorization server. One account across the Pantry family (PF-01) is decided in [`rp-0-6-pantry-family-identity.md`](rp-0-6-pantry-family-identity.md): linking by verified email, not single sign-on (PC-39). See **B-13**. |
 | PC-13 | The toolkit is provided, not written | — | Decided | `CLAUDE.md` and the `.claude/` toolkit are supplied, adapted from CreatorPantry's. RP.0.1 installs them rather than authoring them. |
 | PC-14 | Services, one per bounded context | NF-04, NF-13 | Decided | Eleven services (Identity, Catalog, Recipes, Search, Community, Editorial, Household, Commerce, AI, Media, Notifications), each with its own API and its own schema in one SQL database, talking over Azure Service Bus through an outbox and an inbox, in one monorepo with one AppHost. |
 | PC-15..PC-18 | Solution skeleton: Aspire version, front-end host layout, the Angular builds, Service Bus topics | NF-01, NF-04 | Decided | In [`rp-0-2-solution-skeleton.md`](rp-0-2-solution-skeleton.md), taken while building the skeleton (RP.0.2). PC-16 is the owner's. |
@@ -213,10 +213,13 @@ anything varying by session is never cached at a shared layer.
 - ASP.NET Core Identity owns users, credentials, recovery, lockout, external logins (Google and Apple, AC-01) and
   platform role assignment. Platform roles are `Moderator`, `Editor`, `TestKitchen` and `PlatformAdmin`, each
   assigned explicitly and audited, and MFA is required for every one of them.
-- There is **no OIDC authorization server**. Until the PF-01 record exists, do not add OpenIddict, an OIDC server,
+- There is **no OIDC authorization server**. The PF-01 record now exists
+  ([`rp-0-6-pantry-family-identity.md`](rp-0-6-pantry-family-identity.md)) and does **not** add one: accounts are
+  linked by verified email (PC-39), so this prohibition stands unchanged. Do not add OpenIddict, an OIDC server,
   refresh tokens or OAuth clients, and do not read another product's user tables.
-- PF-01 is MVP only as far as the decision record and a stable external account id; single sign-on follows once
-  that record is approved.
+- PF-01 is MVP only as far as the decision record and a stable external account id, both delivered by RP.0.6; the
+  subject reserved is the account's own `AccountId` (PC-40). Single sign-on needs an authorization server and so a
+  further record of its own.
 
 **Consequences:** a third-party client would need a new decision record. The session model for NF-01's mobile
 clients is **not** settled here: native apps versus a PWA is still *Proposed* (RP.11.4), and a native client may
@@ -314,7 +317,8 @@ rejected for this phase in favour of fewer moving parts.
 **Consequences:** the gateway's internal token endpoint becomes a dependency of every service-to-service call,
 which is why its ownership was listed as *proposed* below; the owner confirmed it on 2026-12-02
 ([`rp-0-3-building-blocks.md`](rp-0-3-building-blocks.md), PC-19). Cross-product single sign-on (PF-01) needs its own record
-and probably an authorization server.
+and probably an authorization server; [`rp-0-6-pantry-family-identity.md`](rp-0-6-pantry-family-identity.md)
+chose linking by verified email instead and left B-13 intact.
 **Rules:** `auth.md`, `gateway.md`.
 
 ## Proposed, awaiting the owner
@@ -346,8 +350,8 @@ owner rules. A prompt that meets one stops and asks rather than choosing.
 - **Resolution assumed:** the requirements document wins (PC-06). NF-08 is met by the gateway-signed-token model in
   B-13; "OAuth 2.0 / OIDC" in the prompts document is a drafting artefact, not a requirement.
 - **Impact:** RP.13.2 (the NF-08 security prompt) must not read its own NF line as a mandate for an OIDC server.
-- **Fix if the owner disagrees:** a new decision record superseding PC-12 and B-13, which is also the record PF-01
-  needs.
+- **Fix if the owner disagrees:** a new decision record superseding PC-12 and B-13. RP.0.6 is **not** it: PF-01 is
+  decided without an authorization server, so O-01's resolution stands.
 
 ### O-02 Requirement-ID drift between the two documents — watch
 
@@ -361,8 +365,12 @@ owner rules. A prompt that meets one stops and asks rather than choosing.
 ### O-03 PF-01 scope at MVP — watch
 
 - PF-01 is tagged MVP but delivers only a decision record and a stable external account id; the single sign-on the
-  requirement describes follows later. PC-12 depends on that record not existing yet.
-- **Impact:** a prompt must not treat PF-01's MVP tag as licence to build cross-product sign-on.
+  requirement describes follows later.
+- **Settled by RP.0.6** ([`rp-0-6-pantry-family-identity.md`](rp-0-6-pantry-family-identity.md)): accounts are
+  linked by verified email and each product keeps its own credentials (PC-39); the subject is the account's own
+  `AccountId` (PC-40). PC-12 and B-13 stand.
+- **Impact:** a prompt must not treat PF-01's MVP tag as licence to build cross-product sign-on, and must not treat
+  RP.0.6's record as licence either — it builds no link and exposes no subject (PC-42).
 
 ### O-04 Requirements that conflict with each other on phase — resolve at the owning prompt
 

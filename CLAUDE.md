@@ -53,7 +53,9 @@ labeled variants. It never passes for tested or community content, and it never 
 - Taking payment for groceries. Checkout is always on the partner's site.
 - Medical, allergen, nutrition or food-safety guarantees.
 - Selling or sharing personal data; sending diets, allergens or household details to any partner.
-- An OIDC server or cross-product single sign-on (a later decision record; see `.claude/rules/auth.md`).
+- An OIDC server or cross-product single sign-on. One account across the Pantry family is **one identity, not one
+  sign-in**: accounts are linked by verified email and each product keeps its own credentials (PC-39). Single sign-on
+  is a later decision record; see `.claude/rules/auth.md`.
 - Provider-specific fields in core entities.
 - A public third-party developer platform.
 

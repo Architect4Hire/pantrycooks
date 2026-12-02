@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Identity.Api.Controllers;
 using PantryCooks.Identity.Contracts;
@@ -32,6 +34,25 @@ public class EventContractTests
     [Fact]
     public void The_published_events_match_the_reviewed_snapshot() =>
         Assert.Empty(EventContract.Differences(typeof(SessionAccount).Assembly, IdentityDomain.ServiceName));
+}
+
+/// <summary>
+/// The migrations say what the model says. A configuration changed without a migration is a schema that differs
+/// between a developer's SQLite tests and the deployed database, which is how the Pantry family subject's
+/// address index could have drifted (RP.0.6, PC-41).
+/// </summary>
+public class MigrationDriftTests
+{
+    [Fact]
+    public void The_model_has_no_change_that_a_migration_has_not_captured()
+    {
+        var builder = new DbContextOptionsBuilder<IdentityDbContext>();
+        builder.UseServiceSqlServer(connectionString: null, IdentityDbContext.SchemaName);
+
+        using var context = new IdentityDbContext(builder.Options);
+
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
 }
 
 /// <summary>Every conflict code is classified (<c>.claude/rules/api-contract.md</c>, "Shapes").</summary>

@@ -20,9 +20,29 @@ does not receive or store bearer tokens. Anonymous visitors read public pages wi
 ## Pantry family identity (PF-01)
 
 The baseline copies CreatorPantry's B-13: each Pantry product owns its own Identity store and gateway-signed token,
-and there is **no OIDC authorization server**. One account across PantryPress, CreatorPantry and PantryCooks is a
-later decision record. Until that record exists, do not add OpenIddict, an OIDC server, refresh tokens or OAuth
-clients, and do not read another product's user tables.
+and there is **no OIDC authorization server**. One account across PantryPress, CreatorPantry and PantryCooks is
+**one identity, not one sign-in**: accounts are linked by verified email and every product keeps its own credentials
+(`docs/architecture-decisions/rp-0-6-pantry-family-identity.md`, PC-39, the owner's decision). Single sign-on would
+need an authorization server, which is a later decision record of its own.
+
+- An account's **family subject** is its own `AccountId` (PC-40), written and read only through
+  `PantryFamilyAccount` in `PantryCooks.Identity.Contracts`. It is assigned once at registration, never moves and
+  is never reissued; a link is always a pair of (product, subject), since a subject is unique only within its
+  product.
+- A link is the user's explicit act: `EmailConfirmed` on both sides, signed in to both products, confirmed by email
+  to each address, revocable and audited. Never inferred from a matching address, and never made by a job or an
+  import. One address belongs to one account — confirmed or not — enforced by the database (PC-41).
+- **A confirmation flag is not proof of ownership.** An unconfirmed address can be squatted, and a resend request
+  mails a live link for whatever account holds the address, so a confirmed account is not necessarily its address
+  owner's (RP.0.6, "Known gaps"). Linking needs a fresh proof of mailbox control at link time.
+- A link record lives in the linking product's own schema and carries the other product's name and subject only —
+  never a credential, a security stamp, a diet or allergen, or a household.
+- The subject is **the `AccountId` the platform already carries internally**: the gateway's session ticket and the
+  `sub` of every user token hold it (PC-42). What stays clean of it, and must: the browser (`/bff/session` answers
+  with the display name only), every public and account API response, and every integration event.
+- Until the record that designs linking exists: **no subject reaches another product**, and do not add OpenIddict,
+  an OIDC server, refresh tokens or OAuth clients, read another product's user tables, or scope a cookie above its
+  host.
 
 ## Browser session
 
