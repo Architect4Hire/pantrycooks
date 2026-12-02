@@ -1,0 +1,23 @@
+<Project>
+
+  <!--
+    Shared build settings for every project in the repository. .NET 10 is the runtime (CLAUDE.md, "Stack");
+    nullable reference types and warnings-as-errors are on everywhere, so a boundary mistake fails the build
+    rather than a review.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!--
+    RP.0.3 adds BannedSymbols.txt here with the BannedApiAnalyzers reference, once BuildingBlocks owns IClock:
+    there is no application time to ban the system clock in favour of yet.
+  -->
+
+</Project>

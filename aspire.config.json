@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "src/AppHost/PantryCooks.AppHost/PantryCooks.AppHost.csproj"
+  }
+}

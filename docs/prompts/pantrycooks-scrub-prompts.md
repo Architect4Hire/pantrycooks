@@ -239,6 +239,115 @@ BEHAVIOR: Inspect what exists; show the project layout, the resource graph and t
 implement; verify with aspire run and the CI pipeline passing; report anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: the skeleton is `PantryCooks.slnx` with `PantryCooks.AppHost`, `PantryCooks.ServiceDefaults`,
+  `PantryCooks.Gateway`, `PantryCooks.Web`, `PantryCooks.MigrationService`, the Angular workspace at `src/web`
+  and `tests/PantryCooks.Platform.Tests`; SQL Server 2025 (one database, `pantrycooks`), Redis, Azurite blob
+  storage and the Service Bus emulator as resources; `/alive` and `/health` on every HTTP host in every
+  environment (the migration service is a worker and has neither), with the gateway reporting unready while a
+  host it fronts cannot answer; and `.github/workflows/ci.yml`.
+  Four decisions are recorded in `docs/architecture-decisions/rp-0-2-solution-skeleton.md` (PC-15..PC-18). What
+  differs from what was asked:
+  - **Aspire 17.0.0, not the 13.x shape the skills show** (PC-15). It matches the installed CLI. `Aspire.AppHost.Sdk`
+    is obsolete, and `AddProject<Projects.X>` gives way to `AddDotnetProject("name", "<path>.csproj")`, so the
+    AppHost holds no project reference to any host. `.claude/skills/add-aspire-resource/SKILL.md` and
+    `.claude/skills/aspireify/references/apphost-wiring.md` keep their 13.x examples; both already say to confirm
+    each API against the installed version.
+  - **`src/WebHost/PantryCooks.Web/`, and no `src/Ssr/` directory** (PC-16, the owner's choice on 2026-12-01).
+    `src/Web/` and `src/web/` are one directory on a case-insensitive filesystem and two on a case-sensitive CI
+    runner. `PantryCooks.Ssr` is the Angular workspace's own Node server, because Angular 22's SSR output is one.
+    `readme.md`'s layout is corrected; `CLAUDE.md`'s still shows `src/Web/` and `src/Ssr/`.
+  - **The Angular workspace was created here, bare** (PC-17): one application, built twice — `/` for the SSR host
+    and `/app/` for the web host, with a route table each. Without it neither host has anything to serve and
+    "the web is served through the Gateway only" could not be verified. It holds no design system, no feature
+    code and no colour; RP.0.4 adds `projects/pantry-cooks-ui` and the showcase to it, and `npm run build`
+    gains the library build then. `src/web/CLAUDE.md`, which `.claude/rules/design-system.md` cites, is still
+    missing and belongs with RP.0.4's web documentation.
+  - **Four command queues are declared; the eleven event topics are not** (PC-18). The Service Bus emulator
+    refuses a topic with no subscription and exits, so a topic is declared beside its first subscription, by the
+    prompt that adds the consumer. `.claude/rules/aspire.md`'s Service Bus bullet is amended to say so, and
+    `ApplicationModelTests` fails a topic declared without one.
+  - **`tests/PantryCooks.Platform.Tests`** is a path `CLAUDE.md`'s layout does not list. Seventy-five tests in
+    five groups: the application model (which resources exist, that only the gateway is reachable from outside,
+    that the SSR and web hosts get no database, cache, messaging or storage reference, that SQL pins a 2025
+    image, that both passwords are secret parameters, that no topic is declared without a subscription); the
+    repository's shape (service boundaries, the solution's contents, no credential or literal host in any
+    `appsettings`); the gateway's route table and the problem shape of the errors it makes
+    itself; and the signed-in bundle as the web host serves it, over a bundle the test writes rather than one it
+    builds, so it holds in CI too. Each group was checked by breaking a rule on purpose and watching
+    the right test fail. They are not RP.0.3's `ServiceBoundaryTests`, which read assemblies. The project
+    references the AppHost and — aliased, because each has a `Program` — the gateway and the web host; no
+    service.
+  - **Only `sql-password` and `redis-password` are generated** of the secrets `.claude/rules/aspire.md` lists;
+    `internal-token-signing-key`, `idempotency-fingerprint-key` and the per-service credentials belong to RP.0.3
+    and RP.0.5. Aspire 17 keeps a persisted parameter in `~/.aspire/secrets/<UserSecretsId>/<environment>.json`,
+    not in `dotnet user-secrets` as that rule says; `dotnet user-secrets set "Parameters:<name>"` still overrides
+    it, and the rule's promise — generated once per machine, no prompt, stable across runs — holds. Verified by
+    running twice and by recreating the SQL container against an existing data volume.
+  - **The SSR host needed security configuration Angular 22 requires**: `allowedHosts` (from
+    `SSR_ALLOWED_HOSTS`, `localhost` locally and the public hostname in a deployment) and
+    `trustProxyHeaders: ['x-forwarded-host', 'x-forwarded-proto']`, so a page can render its own public URL for
+    the canonical link. Without them every request is a 400. The gateway sends those two headers and **removes**
+    `X-Forwarded-For` on the public leg: the SSR host has no use for a visitor's address.
+  - **Not done, deliberately**: no `/api/**` route at the gateway — it answers 404 with `ProblemDetails` until the
+    first service owns a path, and `/internal/**` answers 404 permanently; no session, CSRF or token minting (RP.0.3,
+    RP.0.5); no Angular dev-server or HMR resource (RP.0.4, where UI iteration starts); no DbGate or RedisInsight;
+    no provider switches.
+  - **Known gaps**: the SSR Node host exports no OpenTelemetry spans of its own, so a public-page trace is the
+    gateway's two spans rather than three (`aspire docs get nodejs-opentelemetry-with-the-aspire-dashboard` has
+    the fix); the edge rate-limit policy is configured and bound to the public route but not load-verified, and
+    RP.13.2 (NF-08) owns its real numbers and a trusted-proxy-aware client partition; the document
+    Content-Security-Policy will need revisiting for display ads (MN-01) and embedded video (ED-03).
+  - Two defects of my own are worth recording, because each is now guarded by a test and neither was visible
+    from the outside. `InvariantGlobalization` in `Directory.Build.props` strips the ICU data
+    `Microsoft.Data.SqlClient` needs, so every SQL health check stayed unhealthy while the server was reachable
+    and the logs said nothing; it is removed, and `ConfigurationHygieneTests` fails any project that sets it —
+    which NF-12's "built ready for locales" wanted anyway. And in the web host, `WebApplication` inserts routing
+    at the top of the pipeline, so the SPA fallback was selected for `/app/main-<hash>.js` before the static
+    file middleware ran and every asset was answered with the shell's own HTML: status 200, plausible length,
+    an application that never starts. `app.UseRouting()` is now explicit, after the static files, and
+    `StaticAssetsBundleTests` fails if that order is lost.
+- Review: `@architecture-reviewer` found no critical or high defect; the layering, the AppHost's declarativeness
+  and the edge's routing and header stripping held. Six of its findings are applied:
+  - A **bare 504**. YARP sets a status on a proxy failure and writes no body, so a public page whose SSR host
+    was down came back with no content type, no error code and no retry advice. The edge now writes
+    `ProblemDetails` for its own errors (`UseExceptionHandler`, `UseStatusCodePages`), verified live — a stopped
+    SSR host answers `application/problem+json` with `code: upstream_unavailable`, `retry: later`, a trace id
+    and no exception text — and `EdgeProblemShapeTests` holds it.
+  - The **route table was unasserted**: the rule "nothing forwards a cookie or an `Authorization` header to the
+    SSR host" lived only in configuration. `GatewayRouteTableTests` now reads that configuration — every route
+    strips both, and `Forwarded`, `X-Real-IP`, `X-Forwarded-Port` and `X-Forwarded-Prefix` besides, which it did
+    not before; sets rather than appends the forwarding headers it sends; sends the SSR host no visitor address;
+    matches no `/internal` path; and names only destinations service discovery resolves.
+  - The **isolation tests read only the model's relationships**, so a private value put straight into a host's
+    environment would have passed. Both web hosts' environments are now resolved and read as well.
+  - The **gateway held the Redis credential** it does not use until it owns a session; the reference moves to
+    RP.0.5, where `.claude/rules/auth.md` puts the session store.
+  - The record **overstated what a test checked** (PC-15) — corrected, and the test it described now exists.
+  - The **database test asserted today's list** rather than the rule, so RP.0.5 would have had to edit it; it
+    now says only a service's Api or Worker, or the migration service, may be given the database. The same for
+    the `*.Contracts` rule, which nothing enforced, and for the two ways around every boundary test here (a
+    `Reference` with a `HintPath`, a `Compile Include` reaching outside its project), which are now refused.
+  Accepted with a reason rather than changed: `ProblemRetry` and `EdgeHardening` sit in ServiceDefaults because
+  the gateway needs them and BuildingBlocks does not exist yet — RP.0.3 owns `ProblemResults` and should take
+  both; `npm install` rather than `npm ci` for the workspace build, because that resource runs on every
+  `aspire run` and `ci` reinstalls from scratch each time (CI does run `npm ci`); `AllowedHosts: "*"` on the
+  hosts, which a deployment prompt narrows; and the document CSP has no nonce, which RP.0.4 will need for
+  Angular's inlined component styles.
+- Verification: `dotnet build` clean with warnings as errors; `dotnet format --verify-no-changes` clean; 75/75
+  platform tests; `npm ci`, `npm run format:check`, `npm run build` and `npm test` clean in `src/web`;
+  `aspire run` from an empty data volume brings every resource healthy (SQL 12s, the emulator 21s), the
+  migration service finishes `exit code: 0` reporting no registered migrations, and through the gateway alone
+  `/` is a server-rendered page whose `<h1>` is in the HTML, `/app/` and its deep links serve the signed-in
+  bundle at base href `/app/`, `/api/v1/...` and `/internal/...` answer 404 `application/problem+json` carrying
+  `code`, `retry` and a trace id, `/health` and `/alive` answer `Healthy`, and each half's own JavaScript loads
+  (98 KB of `text/javascript` under `/app/` and under `/`) while `/app/pantry` falls back to the shell — with
+  the security headers,
+  correlation id and no `Server` header on every response, and one trace spanning the gateway and the host that
+  answered. The CI steps were rehearsed locally (restore, Release build, format check, the test-discovery loop
+  against `--no-build`, the snapshot collection, and the whole web job); the workflow itself has not run on
+  GitHub, which needs a push.
+
 ## RP.0.3 Building blocks and messaging — MVP
 
 ```text

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>38a94922-794f-4264-98a3-241682ada394</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.Storage" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.JavaScript" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Redis" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Platform.Tests" />
+  </ItemGroup>
+
+  <!--
+    No ProjectReference to a host or a service. Aspire 17's AddDotnetProject takes a project path, so the
+    application model names what it starts without the AppHost becoming a build dependency of every service
+    (see docs/architecture-decisions/baseline.md, PC-15).
+  -->
+
+</Project>

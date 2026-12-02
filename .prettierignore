@@ -1,0 +1,33 @@
+# Prettier formats TypeScript, templates and SCSS only: `npm run format` and .claude/hooks/format.sh name those
+# extensions. The entries below also keep a hand-run "Format Document" away from files that must not change.
+#
+# Prettier reads this file and ./.gitignore from the directory it runs in, which is always the repo root:
+# `npm run format` cds here, and so does the hook. It does not read src/web/.gitignore.
+
+# Generated or installed in the web workspace.
+src/web/dist/
+src/web/.angular/
+src/web/coverage/
+src/web/node_modules/
+
+# Written by npm; formatting it only produces churn on the next install.
+package-lock.json
+
+# Each developer's own Claude Code settings, never committed.
+.claude/settings.local.json
+
+# Markdown is hand-wrapped prose. Prettier would pad every table to its widest cell and re-pad it on each edit.
+*.md
+
+# Prompt templates carry a body checksum, and a published version is immutable (RP.0.3 onwards). Listed on their
+# own so a later decision about Markdown cannot reach them.
+**/*.prompt.md
+
+# Test files compared byte for byte, or written by the code under test (UPDATE_*_SNAPSHOT / UPDATE_*_GOLDEN):
+# the OpenAPI and event snapshots every service keeps (.claude/rules/api-contract.md, messaging.md).
+**/Snapshots/
+**/Golden/
+
+# The provided toolkit. PC-13: it is installed, not written, and the design-system palette seed under
+# references/ is source material RP.0.4 copies verbatim — prettier would rewrite it before it is installed.
+.claude/

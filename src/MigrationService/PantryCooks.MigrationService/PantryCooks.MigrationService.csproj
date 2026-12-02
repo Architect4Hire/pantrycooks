@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>pantrycooks-migration-service</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Platform.Tests" />
+  </ItemGroup>
+
+  <!--
+    Each service's prompt adds a ProjectReference to its own Domain here, and nothing else does: this is the one
+    host allowed to reference every service's Domain assembly, and only to run its migrations
+    (.claude/rules/services.md, "Boundaries").
+  -->
+
+</Project>

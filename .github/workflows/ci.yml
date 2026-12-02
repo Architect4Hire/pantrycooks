@@ -1,0 +1,154 @@
+name: CI
+
+# Builds the solution, runs every service's tests, and publishes the OpenAPI and event snapshots that are part
+# of each service's contract (.claude/rules/api-contract.md, messaging.md). Both the test run and the snapshot
+# collection discover what exists, so a new service created with the add-service skill is covered here without
+# a change to this file.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    name: Build and test (.NET)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - run: dotnet restore PantryCooks.slnx
+
+      - run: dotnet build PantryCooks.slnx --no-restore --configuration Release
+
+      - name: Verify formatting
+        run: dotnet format PantryCooks.slnx --verify-no-changes --no-restore
+
+      - name: Run every test project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # `dotnet test` reports "Zero tests ran" with xunit.v3 on this SDK, so each test project is run as
+          # the executable it is (CLAUDE.md, "Usage"). tests/PantryCooks.EndToEnd is not named *.Tests and runs
+          # in its own job: it needs Docker, SQL Server and the Service Bus emulator.
+          count=0
+          while IFS= read -r project; do
+            count=$((count + 1))
+            echo "::group::$project"
+            dotnet run --project "$project" --configuration Release --no-build -- \
+              --report-xunit-trx --report-xunit-trx-filename "$(basename "$(dirname "$project")").trx"
+            echo "::endgroup::"
+          done < <(find src tests -name '*.Tests.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | sort)
+
+          if [ "$count" -eq 0 ]; then
+            echo "No test project found. The platform guards must at least be here." >&2
+            exit 1
+          fi
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: "**/TestResults/*.trx"
+          if-no-files-found: warn
+
+      - name: Collect contract snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Each service keeps a reviewed OpenAPI document and a reviewed list of the events it publishes, and
+          # its contract tests fail when either drifts. Publishing them per run is what lets a reviewer read
+          # the diff of a shipped contract against the one before it.
+          mkdir -p artifacts/contracts
+          found=0
+          while IFS= read -r snapshot; do
+            destination="artifacts/contracts/${snapshot#src/}"
+            mkdir -p "$(dirname "$destination")"
+            cp "$snapshot" "$destination"
+            found=$((found + 1))
+          done < <(find src -name 'openapi-v1.json' -o -name 'events-v1.json' | sort)
+          echo "Collected $found contract snapshot(s)."
+
+      - name: Upload contract snapshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: contract-snapshots
+          path: artifacts/contracts
+          if-no-files-found: ignore
+
+  web:
+    name: Build and test (web)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - run: npm ci
+        working-directory: src/web
+
+      # Prettier runs from the repository root over every .ts, .html and .scss file.
+      - run: npm run format:check
+        working-directory: src/web
+
+      - run: npm run build
+        working-directory: src/web
+
+      - run: npm test
+        working-directory: src/web
+
+  end-to-end:
+    name: Cross-service journeys
+    runs-on: ubuntu-latest
+    needs: [dotnet, web]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for the journey suite
+        id: suite
+        shell: bash
+        run: |
+          if [ -f tests/PantryCooks.EndToEnd/PantryCooks.EndToEnd.csproj ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "tests/PantryCooks.EndToEnd does not exist yet; RP.0.3 adds it."
+          fi
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.suite.outputs.present == 'true'
+        with:
+          global-json-file: global.json
+
+      # The Aspire AppHost starts SQL Server, Redis, Azurite and the Service Bus emulator in containers; the
+      # runner's Docker daemon is what they run on.
+      - name: Run the journeys
+        if: steps.suite.outputs.present == 'true'
+        run: dotnet run --project tests/PantryCooks.EndToEnd --configuration Release

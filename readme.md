@@ -114,23 +114,28 @@ The full rules are in [`.claude/rules/services.md`](.claude/rules/services.md) a
 ```text
 src/
 ├── AppHost/                 # the Aspire application model, including Service Bus topology
-├── ServiceDefaults/         # telemetry, health, resilience, service discovery
+├── ServiceDefaults/         # telemetry, health, resilience, service discovery, edge hardening
 ├── BuildingBlocks/          # shared plumbing: auth validation, persistence base, outbox/inbox, messaging
 ├── Services/<Name>/         # Api, Domain, Contracts, Tests (and Worker where needed) per service
-├── Gateway/                 # YARP BFF
-├── Web/                     # host for the signed-in Angular app
-├── Ssr/                     # Angular SSR host for public pages
+├── Gateway/                 # YARP BFF — the browser's only door
+├── WebHost/                 # host for the signed-in Angular bundle, served under /app/
 ├── MigrationService/        # applies each service's migrations to its own schema
-└── web/                     # Angular workspace and the @pantry-cooks/ui library
+└── web/                     # Angular workspace, the @pantry-cooks/ui library, and the SSR host
 tests/
-└── PantryCooks.EndToEnd/    # cross-service journeys against the AppHost
+├── PantryCooks.Platform.Tests/  # application-model and repository-shape guards
+└── PantryCooks.EndToEnd/        # cross-service journeys against the AppHost
 docs/
-├── requirements.md          # product requirements (RC-, SR-, PN-, SL-, MP-, GR-, NF- …)
+├── requirements/            # product requirements (RC-, SR-, PN-, SL-, MP-, GR-, NF- …)
 ├── architecture-decisions/  # decision records
 └── prompts/                 # the SCRUB build plan
+.github/workflows/           # CI: build, every service's tests, contract snapshots, the web workspace
 .claude/                     # Claude Code toolkit: rules, skills, agents, hooks
 CLAUDE.md                    # project memory for Claude Code
 ```
+
+`PantryCooks.Ssr`, the server-rendering host for public pages, is the Angular workspace's own Node server
+(`src/web/dist/pantry-cooks/server/`) rather than a .NET project; `docs/architecture-decisions/rp-0-2-solution-skeleton.md`
+records why, along with the `src/WebHost` name.
 
 ## Getting started
 
@@ -148,9 +153,16 @@ CLAUDE.md                    # project memory for Claude Code
 aspire run
 ```
 
-This starts every service, the gateway, the SSR and web hosts, SQL Server, Redis and the Service Bus emulator, then
-opens the Aspire dashboard. On first run, local secrets (database and Redis passwords, signing keys, service
-credentials) are generated and saved to your user secrets automatically.
+This starts every service, the gateway, the SSR and web hosts, SQL Server, Redis, blob storage and the Service
+Bus emulator, then opens the Aspire dashboard. It installs the Angular workspace's packages and builds both
+bundles first, so a clean clone needs nothing done by hand. On first run, local secrets (database and Redis
+passwords, and later the signing keys and service credentials) are generated with no prompt and kept on this
+machine, so a persistent database volume keeps working across runs. Override one with
+`dotnet user-secrets set "Parameters:<name>" "<value>" --project src/AppHost/PantryCooks.AppHost`.
+
+Every host answers two probes: `/alive` (liveness) and `/health` (readiness). Only the gateway's are reachable
+from outside, and the gateway reports unready while a host it fronts cannot answer — that pair is what an uptime
+monitor polls for NF-04's 99.9%.
 
 No AI account? Turn the AI provider off once:
 
@@ -164,6 +176,9 @@ Grocery partners, Stripe, email and nutrition data are each behind an off-by-def
 ### Tests
 
 ```bash
+# The platform guards: the Aspire application model and the repository's own shape
+dotnet run --project tests/PantryCooks.Platform.Tests
+
 # One service (use dotnet run, not dotnet test, with xunit.v3 on .NET 10)
 dotnet run --project src/Services/Recipes/PantryCooks.Recipes.Tests
 

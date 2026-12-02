@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- The Angular workspace and the browser bundle of its `app` configuration (base href /app/). -->
+    <SpaRoot>..\..\web\</SpaRoot>
+    <SpaBundle>$(SpaRoot)dist\pantry-cooks-app\browser\</SpaBundle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Platform.Tests" />
+  </ItemGroup>
+
+  <!-- On publish, build the Angular workspace and ship the signed-in bundle as wwwroot. -->
+  <Target Name="PublishSpaBundle" AfterTargets="ComputeFilesToPublish">
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
+
+    <ItemGroup>
+      <SpaBundleFiles Include="$(SpaBundle)**" />
+      <ResolvedFileToPublish Include="@(SpaBundleFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+        <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+
+    <Error Condition="!Exists('$(SpaBundle)index.html')" Text="The Angular bundle was not produced at $(SpaBundle)." />
+  </Target>
+
+</Project>

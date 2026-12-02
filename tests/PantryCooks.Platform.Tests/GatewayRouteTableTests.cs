@@ -1,0 +1,140 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace PantryCooks.Platform.Tests;
+
+/// <summary>
+/// The gateway's YARP route table (<c>.claude/rules/gateway.md</c>, "Routing" and "Edge policy"). The table is
+/// configuration, so the rules about it are read from the configuration rather than from the code that loads it.
+/// </summary>
+/// <remarks>
+/// A route added to a service is added to this table in the same change, so these tests grow with it: each new
+/// route has to strip the same client-supplied credentials and forwarding headers as the two that exist now.
+/// </remarks>
+public class GatewayRouteTableTests
+{
+    private const string ConfigurationPath = "src/Gateway/PantryCooks.Gateway/appsettings.json";
+
+    /// <summary>
+    /// Headers a caller may send that the edge replaces with trusted values, or drops outright, before
+    /// anything is forwarded.
+    /// </summary>
+    private static readonly string[] HeadersEveryRouteRemoves =
+    [
+        "Authorization",
+        "Cookie",
+        "Forwarded",
+        "X-Real-IP",
+        "X-Forwarded-Port",
+        "X-Forwarded-Prefix",
+    ];
+
+    private static JsonNode ReverseProxy => JsonNode.Parse(
+        Repository.Read(ConfigurationPath),
+        documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip })!["ReverseProxy"]!;
+
+    public static TheoryData<string> RouteNames()
+    {
+        var data = new TheoryData<string>();
+        foreach (var route in ReverseProxy["Routes"]!.AsObject())
+        {
+            data.Add(route.Key);
+        }
+
+        return data;
+    }
+
+    [Fact]
+    public void There_is_at_least_one_route_and_every_one_names_a_cluster_that_exists()
+    {
+        var routes = ReverseProxy["Routes"]!.AsObject();
+        var clusters = ReverseProxy["Clusters"]!.AsObject().Select(cluster => cluster.Key).ToList();
+
+        Assert.NotEmpty(routes);
+
+        foreach (var (name, route) in routes)
+        {
+            var clusterId = route!["ClusterId"]!.GetValue<string>();
+            Assert.Contains(clusterId, clusters, StringComparer.Ordinal);
+            Assert.NotNull(name);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(RouteNames))]
+    public void A_route_strips_every_credential_and_forwarding_header_a_caller_can_send(string routeName)
+    {
+        var transforms = Transforms(routeName);
+
+        var removed = transforms
+            .Where(transform => transform!["RequestHeaderRemove"] is not null)
+            .Select(transform => transform!["RequestHeaderRemove"]!.GetValue<string>())
+            .ToList();
+
+        foreach (var header in HeadersEveryRouteRemoves)
+        {
+            Assert.Contains(header, removed, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(RouteNames))]
+    public void A_route_sets_the_forwarding_headers_it_sends_rather_than_appending_to_a_callers(string routeName)
+    {
+        // "Set" replaces; "Append" would let a caller's own value through in front of the trusted one.
+        var forwarded = Assert.Single(Transforms(routeName), transform => transform!["X-Forwarded"] is not null);
+
+        Assert.Equal("Set", forwarded!["X-Forwarded"]!.GetValue<string>());
+        Assert.Equal("Set", forwarded["Proto"]!.GetValue<string>());
+        Assert.Equal("Set", forwarded["Host"]!.GetValue<string>());
+        Assert.Equal("Off", forwarded["Prefix"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void The_public_route_sends_the_ssr_host_no_visitor_address()
+    {
+        // The SSR host renders public content and has no use for who asked (.claude/rules/gateway.md): it gets
+        // the host and scheme it needs to write its own canonical URL, and nothing else.
+        var forwarded = Assert.Single(Transforms("public"), transform => transform!["X-Forwarded"] is not null);
+
+        Assert.Equal("Remove", forwarded!["For"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void No_route_sends_a_browser_to_an_internal_endpoint()
+    {
+        // Internal service-to-service routes are never routed from browsers (.claude/rules/gateway.md).
+        foreach (var (name, route) in ReverseProxy["Routes"]!.AsObject())
+        {
+            var path = route!["Match"]!["Path"]!.GetValue<string>();
+
+            Assert.False(
+                path.StartsWith("/internal", StringComparison.OrdinalIgnoreCase),
+                $"Route '{name}' matches '{path}'.");
+        }
+    }
+
+    [Fact]
+    public void Every_destination_is_resolved_by_service_discovery()
+    {
+        foreach (var (clusterName, cluster) in ReverseProxy["Clusters"]!.AsObject())
+        {
+            foreach (var (destinationName, destination) in cluster!["Destinations"]!.AsObject())
+            {
+                var address = destination!["Address"]!.GetValue<string>();
+
+                Assert.True(
+                    address.StartsWith("http://", StringComparison.Ordinal)
+                    || address.StartsWith("https://", StringComparison.Ordinal)
+                    || address.StartsWith("https+http://", StringComparison.Ordinal),
+                    $"{clusterName}/{destinationName} is '{address}'.");
+
+                // A resource name, not a host and port: the AppHost owns the address (.claude/rules/aspire.md).
+                Assert.DoesNotContain(":", address.Split("//")[1], StringComparison.Ordinal);
+            }
+        }
+    }
+
+    private static List<JsonNode?> Transforms(string routeName) =>
+        [.. ReverseProxy["Routes"]![routeName]!["Transforms"]!.AsArray()];
+}

@@ -11,7 +11,11 @@ infrastructure in manual setup scripts or developer-specific configuration.
 - SQL Server 2025 with persistent local data and **one database** (`pantrycooks`); each service gets that database's
   connection and works only in its own schema (vector support for recipe similarity and semantic search).
 - **Azure Service Bus** through `AddAzureServiceBus("messaging").RunAsEmulator()`, with every topic, subscription,
-  filter and queue in `.claude/rules/messaging.md` declared in the AppHost.
+  filter and queue in `.claude/rules/messaging.md` declared in the AppHost. A **topic is declared together with
+  its first subscription**: the emulator refuses a topic that has no subscription and exits before the namespace
+  exists, so a topic belongs to the prompt that first gives it a subscriber
+  (`docs/architecture-decisions/rp-0-2-solution-skeleton.md`, PC-18). Queues are declared as soon as they are
+  named.
 - Redis (sessions, cache, real-time backplane).
 - Blob/object storage or a compatible local emulator, behind a CDN in deployment.
 - Configured chat and embedding model resources (Microsoft Foundry; Foundry Local in development).

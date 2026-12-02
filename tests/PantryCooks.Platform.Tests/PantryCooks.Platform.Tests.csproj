@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <!--
+      Builds the test executable on Microsoft.Testing.Platform, which global.json requires of every test
+      project. `dotnet test` reports "Zero tests ran" with xunit.v3 on this SDK; run tests with
+      `dotnet run` on this project, as CLAUDE.md's "Usage" section spells out.
+    -->
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" Version="17.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <PackageReference Include="xunit.v3" Version="4.0.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The AppHost, to read the application model, and the web host, to serve a bundle in a test. No service is
+      referenced: these tests read the application model and the repository's own files, and a reference to a
+      service would make this project a second place that knows every one of them.
+    -->
+    <ProjectReference Include="..\..\src\AppHost\PantryCooks.AppHost\PantryCooks.AppHost.csproj" />
+    <!--
+      Aliased because every host's top-level program compiles to a type called Program in the global namespace,
+      and this project needs two of them: the AppHost's, to build the application model, and the web host's, to
+      serve its bundle in StaticAssetsBundleTests.
+    -->
+    <ProjectReference Include="..\..\src\WebHost\PantryCooks.Web\PantryCooks.Web.csproj" Aliases="WebHost" />
+    <ProjectReference Include="..\..\src\Gateway\PantryCooks.Gateway\PantryCooks.Gateway.csproj" Aliases="Gateway" />
+  </ItemGroup>
+
+</Project>

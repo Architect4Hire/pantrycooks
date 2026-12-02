@@ -1,0 +1,24 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace PantryCooks.Gateway.Edge;
+
+/// <summary>
+/// The edge's own numbers (<c>.claude/rules/gateway.md</c>, "Edge policy"). Configuration, never literals in a
+/// pipeline. RP.13.2 (NF-08) owns the real rate-limit shape — per-route policies, a trusted-proxy aware client
+/// partition and the anonymous-read policy's own numbers; these are the conservative baseline until then.
+/// </summary>
+public sealed class EdgePolicyOptions
+{
+    public const string SectionName = "Edge";
+
+    /// <summary>Requests one client may send in <see cref="RateLimitWindowSeconds"/> before being refused.</summary>
+    [Range(1, 100_000)]
+    public int RateLimitPermitsPerWindow { get; init; } = 300;
+
+    [Range(1, 3600)]
+    public int RateLimitWindowSeconds { get; init; } = 60;
+
+    /// <summary>Requests held while a client is at its limit, rather than refused outright.</summary>
+    [Range(0, 1_000)]
+    public int RateLimitQueueLimit { get; init; }
+}

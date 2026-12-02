@@ -44,6 +44,7 @@ free `PC-` number. A further decision copied from CreatorPantry keeps its `B-` i
 | PC-12 | Identity copies CreatorPantry's B-13 | AC-01, PF-01, NF-08 | Decided | ASP.NET Core Identity plus a gateway-signed internal token, with no OIDC authorization server. One account across the Pantry family (PF-01) is a later decision record. See **B-13**. |
 | PC-13 | The toolkit is provided, not written | — | Decided | `CLAUDE.md` and the `.claude/` toolkit are supplied, adapted from CreatorPantry's. RP.0.1 installs them rather than authoring them. |
 | PC-14 | Services, one per bounded context | NF-04, NF-13 | Decided | Eleven services (Identity, Catalog, Recipes, Search, Community, Editorial, Household, Commerce, AI, Media, Notifications), each with its own API and its own schema in one SQL database, talking over Azure Service Bus through an outbox and an inbox, in one monorepo with one AppHost. |
+| PC-15..PC-18 | Solution skeleton: Aspire version, front-end host layout, the Angular builds, Service Bus topics | NF-01, NF-04 | Decided | In [`rp-0-2-solution-skeleton.md`](rp-0-2-solution-skeleton.md), taken while building the skeleton (RP.0.2). PC-16 is the owner's. |
 | B-13 | Gateway-to-service trust (no OIDC server) | NF-08 | Decided (copied) | The gateway owns the session and attaches a short-lived gateway-signed internal token; no OAuth/OIDC authorization server and no refresh tokens. Extended here from one API to every service. |
 
 ## Decisions

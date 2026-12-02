@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AppHost/PantryCooks.AppHost/PantryCooks.AppHost.csproj" />
+    <Project Path="src/Gateway/PantryCooks.Gateway/PantryCooks.Gateway.csproj" />
+    <Project Path="src/MigrationService/PantryCooks.MigrationService/PantryCooks.MigrationService.csproj" />
+    <Project Path="src/ServiceDefaults/PantryCooks.ServiceDefaults/PantryCooks.ServiceDefaults.csproj" />
+    <Project Path="src/WebHost/PantryCooks.Web/PantryCooks.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PantryCooks.Platform.Tests/PantryCooks.Platform.Tests.csproj" />
+  </Folder>
+</Solution>
