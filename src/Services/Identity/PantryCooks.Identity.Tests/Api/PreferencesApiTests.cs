@@ -2,8 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using PantryCooks.Identity.Contracts;
-using PantryCooks.Identity.Domain.Gateways;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Consent;
 using PantryCooks.Identity.Domain.Managers.Preferences;
 using PantryCooks.Identity.Tests.Support;
 
@@ -21,17 +21,12 @@ public sealed class PreferencesApiTests(IdentityApiFactory api) : IClassFixture<
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
+    /// <summary>A confirmed account that has agreed to keeping its diets and allergens (RP.0.8).</summary>
     private async Task<Guid> ConfirmedAccountAsync()
     {
-        var email = $"{Guid.NewGuid():N}@example.com";
-        using var anonymous = api.Anonymous();
-        using var registered = await anonymous.PostAsJsonAsync("/api/v1/account/registrations",
-            new { email, password = IdentityHost.Password, displayName = "Sam" }, Cancel);
-        var link = api.Messages.Last(AccountMessageKind.EmailConfirmation, email);
-        using var confirmed = await anonymous.PostAsJsonAsync("/api/v1/account/email-confirmations",
-            new { email, token = link.Token }, Cancel);
-        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
-        return link.AccountId;
+        var accountId = await api.ConfirmedAccountAsync();
+        await api.DecideAsync(accountId, ConsentPurposes.SensitivePreferences, true, ConsentPurposes.FromPreferences);
+        return accountId;
     }
 
     private static object Body(int version, string[] diets, string[] allergens, string[] dislikes) =>
@@ -80,6 +75,20 @@ public sealed class PreferencesApiTests(IdentityApiFactory api) : IClassFixture<
         using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel));
         Assert.Equal(PreferencesErrorCodes.Invalid, problem.RootElement.GetProperty("code").GetString());
         Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty("allergens", out _));
+    }
+
+    [Fact]
+    public async Task Diets_and_allergens_without_consent_are_refused_and_other_preferences_save()
+    {
+        using var user = api.AsUser(await api.ConfirmedAccountAsync());
+
+        using var refused = await user.PutAsJsonAsync(Route, Body(0, [], ["peanuts"], []), Cancel);
+        using var saved = await user.PutAsJsonAsync(Route, Body(0, [], [], ["olives"]), Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel));
+        Assert.Equal(PreferencesErrorCodes.ConsentRequired, problem.RootElement.GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
     }
 
     [Fact]

@@ -15,6 +15,7 @@ import {
   PcBackLinkComponent,
   PcButtonComponent,
   PcCardComponent,
+  PcCheckboxComponent,
   PcChoiceGroupComponent,
   PcChoiceOption,
   PcFieldComponent,
@@ -26,7 +27,9 @@ import {
 } from '@pantry-cooks/ui';
 
 import { Problem } from '../../../models/account.models';
+import { ConsentPurpose, ConsentPurposeKeys, DataRightsCodes } from '../../../models/consent.models';
 import { PreferenceChoice, PreferenceChoices, Preferences, PreferencesCodes } from '../../../models/preferences.models';
+import { ConsentApiService } from '../../../services/consent-api.service';
 import { PreferencesApiService } from '../../../services/preferences-api.service';
 import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 
@@ -67,6 +70,10 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
  * What the choices mean is the server's: the page lists the answers it is given, sends what was picked, and shows the
  * server's word on a refusal. A save made from an old read is refused; the page then loads the latest version and
  * keeps what the person had typed.
+ *
+ * Diets and allergies are kept only with the account's explicit consent (RP.0.8): one box, in the server's words,
+ * shows the two sections while it is ticked. Ticking it records the consent before the save; unticking it saves the
+ * two lists empty and then withdraws the consent, which erases them on the server.
  */
 @Component({
   selector: 'pc-preferences',
@@ -78,6 +85,7 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
     PcBackLinkComponent,
     PcButtonComponent,
     PcCardComponent,
+    PcCheckboxComponent,
     PcChoiceGroupComponent,
     PcFieldComponent,
     PcFormSectionComponent,
@@ -91,6 +99,7 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
 })
 export class PreferencesComponent {
   private readonly api = inject(PreferencesApiService);
+  private readonly consentApi = inject(ConsentApiService);
   private readonly document = inject(DOCUMENT);
   private readonly dislikeInput = viewChild<ElementRef<HTMLInputElement>>('dislikeInput');
 
@@ -98,6 +107,11 @@ export class PreferencesComponent {
   protected readonly loadProblem = signal<Problem | null>(null);
   protected readonly choices = signal<PreferenceChoices | null>(null);
   protected readonly saved = signal<Preferences | null>(null);
+
+  /** The consent to keep diets and allergies, in the server's words, and the account's answer and the form's. */
+  protected readonly sensitivePurpose = signal<ConsentPurpose | null>(null);
+  protected readonly keepsSensitive = signal(false);
+  protected readonly keepSensitive = signal(false);
 
   protected readonly diets = signal<readonly string[]>([]);
   protected readonly allergens = signal<readonly string[]>([]);
@@ -126,6 +140,7 @@ export class PreferencesComponent {
     if (!saved) return false;
     const was = draftOf(saved);
     return !(
+      this.keepSensitive() === this.keepsSensitive() &&
       sameSet(was.diets, this.diets()) &&
       sameSet(was.allergens, this.allergens()) &&
       sameList(was.dislikes, this.dislikes()) &&
@@ -163,13 +178,28 @@ export class PreferencesComponent {
   protected async load(): Promise<void> {
     this.state.set('loading');
     this.loadProblem.set(null);
-    const [choices, preferences] = await Promise.all([this.api.getChoices(), this.api.getPreferences()]);
+    const [choices, preferences, policy, consent] = await Promise.all([
+      this.api.getChoices(),
+      this.api.getPreferences(),
+      this.consentApi.getPolicy(),
+      this.consentApi.getConsent(),
+    ]);
 
-    if (!choices.ok || !preferences.ok) {
-      this.loadProblem.set(!choices.ok ? choices.problem : preferences.ok ? null : preferences.problem);
+    const failed = [choices, preferences, policy, consent].find((outcome) => !outcome.ok);
+    if (failed && !failed.ok) {
+      this.loadProblem.set(failed.problem);
       this.state.set('error');
       return;
     }
+    if (!choices.ok || !preferences.ok || !policy.ok || !consent.ok) return;
+
+    const purpose = policy.value.purposes.find(
+      (candidate) => candidate.key === ConsentPurposeKeys.sensitivePreferences,
+    );
+    const answer = consent.value.purposes.find((state) => state.purpose === ConsentPurposeKeys.sensitivePreferences);
+    this.sensitivePurpose.set(purpose ?? null);
+    this.keepsSensitive.set(answer?.state === 'granted');
+    this.keepSensitive.set(this.keepsSensitive());
 
     this.choices.set(choices.value);
     this.adopt(preferences.value);
@@ -225,10 +255,17 @@ export class PreferencesComponent {
     this.saveProblem.set(null);
     this.savedJustNow.set(false);
 
+    const keep = this.keepSensitive();
+    if (keep && !this.keepsSensitive() && !(await this.decideSensitive(true))) {
+      this.saving.set(false);
+      return;
+    }
+
     const outcome = await this.api.savePreferences({
       version: saved.version,
-      diets: this.diets(),
-      allergens: this.allergens(),
+      // Not kept without consent: the two lists are sent empty, and withdrawing then erases anything left.
+      diets: keep ? this.diets() : [],
+      allergens: keep ? this.allergens() : [],
       dislikes: this.dislikes(),
       skillLevel: this.skillLevel()[0] ?? null,
       unitSystem: this.unitSystem()[0] ?? '',
@@ -239,9 +276,20 @@ export class PreferencesComponent {
 
     if (outcome.ok) {
       this.adopt(outcome.value);
+      if (!keep && this.keepsSensitive()) {
+        if (!(await this.decideSensitive(false))) return;
+        const latest = await this.api.getPreferences();
+        if (latest.ok) this.adopt(latest.value);
+      }
       this.pageNotice.set('');
       this.savedJustNow.set(true);
       return;
+    }
+
+    if (outcome.problem.code === DataRightsCodes.consentRequired) {
+      // Withdrawn elsewhere meanwhile: the box says so, and the person decides again.
+      this.keepsSensitive.set(false);
+      this.keepSensitive.set(false);
     }
 
     if (outcome.problem.code === PreferencesCodes.stale) {
@@ -250,6 +298,21 @@ export class PreferencesComponent {
     }
 
     this.saveProblem.set(outcome.problem);
+  }
+
+  /** Records the account's answer to keeping diets and allergies; false, with the refusal shown, when it could not. */
+  private async decideSensitive(granted: boolean): Promise<boolean> {
+    const purpose = this.sensitivePurpose();
+    if (!purpose) return false;
+    const recorded = await this.consentApi.recordConsent('preferences', [
+      { purpose: purpose.key, version: purpose.version, granted },
+    ]);
+    if (!recorded.ok) {
+      this.saveProblem.set(recorded.problem);
+      return false;
+    }
+    this.keepsSensitive.set(granted);
+    return true;
   }
 
   /**

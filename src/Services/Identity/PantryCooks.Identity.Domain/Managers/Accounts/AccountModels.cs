@@ -29,7 +29,7 @@ public sealed record AccountRequestAcceptedServiceModel(string Status)
     public static readonly AccountRequestAcceptedServiceModel ResetRequested = new("reset_requested");
 }
 
-/// <summary>A finished account change: an address confirmed, a password reset or changed.</summary>
+/// <summary>A finished account change: an address confirmed, a password reset or changed, the account deleted.</summary>
 public sealed record AccountChangeServiceModel(string Status)
 {
     public static readonly AccountChangeServiceModel EmailConfirmed = new("email_confirmed");
@@ -37,6 +37,9 @@ public sealed record AccountChangeServiceModel(string Status)
     public static readonly AccountChangeServiceModel PasswordReset = new("password_reset");
 
     public static readonly AccountChangeServiceModel PasswordChanged = new("password_changed");
+
+    /// <summary>The account and everything Identity held about it are erased (RP.0.8).</summary>
+    public static readonly AccountChangeServiceModel AccountDeleted = new("account_deleted");
 }
 
 /// <summary>The signed-in person's own account, as they may see it.</summary>

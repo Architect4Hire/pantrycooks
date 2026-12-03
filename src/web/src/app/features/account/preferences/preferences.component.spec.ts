@@ -3,7 +3,9 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { Outcome, Problem } from '../../../models/account.models';
+import { AccountConsent, ConsentPolicy, ConsentState } from '../../../models/consent.models';
 import { PreferenceChoices, Preferences, decodePreferences } from '../../../models/preferences.models';
+import { ConsentApiService } from '../../../services/consent-api.service';
 import { PreferencesApiService } from '../../../services/preferences-api.service';
 import { PreferencesComponent } from './preferences.component';
 
@@ -42,6 +44,37 @@ const SAVED: Preferences = {
 
 const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
 
+const POLICY: ConsentPolicy = {
+  purposes: [
+    {
+      key: 'analytics',
+      version: 1,
+      askedBy: 'banner',
+      label: 'Measure how PantryCooks is used',
+      description: 'Count visits.',
+    },
+    {
+      key: 'sensitive-preferences',
+      version: 1,
+      askedBy: 'preferences',
+      label: 'Keep my diets and allergies',
+      description: 'Store them so we can filter recipes.',
+    },
+  ],
+};
+
+const consentOf = (state: ConsentState): AccountConsent => ({
+  purposes: [
+    { purpose: 'analytics', version: 1, state: 'unset', decidedAt: null },
+    {
+      purpose: 'sensitive-preferences',
+      version: 1,
+      state,
+      decidedAt: state === 'unset' ? null : '2026-12-01T12:00:00Z',
+    },
+  ],
+});
+
 function refused(
   status: number,
   code: string,
@@ -56,6 +89,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('the preferences page (RP.0.7)', () => {
   let api: jasmine.SpyObj<PreferencesApiService>;
+  let consentApi: jasmine.SpyObj<ConsentApiService>;
   let harness: RouterTestingHarness;
 
   const page = () => harness.routeNativeElement as HTMLElement;
@@ -97,11 +131,22 @@ describe('the preferences page (RP.0.7)', () => {
     ]);
     api.getChoices.and.resolveTo(ok(CHOICES));
     api.getPreferences.and.resolveTo(ok(SAVED));
+    consentApi = jasmine.createSpyObj<ConsentApiService>('ConsentApiService', [
+      'getPolicy',
+      'getConsent',
+      'recordConsent',
+    ]);
+    consentApi.getPolicy.and.resolveTo(ok(POLICY));
+    consentApi.getConsent.and.resolveTo(ok(consentOf('granted')));
+    consentApi.recordConsent.and.callFake((_source, decisions) =>
+      Promise.resolve(ok(consentOf(decisions[0].granted ? 'granted' : 'denied'))),
+    );
 
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'account/preferences', component: PreferencesComponent }]),
         { provide: PreferencesApiService, useValue: api },
+        { provide: ConsentApiService, useValue: consentApi },
       ],
     });
     harness = await RouterTestingHarness.create();
@@ -258,6 +303,90 @@ describe('the preferences page (RP.0.7)', () => {
     expect(api.savePreferences.calls.mostRecent().args[0]).toEqual(
       jasmine.objectContaining({ version: 0, allergens: ['peanuts'], skillLevel: null, householdSize: null }),
     );
+  });
+
+  it('without consent, hides diets and allergies and saves them empty', async () => {
+    consentApi.getConsent.and.resolveTo(ok(consentOf('unset')));
+    api.savePreferences.and.callFake((sent) => Promise.resolve(ok({ ...sent, version: 4 })));
+    await open();
+
+    expect(control('#preferences-keep-sensitive').checked).toBeFalse();
+    expect(page().querySelector('input[value="vegan"]')).toBeNull();
+    expect(text()).toContain('Keep my diets and allergies');
+    expect(text()).toContain('Store them so we can filter recipes.');
+
+    await tick('input[value="metric"]');
+    await submit();
+
+    expect(consentApi.recordConsent).not.toHaveBeenCalled();
+    expect(api.savePreferences.calls.mostRecent().args[0]).toEqual(
+      jasmine.objectContaining({ diets: [], allergens: [], unitSystem: 'metric' }),
+    );
+  });
+
+  it('records the consent before it saves diets and allergies', async () => {
+    consentApi.getConsent.and.resolveTo(ok(consentOf('denied')));
+    const order: string[] = [];
+    consentApi.recordConsent.and.callFake(() => {
+      order.push('consent');
+      return Promise.resolve(ok(consentOf('granted')));
+    });
+    api.savePreferences.and.callFake((sent) => {
+      order.push('save');
+      return Promise.resolve(ok({ ...sent, version: 4 }));
+    });
+    await open();
+
+    await tick('#preferences-keep-sensitive');
+    await tick('input[value="milk"]');
+    await submit();
+
+    expect(order).toEqual(['consent', 'save']);
+    expect(consentApi.recordConsent).toHaveBeenCalledOnceWith('preferences', [
+      { purpose: 'sensitive-preferences', version: 1, granted: true },
+    ]);
+    expect(api.savePreferences.calls.mostRecent().args[0].allergens).toEqual(
+      jasmine.arrayWithExactContents(['peanuts', 'milk']),
+    );
+    expect(text()).toContain('Saved.');
+  });
+
+  it('a refused consent saves nothing and says why', async () => {
+    consentApi.getConsent.and.resolveTo(ok(consentOf('unset')));
+    consentApi.recordConsent.and.resolveTo(
+      refused(409, 'account.consent.outdated.conflict', 'What we ask has changed.'),
+    );
+    await open();
+
+    await tick('#preferences-keep-sensitive');
+    await submit();
+
+    expect(api.savePreferences).not.toHaveBeenCalled();
+    expect(text()).toContain('What we ask has changed.');
+  });
+
+  it('unticking warns, saves the two lists empty, then withdraws the consent', async () => {
+    const order: string[] = [];
+    consentApi.recordConsent.and.callFake((_source, decisions) => {
+      order.push(`consent:${decisions[0].granted}`);
+      return Promise.resolve(ok(consentOf('denied')));
+    });
+    api.savePreferences.and.callFake((sent) => {
+      order.push('save');
+      return Promise.resolve(ok({ ...sent, version: 4 }));
+    });
+    await open();
+
+    await tick('#preferences-keep-sensitive');
+    expect(text()).toContain('Your diets and allergies are erased when you save.');
+    expect(text()).toContain('Unsaved changes');
+    await submit();
+
+    expect(order).toEqual(['save', 'consent:false']);
+    expect(api.savePreferences.calls.mostRecent().args[0]).toEqual(
+      jasmine.objectContaining({ diets: [], allergens: [], dislikes: ['olives'] }),
+    );
+    expect(text()).toContain('Saved.');
   });
 
   it('asks for a whole number of people before sending anything', async () => {

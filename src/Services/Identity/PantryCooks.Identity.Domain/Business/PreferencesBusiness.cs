@@ -4,13 +4,15 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Identity.Domain.Data;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Consent;
 using PantryCooks.Identity.Domain.Managers.Preferences;
 
 namespace PantryCooks.Identity.Domain.Business;
 
 /// <summary>
-/// The preference rules (AC-03): which answers exist, what a valid save is, and that a save made from an old read is
-/// refused rather than overwriting a newer one.
+/// The preference rules (AC-03): which answers exist, what a valid save is, that a save made from an old read is
+/// refused rather than overwriting a newer one, and that diets and allergens are kept only with the account's explicit
+/// consent to <c>sensitive-preferences</c> (RP.0.8, NF-09).
 /// </summary>
 /// <remarks>
 /// Nothing here logs a diet, an allergen or a dislike, or echoes one in an error (NF-09): a refusal names the field
@@ -28,6 +30,9 @@ internal interface IPreferencesBusiness
 internal sealed class PreferencesBusiness(IPreferencesDataLayer data, IClock clock, ILogger<PreferencesBusiness> logger) : IPreferencesBusiness
 {
     private const string InvalidRequestMessage = "Check the highlighted fields.";
+    private const string ConsentRequiredMessage =
+        "To keep your diets and allergies, agree to PantryCooks storing them first. Your other preferences can be saved without it.";
+
     private const string StaleMessage =
         "Your preferences were changed somewhere else since this page loaded. Load them again, then make your change.";
 
@@ -91,6 +96,15 @@ internal sealed class PreferencesBusiness(IPreferencesDataLayer data, IClock clo
         if (!await data.AccountExistsAsync(accountId, cancellationToken).ConfigureAwait(false))
         {
             return AccountNotFound();
+        }
+
+        // Diets and allergens can be health data: kept only while the account's current answer is yes. Clearing them
+        // needs no consent, so a person can always take them back out.
+        if ((diets.Count > 0 || allergens.Count > 0)
+            && ConsentPurposes.Find(ConsentPurposes.SensitivePreferences)!
+                .StateOf(await data.SensitiveConsentAsync(accountId, cancellationToken).ConfigureAwait(false)) != ConsentStates.Granted)
+        {
+            return OperationError.Of(PreferencesErrorCodes.ConsentRequired, ConsentRequiredMessage);
         }
 
         var record = new PreferencesRecord(accountId, diets, allergens, dislikes, skillLevel, unitSystem, input.HouseholdSize, version + 1);

@@ -83,6 +83,18 @@ public static class IdentityDomain
         services.AddScoped<IPreferencesBusiness, PreferencesBusiness>();
         services.AddScoped<IPreferencesDataLayer, PreferencesDataLayer>();
         services.AddScoped<IPreferencesRepository, PreferencesRepository>();
+
+        services.AddScoped<IIdentityTransactions, IdentityTransactions>();
+
+        services.AddScoped<IConsentFacade, ConsentFacade>();
+        services.AddScoped<IConsentBusiness, ConsentBusiness>();
+        services.AddScoped<IConsentDataLayer, ConsentDataLayer>();
+        services.AddScoped<IConsentRepository, ConsentRepository>();
+
+        services.AddScoped<IDataRightsFacade, DataRightsFacade>();
+        services.AddScoped<IDataRightsBusiness, DataRightsBusiness>();
+        services.AddScoped<IDataRightsDataLayer, DataRightsDataLayer>();
+        services.AddScoped<IDataRightsRepository, DataRightsRepository>();
         return services;
     }
 

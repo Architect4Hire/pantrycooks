@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -93,6 +94,66 @@ public sealed partial class IdentityJourneyTests(AppHostFixture app)
     }
 
     [Fact]
+    public async Task A_person_consents_downloads_their_data_and_deletes_their_account()
+    {
+        // RP.0.8 across the real stack: the consent policy any visitor reads, consent before an allergen is kept, an
+        // archive built at download through the gateway, and an erasure after which the address is free again.
+        using var browser = new Browser(app);
+        using var policy = await browser.Client.GetAsync("/api/v1/account/consent-policy", Cancel);
+        Assert.Equal(HttpStatusCode.OK, policy.StatusCode);
+        Assert.Contains("sensitive-preferences", await policy.Content.ReadAsStringAsync(Cancel), StringComparison.Ordinal);
+
+        var email = await SignedUpAndInAsync(browser);
+
+        using var withoutConsent = await browser.SendAsync(HttpMethod.Put, "/api/v1/me/preferences",
+            new { version = 0, diets = Array.Empty<string>(), allergens = new[] { "sesame" }, dislikes = Array.Empty<string>(), unitSystem = "us" });
+        Assert.Equal("account.preferences.consent_required", await CodeOf(withoutConsent));
+
+        using var consented = await browser.SendAsync(HttpMethod.Put, "/api/v1/me/consent",
+            new { source = "preferences", decisions = new[] { new { purpose = "sensitive-preferences", version = 1, granted = true } } });
+        Assert.Equal(HttpStatusCode.OK, consented.StatusCode);
+        using var saved = await browser.SendAsync(HttpMethod.Put, "/api/v1/me/preferences",
+            new { version = 0, diets = Array.Empty<string>(), allergens = new[] { "sesame" }, dislikes = new[] { "anchovies" }, unitSystem = "us" });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        using var accepted = await browser.SendAsync(HttpMethod.Post, "/api/v1/me/data-exports", new { });
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var exportId = (await accepted.Content.ReadFromJsonAsync<JsonElement>(Json, Cancel)).GetProperty("id").GetString();
+        using var archive = await browser.Client.GetAsync($"/api/v1/me/data-exports/{exportId}/archive", Cancel);
+        Assert.Equal(HttpStatusCode.OK, archive.StatusCode);
+        Assert.Equal("application/zip", archive.Content.Headers.ContentType!.MediaType);
+        Assert.True(archive.Headers.CacheControl!.NoStore);
+        using (var zip = new ZipArchive(await archive.Content.ReadAsStreamAsync(Cancel)))
+        {
+            using var reader = new StreamReader(zip.GetEntry("identity/preferences.json")!.Open());
+            var preferences = await reader.ReadToEndAsync(Cancel);
+            Assert.Contains("sesame", preferences, StringComparison.Ordinal);
+            Assert.Contains("anchovies", preferences, StringComparison.Ordinal);
+        }
+
+        using var wrongPassword = await browser.SendAsync(HttpMethod.Post, "/api/v1/account/deletions", new { currentPassword = "not it" });
+        Assert.Equal("account.deletion.invalid", await CodeOf(wrongPassword));
+        using var deleted = await browser.SendAsync(HttpMethod.Post, "/api/v1/account/deletions", new { currentPassword = Password });
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+
+        // This host checks the session with Identity on every request (AppHostFixture), so the session of an erased
+        // account ends at its next request; in a deployment, within RevalidationInterval.
+        using var gone = await browser.Client.GetAsync("/api/v1/account", Cancel);
+        Assert.Equal(HttpStatusCode.Unauthorized, gone.StatusCode);
+        using var signedOut = await browser.SendAsync(HttpMethod.Post, "/bff/sign-out", new { });
+        using var signInAgain = await browser.SendAsync(HttpMethod.Post, "/bff/sign-in", new { email, password = Password });
+        Assert.Equal("account.signin.failed", await CodeOf(signInAgain));
+
+        // The address is free: a new account can be made with it, and is sent its own confirmation.
+        using var again = new Browser(app);
+        using var registeredAgain = await again.SendAsync(HttpMethod.Post, "/api/v1/account/registrations",
+            new { email, password = Password, displayName = "Sam again" });
+        Assert.Equal(HttpStatusCode.Accepted, registeredAgain.StatusCode);
+        var (confirmedEmail, _) = await LinkFromEmailAsync(email, "confirm-email", atLeast: 2);
+        Assert.Equal(email, confirmedEmail);
+    }
+
+    [Fact]
     public async Task Identitys_internal_session_routes_cannot_be_reached_from_a_browser_or_without_a_service_token()
     {
         using var browser = new Browser(app);
@@ -109,21 +170,44 @@ public sealed partial class IdentityJourneyTests(AppHostFixture app)
     /// The link in the newest email of a kind to an address, as Mailpit holds it, split into the two values its
     /// fragment carries.
     /// </summary>
-    private async Task<(string Email, string Token)> LinkFromEmailAsync(string to, string page)
+    /// <summary>Signs a new account up, confirms it from its email, and signs this browser in; its address.</summary>
+    private async Task<string> SignedUpAndInAsync(Browser browser)
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        using var registered = await browser.PostAsync("/api/v1/account/registrations", new { email, password = Password, displayName = "Sam" });
+        Assert.Equal(HttpStatusCode.Accepted, registered.StatusCode);
+        var (_, token) = await LinkFromEmailAsync(email, "confirm-email");
+        using var confirmed = await browser.PostAsync("/api/v1/account/email-confirmations", new { email, token });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        using var signedIn = await browser.PostAsync("/bff/sign-in", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+        return email;
+    }
+
+    /// <summary>The newest link of a kind Mailpit holds for an address, once it holds <paramref name="atLeast"/> of them.</summary>
+    private async Task<(string Email, string Token)> LinkFromEmailAsync(string to, string page, int atLeast = 1)
     {
         using var mail = new HttpClient { BaseAddress = app.App.GetEndpoint("mail", "http") };
 
         for (var attempt = 0; attempt < 50; attempt++)
         {
             var search = await mail.GetFromJsonAsync<JsonElement>($"/api/v1/search?query={Uri.EscapeDataString($"to:\"{to}\"")}", Cancel);
+            var links = new List<(string Email, string Token)>();
+
+            // Mailpit lists the newest first.
             foreach (var message in search.GetProperty("messages").EnumerateArray())
             {
                 var full = await mail.GetFromJsonAsync<JsonElement>($"/api/v1/message/{message.GetProperty("ID").GetString()}", Cancel);
                 var match = Link().Match(full.GetProperty("Text").GetString() ?? string.Empty);
                 if (match.Success && match.Groups["page"].Value == page)
                 {
-                    return (Uri.UnescapeDataString(match.Groups["email"].Value), Uri.UnescapeDataString(match.Groups["token"].Value));
+                    links.Add((Uri.UnescapeDataString(match.Groups["email"].Value), Uri.UnescapeDataString(match.Groups["token"].Value)));
                 }
+            }
+
+            if (links.Count >= atLeast)
+            {
+                return links[0];
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(200), Cancel);
@@ -169,11 +253,13 @@ public sealed partial class IdentityJourneyTests(AppHostFixture app)
         public async Task<T> GetAsync<T>(string path) =>
             (await Client.GetFromJsonAsync<T>(path, Json, Cancel))!;
 
-        public async Task<HttpResponseMessage> PostAsync(string path, object body)
+        public Task<HttpResponseMessage> PostAsync(string path, object body) => SendAsync(HttpMethod.Post, path, body);
+
+        public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object body)
         {
             requestToken ??= (await GetAsync<Antiforgery>("/bff/antiforgery")).RequestToken;
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+            using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
             request.Headers.Add("X-XSRF-TOKEN", requestToken);
             var response = await Client.SendAsync(request, Cancel);
 

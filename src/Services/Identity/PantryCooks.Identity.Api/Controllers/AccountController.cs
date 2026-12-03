@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Identity.Domain.Facade;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.DataRights;
 
 namespace PantryCooks.Identity.Api.Controllers;
 
@@ -15,7 +16,7 @@ namespace PantryCooks.Identity.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v1/account")]
-public sealed class AccountController(IAccountFacade accounts) : ControllerBase
+public sealed class AccountController(IAccountFacade accounts, IDataRightsFacade dataRights) : ControllerBase
 {
     /// <summary>
     /// Signs up. Always 202 with the same body for a valid request, whether or not the address already has an
@@ -69,6 +70,17 @@ public sealed class AccountController(IAccountFacade accounts) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<IActionResult> ChangePassword(ChangePasswordViewModel input, CancellationToken cancellationToken) =>
         Respond(await accounts.ChangePasswordAsync(input, cancellationToken));
+
+    /// <summary>
+    /// Deletes the signed-in account, confirmed with its password (RP.0.8, AC-05): every row Identity holds about it is
+    /// erased at once and every session ends. A wrong password counts toward lockout and deletes nothing.
+    /// </summary>
+    [HttpPost("deletions")]
+    [ProducesResponseType<AccountChangeServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> Delete(DeleteAccountViewModel input, CancellationToken cancellationToken) =>
+        Respond(await dataRights.DeleteAccountAsync(input, cancellationToken));
 
     /// <summary>The signed-in account: its address, its name and its platform roles.</summary>
     [HttpGet]

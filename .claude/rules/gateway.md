@@ -14,7 +14,8 @@ directly.
   `/api/v1/search` → Search; `/api/v1/reviews`, `/api/v1/profiles`, `/api/v1/admin/moderation` → Community;
   `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
-  `/api/v1/me/preferences`, `/api/v1/account/**` → Identity; `/api/v1/media` → Media; `/api/v1/ai/**` → AI;
+  `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity
+  (`/api/v1/account/consent-policy`, which every visitor's banner reads, on the public-read limit); `/api/v1/media` → Media; `/api/v1/ai/**` → AI;
   `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
   A route that belongs to a service names it in its `Metadata.Service`, which is the audience of the user token the
   gateway attaches; a route without one (the SSR and web hosts) is given no token and no session.

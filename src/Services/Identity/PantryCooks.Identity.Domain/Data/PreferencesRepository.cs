@@ -11,6 +11,13 @@ internal interface IPreferencesRepository
     Task<bool> AccountExistsAsync(Guid accountId, CancellationToken cancellationToken);
 
     Task<PreferencesSaveStatus> SaveAsync(PreferencesRecord preferences, int expectedVersion, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Empties the account's diets and allergens, as withdrawing <c>sensitive-preferences</c> asks (RP.0.8), and always
+    /// moves the version on — making the row, empty, when there is none — so any save that read the consent before the
+    /// withdrawal is stale, whichever commits first.
+    /// </summary>
+    Task ClearSensitiveAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 internal sealed class PreferencesRepository(IdentityDbContext context) : IPreferencesRepository
@@ -82,6 +89,25 @@ internal sealed class PreferencesRepository(IdentityDbContext context) : IPrefer
 
             throw;
         }
+    }
+
+    public async Task ClearSensitiveAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var row = await context.AccountPreferences
+            .SingleOrDefaultAsync(existing => existing.AccountId == accountId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            row = new AccountPreferences { AccountId = accountId };
+            context.AccountPreferences.Add(row);
+        }
+
+        row.Diets = [];
+        row.Allergens = [];
+        row.Version++;
+        row.UpdatedAt = now;
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static PreferencesRecord ToRecord(AccountPreferences row) =>

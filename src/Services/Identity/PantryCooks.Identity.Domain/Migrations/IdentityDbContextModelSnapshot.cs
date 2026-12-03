@@ -364,6 +364,82 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.ToTable("Accounts", "identity");
                 });
 
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.Consent.ConsentRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Purpose", "Id")
+                        .HasDatabaseName("IX_ConsentRecords_Account_Purpose");
+
+                    b.ToTable("ConsentRecords", "identity");
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.AccountDeletion", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("AccountDeletions", "identity");
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.DataExport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "RequestedAt")
+                        .HasDatabaseName("IX_DataExports_Account_RequestedAt");
+
+                    b.ToTable("DataExports", "identity");
+                });
+
             modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.Preferences.AccountPreferences", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -416,6 +492,24 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.Consent.ConsentRecord", b =>
+                {
+                    b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.DataExport", b =>
+                {
+                    b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

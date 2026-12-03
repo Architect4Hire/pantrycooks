@@ -3,6 +3,7 @@ using PantryCooks.Identity.Api.Controllers;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.DataRights;
 
 namespace PantryCooks.Identity.Tests.Architecture;
 
@@ -24,6 +25,17 @@ public class SchemaOwnershipTests
     [Fact]
     public void Every_table_and_migration_is_in_the_services_own_schema() =>
         Assert.Empty(SchemaOwnership.Violations<IdentityDbContext>());
+}
+
+/// <summary>
+/// Every table is on the account-data list, with what deletion does to it and what the export carries (RP.0.8): a new
+/// table that holds account data fails here until deletion and the export account for it.
+/// </summary>
+public class AccountDataCoverageTests
+{
+    [Fact]
+    public void Every_table_is_on_the_account_data_list() =>
+        Assert.Empty(AccountDataCoverage.Violations<IdentityDbContext>(IdentityAccountData.Tables));
 }
 
 /// <summary>The messages it owns match the reviewed <c>Api/Snapshots/events-v1.json</c>: none yet.</summary>

@@ -23,37 +23,53 @@
     @default {
       <pc-card>
         <form class="preferences-form" novalidate (submit)="$event.preventDefault(); save()">
-          <pc-form-section
-            heading="Diets"
-            intro="Diets you follow. We use them to suggest and filter recipes; they are labels, not advice."
-            [problem]="fieldError('diets')"
-          >
-            <pc-choice-group
-              label="Diets"
-              name="diets"
-              layout="fit"
-              [multiple]="true"
-              [options]="dietOptions()"
-              [value]="diets()"
-              (valueChange)="diets.set($event); edited()"
-            />
-          </pc-form-section>
+          @if (sensitivePurpose(); as purpose) {
+            <pc-form-section heading="Diets and allergies" [intro]="purpose.description">
+              <pc-checkbox
+                inputId="preferences-keep-sensitive"
+                [label]="purpose.label"
+                [checked]="keepSensitive()"
+                (checkedChange)="keepSensitive.set($event); edited()"
+              />
+              @if (keepsSensitive() && !keepSensitive()) {
+                <pc-notice tone="warning">Your diets and allergies are erased when you save.</pc-notice>
+              }
+            </pc-form-section>
+          }
 
-          <pc-form-section
-            heading="Allergies"
-            intro="Allergens to avoid. We use them to warn you and to filter recipes. We never promise a recipe is free of them: always check the label."
-            [problem]="fieldError('allergens')"
-          >
-            <pc-choice-group
-              label="Allergens to avoid"
-              name="allergens"
-              layout="fit"
-              [multiple]="true"
-              [options]="allergenOptions()"
-              [value]="allergens()"
-              (valueChange)="allergens.set($event); edited()"
-            />
-          </pc-form-section>
+          @if (keepSensitive()) {
+            <pc-form-section
+              heading="Diets"
+              intro="Diets you follow. We use them to suggest and filter recipes; they are labels, not advice."
+              [problem]="fieldError('diets')"
+            >
+              <pc-choice-group
+                label="Diets"
+                name="diets"
+                layout="fit"
+                [multiple]="true"
+                [options]="dietOptions()"
+                [value]="diets()"
+                (valueChange)="diets.set($event); edited()"
+              />
+            </pc-form-section>
+
+            <pc-form-section
+              heading="Allergies"
+              intro="Allergens to avoid. We use them to warn you and to filter recipes. We never promise a recipe is free of them: always check the label."
+              [problem]="fieldError('allergens')"
+            >
+              <pc-choice-group
+                label="Allergens to avoid"
+                name="allergens"
+                layout="fit"
+                [multiple]="true"
+                [options]="allergenOptions()"
+                [value]="allergens()"
+                (valueChange)="allergens.set($event); edited()"
+              />
+            </pc-form-section>
+          }
 
           <pc-form-section
             heading="Dislikes"

@@ -673,6 +673,59 @@ approval; implement; verify with tests for export completeness, deletion and the
 anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: consent, the data export and deletion live in Identity. The routes are `GET /api/v1/account/consent-policy`
+  (anonymous), `GET`/`PUT /api/v1/me/consent`, `POST`/`GET /api/v1/me/data-exports`, `GET …/{id}` and
+  `GET …/{id}/archive`, and `POST /api/v1/account/deletions`. The banner sits on every page of both halves, and the
+  signed-in page is `/app/account/privacy`. Eight decisions are recorded in
+  `docs/architecture-decisions/rp-0-8-data-rights.md` (PC-47..PC-54). What differs from what was asked:
+  - **Three choices were the owner's, made before implementation:**
+    - deletion is immediate and confirmed with the password (PC-51);
+    - an export is a `202` operation whose archive is built at download, with no stored copy (PC-50);
+    - diets and allergens need recorded, explicit consent (`sensitive-preferences`), and withdrawing it erases them
+      (PC-49). This changes RP.0.7: a save carrying either is refused with `account.preferences.consent_required`, the
+      preferences page asks first, and the migration clears lists saved before consent existed.
+  - **No advertising consent.** The design shown had one; the review found it asked consent to sharing personal data,
+    which this prompt forbids, and it was removed. RP.4.7 decides it with the owner. The banner asks about analytics
+    only; diets and allergens are asked on the preferences page.
+  - **A visitor's answer is a first-party cookie** (`pc-consent`, keyed by purpose and wording version) with no
+    server record, and it is carried to the account at sign-in (PC-48).
+  - **A new library part, `pc-consent-bar`** (PC-54). The page contract forbids a feature from positioning anything
+    against the window, and an in-flow banner would shift public pages.
+  - **The deletion list is a building block.** `AccountDataTable` and `AccountDataCoverage` (PC-52) give every service
+    the same guard: a table off the list, account data listed as none, an account-owned table retained, a retained
+    table with a personal column, or an exported table with a column unaccounted for all fail.
+  - **Nothing crosses services yet.** No other service holds account data, and the emulator refuses `identity-events`
+    without a subscriber, so `AccountDeletionRequested` is designed (PC-53), not built.
+  - **No `[OperationLimit]`**: `LimitedOperation` does not exist. The export routes sit behind the gateway's `account`
+    rate limit.
+- Review: `@architecture-reviewer` found one blocker and nine warnings.
+  - **The blocker:** the guard let an account-owned table be listed as retained or anonymized. Fixed: only a
+    tombstone keyed by the opaque id may be retained, and "anonymize" is gone.
+  - **Also fixed:**
+    - personal columns are now detected;
+    - a withdrawal always moves the preferences' version on, so a save that read consent just before it is stale;
+    - the privacy page no longer says "Saved." when nothing was recorded;
+    - advertising consent is removed;
+    - a test finds every exported column's value in the archive;
+    - pre-consent lists are cleared.
+  - **Recorded or declined:** the rest, each with its reason in the record's "Review" section.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: 86 BuildingBlocks, 148 Identity, 149 platform, and 4 journeys in `tests/PantryCooks.EndToEnd` on SQL
+    Server 2025, Redis, the Service Bus emulator and Mailpit from empty containers. The new journey reads the policy
+    anonymously, is refused an allergen without consent, consents, downloads a zip holding it, is refused deletion
+    with a wrong password, deletes, cannot sign in again, and signs the address up anew.
+  - Completeness: `AccountDeletionTests` counts every row still naming an erased account in every table the list
+    deletes from, and fails when the list names one it cannot count. `DataExportTests` checks every exported value
+    and that no withheld secret appears.
+  - The guards were each broken on purpose and failed: a table taken off the list, and the transport erasure
+    skipped.
+  - The OpenAPI snapshot diff is purely additive.
+  - In `src/web`: `npm run build` is clean, `npm run format:check` passes, and `npm test` passes (page contract with
+    0 exemptions, 604 library and 71 app specs).
+  - `aspire run` was stopped to run the journeys and left stopped.
+
 ## RP.0.9 Canonical ingredient catalogue — MVP
 
 ```text

@@ -1,0 +1,49 @@
+@if (consent.needsAnswer()) {
+  <pc-consent-bar heading="Your privacy choices">
+    <p>
+      PantryCooks keeps only what it needs to work: your sign-in, its security checks and this choice. With your say-so,
+      we also:
+    </p>
+
+    @if (choosing()) {
+      <div class="choices">
+        @for (purpose of consent.bannerPurposes(); track purpose.key) {
+          <pc-switch
+            [label]="purpose.label"
+            [description]="purpose.description"
+            [checked]="chosen()[purpose.key] ?? false"
+            (checkedChange)="toggle(purpose.key, $event)"
+          />
+        }
+      </div>
+    } @else {
+      <ul class="purposes">
+        @for (purpose of consent.bannerPurposes(); track purpose.key) {
+          <li>
+            <strong>{{ purpose.label }}.</strong> {{ purpose.description }}
+          </li>
+        }
+      </ul>
+    }
+
+    @if (consent.globalPrivacyControl) {
+      <p>Your browser asks sites not to share your data. PantryCooks never does, and everything here starts off.</p>
+    }
+
+    <p>
+      We never sell your data. Change your mind any time in
+      <a href="/app/account/privacy">Privacy and your data</a>.
+    </p>
+
+    <div pcConsentBarActions class="pc-actions">
+      @if (choosing()) {
+        <button pcButton type="button" [busy]="saving()" (click)="saveChoices()"> Save my choices </button>
+        <button pcButton variant="secondary" type="button" (click)="rejectAll()">Reject all</button>
+      } @else {
+        <button pcButton type="button" [busy]="saving()" (click)="acceptAll()">Accept all</button>
+        <button pcButton type="button" (click)="rejectAll()">Reject all</button>
+        <button pcButton variant="text" type="button" (click)="choose()">Choose</button>
+      }
+    </div>
+  </pc-consent-bar>
+}

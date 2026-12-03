@@ -33,6 +33,12 @@ internal interface IAccountRepository
     Task<CredentialCheckResult> CheckCredentialsAsync(string email, string password, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Checks the signed-in account's own password before something irreversible (an account deletion). A wrong one
+    /// counts toward lockout, and a locked account is answered as a wrong password.
+    /// </summary>
+    Task<PasswordCheckStatus> VerifyPasswordAsync(Guid accountId, string password, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Records that a link of this kind is being sent now, unless one was sent within <paramref name="cooldown"/>;
     /// false when it was, and nothing should be sent.
     /// </summary>
@@ -278,6 +284,37 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
 
         logger.LogInformation("Verified credentials for account {AccountId}.", account.Id);
         return new CredentialCheckResult(CredentialCheckStatus.Succeeded, await ToSessionAccountAsync(account).ConfigureAwait(false));
+    }
+
+    public async Task<PasswordCheckStatus> VerifyPasswordAsync(Guid accountId, string password, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var account = await accounts.FindByIdAsync(accountId.ToString()).ConfigureAwait(false);
+        if (account is null)
+        {
+            return PasswordCheckStatus.NotFound;
+        }
+
+        if (await accounts.IsLockedOutAsync(account).ConfigureAwait(false))
+        {
+            accounts.PasswordHasher.VerifyHashedPassword(account, account.PasswordHash ?? string.Empty, password);
+            return PasswordCheckStatus.Incorrect;
+        }
+
+        if (!await accounts.CheckPasswordAsync(account, password).ConfigureAwait(false))
+        {
+            await accounts.AccessFailedAsync(account).ConfigureAwait(false);
+            logger.LogInformation("Wrong password for account {AccountId} confirming a sensitive change.", account.Id);
+            return PasswordCheckStatus.Incorrect;
+        }
+
+        if (await accounts.GetAccessFailedCountAsync(account).ConfigureAwait(false) > 0)
+        {
+            await accounts.ResetAccessFailedCountAsync(account).ConfigureAwait(false);
+        }
+
+        return PasswordCheckStatus.Succeeded;
     }
 
     public async Task<bool> TryReserveLinkAsync(

@@ -9,6 +9,7 @@ using PantryCooks.Identity.Domain;
 using PantryCooks.Identity.Domain.Business;
 using PantryCooks.Identity.Domain.Data;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Consent;
 using PantryCooks.Identity.Domain.Managers.Preferences;
 using PantryCooks.Identity.Tests.Support;
 
@@ -45,7 +46,7 @@ public sealed class PreferencesTests : IAsyncLifetime
     private async Task SignedInAsync()
     {
         var accountId = await identity.ConfirmedAccountAsync("sam@example.com");
-        identity.Caller.SignedIn(accountId);
+        await identity.SignedInAgreeingAsync(accountId);
     }
 
     [Fact]
@@ -221,7 +222,7 @@ public sealed class PreferencesTests : IAsyncLifetime
     public async Task A_service_acting_for_a_real_account_can_neither_read_nor_change_its_preferences()
     {
         var accountId = await identity.ConfirmedAccountAsync("sam@example.com");
-        identity.Caller.SignedIn(accountId);
+        await identity.SignedInAgreeingAsync(accountId);
         await SaveAsync(Save(allergens: ["peanuts"]));
 
         // The query filter would admit this account; the facade's user-token gate is what refuses the service.
@@ -239,7 +240,7 @@ public sealed class PreferencesTests : IAsyncLifetime
     public async Task Deleting_the_account_deletes_its_preferences()
     {
         var accountId = await identity.ConfirmedAccountAsync("sam@example.com");
-        identity.Caller.SignedIn(accountId);
+        await identity.SignedInAgreeingAsync(accountId);
         await SaveAsync(Save());
 
         await identity.Host.InScopeAsync(async provider =>
@@ -259,6 +260,86 @@ public sealed class PreferencesTests : IAsyncLifetime
 
         Assert.Equal(AccountErrorCodes.AccountNotFound, (await GetAsync()).Error!.Code);
         Assert.Equal(AccountErrorCodes.AccountNotFound, (await SaveAsync(Save())).Error!.Code);
+    }
+
+    [Fact]
+    public async Task Diets_and_allergens_are_refused_without_consent_and_the_rest_saves()
+    {
+        identity.Caller.SignedIn(await identity.ConfirmedAccountAsync("sam@example.com"));
+
+        var withAllergen = await SaveAsync(Save(diets: [], allergens: ["peanuts"]));
+        var withDiet = await SaveAsync(Save(diets: ["vegan"], allergens: []));
+        var withNeither = await SaveAsync(Save(diets: [], allergens: [], dislikes: ["olives"]));
+
+        Assert.Equal(PreferencesErrorCodes.ConsentRequired, withAllergen.Error!.Code);
+        Assert.Equal(PreferencesErrorCodes.ConsentRequired, withDiet.Error!.Code);
+        Assert.True(withNeither.Succeeded);
+        var read = (await GetAsync()).Value!;
+        Assert.Equal((1, "olives"), (read.Version, read.Dislikes.Single()));
+        Assert.Empty(read.Allergens);
+    }
+
+    [Fact]
+    public async Task A_refusal_or_an_answer_to_older_wording_is_not_consent()
+    {
+        var accountId = await identity.ConfirmedAccountAsync("sam@example.com");
+        identity.Caller.SignedIn(accountId);
+        await identity.DecideAsync(ConsentPurposes.SensitivePreferences, false);
+        Assert.Equal(PreferencesErrorCodes.ConsentRequired, (await SaveAsync(Save())).Error!.Code);
+
+        // A yes given to a version of the wording that is no longer current.
+        await identity.Host.InScopeAsync(async provider =>
+        {
+            var context = provider.GetRequiredService<IdentityDbContext>();
+            context.ConsentRecords.Add(new ConsentRecord
+            {
+                AccountId = accountId,
+                Purpose = ConsentPurposes.SensitivePreferences,
+                Version = 0,
+                Granted = true,
+                Source = ConsentPurposes.FromPreferences,
+                RecordedAt = identity.Host.Clock.UtcNow,
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        Assert.Equal(PreferencesErrorCodes.ConsentRequired, (await SaveAsync(Save())).Error!.Code);
+    }
+
+    [Fact]
+    public async Task Withdrawing_consent_erases_diets_and_allergens_and_keeps_the_rest()
+    {
+        await SignedInAsync();
+        await SaveAsync(Save(diets: ["vegan"], allergens: ["sesame"], dislikes: ["olives"]));
+
+        Assert.True((await identity.DecideAsync(ConsentPurposes.SensitivePreferences, false)).Succeeded);
+
+        var read = (await GetAsync()).Value!;
+        Assert.Empty(read.Diets);
+        Assert.Empty(read.Allergens);
+        Assert.Equal((2, "olives", "intermediate"), (read.Version, read.Dislikes.Single(), read.SkillLevel));
+
+        // Without consent they cannot be saved again; with it again, a page still holding version 1 cannot put them back.
+        Assert.Equal(PreferencesErrorCodes.ConsentRequired, (await SaveAsync(Save(version: 2))).Error!.Code);
+        await identity.DecideAsync(ConsentPurposes.SensitivePreferences, true);
+        Assert.Equal(PreferencesErrorCodes.Stale, (await SaveAsync(Save(version: 1))).Error!.Code);
+    }
+
+    [Fact]
+    public async Task A_save_that_read_the_consent_before_a_withdrawal_is_stale_whichever_commits_first()
+    {
+        // Nothing saved yet, so the withdrawal has nothing to clear; it still moves the version on, so the save that
+        // checked the consent before it cannot then write diets or allergens.
+        await SignedInAsync();
+        Assert.Equal(0, (await GetAsync()).Value!.Version);
+
+        await identity.DecideAsync(ConsentPurposes.SensitivePreferences, false);
+        var afterWithdrawal = (await GetAsync()).Value!;
+        await identity.DecideAsync(ConsentPurposes.SensitivePreferences, true);
+
+        Assert.Equal(1, afterWithdrawal.Version);
+        Assert.Empty(afterWithdrawal.Allergens);
+        Assert.Equal(PreferencesErrorCodes.Stale, (await SaveAsync(Save(version: 0))).Error!.Code);
     }
 
     [Fact]
@@ -297,10 +378,10 @@ public sealed class TwoAccountPreferencesTests : IAsyncLifetime
         var a = await identity.ConfirmedAccountAsync("a@example.com");
         var b = await identity.ConfirmedAccountAsync("b@example.com");
 
-        identity.Caller.SignedIn(a);
+        await identity.SignedInAgreeingAsync(a);
         Assert.True((await SaveAsync(PreferencesTests.Save(allergens: ["peanuts"], dislikes: ["olives"]))).Succeeded);
 
-        identity.Caller.SignedIn(b);
+        await identity.SignedInAgreeingAsync(b);
         var readByB = (await GetAsync()).Value!;
         Assert.Equal(0, readByB.Version);
         Assert.Empty(readByB.Allergens);
@@ -318,9 +399,9 @@ public sealed class TwoAccountPreferencesTests : IAsyncLifetime
     {
         var a = await identity.ConfirmedAccountAsync("a@example.com");
         var b = await identity.ConfirmedAccountAsync("b@example.com");
-        identity.Caller.SignedIn(a);
+        await identity.SignedInAgreeingAsync(a);
         await SaveAsync(PreferencesTests.Save());
-        identity.Caller.SignedIn(b);
+        await identity.SignedInAgreeingAsync(b);
         await SaveAsync(PreferencesTests.Save());
 
         identity.Caller.SignedIn(a);
@@ -339,9 +420,9 @@ public sealed class TwoAccountPreferencesTests : IAsyncLifetime
     {
         var a = await identity.ConfirmedAccountAsync("a@example.com");
         var b = await identity.ConfirmedAccountAsync("b@example.com");
-        identity.Caller.SignedIn(a);
+        await identity.SignedInAgreeingAsync(a);
         await SaveAsync(PreferencesTests.Save());
-        identity.Caller.SignedIn(b);
+        await identity.SignedInAgreeingAsync(b);
         await SaveAsync(PreferencesTests.Save());
 
         var seen = await identity.Host.InScopeAsync(async provider =>
@@ -397,6 +478,9 @@ public sealed class PreferencesSaveOutcomeTests
             Task.FromResult<PreferencesRecord?>(null);
 
         public Task<bool> AccountExistsAsync(Guid accountId, CancellationToken cancellationToken) => Task.FromResult(true);
+
+        public Task<ConsentDecisionRecord?> SensitiveConsentAsync(Guid accountId, CancellationToken cancellationToken) =>
+            Task.FromResult<ConsentDecisionRecord?>(new(ConsentPurposes.SensitivePreferences, 1, true, ConsentPurposes.FromPreferences, DateTimeOffset.UnixEpoch));
 
         public Task<PreferencesSaveStatus> SaveAsync(
             PreferencesRecord preferences, int expectedVersion, DateTimeOffset now, CancellationToken cancellationToken)

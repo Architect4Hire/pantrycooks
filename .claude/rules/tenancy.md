@@ -54,6 +54,10 @@ moderation, not a copy into a public table.
 - Set ownership server-side on creation. Reject attempts to change ownership by update mapping.
 - Published content is read through repositories that filter on publication state and moderation visibility; a
   public query that can return a draft or hidden row is a defect.
+- Every table a service's context maps is on its account-data list (`AccountDataTable`, RP.0.8): what an account's
+  deletion does to it and what the data export carries, column by column. `AccountDataCoverage` in the service's guard
+  tests fails on a table left off, on account data listed as none, and on a column neither exported nor withheld with
+  a reason. Identity's `IdentityAccountData` is the reference (`rp-0-8-data-rights.md`, PC-52).
 - `IgnoreQueryFilters()` is prohibited except in documented migration, erasure, platform-maintenance, moderation
   or **background queue-claim** paths. A queue claim returns identifiers only and the worker resolves and validates
   the household or account through the ordinary path before reading anything else. Every such file is listed in

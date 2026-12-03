@@ -103,14 +103,29 @@ public class GatewayRouteTableTests
     [Theory]
     [InlineData("identity-account", "/api/v1/account/{**catch-all}")]
     [InlineData("identity-preferences", "/api/v1/me/preferences/{**catch-all}")]
+    [InlineData("identity-consent", "/api/v1/me/consent/{**catch-all}")]
+    [InlineData("identity-data-exports", "/api/v1/me/data-exports/{**catch-all}")]
+    [InlineData("identity-consent-policy", "/api/v1/account/consent-policy")]
     public void Identitys_routes_go_to_identity_with_a_user_token_for_it(string routeName, string path)
     {
-        // .claude/rules/gateway.md: `/api/v1/me/preferences`, `/api/v1/account/**` → Identity.
+        // .claude/rules/gateway.md: `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`,
+        // `/api/v1/account/**` → Identity.
         var route = ReverseProxy["Routes"]![routeName]!;
 
         Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
         Assert.Equal("identity", route["ClusterId"]!.GetValue<string>());
         Assert.Equal("identity", route["Metadata"]!["Service"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void The_consent_policy_every_visitor_reads_is_held_to_the_public_read_limit_not_the_account_one()
+    {
+        // The banner reads it on page loads of visitors who are not signed in (RP.0.8); the account limit is for the
+        // few routes that send email or change an account.
+        var routes = ReverseProxy["Routes"]!;
+
+        Assert.Equal("public-read", routes["identity-consent-policy"]!["RateLimiterPolicy"]!.GetValue<string>());
+        Assert.Equal("account", routes["identity-data-exports"]!["RateLimiterPolicy"]!.GetValue<string>());
     }
 
     [Fact]

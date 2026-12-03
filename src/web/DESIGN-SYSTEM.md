@@ -428,6 +428,8 @@ Three surfaces can hold a task, and which one is decided by what the cook needs 
 
 **A confirmation** is none of these. It is `ConfirmService`; see "Confirmations".
 
+**The consent banner** is none of these either. It is `PcConsentBarComponent` (`pc-consent-bar`), held to the bottom of the window until this browser has answered, and drawn only in the browser — the server cannot know what a visitor said. It is not modal: it traps no focus and leaves the page usable, because a visitor may read before answering. While it shows, the document's `scroll-padding-bottom` is its height, so a control that takes focus scrolls clear of it (WCAG 2.2 2.4.11). "Accept all" and "Reject all" are the same button side by side, and "Choose" shows a `pc-switch` for each purpose, all off. `ConsentBannerComponent` (`src/app/core/consent/`) is the one consumer; the words are the server's.
+
 When two fit, ask in order: does the cook need to see the page to do this? Then a drawer. Would they want its address? Then a page. Otherwise a dialog.
 
 What a drawer does, so a feature does not have to:

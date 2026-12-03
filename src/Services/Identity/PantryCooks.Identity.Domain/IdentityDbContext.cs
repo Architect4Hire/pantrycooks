@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Consent;
+using PantryCooks.Identity.Domain.Managers.DataRights;
 using PantryCooks.Identity.Domain.Managers.Preferences;
 
 namespace PantryCooks.Identity.Domain;
@@ -22,9 +24,13 @@ namespace PantryCooks.Identity.Domain;
 /// </para>
 /// <para>
 /// The account itself is not filtered: every read of it is by its own id, from the session or from a token the
-/// account was sent, and nothing lists accounts. What an account owns (<see cref="IAccountOwned"/>: its preferences)
-/// has a global query filter on the session's account, so a read with no session or for another account finds
-/// nothing (<c>.claude/rules/tenancy.md</c>, "Persistence").
+/// account was sent, and nothing lists accounts. What an account owns (<see cref="IAccountOwned"/>: its preferences,
+/// its consent record and its data exports) has a global query filter on the session's account, so a read with no
+/// session or for another account finds nothing (<c>.claude/rules/tenancy.md</c>, "Persistence").
+/// </para>
+/// <para>
+/// Every table it maps is listed in <see cref="IdentityAccountData.Tables"/> with what an account's deletion does to
+/// it and what its export carries (RP.0.8); the guard tests fail on a table that is not.
 /// </para>
 /// </remarks>
 public sealed class IdentityDbContext : ServiceDbContext, IDataProtectionKeyContext
@@ -65,6 +71,13 @@ public sealed class IdentityDbContext : ServiceDbContext, IDataProtectionKeyCont
 
     public DbSet<AccountPreferences> AccountPreferences => Set<AccountPreferences>();
 
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+
+    public DbSet<DataExport> DataExports => Set<DataExport>();
+
+    /// <summary>Not account-owned: a tombstone outlives the account it is about, and holds nothing personal.</summary>
+    public DbSet<AccountDeletion> AccountDeletions => Set<AccountDeletion>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -73,8 +86,16 @@ public sealed class IdentityDbContext : ServiceDbContext, IDataProtectionKeyCont
         modelBuilder.ApplyConfiguration(new AccountRoleConfiguration());
         modelBuilder.Entity<DataProtectionKey>().ToTable("DataProtectionKeys");
         modelBuilder.ApplyConfiguration(new AccountPreferencesConfiguration());
+        modelBuilder.ApplyConfiguration(new ConsentRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new DataExportConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountDeletionConfiguration());
+
         modelBuilder.Entity<AccountPreferences>()
             .HasQueryFilter(preferences => OwnerAccountId != null && preferences.AccountId == OwnerAccountId);
+        modelBuilder.Entity<ConsentRecord>()
+            .HasQueryFilter(record => OwnerAccountId != null && record.AccountId == OwnerAccountId);
+        modelBuilder.Entity<DataExport>()
+            .HasQueryFilter(export => OwnerAccountId != null && export.AccountId == OwnerAccountId);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

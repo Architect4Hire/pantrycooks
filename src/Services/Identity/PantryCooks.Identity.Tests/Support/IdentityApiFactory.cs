@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -14,6 +16,7 @@ using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain;
 using PantryCooks.Identity.Domain.Gateways;
+using PantryCooks.Identity.Domain.Managers.Consent;
 
 namespace PantryCooks.Identity.Tests.Support;
 
@@ -85,6 +88,31 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
         using var scope = host.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.EnsureCreated();
         return host;
+    }
+
+    /// <summary>Signs up and confirms a new account over HTTP, as a person would; its id.</summary>
+    public async Task<Guid> ConfirmedAccountAsync(string? email = null)
+    {
+        email ??= $"{Guid.NewGuid():N}@example.com";
+        var cancel = Xunit.TestContext.Current.CancellationToken;
+        using var anonymous = Anonymous();
+        using var registered = await anonymous.PostAsJsonAsync("/api/v1/account/registrations",
+            new { email, password = IdentityHost.Password, displayName = "Sam" }, cancel);
+        var link = Messages.Last(AccountMessageKind.EmailConfirmation, email);
+        using var confirmed = await anonymous.PostAsJsonAsync("/api/v1/account/email-confirmations",
+            new { email, token = link.Token }, cancel);
+        Xunit.Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        return link.AccountId;
+    }
+
+    /// <summary>The account answers one purpose over HTTP, under its current wording.</summary>
+    public async Task DecideAsync(Guid accountId, string purpose, bool granted, string source = ConsentPurposes.FromSettings)
+    {
+        using var user = AsUser(accountId);
+        using var answered = await user.PutAsJsonAsync("/api/v1/me/consent",
+            new { source, decisions = new[] { new { purpose, version = ConsentPurposes.Find(purpose)!.Version, granted } } },
+            Xunit.TestContext.Current.CancellationToken);
+        Xunit.Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
     }
 
     /// <summary>A client with no token: what reaches the service for a visitor who is not signed in.</summary>

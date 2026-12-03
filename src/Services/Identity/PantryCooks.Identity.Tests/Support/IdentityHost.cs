@@ -9,6 +9,7 @@ using PantryCooks.Identity.Domain;
 using PantryCooks.Identity.Domain.Facade;
 using PantryCooks.Identity.Domain.Gateways;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Consent;
 
 namespace PantryCooks.Identity.Tests.Support;
 
@@ -54,6 +55,25 @@ public sealed class IdentityHost : IAsyncDisposable
 
     public Task<T> Preferences<T>(Func<IPreferencesFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IPreferencesFacade>()));
+
+    public Task<T> Consent<T>(Func<IConsentFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IConsentFacade>()));
+
+    public Task<T> DataRights<T>(Func<IDataRightsFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IDataRightsFacade>()));
+
+    /// <summary>The signed-in caller answers one purpose, as the page would, under its current wording.</summary>
+    public Task<OperationResult<ConsentServiceModel>> DecideAsync(string purpose, bool granted, string source = ConsentPurposes.FromSettings) =>
+        Consent(consent => consent.RecordOwnAsync(
+            new RecordConsentViewModel(source, [new ConsentDecisionViewModel(purpose, ConsentPurposes.Find(purpose)!.Version, granted)]),
+            CancellationToken.None));
+
+    /// <summary>Signs <paramref name="accountId"/> in and agrees to keeping its diets and allergens (RP.0.8).</summary>
+    public async Task SignedInAgreeingAsync(Guid accountId)
+    {
+        Caller.SignedIn(accountId);
+        Assert.True((await DecideAsync(ConsentPurposes.SensitivePreferences, true, ConsentPurposes.FromPreferences)).Succeeded);
+    }
 
     public Task<T> Sessions<T>(Func<ISessionFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ISessionFacade>()));

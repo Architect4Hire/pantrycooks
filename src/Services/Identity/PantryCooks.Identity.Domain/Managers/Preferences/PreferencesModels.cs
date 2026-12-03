@@ -50,6 +50,12 @@ public static class PreferencesErrorCodes
     public const string Invalid = "account.preferences.invalid";
 
     /// <summary>
+    /// Diets or allergens were sent while the account has not agreed to <c>sensitive-preferences</c> (RP.0.8). Nothing
+    /// was saved; record the consent, then save again.
+    /// </summary>
+    public const string ConsentRequired = "account.preferences.consent_required";
+
+    /// <summary>
     /// The save was made from a version that is no longer the latest: another tab or device saved first. Nothing was
     /// written; read again, and the page keeps what the person typed.
     /// </summary>

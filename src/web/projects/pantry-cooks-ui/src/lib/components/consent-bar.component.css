@@ -1,0 +1,58 @@
+:host {
+  display: block;
+}
+:host([data-placement='viewport']) {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  /* Above the page and the shell's chrome, below a drawer's scrim and every modal. */
+  z-index: calc(var(--pc-z-overlay) - 1);
+  padding: var(--pc-space-3) var(--pc-page-gutter);
+  pointer-events: none;
+}
+.sheet {
+  pointer-events: auto;
+  box-sizing: border-box;
+  max-inline-size: var(--pc-measure-prose);
+  margin-inline: auto;
+  max-block-size: min(32rem, 60vh);
+  overflow-y: auto;
+  padding: var(--pc-space-5);
+  border: 1px solid var(--pc-card-edge);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-surface);
+  color: var(--pc-text);
+  box-shadow: var(--pc-shadow-lg);
+}
+:host([data-placement='inline']) .sheet {
+  margin-inline: 0;
+  max-block-size: none;
+}
+.heading {
+  margin: 0 0 var(--pc-space-2);
+  font-family: var(--pc-font-display);
+  font-size: var(--pc-font-size-lg);
+}
+.body {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin-block-start: var(--pc-space-4);
+}
+.actions:empty {
+  display: none;
+}
+@media (forced-colors: active) {
+  .sheet {
+    border-color: CanvasText;
+  }
+}
+@media print {
+  :host {
+    display: none;
+  }
+}

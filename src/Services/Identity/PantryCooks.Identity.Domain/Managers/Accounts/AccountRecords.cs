@@ -47,6 +47,13 @@ internal enum EmailConfirmationStatus
     InvalidToken,
 }
 
+internal enum PasswordCheckStatus
+{
+    Succeeded,
+    Incorrect,
+    NotFound,
+}
+
 internal enum CredentialCheckStatus
 {
     Succeeded,
