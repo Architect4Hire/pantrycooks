@@ -17,8 +17,8 @@ where `.claude/rules/services.md` allows a synchronous read, and are versioned a
 - Use nouns for resources and explicit action resources only when CRUD semantics are insufficient.
 - `POST` creates, `PUT` replaces when genuinely supported, `PATCH` applies an explicit partial-update document, and
   `DELETE` follows documented retention behavior.
-- Long-running operations (receipt scan, AI adaptation, plan generation, import) return `202 Accepted` with an
-  operation resource.
+- Long-running operations (an upload's rendering, receipt scan, AI adaptation, plan generation, import) return
+  `202 Accepted` with an operation resource.
 - Retryable commands — send to cart, build list from plan, submit, purchase — accept an idempotency key.
 
 ## Shapes

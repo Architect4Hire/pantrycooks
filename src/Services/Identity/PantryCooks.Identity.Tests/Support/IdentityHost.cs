@@ -60,6 +60,14 @@ public sealed class IdentityHost : IAsyncDisposable
     public Task<T> Consent<T>(Func<IConsentFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IConsentFacade>()));
 
+    /// <summary>
+    /// Records a participating service's answer to a deletion, as Identity's handler for that service's
+    /// <c>AccountDataErased</c> does (PC-53). True when the answer completed the deletion.
+    /// </summary>
+    public Task<bool> ErasureAnsweredAsync(string accountId, string service) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IAccountDeletionFacade>()
+            .RecordErasureAnswerAsync(accountId, service, CancellationToken.None));
+
     public Task<T> DataRights<T>(Func<IDataRightsFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IDataRightsFacade>()));
 

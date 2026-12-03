@@ -67,6 +67,25 @@ internal static class PantryServices
     }
 
     /// <summary>
+    /// A service's Worker: the same database, Service Bus and identity as its Api, and no HTTP endpoint, because a
+    /// worker serves no requests (<c>.claude/rules/services.md</c>). It shares the Api's credential, since it is the
+    /// same service asking: a second identity for one service would be a second thing to grant and revoke.
+    /// </summary>
+    /// <param name="builder">The application.</param>
+    /// <param name="platform">The shared resources.</param>
+    /// <param name="service">The service the worker belongs to, as <see cref="AddPantryService"/> declared it.</param>
+    /// <param name="projectPath">The Worker project's path, relative to the AppHost.</param>
+    public static IResourceBuilder<DotnetProjectResource> AddPantryWorker(
+        this IDistributedApplicationBuilder builder, PantryPlatform platform, PantryService service, string projectPath) =>
+        builder.AddDotnetProject($"{service.Name}-worker", projectPath)
+            .WithReference(platform.Database).WaitFor(platform.Database)
+            .WithReference(platform.Messaging).WaitFor(platform.Messaging)
+            .WaitForCompletion(platform.Migrations)
+            .WithEnvironment("ServiceIdentity__Name", service.Name)
+            .WithEnvironment("ServiceIdentity__Secret", service.Credential)
+            .WithEnvironment("Idempotency__FingerprintKey", platform.FingerprintKey);
+
+    /// <summary>
     /// A publisher's topic, declared together with its first subscription: the emulator refuses a topic without
     /// one (PC-18). Returns the topic so further subscribers are added with <see cref="AddSubscriber"/>.
     /// </summary>

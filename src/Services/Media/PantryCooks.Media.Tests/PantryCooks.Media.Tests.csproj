@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <!-- Run with dotnet run on this project, not dotnet test (CLAUDE.md, "Usage"). -->
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <PackageReference Include="xunit.v3" Version="4.0.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Testing\PantryCooks.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\PantryCooks.Media.Api\PantryCooks.Media.Api.csproj" />
+    <!--
+      Aliased: both hosts' top-level statements compile to a `Program` in the global namespace, and the Api's is the
+      one WebApplicationFactory needs by its plain name.
+    -->
+    <ProjectReference Include="..\PantryCooks.Media.Worker\PantryCooks.Media.Worker.csproj" Aliases="MediaWorker" />
+  </ItemGroup>
+
+</Project>

@@ -337,13 +337,16 @@ public sealed class AccountDeletionTests : IAsyncLifetime
         Assert.All(await RowsAboutAsync(accountId), table => Assert.True(table.Value == 0, $"{table.Key} still holds {table.Value} row(s) about the account."));
 
         var tombstone = await identity.Host.QueryAsync(context => context.AccountDeletions.SingleAsync());
-        Assert.Equal((accountId, identity.Host.Clock.UtcNow, identity.Host.Clock.UtcNow), (tombstone.AccountId, tombstone.RequestedAt, tombstone.CompletedAt!.Value));
+        Assert.Equal((accountId, identity.Host.Clock.UtcNow), (tombstone.AccountId, tombstone.RequestedAt));
+
+        // Not complete: Media still holds the account's pictures, and says so with its own event (PC-53).
+        Assert.Null(tombstone.CompletedAt);
         Assert.Equal(
             [nameof(AccountDeletion.AccountId), nameof(AccountDeletion.CompletedAt), nameof(AccountDeletion.RequestedAt)],
             typeof(AccountDeletion).GetProperties().Select(property => property.Name).Order(StringComparer.Ordinal));
 
-        // The unsent message is left to be sent.
-        Assert.Equal(1, await identity.Host.QueryAsync(context => context.Database
+        // The unsent messages are left to be sent, the erasure's own event among them.
+        Assert.Equal(2, await identity.Host.QueryAsync(context => context.Database
             .SqlQuery<int>($"""SELECT COUNT(*) AS "Value" FROM "OutboxMessages" WHERE "Status" = 0""").SingleAsync()));
     }
 

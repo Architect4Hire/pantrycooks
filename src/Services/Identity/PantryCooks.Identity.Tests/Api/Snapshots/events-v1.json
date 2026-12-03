@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "eventType": "Identity.AccountDeletionRequested.v1",
+    "kind": "event",
+    "destination": "identity-events",
+    "type": "PantryCooks.Identity.Contracts.AccountDeletionRequestedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "requestedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  }
+]

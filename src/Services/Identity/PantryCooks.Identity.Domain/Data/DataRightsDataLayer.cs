@@ -8,10 +8,10 @@ namespace PantryCooks.Identity.Domain.Data;
 /// <see cref="IdentityAccountData.Tables"/> lists as deleted, with the tombstone it leaves.
 /// </summary>
 /// <remarks>
-/// No event is published yet: no other service holds account data, and the emulator refuses <c>identity-events</c>
-/// until a service subscribes to it (PC-18). The first service that stores account data publishes
-/// <c>AccountDeletionRequested</c> here, in this transaction, and leaves <see cref="AccountDeletion.CompletedAt"/>
-/// unset until every service has answered (<c>docs/architecture-decisions/rp-0-8-data-rights.md</c>).
+/// The erasure publishes <c>Identity.AccountDeletionRequested.v1</c> in that same transaction and leaves
+/// <see cref="AccountDeletion.CompletedAt"/> unset; each participating service erases its own data and answers with
+/// its <c>AccountDataErased</c>, which <see cref="IDataRightsDataLayer.RecordErasureAnswerAsync"/> records and which
+/// completes the deletion once they all have (PC-53).
 /// </remarks>
 internal interface IDataRightsDataLayer
 {
@@ -31,6 +31,9 @@ internal interface IDataRightsDataLayer
 
     /// <summary>False, and nothing erased, when the account no longer exists.</summary>
     Task<bool> EraseAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Records one service's erasure answer; true when it completed the deletion (PC-53).</summary>
+    Task<bool> RecordErasureAnswerAsync(Guid accountId, string service, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 internal sealed class DataRightsDataLayer(
@@ -66,4 +69,9 @@ internal sealed class DataRightsDataLayer(
 
     public Task<bool> EraseAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken) =>
         transactions.RunAsync(ct => dataRights.EraseAccountAsync(accountId, now, ct), cancellationToken);
+
+    // No transaction of its own: the consumer host already holds one with the inbox row in it, so the answer and
+    // the record that the message was handled commit together or not at all (.claude/rules/messaging.md).
+    public Task<bool> RecordErasureAnswerAsync(Guid accountId, string service, DateTimeOffset now, CancellationToken cancellationToken) =>
+        dataRights.RecordErasureAnswerAsync(accountId, service, now, cancellationToken);
 }

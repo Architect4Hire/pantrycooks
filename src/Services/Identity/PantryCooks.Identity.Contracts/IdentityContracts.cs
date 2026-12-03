@@ -1,3 +1,5 @@
+using PantryCooks.BuildingBlocks.Messages;
+
 namespace PantryCooks.Identity.Contracts;
 
 /// <summary>The Identity service's names, as the rest of the platform refers to it.</summary>
@@ -48,3 +50,33 @@ public sealed record SessionAccount(
     IReadOnlyList<string> Roles,
     string SecurityStamp,
     bool AnalyticsConsent = false);
+
+/// <summary>
+/// An account asked to be deleted, and Identity has erased its own rows (RP.0.8, PC-53). Every service that holds
+/// anything about an account erases it on this and publishes its own <c>&lt;Service&gt;.AccountDataErased.v1</c>;
+/// Identity completes the deletion when every participating service has answered.
+/// </summary>
+/// <remarks>
+/// It carries the opaque account id and nothing else: not the address, not the name, not a reason. A consumer that
+/// needed more would be holding more than it should.
+/// </remarks>
+/// <param name="AccountId">The account that was erased.</param>
+/// <param name="RequestedAt">When the person asked.</param>
+[IntegrationEvent("Identity.AccountDeletionRequested", 1)]
+public sealed record AccountDeletionRequestedV1(string AccountId, DateTimeOffset RequestedAt)
+    : IIntegrationEvent, IAccountMessage;
+
+/// <summary>The services Identity waits for before an account's deletion is complete (PC-53).</summary>
+/// <remarks>
+/// In code rather than configuration: a deployment that could shorten this list could mark a deletion complete while
+/// a service still held the person's data. A service joins the workflow by adding itself here, in the same change
+/// that gives it the handler and the answer (<c>.claude/rules/tenancy.md</c>, "Ownership across services").
+/// </remarks>
+public static class AccountDeletionParticipants
+{
+    /// <summary>Media (RP.1.1) holds the pictures an account uploaded.</summary>
+    public const string Media = "media";
+
+    /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
+    public static IReadOnlyList<string> All { get; } = [Media];
+}

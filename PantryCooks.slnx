@@ -20,6 +20,13 @@
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Schema.Contracts/PantryCooks.Catalog.Schema.Contracts.csproj" />
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Tests/PantryCooks.Catalog.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Media/">
+    <Project Path="src/Services/Media/PantryCooks.Media.Api/PantryCooks.Media.Api.csproj" />
+    <Project Path="src/Services/Media/PantryCooks.Media.Contracts/PantryCooks.Media.Contracts.csproj" />
+    <Project Path="src/Services/Media/PantryCooks.Media.Domain/PantryCooks.Media.Domain.csproj" />
+    <Project Path="src/Services/Media/PantryCooks.Media.Tests/PantryCooks.Media.Tests.csproj" />
+    <Project Path="src/Services/Media/PantryCooks.Media.Worker/PantryCooks.Media.Worker.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Identity/">
     <Project Path="src/Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj" />
     <Project Path="src/Services/Identity/PantryCooks.Identity.Contracts/PantryCooks.Identity.Contracts.csproj" />

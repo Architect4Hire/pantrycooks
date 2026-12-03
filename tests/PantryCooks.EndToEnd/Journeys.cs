@@ -111,6 +111,16 @@ internal sealed class Browser : IDisposable
 
     public Task<HttpResponseMessage> PostAsync(string path, object body) => SendAsync(HttpMethod.Post, path, body);
 
+    /// <summary>Posts a multipart form, as a browser sends an upload.</summary>
+    public async Task<HttpResponseMessage> PostFormAsync(string path, HttpContent form)
+    {
+        requestToken ??= (await GetAsync<Antiforgery>("/bff/antiforgery")).RequestToken;
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = form };
+        request.Headers.Add("X-XSRF-TOKEN", requestToken);
+        return await Client.SendAsync(request, Cancel);
+    }
+
     public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object body)
     {
         requestToken ??= (await GetAsync<Antiforgery>("/bff/antiforgery")).RequestToken;

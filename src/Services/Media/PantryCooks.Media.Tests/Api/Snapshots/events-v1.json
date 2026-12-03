@@ -1,0 +1,45 @@
+[
+  {
+    "eventType": "Media.AccountDataErased.v1",
+    "kind": "event",
+    "destination": "media-events",
+    "type": "PantryCooks.Media.Contracts.AccountDataErasedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "erasedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Media.ProcessAsset.v1",
+    "kind": "command",
+    "destination": "media-requests",
+    "type": "PantryCooks.Media.Contracts.ProcessAssetV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "assetId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "assetVersionId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      }
+    ]
+  }
+]

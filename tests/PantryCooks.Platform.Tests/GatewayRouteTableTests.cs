@@ -2,6 +2,7 @@ extern alias Gateway;
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Gateway::PantryCooks.Gateway.Edge;
 using Gateway::PantryCooks.Gateway.Sessions;
 
 namespace PantryCooks.Platform.Tests;
@@ -161,6 +162,36 @@ public class GatewayRouteTableTests
         Assert.Equal("catalog", route["Metadata"]!["Service"]!.GetValue<string>());
         Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
         Assert.Equal("https+http://catalog-api", ReverseProxy["Clusters"]!["catalog"]!["Destinations"]!["catalog"]!["Address"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("media-uploads", "/api/v1/media/uploads", "account")]
+    [InlineData("media", "/api/v1/media/{**catch-all}", "public-read")]
+    public void Medias_routes_go_to_media_with_a_user_token_for_it(string routeName, string path, string limit)
+    {
+        // .claude/rules/gateway.md: `/api/v1/media` → Media (RP.1.1). Uploading costs a scan, storage and a
+        // rendering, so it is on the account limit; a rendition is a public read a page makes many of.
+        var route = ReverseProxy["Routes"]![routeName]!;
+
+        Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
+        Assert.Equal("media", route["ClusterId"]!.GetValue<string>());
+        Assert.Equal("media", route["Metadata"]!["Service"]!.GetValue<string>());
+        Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
+        Assert.Equal("https+http://media-api", ReverseProxy["Clusters"]!["media"]!["Destinations"]!["media"]!["Address"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Only_a_route_that_fronts_an_upload_raises_the_request_body_limit()
+    {
+        // The default limit is the whole point of having one, so a route that raises it is a deliberate exception;
+        // UploadRouteLimitDriftTests holds the number to the action's.
+        var raised = ReverseProxy["Routes"]!.AsObject()
+            .Where(route => route.Value!["Metadata"]?[RouteBodyLimits.MetadataKey] is not null)
+            .Select(route => route.Key)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(["media-uploads"], raised);
     }
 
     [Fact]

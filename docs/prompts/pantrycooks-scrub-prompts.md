@@ -978,7 +978,7 @@ from what was asked.
 
 # Phase 1 — Recipes
 
-## RP.1.1 Photo pipeline — MVP
+## RP.1.1 Photo pipeline — MVP — done
 
 ```text
 SCOPE: First prompt in the Media service: create it with the add-service skill (projects, schema, topology,
@@ -992,6 +992,98 @@ UTILIZATION: integration-reviewer after implementation.
 BEHAVIOR: Inspect what exists; show the stages and limits; wait for approval; implement; verify with tests for
 each stage and a refused file; report anything that differs from what was asked.
 ```
+
+- Delivered: the **Media** service (schema `media`) with its Api, Domain, Contracts, Tests and — the first in
+  PantryCooks — a **Worker**, the stages the prompt asked for, and the decisions in
+  `docs/architecture-decisions/rp-1-1-photo-pipeline.md` (PC-84..PC-96). The owner approved the stages and the limits
+  before implementation and chose on the two questions the design could not settle (PC-86, PC-92).
+
+  The pipeline:
+
+  ```text
+  POST /api/v1/media/uploads        202, signed in, 20 MiB + envelope
+    BoundedCopy → ImageFileInspector (PNG/JPEG/WebP/GIF walked end to end)
+    → pixel and dimension limits → SHA-256 → ClamAV → original stored privately
+    → rows, then Media.ProcessAsset.v1 through the outbox
+  media-requests → PantryCooks.Media.Worker
+    AutoOrient → sRGB → strip → 320/480/640/960/1280/1920 × AVIF/WebP/JPEG
+  GET /api/v1/media/assets/{id}     owner any state; anyone a ready one
+  GET /api/v1/media/renditions/{id} anonymous, immutable, ETag, srcset with width descriptors
+  ```
+
+  What differs from what was asked:
+  - **An asset is published content with an author, not an account-owned row** (PC-88). A query filter on the
+    account would hide every picture from every anonymous recipe page, so the guarantee is instead that the
+    repository has exactly two shapes of read — one that names an owner, one that returns only what is ready — and
+    `IsolationTests` holds the pair to two accounts.
+  - **PC-53's deletion choreography is built, not just Media's part of it** (PC-92). Media holds account data, and
+    `.claude/rules/tenancy.md` says a service that does joins the workflow in the same change. Identity now
+    publishes `AccountDeletionRequested`, Media answers `AccountDataErased`, and Identity completes the deletion
+    when every participant has answered — which is also what gives `identity-events` and `media-events` their first
+    subscribers, so both topics become declarable (PC-18) at once. The **export** half of PC-53 is deliberately not
+    joined: deletion does not wait for an archive.
+  - **The row is written before the bytes** (PC-89), which is the opposite of the obvious order and the reason is
+    privacy: an object written before its row would survive its account's deletion, because the erasure finds bytes
+    through the rows.
+  - **An animation is refused** (PC-96). A rendition is one picture, so publishing an animation's first frame is not
+    publishing what was uploaded.
+  - **ClamAV is a required resource, on by default** (PC-86), rather than an optional provider behind a switch like
+    the ones in `.claude/rules/aspire.md`'s table: nothing is public before its scan, and a pipeline that skipped
+    the scan when no engine was configured would make that rule a comment. With the switch off, uploads are refused
+    and say so.
+  - **Magick.NET** is a new dependency (PC-87). It is the only .NET decoder that writes AVIF, which the rules ask
+    for; verified on the machine rather than taken on trust.
+  - **`MediaReady` and `MediaRejected` are not published** (PC-93): a topic needs a subscriber, and the first is
+    Recipes' (RP.1.2). A page polls the asset meanwhile.
+  - **No `[OperationLimit]`**, the same gap RP.0.8 and RP.0.11 recorded: `LimitedOperation` does not exist. The
+    upload route is on the gateway's `account` limit, and the body and pixel limits bound what one request costs.
+  - **One shared building block**: `BoundedCopy` (`BuildingBlocks/Io`), because URL import and receipt scanning read
+    untrusted bytes too; and `EdgeHardening.UseRequestBodyLimit` takes a per-route resolver, because the gateway's
+    endpoints are configuration and carry no `[RequestSizeLimit]` (PC-94).
+  - **The end-to-end fixture's startup budget went from ten minutes to twenty**, because the model gained two hosts
+    and a container that loads a virus database before it answers.
+- Review: `@integration-reviewer` found two blockers, thirteen warnings and eight suggestions. Both blockers and
+  eleven warnings are fixed; the record's "Review" section lists each one and what was done. The two blockers were
+  both about erasure:
+  - an upload or a render already in flight could commit after the erasure had swept, leaving a picture nobody
+    would ever list again while Identity had been told Media was finished — now a committed tombstone refuses every
+    write path and the erasure sweeps until nothing is left (PC-95);
+  - a storage write that lost its answer left bytes with no row to name them — the prefix is now swept before the
+    row goes.
+  Fixing the second blocker's sibling also exposed a hole in the first fix: deleting *all* of an account's rows in
+  the first pass would delete one that arrived mid-pass and leave its bytes unreachable, so each pass now deletes
+  exactly the assets whose bytes it swept. A test puts an upload in flight during the first sweep and proves both
+  are gone before Media answers.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: 138 Media (new), 156 BuildingBlocks (8 new, `Io/BoundedCopyTests`), 161 Identity (8 new in
+    `Accounts/DeletionChoreographyTests`, and the existing deletion test updated because `CompletedAt` now waits),
+    180 platform (6 new), 265 Catalog unchanged.
+  - The new tests check that:
+    - each format is walked from its signature to its last byte, and a file cut short, malformed, padded, animated,
+      or with bytes after the picture is refused with the reason;
+    - a JPEG may be followed by complete JPEGs (a gain map) but not by a video tail, and a ZIP record hidden in a
+      comment segment — which the walk accepts, as it must — is refused by the trailer search;
+    - a chunk length that would overflow `int` is refused rather than thrown on;
+    - an infected file, an unscannable one and an oversized one each leave no row and no byte, and a lying
+      `Content-Length` does not get a file past the limit;
+    - the same bytes uploaded twice answer with the same asset, the same bytes for a different purpose do not, a
+      rejected picture can be uploaded again, and two accounts uploading one photograph each own their own copy;
+    - every rendition carries no profile at all, a camera's rotation is applied before its tag is stripped, a GPS
+      position is recorded on the original and published nowhere, and nothing is scaled up;
+    - an upload is not readable by anyone else before it is ready, a rejected asset and a rendition of one are not
+      readable at all, and an asset someone else owns answers exactly as one that does not exist;
+    - an erasure takes the rows, the originals and the renditions, answers even for an account with nothing, and
+      leaves another account untouched; and an upload or a render that arrives during or after it writes nothing;
+    - the gateway route, the API action and `Media:MaxUploadBytes` agree, and configuration may tighten the limit
+      but never loosen it.
+  - Broken on purpose, each was caught: a flat-colour fixture that compressed under the size limit failed its own
+    assertion rather than passing silently; an EXIF orientation tag that did not survive the encoder failed the
+    rotation test until the fixture wrote it properly; and deleting all of an account's rows in the erasure's first
+    pass left an in-flight upload's bytes in storage, which is how that hole was found.
+  - `events-v1.json`: Media's is new (`Media.AccountDataErased.v1` and the `Media.ProcessAsset.v1` command);
+    Identity's gained `Identity.AccountDeletionRequested.v1`. Media's `openapi-v1.json` is new: three routes,
+    four models.
 
 ## RP.1.2 Recipe core: title, slug, summary and media — MVP
 

@@ -4,6 +4,9 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
     <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
     <ProjectReference Include="..\PantryCooks.Identity.Domain\PantryCooks.Identity.Domain.csproj" />
+
+    <!-- Identity completes a deletion on each participant's AccountDataErased (PC-53); only its Contracts crosses. -->
+    <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

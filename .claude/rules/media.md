@@ -1,7 +1,8 @@
 # Media
 
-Media is its own service. Other services hold media **ids** and the rendition URLs from `MediaReady`; they never read
-the media schema or blob containers directly.
+Media is its own service, with a `Worker` of its own for the rendering (RP.1.1,
+`docs/architecture-decisions/rp-1-1-photo-pipeline.md`). Other services hold media **ids** and the rendition URLs
+from `MediaReady`; they never read the media schema or blob containers directly.
 
 Media bytes live in object storage; metadata, ownership, relationships, and processing status live in SQL.
 
@@ -18,11 +19,17 @@ Owner (author account or editorial), MIME type, byte size, dimensions/duration, 
 
 ## Access and processing
 
-- Never expose storage credentials or durable public container access.
+- Never expose storage credentials or durable public container access. A container is created with no public access
+  at all, stated by the code that makes it.
+- No scanner, no upload: a gateway that cannot reach an engine reports it as unavailable and the request is refused.
+  Nothing ever reports clean without looking.
 - Authorize metadata first, then issue short-lived controlled access or proxy the content as designed.
 - Validate type using file signatures, not extension alone; enforce size/dimension limits and malware scanning policy.
 - Strip location and device metadata from every user upload before anything public is made from it; keep only the author's copyright fields where they ask.
-- Processing is idempotent and runs as a durable background job.
+- Processing is idempotent and runs as a durable background job: `Media.ProcessAsset.v1` on `media-requests`, written
+  to Media's outbox in the upload's own transaction and handled by the Worker.
+- An upload is scanned, then its row is written, then its bytes, then the command. The row before the bytes so that
+  every object has a row that names it — an object written first would survive its account's deletion (PC-89).
 - Deleting an original follows retention rules and accounts for derivatives and published references.
 
 ## The shared upload controls

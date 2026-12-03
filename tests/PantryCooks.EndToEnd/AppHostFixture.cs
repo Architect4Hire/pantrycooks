@@ -12,8 +12,13 @@ namespace PantryCooks.EndToEnd;
 /// </summary>
 public sealed class AppHostFixture : IAsyncLifetime
 {
-    /// <summary>Generous: a clean run pulls images, installs the web workspace and builds both bundles.</summary>
-    private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(10);
+    /// <summary>
+    /// Generous: a clean run pulls images, installs the web workspace, builds both bundles, and waits for SQL
+    /// Server, the Service Bus emulator, the storage emulator and ClamAV — which loads its signature database into
+    /// memory before it answers. Twenty minutes, because ten was not enough once Media (RP.1.1) added two hosts and
+    /// a scanner to the model, on a machine with other containers running.
+    /// </summary>
+    private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(20);
 
     private DistributedApplication? application;
 
@@ -65,6 +70,7 @@ public sealed class AppHostFixture : IAsyncLifetime
         await application.ResourceNotifications.WaitForResourceHealthyAsync("gateway", startup.Token);
         await application.ResourceNotifications.WaitForResourceHealthyAsync("identity-api", startup.Token);
         await application.ResourceNotifications.WaitForResourceHealthyAsync("catalog-api", startup.Token);
+        await application.ResourceNotifications.WaitForResourceHealthyAsync("media-api", startup.Token);
 
         Gateway = application.CreateHttpClient("gateway", "https");
     }

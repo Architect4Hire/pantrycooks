@@ -89,3 +89,25 @@ internal static class OwnAccount
 
     public static OperationError NotFound() => OperationError.Of(AccountErrorCodes.AccountNotFound, "This account no longer exists.");
 }
+
+/// <summary>
+/// The deletion workflow's own boundary (PC-53): called by Identity's handler for another service's
+/// <c>AccountDataErased</c>, and by nothing a person reaches. There is no caller here — a consumer acts as the
+/// service, not as a user (<c>.claude/rules/auth.md</c>) — and the account in the message is the one that was
+/// already erased.
+/// </summary>
+public interface IAccountDeletionFacade
+{
+    /// <summary>
+    /// Records that <paramref name="service"/> has erased everything it held about the account, and completes the
+    /// deletion once every participating service has.
+    /// </summary>
+    /// <returns>Whether this answer completed the deletion.</returns>
+    Task<bool> RecordErasureAnswerAsync(string accountId, string service, CancellationToken cancellationToken);
+}
+
+internal sealed class AccountDeletionFacade(IDataRightsBusiness business) : IAccountDeletionFacade
+{
+    public Task<bool> RecordErasureAnswerAsync(string accountId, string service, CancellationToken cancellationToken) =>
+        business.RecordErasureAnswerAsync(accountId, service, cancellationToken);
+}

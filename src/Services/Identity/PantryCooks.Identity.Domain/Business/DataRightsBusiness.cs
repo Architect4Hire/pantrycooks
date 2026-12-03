@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain.Data;
 using PantryCooks.Identity.Domain.Managers.Accounts;
 using PantryCooks.Identity.Domain.Managers.DataRights;
@@ -25,10 +26,42 @@ internal interface IDataRightsBusiness
     Task<OperationResult<DataExportArchiveServiceModel>> DownloadAsync(Guid accountId, Guid exportId, CancellationToken cancellationToken);
 
     Task<OperationResult<AccountChangeServiceModel>> DeleteAccountAsync(Guid accountId, DeleteAccountViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records another service's answer to an account's deletion (PC-53). It names a service, not a person: the
+    /// account it is about has already been erased here, so there is nothing of it left to authorise against.
+    /// </summary>
+    /// <returns>Whether this answer completed the deletion.</returns>
+    Task<bool> RecordErasureAnswerAsync(string accountId, string service, CancellationToken cancellationToken);
 }
 
 internal sealed class DataRightsBusiness(IDataRightsDataLayer data, IClock clock, ILogger<DataRightsBusiness> logger) : IDataRightsBusiness
 {
+    public async Task<bool> RecordErasureAnswerAsync(string accountId, string service, CancellationToken cancellationToken)
+    {
+        // An id a producer's outbox wrote is still checked to be one, and a service name is checked to be a
+        // participant: an answer from a service Identity is not waiting for would otherwise be recorded and could
+        // never complete anything (.claude/rules/messaging.md, "Consuming").
+        if (!Guid.TryParse(accountId, out var account))
+        {
+            throw new ArgumentException("Not an account id.", nameof(accountId));
+        }
+
+        if (!AccountDeletionParticipants.All.Contains(service, StringComparer.Ordinal))
+        {
+            throw new ArgumentException($"'{service}' is not a service the deletion waits for.", nameof(service));
+        }
+
+        var completed = await data.RecordErasureAnswerAsync(account, service, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+
+        if (completed)
+        {
+            logger.LogInformation("An account's deletion is complete: every service has erased its data.");
+        }
+
+        return completed;
+    }
+
     public async Task<OperationResult<DataExportServiceModel>> RequestExportAsync(Guid accountId, CancellationToken cancellationToken)
     {
         if (!await data.AccountExistsAsync(accountId, cancellationToken).ConfigureAwait(false))

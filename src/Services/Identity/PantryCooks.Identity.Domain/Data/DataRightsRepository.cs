@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Outbox;
+using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain.Managers.DataRights;
 
 namespace PantryCooks.Identity.Domain.Data;
@@ -24,14 +26,22 @@ internal interface IDataRightsRepository
     Task<AccountDataSnapshot?> SnapshotAsync(Guid accountId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Deletes every row <see cref="IdentityAccountData.Tables"/> lists as deleted for the account, and writes its
-    /// tombstone. False, having deleted nothing that matters, when the account no longer exists. The caller owns the
+    /// Deletes every row <see cref="IdentityAccountData.Tables"/> lists as deleted for the account, writes its
+    /// tombstone, and publishes <c>AccountDeletionRequested</c> for the services that hold its data too (PC-53).
+    /// False, having deleted nothing that matters, when the account no longer exists. The caller owns the
     /// transaction.
     /// </summary>
     Task<bool> EraseAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records that one service has erased everything it held about a deleted account, and completes the deletion
+    /// once every participant has (PC-53). Idempotent: a second answer from the same service changes nothing.
+    /// </summary>
+    /// <returns>Whether this answer completed the deletion.</returns>
+    Task<bool> RecordErasureAnswerAsync(Guid accountId, string service, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
-internal sealed class DataRightsRepository(IdentityDbContext context) : IDataRightsRepository
+internal sealed class DataRightsRepository(IdentityDbContext context, IOutbox outbox) : IDataRightsRepository
 {
     public async Task<DataExportRecord?> FindExportAsync(Guid accountId, Guid exportId, CancellationToken cancellationToken) =>
         await context.DataExports.AsNoTracking()
@@ -110,6 +120,42 @@ internal sealed class DataRightsRepository(IdentityDbContext context) : IDataRig
             exports);
     }
 
+    public async Task<bool> RecordErasureAnswerAsync(
+        Guid accountId, string service, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var answered = await context.AccountDeletionAcknowledgements
+            .Where(answer => answer.AccountId == accountId)
+            .Select(answer => answer.Service)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        if (!answered.Contains(service, StringComparer.Ordinal))
+        {
+            context.AccountDeletionAcknowledgements.Add(new AccountDeletionAcknowledgement
+            {
+                AccountId = accountId,
+                Service = service,
+                AcknowledgedAt = now,
+            });
+            answered.Add(service);
+        }
+
+        // The tombstone may be missing: an answer can only follow Identity's own erasure, but a replayed message
+        // from a long-purged deletion would find nothing, and inventing a tombstone for it would be a lie.
+        var deletion = await context.AccountDeletions
+            .SingleOrDefaultAsync(row => row.AccountId == accountId, cancellationToken).ConfigureAwait(false);
+
+        var complete = deletion is { CompletedAt: null }
+            && AccountDeletionParticipants.All.All(participant => answered.Contains(participant, StringComparer.Ordinal));
+
+        if (complete)
+        {
+            deletion!.CompletedAt = now;
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return complete;
+    }
+
     public async Task<bool> EraseAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // What the account owns first, then the account. Each table's own delete, rather than the cascades alone, so
@@ -124,9 +170,27 @@ internal sealed class DataRightsRepository(IdentityDbContext context) : IDataRig
             return false;
         }
 
-        context.AccountDeletions.Add(new AccountDeletion { AccountId = accountId, RequestedAt = now, CompletedAt = now });
+        // Complete only when nobody else holds the account's data. A participant leaves it null until it answers
+        // (PC-53); its AccountDataErased is what sets it.
+        var participants = AccountDeletionParticipants.All.Count;
+        context.AccountDeletions.Add(new AccountDeletion
+        {
+            AccountId = accountId,
+            RequestedAt = now,
+            CompletedAt = participants == 0 ? now : null,
+        });
+
+        // In the erasure's own transaction, so a service is told to erase only if Identity's own erasure committed
+        // (.claude/rules/messaging.md, "Publishing").
+        if (participants > 0)
+        {
+            outbox.Enqueue(new AccountDeletionRequestedV1(accountId.ToString(), now));
+        }
+
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
+        // Sent messages about the account go; one not yet sent is left to go, which is what carries the erasure
+        // event out to the other services (TransportDataErasure).
         await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
 
         // Every funnel row that named the account (RP.0.11). A row that never named anyone is an anonymous count

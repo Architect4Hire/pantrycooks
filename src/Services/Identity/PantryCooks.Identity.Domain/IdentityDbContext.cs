@@ -78,6 +78,9 @@ public sealed class IdentityDbContext : ServiceDbContext, IDataProtectionKeyCont
     /// <summary>Not account-owned: a tombstone outlives the account it is about, and holds nothing personal.</summary>
     public DbSet<AccountDeletion> AccountDeletions => Set<AccountDeletion>();
 
+    /// <summary>Which services have answered a deletion (PC-53). Not account-owned, for the same reason.</summary>
+    public DbSet<AccountDeletionAcknowledgement> AccountDeletionAcknowledgements => Set<AccountDeletionAcknowledgement>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -89,6 +92,7 @@ public sealed class IdentityDbContext : ServiceDbContext, IDataProtectionKeyCont
         modelBuilder.ApplyConfiguration(new ConsentRecordConfiguration());
         modelBuilder.ApplyConfiguration(new DataExportConfiguration());
         modelBuilder.ApplyConfiguration(new AccountDeletionConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountDeletionAcknowledgementConfiguration());
 
         modelBuilder.Entity<AccountPreferences>()
             .HasQueryFilter(preferences => OwnerAccountId != null && preferences.AccountId == OwnerAccountId);

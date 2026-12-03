@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What the rest of PantryCooks may know about Media: its name, which is its token audience; the command its own
+    hosts send to `media-requests`; and the one event it publishes today, its answer to an account's deletion
+    (PC-53). MediaReady and MediaRejected arrive with their first subscriber, Recipes (RP.1.2), because a topic is
+    declared with a subscription (PC-18) and an event no one reads is dead code.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

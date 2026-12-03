@@ -54,7 +54,25 @@ var storage = builder.AddAzureStorage("storage")
         .WithLifetime(ContainerLifetime.Persistent)
         .WithDataVolume("pantrycooks-storage-data"));
 
-storage.AddBlobs("blobs");
+var blobs = storage.AddBlobs("blobs");
+
+// The malware scanner every upload passes through before a byte is written (.claude/rules/media.md, RP.1.1).
+// Required rather than optional: nothing is public before its scan, and a pipeline that stored files unscanned
+// when the engine was missing would make that rule a comment. With Media:Scanner:Enabled false, the Media service
+// registers a gateway that says so and refuses every upload — it never reports clean without looking.
+//
+// The versioned tag ships the virus database inside the image (a `_base` tag does not), so a clean clone needs no
+// signature download; clamd still takes half a minute or so to load it into memory, during which an upload is
+// refused with a 503 and retried. No health check: clamd speaks its own protocol on 3310, not HTTP, and the
+// refusal is the honest report of a scanner that is not ready yet.
+//
+// clamd authenticates nothing and, with EnableShutdownCommand on, accepts SHUTDOWN from anyone who can reach the
+// socket, so its own documentation says not to expose it to an untrusted network
+// (https://docs.clamav.net/manual/Usage/Scanning.html). Here it is a container endpoint Aspire binds for this
+// machine's own hosts; a deployment keeps it on the internal network and never publishes it.
+var scanner = builder.AddContainer("clamav", "clamav/clamav", "1.5.5-debian13-slim")
+    .WithLifetime(ContainerLifetime.Persistent)
+    .WithEndpoint(targetPort: 3310, name: "clamd", scheme: "tcp");
 
 // Azure Service Bus, the emulator locally so development uses the same topology as Azure. One queue per
 // service that accepts commands, and one topic per publishing service, declared here and never created at
@@ -195,7 +213,39 @@ identity.Api
 var catalog = builder.AddPantryService(
     platform, "catalog", "../../Services/Catalog/PantryCooks.Catalog.Api/PantryCooks.Catalog.Api.csproj");
 
-PantryService[] services = [identity, catalog];
+// Media (RP.1.1, NF-10): the photo pipeline. The only service given object storage and the scanner, and the first
+// with a Worker of its own — rendering is CPU-bound and belongs off the request threads
+// (.claude/rules/services.md). Its topic exists because Identity's deletion workflow subscribes to its answer.
+var media = builder.AddPantryService(
+    platform, "media", "../../Services/Media/PantryCooks.Media.Api/PantryCooks.Media.Api.csproj");
+media.Api
+    .WithReference(blobs).WaitFor(blobs)
+    .WithEnvironment("Media__Scanner__Endpoint", scanner.GetEndpoint("clamd"))
+    .WaitFor(scanner);
+
+var mediaWorker = builder.AddPantryWorker(
+    platform, media, "../../Services/Media/PantryCooks.Media.Worker/PantryCooks.Media.Worker.csproj");
+mediaWorker
+    .WithReference(blobs).WaitFor(blobs)
+    // Two renders at once, not the eight a consumer host takes by default. A decode at the pixel ceiling is
+    // hundreds of megabytes, and eight of them would be the host's whole memory spent on one burst of uploads.
+    .WithEnvironment("Messaging__MaxConcurrentCalls", "2");
+
+PantryService[] services = [identity, catalog, media];
+
+// ---------------------------------------------------------------------------------------------------------
+// Topology
+//
+// Each topic is declared with its first subscription, because the emulator refuses one without any (PC-18). Both
+// of these arrive together: they are the two halves of an account's deletion (PC-53), so neither is a topic with
+// nothing to read it.
+// ---------------------------------------------------------------------------------------------------------
+
+// Identity tells every service that holds account data to erase it.
+messaging.AddEventTopic("identity", firstSubscriber: "media", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// Media answers, and Identity completes the deletion when every participant has.
+messaging.AddEventTopic("media", firstSubscriber: "identity", ordered: false, "Media.AccountDataErased.v1");
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. None yet. The gateway's own calls to Identity's

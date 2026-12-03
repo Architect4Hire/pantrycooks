@@ -33,10 +33,29 @@ public sealed class AccountDeletion
     public DateTimeOffset RequestedAt { get; set; }
 
     /// <summary>
-    /// When every service holding the account's data had erased it. Today Identity is the only one, so it is set in
-    /// the same transaction; a service that joins the workflow leaves it null until it answers.
+    /// When every service holding the account's data had erased it (PC-53). Identity erases its own rows at once —
+    /// the person's sign-in and address are gone the moment they ask — and leaves this null until every service in
+    /// <c>AccountDeletionParticipants.All</c> has published its <c>AccountDataErased</c>.
     /// </summary>
     public DateTimeOffset? CompletedAt { get; set; }
+}
+
+/// <summary>
+/// That one service has erased everything it held about a deleted account (PC-53). One row per service per deletion,
+/// written when its <c>AccountDataErased</c> arrives; when every participant has a row, the deletion is complete.
+/// </summary>
+/// <remarks>
+/// It holds the opaque account id, a service's name and an instant: nothing personal, and nothing that outlives its
+/// usefulness beyond saying the erasure was done.
+/// </remarks>
+public sealed class AccountDeletionAcknowledgement
+{
+    public Guid AccountId { get; set; }
+
+    /// <summary>The service that answered, lower case, as <c>AccountDeletionParticipants</c> names it.</summary>
+    public string Service { get; set; } = string.Empty;
+
+    public DateTimeOffset AcknowledgedAt { get; set; }
 }
 
 internal sealed class DataExportConfiguration : IEntityTypeConfiguration<DataExport>
@@ -62,5 +81,20 @@ internal sealed class AccountDeletionConfiguration : IEntityTypeConfiguration<Ac
         builder.HasKey(deletion => deletion.AccountId);
         builder.Property(deletion => deletion.AccountId).ValueGeneratedNever();
         builder.Property(deletion => deletion.RequestedAt).IsRequired();
+    }
+}
+
+internal sealed class AccountDeletionAcknowledgementConfiguration : IEntityTypeConfiguration<AccountDeletionAcknowledgement>
+{
+    /// <summary>A service's name: the same length its token audience is held to.</summary>
+    public const int ServiceNameMaxLength = 40;
+
+    public void Configure(EntityTypeBuilder<AccountDeletionAcknowledgement> builder)
+    {
+        // No key to Accounts either: the account is gone before any answer arrives.
+        builder.ToTable("AccountDeletionAcknowledgements");
+        builder.HasKey(answer => new { answer.AccountId, answer.Service });
+        builder.Property(answer => answer.Service).HasMaxLength(ServiceNameMaxLength);
+        builder.Property(answer => answer.AcknowledgedAt).IsRequired();
     }
 }

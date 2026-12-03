@@ -134,6 +134,23 @@ public sealed class ServiceTestHost<TContext> : IAsyncDisposable where TContext 
         QueryAsync(async context => (await context.OutboxMessages.AsNoTracking().OrderBy(row => row.OccurredAt).ToListAsync()
             .ConfigureAwait(false)).Select(OutboxRow.From).ToList());
 
+    /// <summary>
+    /// Deletes the outbox rows the dispatcher has not sent, as a host that stopped between two saves would have
+    /// lost them. For a test about what a service does when work it asked for never left.
+    /// </summary>
+    /// <returns>How many rows were lost.</returns>
+    public Task<int> LoseUnsentMessagesAsync() => InScopeAsync(async provider =>
+    {
+        var context = provider.GetRequiredService<TContext>();
+        var unsent = await context.OutboxMessages
+            .Where(row => row.Status != OutboxMessageStatus.Sent)
+            .ToListAsync().ConfigureAwait(false);
+
+        context.OutboxMessages.RemoveRange(unsent);
+        await context.SaveChangesAsync().ConfigureAwait(false);
+        return unsent.Count;
+    });
+
     /// <summary>How many messages the service's handlers have recorded as handled.</summary>
     public Task<int> InboxCountAsync() => QueryAsync(context => context.InboxMessages.CountAsync());
 

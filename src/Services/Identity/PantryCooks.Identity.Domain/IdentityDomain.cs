@@ -93,6 +93,7 @@ public static class IdentityDomain
         services.AddScoped<IConsentRepository, ConsentRepository>();
 
         services.AddScoped<IDataRightsFacade, DataRightsFacade>();
+        services.AddScoped<IAccountDeletionFacade, AccountDeletionFacade>();
         services.AddScoped<IDataRightsBusiness, DataRightsBusiness>();
         services.AddScoped<IDataRightsDataLayer, DataRightsDataLayer>();
         services.AddScoped<IDataRightsRepository, DataRightsRepository>();

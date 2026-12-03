@@ -129,7 +129,9 @@ public static class EdgePolicy
         app.UseExceptionHandler();
         app.UseStatusCodePages();
 
-        app.UseRequestBodyLimit();
+        // A route that fronts an upload raises the limit in its own metadata, because the gateway's endpoints are
+        // configuration and carry no [RequestSizeLimit] (RouteBodyLimits).
+        app.UseRequestBodyLimit(RouteBodyLimits.For);
         app.UseRateLimiter();
 
         return app;

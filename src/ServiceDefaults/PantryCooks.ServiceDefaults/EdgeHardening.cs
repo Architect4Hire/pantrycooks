@@ -51,7 +51,14 @@ public static class EdgeHardening
     /// declared <c>Content-Length</c> over the limit is refused immediately with a 413 ProblemDetails; a body
     /// that grows past it while streaming is stopped by the server.
     /// </summary>
-    public static WebApplication UseRequestBodyLimit(this WebApplication app)
+    /// <param name="app">The host.</param>
+    /// <param name="perRoute">
+    /// A host's own way of reading a raised limit off the route it matched, for a host whose endpoints carry no
+    /// <c>[RequestSizeLimit]</c> — the gateway, whose routes are YARP configuration. An upload route's raised limit
+    /// is set on both the API action and the gateway route, and <c>UploadRouteLimitDriftTests</c> fails when the two
+    /// disagree (<c>.claude/rules/media.md</c>).
+    /// </param>
+    public static WebApplication UseRequestBodyLimit(this WebApplication app, Func<HttpContext, long?>? perRoute = null)
     {
         var limit = app.Configuration.GetValue<long?>(MaxRequestBodyConfigurationKey) ?? DefaultMaxRequestBodyBytes;
         if (limit <= 0)
@@ -62,7 +69,9 @@ public static class EdgeHardening
         app.Use(async (context, next) =>
         {
             var endpointLimit = context.GetEndpoint()?.Metadata.GetMetadata<IRequestSizeLimitMetadata>();
-            var effective = endpointLimit is null ? limit : endpointLimit.MaxRequestBodySize;
+            var effective = endpointLimit is not null
+                ? endpointLimit.MaxRequestBodySize
+                : perRoute?.Invoke(context) ?? limit;
 
             if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } feature)
             {

@@ -2,8 +2,9 @@
 
   <!--
     What other parts of PantryCooks may know about Identity: its internal session API's models, which the gateway
-    calls to sign a browser in and to revalidate its session (.claude/rules/auth.md). Identity publishes no event
-    yet: a topic is declared with its first subscriber (PC-18), and the first one is Household's (RP.5.1).
+    calls to sign a browser in and to revalidate its session (.claude/rules/auth.md); and the one event it
+    publishes, AccountDeletionRequested, whose first subscriber is Media's (RP.1.1, PC-53) — a topic is declared
+    with a subscription (PC-18), which is why this event exists now and not before.
   -->
 
   <ItemGroup>

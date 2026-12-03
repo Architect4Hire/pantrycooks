@@ -81,6 +81,13 @@ public static class IdentityAccountData
         {
             NotExportedBecause = "Written as the account is erased; there is no account left to export it to.",
         },
+        new("AccountDeletionAcknowledgements", AccountErasure.Retain,
+            "Which services have answered a deletion (PC-53): the opaque account id, a service's name and an instant. "
+            + "Kept with the tombstone, for the same reason — it is the record that the erasure was carried out "
+            + "everywhere, and holds nothing about the person.")
+        {
+            NotExportedBecause = "Written as other services finish erasing; there is no account left to export it to.",
+        },
         new("Roles", AccountErasure.NotAccountData, "The four platform roles: reference data."),
         new("DataProtectionKeys", AccountErasure.NotAccountData, "The key ring email links are protected with."),
         .. TransportDataErasure.Tables,

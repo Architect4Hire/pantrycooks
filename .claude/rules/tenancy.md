@@ -27,7 +27,9 @@ moderation, not a copy into a public table.
   receives them is a defect.
 - Account deletion is a choreographed workflow: Identity publishes `AccountDeletionRequested`, every service that holds
   account or household data erases it and publishes `AccountDataErased`, and Identity completes the deletion when all
-  have answered. A new service that stores account data joins this workflow in the same change.
+  have answered — every service on `AccountDeletionParticipants.All`, which is in code, not configuration. A new
+  service that stores account data joins this workflow in the same change: a handler, its own answer, and its name on
+  that list (built in RP.1.1 with Media, `rp-1-1-photo-pipeline.md`, PC-92).
 
 ## Resolution
 

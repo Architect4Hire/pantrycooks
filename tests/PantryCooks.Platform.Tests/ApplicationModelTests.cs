@@ -35,6 +35,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("gateway")]
     [InlineData("identity-api")]
     [InlineData("catalog-api")]
+    [InlineData("media-api")]
+    [InlineData("media-worker")]
+    [InlineData("clamav")]
     [InlineData("mail")]
     [InlineData("internal-token-signing-key")]
     [InlineData("idempotency-fingerprint-key")]
@@ -99,7 +102,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     /// The resources a host that renders public pages, or serves a static bundle, has no business holding.
     /// </summary>
     private static readonly string[] PrivateResources =
-        ["sql", "pantrycooks", "cache", "storage", "blobs", "messaging", "mail", .. CommandQueues];
+        ["sql", "pantrycooks", "cache", "storage", "blobs", "messaging", "mail", "clamav", .. CommandQueues];
 
     [Theory]
     [InlineData("ssr")]
@@ -293,6 +296,76 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     }
 
     [Fact]
+    public async Task Only_media_is_given_object_storage_and_the_malware_scanner()
+    {
+        // Media owns every byte of every picture (.claude/rules/media.md), and it is the one service that scans
+        // what arrives. Another host holding either would be a second way to the bytes.
+        var givenBlobs = model.Model.Resources
+            .Select(resource => resource.Name)
+            .Where(name => model.ReferencesOf(name).Contains("blobs", StringComparer.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(["media-api", "media-worker"], givenBlobs);
+
+        var scanner = (await EnvironmentOf("media-api"))["Media__Scanner__Endpoint"];
+        Assert.Contains("{clamav.bindings.clamd.", scanner, StringComparison.Ordinal);
+
+        foreach (var name in new[] { "gateway", "ssr", "web", "identity-api", "catalog-api", "media-worker" })
+        {
+            Assert.DoesNotContain(
+                (await EnvironmentOf(name)).Values,
+                value => value.Contains("{clamav.", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void A_worker_shares_its_services_identity_and_serves_no_requests()
+    {
+        // A Worker is the same service, so it presents the same credential; it has no endpoint, because it answers
+        // no request (.claude/rules/services.md).
+        var worker = model.Resource("media-worker");
+
+        Assert.Empty(worker.Annotations.OfType<EndpointAnnotation>());
+        Assert.Contains("pantrycooks", model.ReferencesOf("media-worker"), StringComparer.Ordinal);
+        Assert.Contains("messaging", model.ReferencesOf("media-worker"), StringComparer.Ordinal);
+        Assert.Contains("service-credential-media", model.ReferencesOf("media-worker"), StringComparer.Ordinal);
+
+        var waits = worker.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ToList();
+        Assert.Contains("migrations", waits);
+        Assert.DoesNotContain(waits, wait => wait.EndsWith("-api", StringComparison.Ordinal) || wait == "gateway");
+    }
+
+    [Fact]
+    public void An_accounts_deletion_is_choreographed_by_two_topics_each_with_its_subscriber()
+    {
+        // Identity tells the services that hold account data to erase it, and completes the deletion on their
+        // answers (PC-53). Neither topic exists without a subscriber (PC-18).
+        var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
+            .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}")
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(["identity-events/media", "media-events/identity"], subscriptions);
+
+        foreach (var (topic, eventType) in new[]
+        {
+            ("identity-events", "Identity.AccountDeletionRequested.v1"),
+            ("media-events", "Media.AccountDataErased.v1"),
+        })
+        {
+            var subscription = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
+                .Single(candidate => candidate.Parent.TopicName == topic);
+            var rule = Assert.Single(subscription.Rules);
+
+            Assert.Equal(eventType, rule.CorrelationFilter!.Properties["EventType"].ToString());
+
+            // Neither is ordered: an account is deleted once, and an answer is one fact.
+            Assert.False(subscription.RequiresSession);
+        }
+    }
+
+    [Fact]
     public void Every_command_queue_dead_letters_after_ten_deliveries()
     {
         foreach (var queue in model.Model.Resources.OfType<AzureServiceBusQueueResource>())
@@ -363,6 +436,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("idempotency-fingerprint-key")]
     [InlineData("service-credential-identity")]
     [InlineData("service-credential-catalog")]
+    [InlineData("service-credential-media")]
     public void Every_generated_credential_is_a_secret_parameter(string name)
     {
         var parameter = Assert.IsType<ParameterResource>(model.Resource(name));
@@ -397,6 +471,14 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
             // Catalog (RP.0.9) and its credential: nothing beyond what every service is given.
             "catalog-api", "service-credential-catalog",
+
+            // Media (RP.1.1): the photo pipeline, the first service with a Worker of its own, the only one given
+            // object storage, and the malware scanner every upload passes through (.claude/rules/media.md).
+            "media-api", "media-worker", "service-credential-media", "clamav",
+
+            // The first two topics, each with its first subscription (PC-18): the two halves of an account's
+            // deletion (PC-53).
+            "identity-events", "identity-events-media", "media-events", "media-events-identity",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

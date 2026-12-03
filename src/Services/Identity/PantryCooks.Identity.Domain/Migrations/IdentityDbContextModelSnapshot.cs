@@ -472,6 +472,23 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.ToTable("AccountDeletions", "identity");
                 });
 
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.AccountDeletionAcknowledgement", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Service")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset>("AcknowledgedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("AccountId", "Service");
+
+                    b.ToTable("AccountDeletionAcknowledgements", "identity");
+                });
+
             modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.DataRights.DataExport", b =>
                 {
                     b.Property<Guid>("Id")

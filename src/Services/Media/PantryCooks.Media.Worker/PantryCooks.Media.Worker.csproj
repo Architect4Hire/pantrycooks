@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    The rendering host (.claude/rules/services.md: a Worker only where long-running work needs its own host). It
+    consumes Media.ProcessAsset.v1 from `media-requests` and does the CPU-bound half of the pipeline, so a burst of
+    uploads never competes with the Api's request threads and a decoder that falls over takes no request with it.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\PantryCooks.Media.Domain\PantryCooks.Media.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Media.Tests" />
+  </ItemGroup>
+
+</Project>

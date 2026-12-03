@@ -81,7 +81,10 @@ client (through a Gateway class, like any external system) or reads a local proj
 
 - A route that starts AI work, stores an upload, renders an export, searches, scans a barcode or receipt, calls a
   grocery partner, submits user-generated content, or creates a household carries `[OperationLimit(LimitedOperation.X)]`. The numbers live in
-  `Limits` (`LimitsOptions`), never in a controller.
+  `Limits` (`LimitsOptions`), never in a controller. `LimitedOperation` does not exist yet: the prompt that builds it
+  adds the attribute to the routes RP.0.8, RP.0.11 and RP.1.1 recorded as waiting for it.
+- A route that raises its request-body limit sets the same number on the API action and on the gateway route, and
+  `UploadRouteLimitDriftTests` fails when the two disagree (`.claude/rules/media.md`).
 - In-progress caps and daily budgets are counted from the rows the work writes, inside the household or account filter.
   They are checked at the request — after replay detection, so a replay is never refused — and checked again in
   the worker before anything is spent.

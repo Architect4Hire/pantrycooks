@@ -20,7 +20,14 @@ infrastructure in manual setup scripts or developer-specific configuration.
   Protection keys there (RP.0.5).
 - Mailpit (`mail`), the local mail server Identity sends account email to and a developer reads it from (PC-33).
   Development only: a deployment gives Identity a real mail server through the same `mail` connection string.
-- Blob/object storage or a compatible local emulator, behind a CDN in deployment.
+- Blob/object storage or a compatible local emulator, behind a CDN in deployment. Only Media is given it
+  (`.claude/rules/media.md`).
+- **A malware scanner** (`clamav`), which every upload passes through before a byte is written: `clamav/clamav` on a
+  versioned tag, because that tag ships the virus database inside the image and a `_base` tag does not. Required, not
+  optional — nothing is public before its scan (RP.1.1, PC-86). It speaks its own protocol on 3310 rather than HTTP,
+  so it has no health check: an upload while clamd is still loading its signatures is refused with a 503 and retried.
+  With `Media:Scanner:Enabled` false, Media registers a gateway that says so and refuses every upload; it never
+  reports clean without looking.
 - Configured chat and embedding model resources (Microsoft Foundry; Foundry Local in development).
 - The search index resource, once RP.1.x selects the engine.
 - Angular development server through `AddJavaScriptApp` or the selected Aspire integration.
@@ -29,9 +36,11 @@ infrastructure in manual setup scripts or developer-specific configuration.
 
 - MigrationService waits for SQL and runs every service's migrations, each into its own schema and history table,
   before any service starts.
-- Each service waits for the MigrationService, Service Bus, Redis and only the other resources it uses (storage for
-  Media, models for AI, the index for Search). A service does **not** wait for other services: it starts degraded and
-  recovers (`.claude/rules/services.md`, Operation).
+- Each service waits for the MigrationService, Service Bus, Redis and only the other resources it uses (storage and
+  the scanner for Media, models for AI, the index for Search). A service does **not** wait for other services: it
+  starts degraded and recovers (`.claude/rules/services.md`, Operation).
+- A service's `Worker` is declared with `AddPantryWorker`: the same database, Service Bus and **the same credential**
+  as its Api, because it is the same service asking, and no endpoint at all, because it answers no request.
 - SSR references the services whose public read APIs it renders (Recipes, Search, Community, Editorial) — no database,
   Service Bus, signing key or session secret.
 - Gateway waits for every service it routes to, Web and SSR.

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Media service's domain (RP.1.1, NF-10): the photo pipeline in the `media` schema. An upload is read bounded,
+    walked end to end by `Managers/FileInspection/ImageFileInspector`, scanned for malware, stored privately, and
+    then stripped of its metadata and rendered to responsive AVIF, WebP and JPEG widths by the worker. No byte of a
+    picture is in SQL; the bytes are in object storage, under keys only `Managers/Storage/ObjectKeyGrammar` makes.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+
+    <!-- Azurite locally, blob storage behind a CDN in a deployment. Media is the only service given object storage. -->
+    <PackageReference Include="Aspire.Azure.Storage.Blobs" Version="17.0.0" />
+
+    <!--
+      ImageMagick, through Magick.NET (Apache-2.0). The one decoder available to .NET that writes AVIF as well as
+      WebP and JPEG, which the responsive renditions need (.claude/rules/media.md); ImageSharp writes no AVIF, and
+      its licence is not free for a commercial consumer platform. Q8 is eight bits a channel, which is what every
+      rendition format stores.
+    -->
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Media.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Media.Worker" />
+    <InternalsVisibleTo Include="PantryCooks.Media.Tests" />
+  </ItemGroup>
+
+</Project>
