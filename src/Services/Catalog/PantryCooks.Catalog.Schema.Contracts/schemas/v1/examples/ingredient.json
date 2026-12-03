@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0",
+  "key": "soy-sauce",
+  "status": "active",
+  "names": [{ "locale": "en-US", "singular": "soy sauce" }],
+  "synonyms": [{ "locale": "en-US", "singular": "shoyu" }],
+  "aisle": "oils-condiments",
+  "allergens": [
+    { "allergen": "milk", "status": "not-confirmed" },
+    { "allergen": "eggs", "status": "not-confirmed" },
+    { "allergen": "fish", "status": "not-confirmed" },
+    { "allergen": "crustacean-shellfish", "status": "not-confirmed" },
+    { "allergen": "tree-nuts", "status": "not-confirmed" },
+    { "allergen": "peanuts", "status": "not-confirmed" },
+    { "allergen": "wheat", "status": "not-confirmed" },
+    {
+      "allergen": "soybeans",
+      "status": "contains",
+      "source": "regulatory-list",
+      "citation": "Made from soybeans, a major food allergen named in FD&C Act §201(qq)."
+    },
+    { "allergen": "sesame", "status": "not-confirmed" }
+  ]
+}

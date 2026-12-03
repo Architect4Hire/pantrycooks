@@ -17,6 +17,7 @@
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Api/PantryCooks.Catalog.Api.csproj" />
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Contracts/PantryCooks.Catalog.Contracts.csproj" />
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Domain/PantryCooks.Catalog.Domain.csproj" />
+    <Project Path="src/Services/Catalog/PantryCooks.Catalog.Schema.Contracts/PantryCooks.Catalog.Schema.Contracts.csproj" />
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Tests/PantryCooks.Catalog.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Services/Identity/">

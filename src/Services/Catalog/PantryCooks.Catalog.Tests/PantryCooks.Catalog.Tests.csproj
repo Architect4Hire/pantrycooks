@@ -13,6 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The shared schema's validator (RP.0.10): Apache-2.0, independent of PantryCooks, tests only (PC-72). -->
+    <PackageReference Include="Corvus.Text.Json.Validator" Version="5.8.13" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="xunit.v3" Version="4.0.1" />
@@ -26,5 +28,16 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Testing\PantryCooks.BuildingBlocks.Testing.csproj" />
     <ProjectReference Include="..\PantryCooks.Catalog.Api\PantryCooks.Catalog.Api.csproj" />
   </ItemGroup>
+
+  <!--
+    Corvus.Text.Json brings an analyzer (CTJ001) that would have every JSON property name in these tests written as a
+    UTF-8 literal, existing tests included. It is a performance hint for code that uses Corvus's own types, which only
+    the shared-schema tests do, so it is left out of this project's compilation.
+  -->
+  <Target Name="RemoveCorvusTextJsonAnalyzer" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'Corvus.Text.Json.Analyzers'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

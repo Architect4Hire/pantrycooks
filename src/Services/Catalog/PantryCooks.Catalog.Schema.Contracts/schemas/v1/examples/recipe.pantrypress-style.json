@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "1.0",
+  "locale": "en-US",
+  "source": {
+    "product": "pantrypress",
+    "recipeId": "rcp_01JD8Q2Z7K",
+    "version": "3",
+    "canonicalUrl": "https://example.pantrypress.site/brown-butter-chocolate-chip-cookies"
+  },
+  "provenance": { "aiAssisted": false },
+  "title": "Brown butter chocolate chip cookies",
+  "description": "Nutty, chewy cookies with crisp edges.",
+  "yield": {
+    "text": "About 24 cookies",
+    "batch": {
+      "quantity": { "kind": "range", "low": { "numerator": 22, "denominator": 1 }, "high": { "numerator": 26, "denominator": 1 } },
+      "unitText": "cookies"
+    }
+  },
+  "times": { "prepMinutes": 20, "cookMinutes": 12, "restMinutes": 30 },
+  "ingredientGroups": [
+    {
+      "lines": [
+        {
+          "id": "l1",
+          "originalText": "1 cup (2 sticks) unsalted butter",
+          "quantity": { "kind": "amount", "value": { "numerator": 1, "denominator": 1 } },
+          "unit": "cup",
+          "item": "unsalted butter"
+        },
+        {
+          "id": "l2",
+          "originalText": "2 1/4 cups all-purpose flour",
+          "quantity": { "kind": "amount", "value": { "numerator": 9, "denominator": 4 } },
+          "unit": "cup",
+          "item": "all-purpose flour"
+        },
+        {
+          "id": "l3",
+          "originalText": "1-2 tablespoons milk",
+          "quantity": { "kind": "range", "low": { "numerator": 1, "denominator": 1 }, "high": { "numerator": 2, "denominator": 1 } },
+          "unit": "tbsp",
+          "item": "milk"
+        },
+        {
+          "id": "l4",
+          "originalText": "2 large eggs, at room temperature",
+          "quantity": { "kind": "amount", "value": { "numerator": 2, "denominator": 1 } },
+          "unitText": "large",
+          "item": "eggs",
+          "preparation": "at room temperature"
+        },
+        {
+          "id": "l5",
+          "originalText": "Flaky salt, to taste",
+          "quantity": { "kind": "to-taste" },
+          "item": "flaky salt"
+        }
+      ]
+    }
+  ],
+  "stepGroups": [
+    {
+      "steps": [
+        { "id": "s1", "text": "Brown the butter over medium heat until it smells nutty, then let it cool." },
+        { "id": "s2", "text": "Mix in the flour, milk and eggs, then chill the dough." },
+        { "id": "s3", "text": "Bake at 350°F until the edges are golden. Finish with flaky salt." }
+      ]
+    }
+  ],
+  "nutrition": {
+    "method": "author-entered",
+    "servingSize": "1 cookie",
+    "perServing": { "calories": 180, "fatGrams": 9.5, "sodiumMilligrams": 95, "carbohydrateGrams": 22, "proteinGrams": 2 }
+  },
+  "allergenDeclaration": { "contains": ["milk", "wheat", "eggs"] }
+}

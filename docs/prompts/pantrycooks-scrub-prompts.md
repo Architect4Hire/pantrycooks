@@ -138,6 +138,7 @@ No prompt may hard-code these. Until the owner rules, each lives in configuratio
 | Seed content | A mix of test-kitchen recipes, PantryPress syndication and licensed recipes, decided before the MVP audit. |
 | Native apps vs PWA in v1 | Decided in the apps prompt. |
 | AI-adapted recipes in public search | Not indexed and not in search by default. Decided in the adaptation prompt. |
+| Shared schema feed and licence | `PantryCooks.Schema` (RP.0.10) is packed locally; which feed publishes it, and its licence, are decided before PantryPress or CreatorPantry depends on it (`rp-0-10-shared-schema.md`). |
 | Launch markets | US only at launch. |
 | Success-metric targets | Set before the MVP audit. |
 

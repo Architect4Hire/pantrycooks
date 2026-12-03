@@ -31,6 +31,7 @@ public class ServiceBoundaryShapeTests
         "src/Services/Catalog/PantryCooks.Catalog.Api/PantryCooks.Catalog.Api.csproj",
         "src/Services/Catalog/PantryCooks.Catalog.Contracts/PantryCooks.Catalog.Contracts.csproj",
         "src/Services/Catalog/PantryCooks.Catalog.Domain/PantryCooks.Catalog.Domain.csproj",
+        "src/Services/Catalog/PantryCooks.Catalog.Schema.Contracts/PantryCooks.Catalog.Schema.Contracts.csproj",
         "src/Services/Catalog/PantryCooks.Catalog.Tests/PantryCooks.Catalog.Tests.csproj",
         "src/Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj",
         "src/Services/Identity/PantryCooks.Identity.Contracts/PantryCooks.Identity.Contracts.csproj",

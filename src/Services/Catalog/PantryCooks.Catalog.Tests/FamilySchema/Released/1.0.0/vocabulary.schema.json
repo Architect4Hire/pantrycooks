@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pantrycooks:schema:v1:vocabulary",
+  "title": "Pantry family reference vocabulary",
+  "description": "The keys a recipe or ingredient document may use for units, allergens, diets and aisles, with their words per locale (PF-04). Generated from the PantryCooks catalogue. A key is never renamed or removed within a major version; a new key is a minor version. Words may be corrected in a patch.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "locales", "units", "allergens", "diets", "aisles"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$"
+    },
+    "locales": {
+      "description": "The locales every term below has words for.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/locale" }
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "dimension", "system", "labels"],
+        "properties": {
+          "key": { "$ref": "#/$defs/key" },
+          "dimension": { "type": "string", "enum": ["mass", "volume", "count"] },
+          "system": {
+            "description": "us (US customary), metric, or any for a unit both use.",
+            "type": "string",
+            "enum": ["us", "metric", "any"]
+          },
+          "baseAmount": {
+            "description": "How many grams (mass) or millilitres (volume) one of the unit is, exactly, as a decimal string so no precision is lost. Absent for a count. US customary units as NIST Handbook 44 defines them.",
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
+          },
+          "labels": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["locale", "name", "plural", "abbreviation"],
+              "properties": {
+                "locale": { "$ref": "#/$defs/locale" },
+                "name": { "$ref": "#/$defs/word" },
+                "plural": { "$ref": "#/$defs/word" },
+                "abbreviation": { "$ref": "#/$defs/word" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "allergens": {
+      "description": "The major food allergens a document may name. The nine of FD&C Act §201(qq) at 1.0.",
+      "$ref": "#/$defs/terms"
+    },
+    "diets": {
+      "description": "Diet labels. A label is never advice.",
+      "$ref": "#/$defs/terms"
+    },
+    "aisles": {
+      "description": "Shopping aisles; other is where an ingredient with no aisle goes.",
+      "$ref": "#/$defs/terms"
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "locale": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+    },
+    "word": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "terms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "labels"],
+        "properties": {
+          "key": { "$ref": "#/$defs/key" },
+          "labels": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["locale", "name"],
+              "properties": {
+                "locale": { "$ref": "#/$defs/locale" },
+                "name": { "$ref": "#/$defs/word" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -50,7 +50,11 @@ and that diff is what tells a reviewer whether the change was additive. Regenera
 the shape, and read the diff before committing it.
 
 The shared recipe and ingredient schema consumed by PantryPress and CreatorPantry (PF-04) is versioned separately;
-a breaking change there is a new major version.
+a breaking change there is a new major version, published beside the old one. It is JSON Schema in
+`src/Services/Catalog/PantryCooks.Catalog.Schema.Contracts/schemas/v<major>/`, packed as `PantryCooks.Schema`.
+`FamilySchemaVersionTests` refuses a change to a released version (`FamilySchema/Released/<version>/`), a break
+inside a major, and an addition that does not move the minor; freeze a release with `RELEASE_FAMILY_SCHEMA=1`
+(`docs/architecture-decisions/rp-0-10-shared-schema.md`).
 
 ## Examples
 

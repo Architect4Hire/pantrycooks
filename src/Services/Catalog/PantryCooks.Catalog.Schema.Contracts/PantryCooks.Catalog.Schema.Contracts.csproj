@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Pantry family's shared ingredient and recipe schema (PF-04, RP.0.10): JSON Schema 2020-12 documents and the
+    reference vocabulary, owned by Catalog and read by PantryPress, CreatorPantry and PantryCooks alike. It is data,
+    not code (rp-0-10-shared-schema.md, PC-65): PantryPress may not reference another product's code (its ADR 0001),
+    so nothing here compiles into anything a consumer runs.
+
+    `dotnet pack` makes PantryCooks.Schema.<Version>.nupkg in artifacts/packages/, holding schemas/ and README.md and
+    no assembly. Version is the contract's semantic version (PC-70): Catalog.Tests' FamilySchema tests refuse a change
+    to a released version, a break inside a major, and an addition without a minor.
+  -->
+
+  <PropertyGroup>
+    <PackageId>PantryCooks.Schema</PackageId>
+    <Version>1.0.0</Version>
+    <Title>Pantry family recipe and ingredient schema</Title>
+    <Description>The canonical ingredient and recipe documents shared by PantryCooks, PantryPress and CreatorPantry, as JSON Schema 2020-12, with the reference vocabulary (units, allergens, diets, aisles). Data only: no assembly.</Description>
+    <Authors>PantryCooks</Authors>
+    <PackageTags>pantrycooks;recipe;ingredient;json-schema</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- A content-only package has a target framework to build with and nothing in lib/ for it. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\..\..\artifacts\packages</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="schemas\**\*.json" Pack="true" PackagePath="schemas\" />
+  </ItemGroup>
+
+</Project>

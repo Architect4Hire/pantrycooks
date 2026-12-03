@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pantrycooks:schema:v1:recipe",
+  "title": "Pantry family recipe",
+  "description": "One recipe as a Pantry family product hands it to another (PF-04). The author's text is the authority: every ingredient line keeps its original text, and parsed structure (quantity, unit, ingredient) only adds to it. The document carries no account data, no author and no household data; attribution is a separate contract (PC-39). Total time is not carried: a receiver computes it from the times entered.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "locale", "source", "provenance", "title", "ingredientGroups", "stepGroups"],
+  "properties": {
+    "schemaVersion": {
+      "description": "The contract version the document was written to, major.minor. A reader on an older minor of the same major ignores properties it does not know.",
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$"
+    },
+    "locale": { "$ref": "#/$defs/locale" },
+    "source": {
+      "description": "Where the recipe comes from: the product, and that product's own opaque id for it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product", "recipeId"],
+      "properties": {
+        "product": { "type": "string", "enum": ["pantrypress", "creatorpantry", "pantrycooks"] },
+        "recipeId": { "$ref": "#/$defs/opaqueId" },
+        "version": {
+          "description": "The source's own version of the recipe, when it keeps versions.",
+          "$ref": "#/$defs/opaqueId"
+        },
+        "canonicalUrl": {
+          "description": "The recipe's public page at its source, which a syndicated copy points at as its canonical URL.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 2000
+        }
+      }
+    },
+    "provenance": {
+      "description": "How the recipe was made. Required, so AI help is never left unsaid by omission.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aiAssisted"],
+      "properties": {
+        "aiAssisted": {
+          "description": "True when a model drafted or changed any of the recipe's text or structure.",
+          "type": "boolean"
+        }
+      }
+    },
+    "title": { "$ref": "#/$defs/shortText" },
+    "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "yield": {
+      "description": "What the recipe makes, kept as the author's wording, the measured batch and the serving count separately.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "text": {
+          "description": "The author's wording, as written: \"About 24 cookies\".",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "batch": {
+          "description": "The measured batch: an amount or a range, in a vocabulary unit or the author's own word for it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["quantity"],
+          "properties": {
+            "quantity": { "$ref": "#/$defs/measuredQuantity" },
+            "unit": { "$ref": "#/$defs/key" },
+            "unitText": { "type": "string", "minLength": 1, "maxLength": 50 }
+          }
+        },
+        "servings": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      }
+    },
+    "times": {
+      "description": "Minutes entered by the author. Total time is the receiver's sum, never carried.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "prepMinutes": { "$ref": "#/$defs/minutes" },
+        "cookMinutes": { "$ref": "#/$defs/minutes" },
+        "restMinutes": { "$ref": "#/$defs/minutes" }
+      }
+    },
+    "ingredientGroups": {
+      "description": "The ingredient lines, in order. A recipe with one group gives it no heading.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lines"],
+        "properties": {
+          "heading": { "$ref": "#/$defs/shortText" },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": { "$ref": "#/$defs/ingredientLine" }
+          }
+        }
+      }
+    },
+    "stepGroups": {
+      "description": "The method, in order. A recipe with one group gives it no heading.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["steps"],
+        "properties": {
+          "heading": { "$ref": "#/$defs/shortText" },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": { "$ref": "#/$defs/step" }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "type": "string", "minLength": 1, "maxLength": 2000 }
+    },
+    "nutrition": {
+      "description": "Per serving, with how it was arrived at. Informational only, never a health claim. A value not known is left out, never sent as zero.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "perServing"],
+      "properties": {
+        "method": { "type": "string", "enum": ["author-entered", "estimated"] },
+        "source": {
+          "description": "What an estimate rests on (a nutrition database and its release), or nothing for an author's own figures.",
+          "$ref": "#/$defs/shortText"
+        },
+        "servingSize": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "perServing": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "calories": { "$ref": "#/$defs/nutrient" },
+            "fatGrams": { "$ref": "#/$defs/nutrient" },
+            "saturatedFatGrams": { "$ref": "#/$defs/nutrient" },
+            "transFatGrams": { "$ref": "#/$defs/nutrient" },
+            "cholesterolMilligrams": { "$ref": "#/$defs/nutrient" },
+            "sodiumMilligrams": { "$ref": "#/$defs/nutrient" },
+            "carbohydrateGrams": { "$ref": "#/$defs/nutrient" },
+            "fiberGrams": { "$ref": "#/$defs/nutrient" },
+            "sugarGrams": { "$ref": "#/$defs/nutrient" },
+            "proteinGrams": { "$ref": "#/$defs/nutrient" }
+          }
+        }
+      }
+    },
+    "allergenDeclaration": {
+      "description": "Allergens the source says the recipe contains. It can only add a warning: an allergen not listed is not confirmed, never free of. The receiver works out allergens from canonical ingredients itself and keeps every one declared here as well.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contains"],
+      "properties": {
+        "contains": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/key" }
+        }
+      }
+    },
+    "images": {
+      "description": "Pictures at the source, which a receiver fetches and processes itself. Alt text describes what is visible.",
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "width", "height", "role"],
+        "properties": {
+          "url": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2000 },
+          "width": { "type": "integer", "minimum": 1, "maximum": 20000 },
+          "height": { "type": "integer", "minimum": 1, "maximum": 20000 },
+          "alt": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "role": { "type": "string", "enum": ["hero", "gallery", "step"] },
+          "stepId": {
+            "description": "The step a step picture belongs to.",
+            "$ref": "#/$defs/localId"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "locale": {
+      "description": "A BCP 47 language tag: language, optional script, optional region (en-US).",
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+    },
+    "key": {
+      "description": "A key from the shared vocabulary or the canonical ingredient catalogue: lower-case letters and digits in words joined by single hyphens. The set of keys is open: a reader treats a key it does not know as unmapped, never as absent.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "opaqueId": {
+      "description": "An identifier the source product chose; nobody else reads meaning into it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "localId": {
+      "description": "An id unique within this document and stable across the source's versions of the recipe, so a step can name the lines it uses.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "shortText": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "minutes": { "type": "integer", "minimum": 0, "maximum": 43200 },
+    "nutrient": { "type": "number", "minimum": 0, "maximum": 100000 },
+    "rational": {
+      "description": "An exact positive amount: numerator over denominator. 1 1/2 is 3 over 2; 0.25 is 1 over 4.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numerator", "denominator"],
+      "properties": {
+        "numerator": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
+        "denominator": { "type": "integer", "minimum": 1, "maximum": 1000000000 }
+      }
+    },
+    "measuredQuantity": {
+      "description": "An exact amount, or a range whose high is greater than its low (a receiver refuses one that is not).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "amount" },
+            "value": { "$ref": "#/$defs/rational" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "low", "high"],
+          "properties": {
+            "kind": { "const": "range" },
+            "low": { "$ref": "#/$defs/rational" },
+            "high": { "$ref": "#/$defs/rational" }
+          }
+        }
+      ]
+    },
+    "quantity": {
+      "description": "A line's amount: exact, a range, or to taste. A line with no amount at all (\"salt\") leaves quantity out.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "amount" },
+            "value": { "$ref": "#/$defs/rational" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "low", "high"],
+          "properties": {
+            "kind": { "const": "range" },
+            "low": { "$ref": "#/$defs/rational" },
+            "high": { "$ref": "#/$defs/rational" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "to-taste" }
+          }
+        }
+      ]
+    },
+    "ingredientLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "originalText"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "originalText": {
+          "description": "The line exactly as the author wrote it. The authority: never rewritten from the parsed parts.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "quantity": { "$ref": "#/$defs/quantity" },
+        "unit": {
+          "description": "A unit key from the vocabulary. A unit the vocabulary lacks is left out, and unitText keeps the author's word.",
+          "$ref": "#/$defs/key"
+        },
+        "unitText": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "ingredient": {
+          "description": "The canonical ingredient's key in the PantryCooks catalogue, when the source has resolved it. A merged ingredient's key still answers, as the ingredient it was merged into.",
+          "$ref": "#/$defs/key"
+        },
+        "item": {
+          "description": "The ingredient as the author named it in the line: \"all-purpose flour\".",
+          "$ref": "#/$defs/shortText"
+        },
+        "preparation": { "$ref": "#/$defs/shortText" },
+        "optional": { "type": "boolean" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "timers": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["duration"],
+            "properties": {
+              "duration": {
+                "description": "An ISO 8601 duration in hours, minutes and seconds: PT15M, PT1H30M.",
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 20,
+                "pattern": "^PT([0-9]+H)?([0-9]+M)?([0-9]+S)?$"
+              },
+              "label": { "type": "string", "minLength": 1, "maxLength": 100 }
+            }
+          }
+        },
+        "uses": {
+          "description": "The ids of the ingredient lines this step uses.",
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/localId" }
+        }
+      }
+    }
+  }
+}

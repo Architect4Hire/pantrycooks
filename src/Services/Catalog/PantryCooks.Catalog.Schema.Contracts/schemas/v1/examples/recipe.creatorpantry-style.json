@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1.0",
+  "locale": "en-US",
+  "source": {
+    "product": "creatorpantry",
+    "recipeId": "0193a6f2-6c4e-7d1a-9b8e-2f4c1a7d5e90",
+    "version": "7"
+  },
+  "provenance": { "aiAssisted": true },
+  "title": "Lemon thyme chicken thighs with chickpeas",
+  "yield": { "text": "Serves 4", "servings": 4 },
+  "times": { "prepMinutes": 15, "cookMinutes": 35 },
+  "ingredientGroups": [
+    {
+      "heading": "Chicken",
+      "lines": [
+        {
+          "id": "chicken",
+          "originalText": "8 bone-in chicken thighs",
+          "quantity": { "kind": "amount", "value": { "numerator": 8, "denominator": 1 } },
+          "unit": "each",
+          "ingredient": "chicken-thigh",
+          "item": "bone-in chicken thighs"
+        },
+        {
+          "id": "oil",
+          "originalText": "2 tbsp olive oil",
+          "quantity": { "kind": "amount", "value": { "numerator": 2, "denominator": 1 } },
+          "unit": "tbsp",
+          "ingredient": "olive-oil",
+          "item": "olive oil"
+        },
+        {
+          "id": "lemon",
+          "originalText": "1 lemon, zested and juiced",
+          "quantity": { "kind": "amount", "value": { "numerator": 1, "denominator": 1 } },
+          "unit": "each",
+          "ingredient": "lemon",
+          "item": "lemon",
+          "preparation": "zested and juiced"
+        }
+      ]
+    },
+    {
+      "heading": "Chickpeas",
+      "lines": [
+        {
+          "id": "chickpeas",
+          "originalText": "1 1/2 cups cooked chickpeas",
+          "quantity": { "kind": "amount", "value": { "numerator": 3, "denominator": 2 } },
+          "unit": "cup",
+          "ingredient": "chickpeas",
+          "item": "cooked chickpeas"
+        },
+        {
+          "id": "garlic",
+          "originalText": "3 cloves garlic, sliced",
+          "quantity": { "kind": "amount", "value": { "numerator": 3, "denominator": 1 } },
+          "unitText": "cloves",
+          "ingredient": "garlic",
+          "item": "garlic",
+          "preparation": "sliced"
+        },
+        {
+          "id": "thyme",
+          "originalText": "a few sprigs of thyme (optional)",
+          "unitText": "sprigs",
+          "ingredient": "thyme",
+          "item": "thyme",
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "stepGroups": [
+    {
+      "steps": [
+        {
+          "id": "sear",
+          "text": "Brown the chicken skin side down in the oil.",
+          "timers": [{ "duration": "PT8M", "label": "Sear" }],
+          "uses": ["chicken", "oil"]
+        },
+        {
+          "id": "roast",
+          "text": "Add the chickpeas, garlic, thyme and lemon, turn the chicken over and roast at 425°F.",
+          "timers": [{ "duration": "PT25M", "label": "Roast" }],
+          "uses": ["chickpeas", "garlic", "thyme", "lemon"]
+        }
+      ]
+    }
+  ],
+  "nutrition": {
+    "method": "estimated",
+    "source": "USDA FoodData Central, SR Legacy (April 2018)",
+    "perServing": { "calories": 540, "proteinGrams": 38, "fiberGrams": 6 }
+  },
+  "images": [
+    { "url": "https://cdn.example.creatorpantry.app/r/0193a6f2/hero.jpg", "width": 1600, "height": 1200, "alt": "Browned chicken thighs on chickpeas in a skillet", "role": "hero" },
+    { "url": "https://cdn.example.creatorpantry.app/r/0193a6f2/sear.jpg", "width": 1200, "height": 900, "role": "step", "stepId": "sear" }
+  ]
+}

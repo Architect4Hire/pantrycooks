@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pantrycooks:schema:v1:ingredient",
+  "title": "Pantry family canonical ingredient",
+  "description": "One canonical ingredient as the PantryCooks catalogue holds it (PF-04): platform reference data with no owner. Its key is chosen once and never changes; a duplicate is merged into another and answers as it from then on. An allergen the document does not answer is not confirmed, never free of.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "key", "status", "names", "allergens"],
+  "properties": {
+    "schemaVersion": {
+      "description": "The contract version the document was written to, major.minor.",
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$"
+    },
+    "key": { "$ref": "#/$defs/ingredientKey" },
+    "status": {
+      "description": "active: offered by lookups. retired: no longer offered, its words reserved, still readable. merged: answers as mergedInto.",
+      "type": "string",
+      "enum": ["active", "retired", "merged"]
+    },
+    "mergedInto": {
+      "description": "The key of the ingredient a merged one answers as. Present only when status is merged.",
+      "$ref": "#/$defs/ingredientKey"
+    },
+    "names": {
+      "description": "The ingredient's name in each locale: one per locale, en-US always among them.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/term" }
+    },
+    "synonyms": {
+      "description": "Other words for it, per locale, in the catalogue's order.",
+      "type": "array",
+      "maxItems": 3000,
+      "items": { "$ref": "#/$defs/term" }
+    },
+    "aisle": {
+      "description": "Its default aisle, a vocabulary key.",
+      "$ref": "#/$defs/vocabularyKey"
+    },
+    "density": {
+      "description": "How heavy a volume of it is, for volume-to-weight conversion. An ingredient with none keeps its unit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gramsPerMillilitre", "citation"],
+      "properties": {
+        "gramsPerMillilitre": { "type": "number", "minimum": 0.01, "maximum": 5 },
+        "citation": { "$ref": "#/$defs/citation" }
+      }
+    },
+    "allergens": {
+      "description": "Every major food allergen in the vocabulary, each with what is known. One left out is not confirmed.",
+      "type": "array",
+      "maxItems": 40,
+      "items": { "$ref": "#/$defs/allergenStatus" }
+    }
+  },
+  "$defs": {
+    "ingredientKey": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 60,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "vocabularyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "locale": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+    },
+    "word": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "citation": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "term": {
+      "description": "A word in one locale, and its plural (none for a mass noun such as flour).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locale", "singular"],
+      "properties": {
+        "locale": { "$ref": "#/$defs/locale" },
+        "singular": { "$ref": "#/$defs/word" },
+        "plural": { "$ref": "#/$defs/word" }
+      }
+    },
+    "allergenStatus": {
+      "description": "contains rests on the regulatory list or an editor's review; does-not-contain rests on an editor's review only, because the law names what a food is made from, never what it is free of; not-confirmed has no source.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["allergen", "status", "source", "citation"],
+          "properties": {
+            "allergen": { "$ref": "#/$defs/vocabularyKey" },
+            "status": { "const": "contains" },
+            "source": { "type": "string", "enum": ["regulatory-list", "editor-review"] },
+            "citation": { "$ref": "#/$defs/citation" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["allergen", "status", "source", "citation"],
+          "properties": {
+            "allergen": { "$ref": "#/$defs/vocabularyKey" },
+            "status": { "const": "does-not-contain" },
+            "source": { "const": "editor-review" },
+            "citation": { "$ref": "#/$defs/citation" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["allergen", "status"],
+          "properties": {
+            "allergen": { "$ref": "#/$defs/vocabularyKey" },
+            "status": { "const": "not-confirmed" }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,479 @@
+{
+  "schemaVersion": "1.0",
+  "locales": [
+    "en-US"
+  ],
+  "units": [
+    {
+      "key": "g",
+      "dimension": "mass",
+      "system": "metric",
+      "baseAmount": "1",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "gram",
+          "plural": "grams",
+          "abbreviation": "g"
+        }
+      ]
+    },
+    {
+      "key": "kg",
+      "dimension": "mass",
+      "system": "metric",
+      "baseAmount": "1000",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "kilogram",
+          "plural": "kilograms",
+          "abbreviation": "kg"
+        }
+      ]
+    },
+    {
+      "key": "oz",
+      "dimension": "mass",
+      "system": "us",
+      "baseAmount": "28.349523125",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "ounce",
+          "plural": "ounces",
+          "abbreviation": "oz"
+        }
+      ]
+    },
+    {
+      "key": "lb",
+      "dimension": "mass",
+      "system": "us",
+      "baseAmount": "453.59237",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "pound",
+          "plural": "pounds",
+          "abbreviation": "lb"
+        }
+      ]
+    },
+    {
+      "key": "ml",
+      "dimension": "volume",
+      "system": "metric",
+      "baseAmount": "1",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "milliliter",
+          "plural": "milliliters",
+          "abbreviation": "ml"
+        }
+      ]
+    },
+    {
+      "key": "l",
+      "dimension": "volume",
+      "system": "metric",
+      "baseAmount": "1000",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "liter",
+          "plural": "liters",
+          "abbreviation": "l"
+        }
+      ]
+    },
+    {
+      "key": "tsp",
+      "dimension": "volume",
+      "system": "us",
+      "baseAmount": "4.92892159375",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "teaspoon",
+          "plural": "teaspoons",
+          "abbreviation": "tsp"
+        }
+      ]
+    },
+    {
+      "key": "tbsp",
+      "dimension": "volume",
+      "system": "us",
+      "baseAmount": "14.78676478125",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "tablespoon",
+          "plural": "tablespoons",
+          "abbreviation": "tbsp"
+        }
+      ]
+    },
+    {
+      "key": "fl-oz",
+      "dimension": "volume",
+      "system": "us",
+      "baseAmount": "29.5735295625",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "fluid ounce",
+          "plural": "fluid ounces",
+          "abbreviation": "fl oz"
+        }
+      ]
+    },
+    {
+      "key": "cup",
+      "dimension": "volume",
+      "system": "us",
+      "baseAmount": "236.5882365",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "cup",
+          "plural": "cups",
+          "abbreviation": "c"
+        }
+      ]
+    },
+    {
+      "key": "pint",
+      "dimension": "volume",
+      "system": "us",
+      "baseAmount": "473.176473",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "pint",
+          "plural": "pints",
+          "abbreviation": "pt"
+        }
+      ]
+    },
+    {
+      "key": "quart",
+      "dimension": "volume",
+      "system": "us",
+      "baseAmount": "946.352946",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "quart",
+          "plural": "quarts",
+          "abbreviation": "qt"
+        }
+      ]
+    },
+    {
+      "key": "gallon",
+      "dimension": "volume",
+      "system": "us",
+      "baseAmount": "3785.411784",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "gallon",
+          "plural": "gallons",
+          "abbreviation": "gal"
+        }
+      ]
+    },
+    {
+      "key": "each",
+      "dimension": "count",
+      "system": "any",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "each",
+          "plural": "each",
+          "abbreviation": "ea"
+        }
+      ]
+    }
+  ],
+  "allergens": [
+    {
+      "key": "milk",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Milk"
+        }
+      ]
+    },
+    {
+      "key": "eggs",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Eggs"
+        }
+      ]
+    },
+    {
+      "key": "fish",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Fish"
+        }
+      ]
+    },
+    {
+      "key": "crustacean-shellfish",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Crustacean shellfish"
+        }
+      ]
+    },
+    {
+      "key": "tree-nuts",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Tree nuts"
+        }
+      ]
+    },
+    {
+      "key": "peanuts",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Peanuts"
+        }
+      ]
+    },
+    {
+      "key": "wheat",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Wheat"
+        }
+      ]
+    },
+    {
+      "key": "soybeans",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Soybeans"
+        }
+      ]
+    },
+    {
+      "key": "sesame",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Sesame"
+        }
+      ]
+    }
+  ],
+  "diets": [
+    {
+      "key": "vegetarian",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Vegetarian"
+        }
+      ]
+    },
+    {
+      "key": "vegan",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Vegan"
+        }
+      ]
+    },
+    {
+      "key": "pescatarian",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Pescatarian"
+        }
+      ]
+    },
+    {
+      "key": "gluten-free",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Gluten-free"
+        }
+      ]
+    },
+    {
+      "key": "dairy-free",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Dairy-free"
+        }
+      ]
+    },
+    {
+      "key": "low-carb",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Low-carb"
+        }
+      ]
+    },
+    {
+      "key": "keto",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Keto"
+        }
+      ]
+    },
+    {
+      "key": "paleo",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Paleo"
+        }
+      ]
+    }
+  ],
+  "aisles": [
+    {
+      "key": "produce",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Produce"
+        }
+      ]
+    },
+    {
+      "key": "meat-seafood",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Meat and seafood"
+        }
+      ]
+    },
+    {
+      "key": "dairy-eggs",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Dairy and eggs"
+        }
+      ]
+    },
+    {
+      "key": "bakery",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Bakery"
+        }
+      ]
+    },
+    {
+      "key": "baking",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Baking"
+        }
+      ]
+    },
+    {
+      "key": "spices",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Spices and seasonings"
+        }
+      ]
+    },
+    {
+      "key": "oils-condiments",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Oils, vinegars and condiments"
+        }
+      ]
+    },
+    {
+      "key": "canned-jarred",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Canned and jarred"
+        }
+      ]
+    },
+    {
+      "key": "pasta-grains",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Pasta, rice and grains"
+        }
+      ]
+    },
+    {
+      "key": "nuts-seeds-dried-fruit",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Nuts, seeds and dried fruit"
+        }
+      ]
+    },
+    {
+      "key": "frozen",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Frozen"
+        }
+      ]
+    },
+    {
+      "key": "beverages",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Beverages"
+        }
+      ]
+    },
+    {
+      "key": "other",
+      "labels": [
+        {
+          "locale": "en-US",
+          "name": "Other"
+        }
+      ]
+    }
+  ]
+}
