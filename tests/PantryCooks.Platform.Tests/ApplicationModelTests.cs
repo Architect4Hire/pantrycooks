@@ -34,6 +34,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("web")]
     [InlineData("gateway")]
     [InlineData("identity-api")]
+    [InlineData("catalog-api")]
     [InlineData("mail")]
     [InlineData("internal-token-signing-key")]
     [InlineData("idempotency-fingerprint-key")]
@@ -361,6 +362,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("internal-token-signing-key")]
     [InlineData("idempotency-fingerprint-key")]
     [InlineData("service-credential-identity")]
+    [InlineData("service-credential-catalog")]
     public void Every_generated_credential_is_a_secret_parameter(string name)
     {
         var parameter = Assert.IsType<ParameterResource>(model.Resource(name));
@@ -392,6 +394,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
             // Identity (RP.0.5), its credential, and the local mail server its account email goes to (PC-33).
             "identity-api", "mail", "service-credential-identity",
+
+            // Catalog (RP.0.9) and its credential: nothing beyond what every service is given.
+            "catalog-api", "service-credential-catalog",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

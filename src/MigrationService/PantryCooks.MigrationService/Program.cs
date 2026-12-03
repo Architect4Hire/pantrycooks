@@ -1,6 +1,7 @@
 using PantryCooks.BuildingBlocks.Persistence;
-using PantryCooks.MigrationService;
+using PantryCooks.Catalog.Domain;
 using PantryCooks.Identity.Domain;
+using PantryCooks.MigrationService;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -14,6 +15,9 @@ var migrations = new SchemaMigrations();
 
 builder.AddMigrationTarget<IdentityDbContext, HostApplicationBuilder>();
 migrations.Add<IdentityDbContext>(IdentityDbContext.SchemaName);
+
+builder.AddMigrationTarget<CatalogDbContext, HostApplicationBuilder>();
+migrations.Add<CatalogDbContext>(CatalogDbContext.SchemaName);
 
 builder.Services.AddSingleton(migrations);
 builder.Services.AddHostedService<MigrationRunner>();

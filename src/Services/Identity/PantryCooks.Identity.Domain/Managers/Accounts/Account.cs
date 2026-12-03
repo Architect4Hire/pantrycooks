@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using PantryCooks.BuildingBlocks.Auth;
 
 namespace PantryCooks.Identity.Domain.Managers.Accounts;
 
@@ -34,10 +35,10 @@ public sealed class Account : IdentityUser<Guid>
 /// </summary>
 public static class PlatformRoles
 {
-    public const string Moderator = "Moderator";
-    public const string Editor = "Editor";
-    public const string TestKitchen = "TestKitchen";
-    public const string PlatformAdmin = "PlatformAdmin";
+    public const string Moderator = PlatformRoleNames.Moderator;
+    public const string Editor = PlatformRoleNames.Editor;
+    public const string TestKitchen = PlatformRoleNames.TestKitchen;
+    public const string PlatformAdmin = PlatformRoleNames.PlatformAdmin;
 
     public static readonly IReadOnlyList<(Guid Id, string Name)> All =
     [

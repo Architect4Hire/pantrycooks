@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
     <ProjectReference Include="..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\Services\Catalog\PantryCooks.Catalog.Domain\PantryCooks.Catalog.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Identity\PantryCooks.Identity.Domain\PantryCooks.Identity.Domain.csproj" />
   </ItemGroup>
 

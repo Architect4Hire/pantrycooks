@@ -189,7 +189,13 @@ identity.Api
     .WithReference(mail).WaitFor(mail)
     .WithEnvironment("AccountMessages__LinkBaseUrl", gateway.GetEndpoint("https"));
 
-PantryService[] services = [identity];
+// Catalog (RP.0.9): the canonical ingredient catalogue, platform reference data. It publishes no event yet, so it has
+// no topic: IngredientChanged and IngredientsMerged arrive with their first subscriber (PC-60). It uses nothing beyond
+// what every service is given.
+var catalog = builder.AddPantryService(
+    platform, "catalog", "../../Services/Catalog/PantryCooks.Catalog.Api/PantryCooks.Catalog.Api.csproj");
+
+PantryService[] services = [identity, catalog];
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. None yet. The gateway's own calls to Identity's

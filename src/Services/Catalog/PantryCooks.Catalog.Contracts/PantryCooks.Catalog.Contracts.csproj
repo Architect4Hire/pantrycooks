@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What other parts of PantryCooks may know about Catalog: its name, which is its token audience. Catalog publishes no
+    event yet (IngredientChanged and IngredientsMerged are designed in rp-0-9-ingredient-catalogue.md, PC-60): a topic
+    is declared with its first subscriber (PC-18).
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

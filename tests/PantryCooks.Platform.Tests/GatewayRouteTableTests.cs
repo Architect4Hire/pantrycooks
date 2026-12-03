@@ -117,6 +117,22 @@ public class GatewayRouteTableTests
         Assert.Equal("identity", route["Metadata"]!["Service"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("catalog", "/api/v1/catalog/{**catch-all}", "public-read")]
+    [InlineData("catalog-admin", "/api/v1/admin/catalog/{**catch-all}", "account")]
+    public void Catalogs_routes_go_to_catalog_with_a_user_token_for_it(string routeName, string path, string limit)
+    {
+        // .claude/rules/gateway.md: `/api/v1/catalog`, `/api/v1/admin/catalog` → Catalog (RP.0.9). The public reads are
+        // anyone's, on the public-read limit; the editors' routes are on the account limit.
+        var route = ReverseProxy["Routes"]![routeName]!;
+
+        Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
+        Assert.Equal("catalog", route["ClusterId"]!.GetValue<string>());
+        Assert.Equal("catalog", route["Metadata"]!["Service"]!.GetValue<string>());
+        Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
+        Assert.Equal("https+http://catalog-api", ReverseProxy["Clusters"]!["catalog"]!["Destinations"]!["catalog"]!["Address"]!.GetValue<string>());
+    }
+
     [Fact]
     public void The_consent_policy_every_visitor_reads_is_held_to_the_public_read_limit_not_the_account_one()
     {

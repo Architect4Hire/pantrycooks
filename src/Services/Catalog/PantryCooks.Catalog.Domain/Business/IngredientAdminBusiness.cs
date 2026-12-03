@@ -1,0 +1,400 @@
+using System.Text;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Catalog.Domain.Data;
+using PantryCooks.Catalog.Domain.Managers.Ingredients;
+using PantryCooks.Catalog.Domain.Managers.Reference;
+
+namespace PantryCooks.Catalog.Domain.Business;
+
+/// <summary>
+/// The editors' changes to the catalogue (AD-03): create, replace, retire, reinstate and merge. Every change names the
+/// version it was read at, so one editor never silently overwrites another's. There is no delete: an ingredient other
+/// services may refer to is never hard-deleted — it is retired, or merged into the ingredient it duplicates.
+/// </summary>
+internal interface IIngredientAdminBusiness
+{
+    Task<OperationResult<AdminIngredientPageServiceModel>> ListAsync(
+        string? query, string? status, string? cursor, int? limit, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminIngredientServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminIngredientServiceModel>> CreateAsync(CreateIngredientViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminIngredientServiceModel>> SaveAsync(Guid id, SaveIngredientViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminIngredientServiceModel>> SetStatusAsync(
+        Guid id, IngredientStateViewModel input, string status, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminIngredientServiceModel>> MergeAsync(Guid id, MergeIngredientViewModel input, CancellationToken cancellationToken);
+}
+
+internal sealed class IngredientAdminBusiness(
+    IIngredientDataLayer data, IOptions<CatalogOptions> options, IClock clock, ILogger<IngredientAdminBusiness> logger) : IIngredientAdminBusiness
+{
+    public const int DefaultPageSize = 50;
+    public const int MaxPageSize = 100;
+
+    private const string InvalidMessage = "Check the highlighted fields.";
+    private const string StaleMessage =
+        "Someone else changed this ingredient since you opened it. Load it again, then make your change.";
+
+    public async Task<OperationResult<AdminIngredientPageServiceModel>> ListAsync(
+        string? query, string? status, string? cursor, int? limit, CancellationToken cancellationToken)
+    {
+        var errors = new List<(string, string)>();
+
+        string? statusFilter = IngredientStatuses.Active;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            statusFilter = status.Trim() switch
+            {
+                "all" => null,
+                var known when IngredientStatuses.All.Contains(known, StringComparer.Ordinal) => known,
+                _ => Error(errors, "status", "Choose active, retired, merged or all."),
+            };
+        }
+
+        string? afterKey = null;
+        if (!string.IsNullOrEmpty(cursor) && (DecodeCursor(cursor) is not { } decoded || !IngredientRules.IsValidKey(decoded)))
+        {
+            errors.Add(("cursor", "Start the list again."));
+        }
+        else if (!string.IsNullOrEmpty(cursor))
+        {
+            afterKey = DecodeCursor(cursor);
+        }
+
+        if (limit is < 1 or > MaxPageSize)
+        {
+            errors.Add(("limit", $"Ask for between 1 and {MaxPageSize}."));
+        }
+
+        if (query?.Trim().Length > IngredientRules.QueryMaxLength)
+        {
+            errors.Add(("q", $"Keep it to {IngredientRules.QueryMaxLength} characters."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return Invalid(errors);
+        }
+
+        var pageSize = limit ?? DefaultPageSize;
+        var rows = await data.ListAsync(statusFilter, TermNormalizer.Normalize(query), afterKey, pageSize + 1,
+            CatalogVocabulary.DefaultLocale, cancellationToken).ConfigureAwait(false);
+
+        var page = rows.Take(pageSize).ToList();
+        return new AdminIngredientPageServiceModel(
+            [.. page.Select(row => new AdminIngredientSummaryServiceModel(row.Id, row.Key, row.Name, row.Status, row.AisleKey, row.UpdatedAt))],
+            rows.Count > pageSize ? EncodeCursor(page[^1].Key) : null);
+    }
+
+    public async Task<OperationResult<AdminIngredientServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } record
+            ? await ToAdminAsync(record, cancellationToken).ConfigureAwait(false)
+            : NotFound();
+
+    public async Task<OperationResult<AdminIngredientServiceModel>> CreateAsync(
+        CreateIngredientViewModel input, CancellationToken cancellationToken)
+    {
+        var errors = new List<(string Field, string Message)>();
+        var key = input.Key?.Trim() ?? string.Empty;
+        if (!IngredientRules.IsValidKey(key))
+        {
+            errors.Add(("key", $"Use 2 to {IngredientLimits.KeyMaxLength} lower-case letters, digits and single hyphens, such as \"red-onion\"."));
+        }
+
+        var ingredientInput = new IngredientInput(input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition);
+        var draft = IngredientRules.Check(ingredientInput, options.Value.SupportedLocales, errors);
+        if (errors.Count > 0 || draft is null)
+        {
+            return Invalid(errors);
+        }
+
+        var now = clock.UtcNow;
+        var result = await data.CreateAsync(Guid.CreateVersion7(now), key, draft, now, cancellationToken).ConfigureAwait(false);
+        if (result.Status == IngredientWriteStatus.Saved)
+        {
+            logger.LogInformation("Created ingredient {IngredientKey}.", key);
+        }
+
+        return await RespondAsync(result, ingredientInput, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AdminIngredientServiceModel>> SaveAsync(
+        Guid id, SaveIngredientViewModel input, CancellationToken cancellationToken)
+    {
+        var errors = new List<(string Field, string Message)>();
+        if (input.Version is not { } version || version < 1)
+        {
+            errors.Add(("version", "Load the ingredient again, then make your change."));
+            version = 0;
+        }
+
+        var ingredientInput = new IngredientInput(input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition);
+        var draft = IngredientRules.Check(ingredientInput, options.Value.SupportedLocales, errors);
+        if (errors.Count > 0 || draft is null)
+        {
+            return Invalid(errors);
+        }
+
+        var result = await data.SaveAsync(id, version, draft, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        if (result is { Status: IngredientWriteStatus.Saved, Ingredient: { } saved })
+        {
+            logger.LogInformation("Saved ingredient {IngredientKey} at version {Version}.", saved.Key, saved.Version);
+        }
+
+        return await RespondAsync(result, ingredientInput, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AdminIngredientServiceModel>> SetStatusAsync(
+        Guid id, IngredientStateViewModel input, string status, CancellationToken cancellationToken)
+    {
+        if (input.Version is not { } version || version < 1)
+        {
+            return Invalid([("version", "Load the ingredient again, then make your change.")]);
+        }
+
+        var result = await data.SetStatusAsync(id, version, status, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        if (result is { Status: IngredientWriteStatus.Saved, Ingredient: { } saved })
+        {
+            logger.LogInformation("Ingredient {IngredientKey} is {Status} at version {Version}.", saved.Key, saved.Status, saved.Version);
+        }
+
+        return await RespondAsync(result, input: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AdminIngredientServiceModel>> MergeAsync(
+        Guid id, MergeIngredientViewModel input, CancellationToken cancellationToken)
+    {
+        var errors = new List<(string Field, string Message)>();
+        if (input.Version is not { } version || version < 1)
+        {
+            errors.Add(("version", "Load the ingredient again, then make your change."));
+            version = 0;
+        }
+
+        if (input.IntoIngredientId is not { } targetId)
+        {
+            errors.Add(("intoIngredientId", "Choose the ingredient to merge it into."));
+            targetId = Guid.Empty;
+        }
+
+        if (input.IntoVersion is not { } targetVersion || targetVersion < 1)
+        {
+            errors.Add(("intoVersion", "Load the other ingredient again, then merge."));
+            targetVersion = 0;
+        }
+
+        if (errors.Count > 0)
+        {
+            return Invalid(errors);
+        }
+
+        if (targetId == id)
+        {
+            return MergeInvalid("Choose a different ingredient: one cannot be merged into itself.");
+        }
+
+        if (await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is not { } source)
+        {
+            return NotFound();
+        }
+
+        if (source.Status == IngredientStatuses.Merged)
+        {
+            return MergedError();
+        }
+
+        if (await data.FindAsync(targetId, cancellationToken).ConfigureAwait(false) is not { } target)
+        {
+            return MergeInvalid("There is no ingredient to merge it into. Choose another.");
+        }
+
+        if (target.Status != IngredientStatuses.Active)
+        {
+            return MergeInvalid($"\"{target.NameIn(CatalogVocabulary.DefaultLocale).Singular}\" is {target.Status}. Merge into an active ingredient.");
+        }
+
+        if (source.Version != version || target.Version != targetVersion)
+        {
+            return OperationError.Of(CatalogErrorCodes.Stale, StaleMessage);
+        }
+
+        // Where the two disagree about an allergen, neither is taken on trust: an editor settles it first.
+        var disagreements = source.Allergens
+            .Where(flag => target.Allergens.Any(other => other.AllergenKey == flag.AllergenKey && other.Status != flag.Status))
+            .Select(flag => CatalogVocabulary.Allergen(flag.AllergenKey)!.LabelFor(CatalogVocabulary.DefaultLocale).Name)
+            .ToList();
+        if (disagreements.Count > 0)
+        {
+            return OperationError.Of(CatalogErrorCodes.MergeAllergenConflict,
+                $"The two ingredients disagree about {string.Join(", ", disagreements)}. Make them agree, then merge.");
+        }
+
+        var draft = MergedDraft(source, target);
+        if (draft.Synonyms.GroupBy(synonym => synonym.Locale).Any(group => group.Count() > IngredientRules.MaxSynonymsPerLocale))
+        {
+            return MergeInvalid($"Together they would have more than {IngredientRules.MaxSynonymsPerLocale} synonyms. Remove some first.");
+        }
+
+        var result = await data.MergeAsync(id, version, targetId, targetVersion, draft, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        if (result.Status == IngredientWriteStatus.Saved)
+        {
+            logger.LogInformation("Merged ingredient {SourceKey} into {TargetKey}.", source.Key, target.Key);
+        }
+
+        return await RespondAsync(result, input: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// What the surviving ingredient becomes: its own names, aisle, density and links kept; the merged one's names and
+    /// synonyms added as synonyms (each word once); and for each allergen, flag, aisle, density or link the survivor
+    /// lacks, the merged one's, with its source.
+    /// </summary>
+    private static IngredientDraft MergedDraft(IngredientRecord source, IngredientRecord target)
+    {
+        var known = IngredientDraft.LookupKeysFor(target.Names, target.Synonyms)
+            .Select(key => (key.Locale, key.Normalized))
+            .ToHashSet();
+
+        var synonyms = target.Synonyms.ToList();
+        foreach (var term in source.Names.Concat(source.Synonyms))
+        {
+            var singularIsNew = known.Add((term.Locale, TermNormalizer.Normalize(term.Singular)));
+            var plural = term.Plural is { } given && known.Add((term.Locale, TermNormalizer.Normalize(given))) ? given : null;
+
+            if (singularIsNew)
+            {
+                synonyms.Add(new TermRecord(term.Locale, term.Singular, plural));
+            }
+            else if (plural is not null)
+            {
+                // The survivor already has the singular ("scallion"), not the plural ("scallions"): the plural comes
+                // across as a word of its own, so no word of the merged ingredient is left behind.
+                synonyms.Add(new TermRecord(term.Locale, plural, null));
+            }
+        }
+
+        return new IngredientDraft(
+            target.AisleKey ?? source.AisleKey,
+            target.Names,
+            synonyms,
+            [.. target.Allergens.Concat(source.Allergens.Where(flag => !target.Allergens.Any(other => other.AllergenKey == flag.AllergenKey)))
+                .OrderBy(flag => CatalogVocabulary.Allergens.Select(term => term.Key).ToList().IndexOf(flag.AllergenKey))],
+            target.Density ?? source.Density,
+            [.. target.Nutrition.Concat(source.Nutrition.Where(link => !target.Nutrition.Any(other => other.Source == link.Source)))]);
+    }
+
+    private async Task<OperationResult<AdminIngredientServiceModel>> RespondAsync(
+        IngredientWriteResult result, IngredientInput? input, CancellationToken cancellationToken) => result.Status switch
+        {
+            IngredientWriteStatus.Saved => await ToAdminAsync(result.Ingredient!, cancellationToken).ConfigureAwait(false),
+            IngredientWriteStatus.NotFound => NotFound(),
+            IngredientWriteStatus.Stale => OperationError.Of(CatalogErrorCodes.Stale, StaleMessage),
+            IngredientWriteStatus.Merged => MergedError(),
+            IngredientWriteStatus.KeyTaken => OperationError.ForField(CatalogErrorCodes.KeyTaken,
+                "Another ingredient already has that key.", "key", "Choose another key: this one is taken."),
+            IngredientWriteStatus.TermTaken => TermTaken(result.TakenTerms ?? [], input),
+            _ => throw new InvalidOperationException($"Unknown write status {result.Status}."),
+        };
+
+    /// <summary>Each taken word is reported on the field that holds it, naming the ingredient that has it.</summary>
+    private static OperationError TermTaken(IReadOnlyList<TakenTermRecord> taken, IngredientInput? input)
+    {
+        var fields = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var term in taken)
+        {
+            var field = FieldHolding(term, input) ?? "synonyms";
+            if (!fields.TryGetValue(field, out var messages))
+            {
+                fields[field] = messages = [];
+            }
+
+            messages.Add($"\"{term.Text}\" is already a word for {term.OwnerName} ({term.OwnerKey}). Remove it here, or merge the two.");
+        }
+
+        return new OperationError(CatalogErrorCodes.TermTaken, "Some of these words belong to another ingredient.",
+            fields.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal));
+    }
+
+    private static string? FieldHolding(TakenTermRecord term, IngredientInput? input)
+    {
+        static string? Search(IReadOnlyList<IngredientTermViewModel?>? terms, string field, TakenTermRecord taken)
+        {
+            for (var index = 0; index < (terms?.Count ?? 0); index++)
+            {
+                var given = terms![index];
+                if (given?.Locale?.Trim() != taken.Locale)
+                {
+                    continue;
+                }
+
+                if (TermNormalizer.Normalize(given.Singular) == taken.Normalized)
+                {
+                    return $"{field}[{index}].singular";
+                }
+
+                if (TermNormalizer.Normalize(given.Plural) == taken.Normalized)
+                {
+                    return $"{field}[{index}].plural";
+                }
+            }
+
+            return null;
+        }
+
+        return input is null ? null : Search(input.Names, "names", term) ?? Search(input.Synonyms, "synonyms", term);
+    }
+
+    private async Task<AdminIngredientServiceModel> ToAdminAsync(IngredientRecord record, CancellationToken cancellationToken)
+    {
+        MergedIntoServiceModel? mergedInto = null;
+        if (record.MergedIntoId is { } survivorId && await data.FindAsync(survivorId, cancellationToken).ConfigureAwait(false) is { } survivor)
+        {
+            mergedInto = new MergedIntoServiceModel(survivor.Id, survivor.Key, survivor.NameIn(CatalogVocabulary.DefaultLocale).Singular);
+        }
+
+        return IngredientMapping.ToAdmin(record, mergedInto);
+    }
+
+    private static string EncodeCursor(string key) =>
+        Convert.ToBase64String(Encoding.UTF8.GetBytes(key)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static string? DecodeCursor(string cursor)
+    {
+        try
+        {
+            var base64 = cursor.Replace('-', '+').Replace('_', '/');
+            base64 = base64.PadRight(base64.Length + ((4 - (base64.Length % 4)) % 4), '=');
+            return Encoding.UTF8.GetString(Convert.FromBase64String(base64));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Error(List<(string, string)> errors, string field, string message)
+    {
+        errors.Add((field, message));
+        return null;
+    }
+
+    private static OperationError NotFound() =>
+        OperationError.Of(CatalogErrorCodes.IngredientNotFound, "There is no ingredient with that id.");
+
+    private static OperationError MergedError() =>
+        OperationError.Of(CatalogErrorCodes.Merged, "This ingredient has been merged into another and is changed there.");
+
+    private static OperationError MergeInvalid(string message) =>
+        OperationError.ForField(CatalogErrorCodes.MergeInvalid, message, "intoIngredientId", message);
+
+    private static OperationError Invalid(IEnumerable<(string Field, string Message)> errors) =>
+        new(CatalogErrorCodes.IngredientInvalid, InvalidMessage, errors
+            .GroupBy(error => error.Field, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Select(error => error.Message).ToArray(), StringComparer.Ordinal));
+}

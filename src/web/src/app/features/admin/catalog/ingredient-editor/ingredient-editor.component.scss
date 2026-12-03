@@ -1,0 +1,42 @@
+// The form's own rhythm; its sections, fields, rows and buttons are the library's.
+.ingredient-form {
+  display: grid;
+  gap: var(--pc-space-5);
+}
+
+// A synonym's two fields, with its remove button at the end of the row.
+.synonym {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--pc-space-2);
+
+  > pc-field-row {
+    flex: 1;
+  }
+}
+
+// One allergen's answer, grouped and named by its legend.
+.allergen {
+  display: grid;
+  gap: var(--pc-space-3);
+  margin: 0;
+  padding: var(--pc-space-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--pc-border);
+
+  legend {
+    padding: 0;
+    font-weight: 600;
+  }
+}
+
+.merge {
+  display: grid;
+  gap: var(--pc-space-4);
+}
+
+.save-state {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}

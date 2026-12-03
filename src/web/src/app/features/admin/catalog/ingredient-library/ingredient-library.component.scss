@@ -1,0 +1,32 @@
+// A card's own rhythm; the grid, the card, the pill, the badge and the facts are the library's.
+.entry {
+  display: grid;
+  gap: var(--pc-space-2);
+}
+
+.entry-title {
+  margin: 0;
+  font-size: var(--pc-font-size-lg);
+}
+
+.entry-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.pager {
+  display: grid;
+  gap: var(--pc-space-3);
+  justify-items: start;
+}
+
+.pager-summary {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}

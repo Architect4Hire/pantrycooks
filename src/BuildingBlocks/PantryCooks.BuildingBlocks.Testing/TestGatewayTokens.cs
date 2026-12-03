@@ -27,6 +27,16 @@ public sealed class TestGatewayTokens : IDisposable
             new Claim(GatewayTokenDefaults.SessionIdClaim, "test-session"),
             new Claim(GatewayTokenDefaults.TokenUseClaim, GatewayTokenDefaults.UserTokenUse));
 
+    /// <summary>A user token carrying platform roles, as the gateway mints one for a session that holds them.</summary>
+    public string UserWithRoles(string audienceService, string accountId, DateTimeOffset now, params string[] roles) =>
+        Create(audienceService, now, null, null,
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, accountId),
+                new Claim(GatewayTokenDefaults.SessionIdClaim, "test-session"),
+                new Claim(GatewayTokenDefaults.TokenUseClaim, GatewayTokenDefaults.UserTokenUse),
+                .. roles.Select(role => new Claim(GatewayTokenDefaults.RoleClaim, role)),
+            ]);
+
     /// <summary>A service token from <paramref name="callerService"/> for one service's audience.</summary>
     public string Service(string audienceService, string callerService, DateTimeOffset now, string? onBehalfOfAccount = null)
     {

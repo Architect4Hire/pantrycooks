@@ -8,6 +8,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * every path here is relative to that base href. Each page arrives with its own prompt, and each declares its
  * own `data: { tone }` and `data: { pageWidth }` for the page frame.
  *
+ * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each.
+ *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), and its privacy choices, data export and deletion (RP.0.8). They sit outside the signed-in shell, in
  * `AccountFrameComponent`, until there is one.
@@ -71,6 +73,38 @@ export const routes: Routes = [
         canActivate: [signedInGuard],
         loadComponent: () =>
           import('./features/account/preferences/preferences.component').then((m) => m.PreferencesComponent),
+      },
+    ],
+  },
+  {
+    // The catalogue editors' pages (RP.0.9): the Editor role's alone, which the server decides on every request; the
+    // page says so when it refuses. In `AccountFrameComponent` until there is a signed-in shell.
+    path: 'admin/catalog/ingredients',
+    canActivate: [signedInGuard],
+    children: [
+      {
+        path: '',
+        title: 'Ingredient catalogue · PantryCooks',
+        loadComponent: () =>
+          import('./features/admin/catalog/ingredient-library/ingredient-library.component').then(
+            (m) => m.IngredientLibraryComponent,
+          ),
+      },
+      {
+        path: 'new',
+        title: 'New ingredient · PantryCooks',
+        loadComponent: () =>
+          import('./features/admin/catalog/ingredient-editor/ingredient-editor.component').then(
+            (m) => m.IngredientEditorComponent,
+          ),
+      },
+      {
+        path: ':id',
+        title: 'Ingredient · PantryCooks',
+        loadComponent: () =>
+          import('./features/admin/catalog/ingredient-editor/ingredient-editor.component').then(
+            (m) => m.IngredientEditorComponent,
+          ),
       },
     ],
   },

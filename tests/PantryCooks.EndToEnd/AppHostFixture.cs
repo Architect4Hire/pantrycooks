@@ -64,6 +64,7 @@ public sealed class AppHostFixture : IAsyncLifetime
 
         await application.ResourceNotifications.WaitForResourceHealthyAsync("gateway", startup.Token);
         await application.ResourceNotifications.WaitForResourceHealthyAsync("identity-api", startup.Token);
+        await application.ResourceNotifications.WaitForResourceHealthyAsync("catalog-api", startup.Token);
 
         Gateway = application.CreateHttpClient("gateway", "https");
     }

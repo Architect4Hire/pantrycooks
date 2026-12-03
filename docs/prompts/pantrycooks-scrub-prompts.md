@@ -742,6 +742,61 @@ wait for approval; implement; verify with tests for synonyms, plurals, merging a
 anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: the Catalog service (schema `catalog`) is created and wired into the AppHost, the MigrationService and
+  the gateway. Its routes:
+  - public reads at `/api/v1/catalog/ingredients/lookup`, `…/suggestions`, `…/{key}` and `/api/v1/catalog/reference`;
+  - the editors' routes at `/api/v1/admin/catalog/ingredients` (list, read, create, replace, `merge`, `retire`,
+    `reinstate`).
+
+  The pages are `/app/admin/catalog/ingredients` and `…/{new|id}`. Ten decisions are recorded in
+  `docs/architecture-decisions/rp-0-9-ingredient-catalogue.md` (PC-55..PC-64). The owner approved the design and chose
+  three things in it:
+  - the starter source (PC-56);
+  - the `Editor` role alone (PC-58);
+  - read-only units now (PC-63).
+
+  What differs from what was asked:
+  - **No delete route at all** (PC-59). Catalog cannot see which recipes, pantries or lists point at an ingredient, so
+    it is retired or merged instead. A merge is refused while the two ingredients disagree about an allergen.
+  - **The starter catalogue is 351 ingredients written for PantryCooks** (`tools/catalog-starter/`).
+    - 291 are linked to a USDA FoodData Central SR Legacy food (CC0), and 251 of those have a density computed from
+      USDA's own cup or spoon weight. The generator stops on any description that is not exactly a USDA food's.
+    - It loads once per version and never overwrites an editor's ingredient.
+  - **"Nutrition key" is a link record** (`IngredientNutritionReferences`), not a column on the ingredient: provider ids
+    stay out of core entities. Which source is used is still the nutrition prompt's decision.
+  - **No allergen without a source** is enforced field by field. "Does not contain" must rest on an editor's review;
+    the law only says what a food contains. No answer is "not confirmed", never "free of".
+  - **No events yet** (PC-60). `catalog-events` would have no subscriber, which the emulator refuses.
+    `IngredientChanged` and `IngredientsMerged` are designed.
+  - **No record of who edited** (PC-62) until the admin audit log (RP.3.1), so Catalog holds no account data.
+  - **`PlatformRoleNames` moved to BuildingBlocks** (PC-64), so Catalog can name `Editor` without referencing Identity.
+  - **`dotnet ef migrations add` for Catalog takes the Domain as `--startup-project`**, not the Api: the Api does not
+    reference the EF design package.
+- Review: `@architecture-reviewer` found no blocker.
+  - **Fixed:**
+    - a merge could leave a plural word with the merged ingredient, where no lookup reaches it (the regression test
+      failed with the fix taken out);
+    - "does not contain" sourced to the regulatory list was accepted;
+    - synonyms were deleted and re-added on every save rather than updated in place;
+    - suggestions were cut to 200 candidates before being ranked, which could drop an exact word.
+  - **Declined, with reasons in the record:**
+    - moving the in-transaction checks from the repository to Business, since a separate read could be overtaken
+      before the write;
+    - an idempotent create, since a retry gets `key_taken` on the editor's own key;
+    - a confirmation before clearing a "contains" answer, since `ConfirmService` does not exist yet.
+  - **Recorded as a known gap:** the end-to-end journey grants `Editor` by writing to Identity's `AccountRoles`,
+    because there is no route to grant a role until AD-06.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: 119 Catalog, 148 Identity, 86 BuildingBlocks, 157 platform.
+  - 5 journeys pass in `tests/PantryCooks.EndToEnd` on SQL Server 2025 from empty containers. The new journey checks
+    that the starter catalogue loaded, then makes a visitor's lookups, has a cook refused the editors' routes, and has
+    an editor create an ingredient that a lookup then finds.
+  - The OpenAPI snapshot is new; `events-v1.json` is empty.
+  - In `src/web`: `npm run build` is clean, `npm run format:check` passes, and `npm test` passes (page contract with
+    0 exemptions, 604 library and 84 app specs).
+
 ## RP.0.10 Shared ingredient and recipe schema contract — MVP
 
 ```text
