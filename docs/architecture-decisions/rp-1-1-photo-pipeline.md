@@ -380,3 +380,8 @@ ready instants (S7), which say nothing about anyone.
   shortens that and purges on erasure.
 - **The render holds its asset's row for the whole render** (W8 above), and the worker is capped at two at once
   rather than redesigning the consumer host's transaction here.
+- **The cross-service journey is outstanding.** `tests/PantryCooks.EndToEnd/MediaJourneyTests` is written and the
+  fixture's startup budget was raised from ten minutes to twenty for it, because the model gained two hosts and a
+  container that loads a virus database before it answers. It had not run green on the machine this was built on.
+  The service's own tests cover every stage against in-memory SQLite, a fake store and a fake scanner; the journey
+  is what proves the real engine, the real emulators and the gateway's routing of the upload and the rendition.

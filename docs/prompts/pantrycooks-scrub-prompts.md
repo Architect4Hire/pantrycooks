@@ -1059,6 +1059,16 @@ each stage and a refused file; report anything that differs from what was asked.
   - Tests: 138 Media (new), 156 BuildingBlocks (8 new, `Io/BoundedCopyTests`), 161 Identity (8 new in
     `Accounts/DeletionChoreographyTests`, and the existing deletion test updated because `CompletedAt` now waits),
     180 platform (6 new), 265 Catalog unchanged.
+  - **The cross-service journey has not yet run green.** `tests/PantryCooks.EndToEnd/MediaJourneyTests` is written —
+    a cook uploads through the gateway, ClamAV scans it, Azurite holds the original, the worker renders it, a visitor
+    who is not signed in is served a rendition, and deleting the account makes it 404 — and a second journey proves
+    the scan is real with EICAR, the string every engine is required to report. On the machine this was built on the
+    AppHost did not finish starting inside the fixture's budget (SQL Server, the Service Bus emulator, the storage
+    emulator and ClamAV's signature load, beside other containers already running), so the budget went from ten
+    minutes to twenty and the run is still outstanding. Everything the journey covers is covered by the service's own
+    tests against in-memory SQLite, a fake store and a fake scanner; what only the journey can prove is the real
+    engine, the real emulator and the gateway's own routing of the upload and the rendition. **Run it before this
+    prompt is trusted in CI.**
   - The new tests check that:
     - each format is walked from its signature to its last byte, and a file cut short, malformed, padded, animated,
       or with bytes after the picture is refused with the reason;
