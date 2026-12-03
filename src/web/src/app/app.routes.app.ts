@@ -9,7 +9,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * own `data: { tone }` and `data: { pageWidth }` for the page frame.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
- * reset or changed. They sit outside the signed-in shell, in `AccountFrameComponent`, and each is one short form.
+ * reset or changed — and the account's preferences (RP.0.7). They sit outside the signed-in shell, in
+ * `AccountFrameComponent`, until there is one.
  * Confirming an address and resetting a password need no guard: the link in the email is what they act on.
  */
 export const routes: Routes = [
@@ -57,6 +58,13 @@ export const routes: Routes = [
         canActivate: [signedInGuard],
         loadComponent: () =>
           import('./features/account/change-password/change-password.component').then((m) => m.ChangePasswordComponent),
+      },
+      {
+        path: 'preferences',
+        title: 'Your preferences · PantryCooks',
+        canActivate: [signedInGuard],
+        loadComponent: () =>
+          import('./features/account/preferences/preferences.component').then((m) => m.PreferencesComponent),
       },
     ],
   },

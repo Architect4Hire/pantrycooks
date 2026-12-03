@@ -58,7 +58,9 @@ internal sealed class AccountBusiness(IAccountDataLayer data, IClock clock, ILog
         }
 
         var now = clock.UtcNow;
-        var account = new NewAccount(Guid.CreateVersion7(now), email, displayName, now);
+        // The external id is random (version 4), not time-ordered like the AccountId: it will be handed to another
+        // Pantry product, and says nothing about when the account was made or which other ids are near it (PC-40).
+        var account = new NewAccount(Guid.CreateVersion7(now), Guid.NewGuid(), email, displayName, now);
         var created = await data.CreateAsync(account, password, cancellationToken).ConfigureAwait(false);
 
         switch (created.Status)

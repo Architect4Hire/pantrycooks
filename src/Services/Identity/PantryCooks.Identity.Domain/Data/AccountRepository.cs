@@ -61,6 +61,7 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
         var entity = new Account
         {
             Id = account.AccountId,
+            ExternalAccountId = account.ExternalAccountId,
             UserName = account.Email,
             Email = account.Email,
             DisplayName = account.DisplayName,

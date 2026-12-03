@@ -52,6 +52,9 @@ public sealed class IdentityHost : IAsyncDisposable
     public Task<T> Accounts<T>(Func<IAccountFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IAccountFacade>()));
 
+    public Task<T> Preferences<T>(Func<IPreferencesFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IPreferencesFacade>()));
+
     public Task<T> Sessions<T>(Func<ISessionFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ISessionFacade>()));
 

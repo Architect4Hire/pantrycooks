@@ -314,7 +314,8 @@ rejected for this phase in favour of fewer moving parts.
 **Consequences:** the gateway's internal token endpoint becomes a dependency of every service-to-service call,
 which is why its ownership was listed as *proposed* below; the owner confirmed it on 2026-12-02
 ([`rp-0-3-building-blocks.md`](rp-0-3-building-blocks.md), PC-19). Cross-product single sign-on (PF-01) needs its own record
-and probably an authorization server.
+and probably an authorization server; that record is [`rp-0-6-pantry-family-accounts.md`](rp-0-6-pantry-family-accounts.md)
+(PC-39, decided by the owner: account linking now, a family OIDC provider later).
 **Rules:** `auth.md`, `gateway.md`.
 
 ## Proposed, awaiting the owner

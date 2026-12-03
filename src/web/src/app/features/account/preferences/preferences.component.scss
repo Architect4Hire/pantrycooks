@@ -1,0 +1,21 @@
+// The form's own rhythm; its sections, fields, choices and chips are the library's.
+.preferences-form {
+  display: grid;
+  gap: var(--pc-space-5);
+}
+
+// The dislikes are a wrapping row of the library's token chips, as a list.
+.dislikes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.save-state {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}

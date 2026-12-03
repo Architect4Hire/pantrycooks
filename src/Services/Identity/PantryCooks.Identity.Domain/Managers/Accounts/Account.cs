@@ -12,6 +12,13 @@ public sealed class Account : IdentityUser<Guid>
     /// <summary>The name to greet the person by, as they typed it.</summary>
     public string DisplayName { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The id another Pantry product will know this account by once the person links the two (PC-40): random,
+    /// unique, set at registration and never changed or reused. It is deliberately not the <c>AccountId</c>, which
+    /// stays inside PantryCooks. No route returns it until the linking prompt does.
+    /// </summary>
+    public Guid ExternalAccountId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When a confirmation link was last sent, for <see cref="AccountPolicy.LinkCooldown"/>.</summary>

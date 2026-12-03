@@ -307,6 +307,9 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<Guid>("ExternalAccountId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
 
@@ -346,6 +349,10 @@ namespace PantryCooks.Identity.Domain.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExternalAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ExternalAccountIdIndex");
+
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -355,6 +362,47 @@ namespace PantryCooks.Identity.Domain.Migrations
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                     b.ToTable("Accounts", "identity");
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.Preferences.AccountPreferences", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.PrimitiveCollection<string>("Allergens")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.PrimitiveCollection<string>("Diets")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.PrimitiveCollection<string>("Dislikes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("HouseholdSize")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SkillLevel")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("UnitSystem")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("AccountPreferences", "identity");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
@@ -368,6 +416,15 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Identity.Domain.Managers.Preferences.AccountPreferences", b =>
+                {
+                    b.HasOne("PantryCooks.Identity.Domain.Managers.Accounts.Account", null)
+                        .WithOne()
+                        .HasForeignKey("PantryCooks.Identity.Domain.Managers.Preferences.AccountPreferences", "AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

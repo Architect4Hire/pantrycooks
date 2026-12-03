@@ -1,0 +1,178 @@
+<pc-account-frame>
+  <pc-page-head heading="Your preferences" lede="What you eat, what you avoid and how you cook. Only you see these.">
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  </pc-page-head>
+
+  <!-- The one fixed place for what is true of the whole page. -->
+  <pc-notice tone="warning" role="status" [quiet]="!pageNotice()">{{ pageNotice() }}</pc-notice>
+
+  <p class="pc-sr-only" role="status">{{ state() === 'loading' ? 'Getting your preferences.' : '' }}</p>
+
+  @switch (state()) {
+    @case ('loading') {
+      <pc-card aria-busy="true">
+        <pc-skeleton shape="line" [count]="8" />
+      </pc-card>
+    }
+    @case ('error') {
+      <pc-notice tone="error" role="alert">
+        {{ loadProblem()?.title ?? 'Your preferences could not be loaded.' }}
+        <button pcButton type="button" variant="text" size="sm" (click)="load()">Try again</button>
+      </pc-notice>
+    }
+    @default {
+      <pc-card>
+        <form class="preferences-form" novalidate (submit)="$event.preventDefault(); save()">
+          <pc-form-section
+            heading="Diets"
+            intro="Diets you follow. We use them to suggest and filter recipes; they are labels, not advice."
+            [problem]="fieldError('diets')"
+          >
+            <pc-choice-group
+              label="Diets"
+              name="diets"
+              layout="fit"
+              [multiple]="true"
+              [options]="dietOptions()"
+              [value]="diets()"
+              (valueChange)="diets.set($event); edited()"
+            />
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Allergies"
+            intro="Allergens to avoid. We use them to warn you and to filter recipes. We never promise a recipe is free of them: always check the label."
+            [problem]="fieldError('allergens')"
+          >
+            <pc-choice-group
+              label="Allergens to avoid"
+              name="allergens"
+              layout="fit"
+              [multiple]="true"
+              [options]="allergenOptions()"
+              [value]="allergens()"
+              (valueChange)="allergens.set($event); edited()"
+            />
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Dislikes"
+            intro="Anything you would rather not eat, in your own words."
+            [problem]="fieldError('dislikes')"
+          >
+            @if (dislikes().length > 0) {
+              <ul class="dislikes" aria-label="Your dislikes">
+                @for (dislike of dislikes(); track dislike) {
+                  <li>
+                    <pc-token-chip
+                      kind="exclude"
+                      [label]="dislike"
+                      [removeLabel]="'Remove ' + dislike"
+                      (removed)="removeDislike(dislike)"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+
+            <pc-field
+              label="Add a dislike"
+              forId="preferences-dislike"
+              [hint]="
+                atDislikeLimit()
+                  ? 'Your list is full. Remove one to add another.'
+                  : 'Press Enter or Add after each one.'
+              "
+              [error]="dislikeAdvice()"
+            >
+              <input
+                #dislikeInput
+                id="preferences-dislike"
+                type="text"
+                name="newDislike"
+                autocomplete="off"
+                [attr.maxlength]="choices()?.dislikeMaxLength ?? null"
+                [ngModel]="newDislike()"
+                (ngModelChange)="newDislike.set($event)"
+                (keydown.enter)="$event.preventDefault(); addDislike()"
+              />
+            </pc-field>
+            <div class="pc-actions">
+              <button
+                pcButton
+                type="button"
+                variant="secondary"
+                [attr.aria-disabled]="atDislikeLimit() || null"
+                (click)="addDislike()"
+              >
+                Add
+              </button>
+            </div>
+          </pc-form-section>
+
+          <pc-form-section heading="Cooking" [problem]="fieldError('skillLevel') || fieldError('unitSystem')">
+            <pc-choice-group
+              label="Skill level"
+              name="skillLevel"
+              layout="fit"
+              [options]="skillOptions()"
+              [value]="skillLevel()"
+              (valueChange)="skillLevel.set($event); edited()"
+            />
+
+            <pc-choice-group
+              label="Units"
+              name="unitSystem"
+              layout="segmented"
+              [options]="unitOptions()"
+              [value]="unitSystem()"
+              (valueChange)="unitSystem.set($event); edited()"
+            />
+
+            <pc-field
+              label="People you usually cook for"
+              forId="preferences-household-size"
+              [hint]="
+                'A whole number from ' +
+                (choices()?.minHouseholdSize ?? 1) +
+                ' to ' +
+                (choices()?.maxHouseholdSize ?? 12) +
+                '. Leave it empty if you would rather not say.'
+              "
+              [error]="householdSizeError()"
+            >
+              <input
+                id="preferences-household-size"
+                type="number"
+                inputmode="numeric"
+                name="householdSize"
+                [attr.min]="choices()?.minHouseholdSize ?? null"
+                [attr.max]="choices()?.maxHouseholdSize ?? null"
+                step="1"
+                [ngModel]="householdSize()"
+                (ngModelChange)="householdSize.set($event === null ? '' : '' + $event); edited()"
+              />
+            </pc-field>
+          </pc-form-section>
+
+          <div class="pc-actions">
+            <button pcButton type="submit" [busy]="saving()" [attr.aria-disabled]="saving() || null">
+              {{ saving() ? 'Saving…' : 'Save preferences' }}
+            </button>
+          </div>
+
+          <!-- The form's own save state, beside its Save. -->
+          <div role="status">
+            @if (saveProblem(); as refused) {
+              <pc-notice tone="error">{{ refused.title }}</pc-notice>
+            } @else if (savedJustNow()) {
+              <pc-notice tone="success">Saved.</pc-notice>
+            } @else if (unsaved()) {
+              <p class="save-state">Unsaved changes</p>
+            }
+          </div>
+        </form>
+      </pc-card>
+    }
+  }
+</pc-account-frame>

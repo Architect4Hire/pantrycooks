@@ -20,9 +20,16 @@ does not receive or store bearer tokens. Anonymous visitors read public pages wi
 ## Pantry family identity (PF-01)
 
 The baseline copies CreatorPantry's B-13: each Pantry product owns its own Identity store and gateway-signed token,
-and there is **no OIDC authorization server**. One account across PantryPress, CreatorPantry and PantryCooks is a
-later decision record. Until that record exists, do not add OpenIddict, an OIDC server, refresh tokens or OAuth
-clients, and do not read another product's user tables.
+and there is **no OIDC authorization server**. One account across PantryPress, CreatorPantry and PantryCooks is
+`docs/architecture-decisions/rp-0-6-pantry-family-accounts.md`: PC-39 (decided) links accounts with proof of both
+sign-ins, by the flow the record sets out, built by the first feature that needs a link; a family OIDC provider is a
+later record. Until that record, do not add OpenIddict, an OIDC server, refresh tokens or OAuth clients, and never
+read another product's user tables. A matching email address never links two accounts on its own, and a link is never
+a sign-in.
+
+Every account has an `ExternalAccountId` (PC-40): random, unique, never changed or reused, and not the `AccountId`.
+It is never given to another product itself: under PC-39 a linked partner gets an id derived from it for that
+partner alone, so two partners cannot correlate one person. No route, contract or event carries it.
 
 ## Browser session
 

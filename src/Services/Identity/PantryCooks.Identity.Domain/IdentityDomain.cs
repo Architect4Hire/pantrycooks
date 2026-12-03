@@ -78,6 +78,11 @@ public static class IdentityDomain
         services.AddScoped<IAccountBusiness, AccountBusiness>();
         services.AddScoped<IAccountDataLayer, AccountDataLayer>();
         services.AddScoped<IAccountRepository, AccountRepository>();
+
+        services.AddScoped<IPreferencesFacade, PreferencesFacade>();
+        services.AddScoped<IPreferencesBusiness, PreferencesBusiness>();
+        services.AddScoped<IPreferencesDataLayer, PreferencesDataLayer>();
+        services.AddScoped<IPreferencesRepository, PreferencesRepository>();
         return services;
     }
 

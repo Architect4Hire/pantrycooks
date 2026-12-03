@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain;
@@ -30,6 +31,9 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
 
     public RecordingAccountMessages Messages { get; } = new();
 
+    /// <summary>Everything the host logs, at every level.</summary>
+    public RecordingLogs Logs { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         connection.Open();
@@ -41,6 +45,10 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("GatewayToken:PublicKeyPem", Tokens.PublicKeyPem);
         builder.UseSetting("Idempotency:FingerprintKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("AccountMessages:LinkBaseUrl", "https://localhost:7260");
+
+        builder.ConfigureLogging(logging => logging
+            .AddProvider(Logs)
+            .AddFilter<RecordingLogs>(category: null, LogLevel.Trace));
 
         builder.ConfigureTestServices(services =>
         {
@@ -104,6 +112,7 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
         {
             connection.Dispose();
             Tokens.Dispose();
+            Logs.Dispose();
         }
     }
 }

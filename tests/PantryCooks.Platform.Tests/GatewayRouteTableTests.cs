@@ -100,6 +100,19 @@ public class GatewayRouteTableTests
         Assert.Equal("Remove", forwarded!["For"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("identity-account", "/api/v1/account/{**catch-all}")]
+    [InlineData("identity-preferences", "/api/v1/me/preferences/{**catch-all}")]
+    public void Identitys_routes_go_to_identity_with_a_user_token_for_it(string routeName, string path)
+    {
+        // .claude/rules/gateway.md: `/api/v1/me/preferences`, `/api/v1/account/**` → Identity.
+        var route = ReverseProxy["Routes"]![routeName]!;
+
+        Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
+        Assert.Equal("identity", route["ClusterId"]!.GetValue<string>());
+        Assert.Equal("identity", route["Metadata"]!["Service"]!.GetValue<string>());
+    }
+
     [Fact]
     public void No_route_sends_a_browser_to_an_internal_endpoint()
     {

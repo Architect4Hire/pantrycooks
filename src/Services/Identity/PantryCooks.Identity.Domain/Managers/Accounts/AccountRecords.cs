@@ -2,7 +2,7 @@ namespace PantryCooks.Identity.Domain.Managers.Accounts;
 
 // What the layers below the facade pass each other. None of these leaves the service.
 
-internal sealed record NewAccount(Guid AccountId, string Email, string DisplayName, DateTimeOffset CreatedAt);
+internal sealed record NewAccount(Guid AccountId, Guid ExternalAccountId, string Email, string DisplayName, DateTimeOffset CreatedAt);
 
 /// <summary>An account as the flows that send it a link need it.</summary>
 internal sealed record AccountRecord(Guid AccountId, string Email, string DisplayName, bool EmailConfirmed);

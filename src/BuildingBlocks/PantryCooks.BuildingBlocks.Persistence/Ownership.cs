@@ -1,0 +1,11 @@
+namespace PantryCooks.BuildingBlocks.Persistence;
+
+/// <summary>
+/// An account-owned row (<c>.claude/rules/tenancy.md</c>, "Data zones"): one account's own data, which only that
+/// account reads or changes. Its <see cref="AccountId"/> is required and indexed, set by the server from the session
+/// at creation and never from a request, and the service's context gives the entity a global query filter on it.
+/// </summary>
+public interface IAccountOwned
+{
+    Guid AccountId { get; }
+}

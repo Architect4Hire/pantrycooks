@@ -47,6 +47,9 @@ moderation, not a copy into a public table.
 - Every household entity implements the common household-owned contract and has a required indexed `HouseholdId`;
   every account entity has a required indexed `AccountId`. Both get a global EF Core query filter from the request
   context.
+- An account-owned entity implements `IAccountOwned` (`BuildingBlocks.Persistence`). Its context takes
+  `ICurrentCaller` and filters on the caller's account (no account, no rows), and refuses to save an added or changed
+  owned row for any other account. `IdentityDbContext` is the reference (`rp-0-7-preferences.md`, PC-45).
 - Include the owner key in alternate keys and unique indexes when uniqueness is owner-relative.
 - Set ownership server-side on creation. Reject attempts to change ownership by update mapping.
 - Published content is read through repositories that filter on publication state and moderation visibility; a

@@ -59,3 +59,49 @@ public sealed class TestCaller : ICurrentCaller
         (IsUser, IsService, AccountId, ServiceName) = (false, false, null, null);
     }
 }
+
+/// <summary>
+/// Every log entry the host writes, at every level and from every category, as text: its rendered message, each
+/// structured value and any exception. What a test reads to prove a value never reached a log (NF-09).
+/// </summary>
+public sealed class RecordingLogs : Microsoft.Extensions.Logging.ILoggerProvider
+{
+    private readonly ConcurrentQueue<string> entries = new();
+
+    public IReadOnlyList<string> Entries => [.. entries];
+
+    public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new Logger(categoryName, entries);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class Logger(string category, ConcurrentQueue<string> entries) : Microsoft.Extensions.Logging.ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            entries.Enqueue($"{category} scope: {Describe(state)}");
+            return null;
+        }
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            entries.Enqueue($"{logLevel} {category}: {formatter(state, exception)} | {Describe(state)} | {exception}");
+
+        private static string Describe(object? state) =>
+            state is IEnumerable<KeyValuePair<string, object?>> values
+                ? string.Join("; ", values.Select(value => $"{value.Key}={Render(value.Value)}"))
+                : state?.ToString() ?? string.Empty;
+
+        private static string Render(object? value) =>
+            value is System.Collections.IEnumerable items and not string
+                ? string.Join(",", items.Cast<object?>())
+                : value?.ToString() ?? string.Empty;
+    }
+}

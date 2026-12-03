@@ -535,7 +535,7 @@ anything that differs from what was asked.
   passed: signing in again reused the old session's ticket key, so the old cookie opened the new session; it is
   fixed. Accepted: lockout as a lever to lock someone out (now stated in `auth.md`), sign-in's one-round-trip timing
   difference, and the internal token endpoint's plain HTTP (RP.0.3's known gap).
-- Verification: `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` clean; tests —
+- Verification: the owner reviewed and approved the record (2026-12-03). `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` clean; tests —
   77 BuildingBlocks, 56 Identity (sign-up, confirmation, sign-in, lockout, reset, change, two-account isolation, the
   OpenAPI snapshot, the internal route accepting the gateway alone), 135 platform (the session, antiforgery, the user
   token, the rate limit, the application model), and 3 journeys in `tests/PantryCooks.EndToEnd` on SQL Server 2025,
@@ -560,6 +560,45 @@ BEHAVIOR: Inspect what exists; show the options with their cost and risk; wait f
 with a review of the record by the owner; report anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: the record is `docs/architecture-decisions/rp-0-6-pantry-family-accounts.md` (PC-39, PC-40).
+  - **PC-39, approved by the owner on review**: account linking with proof of both sign-ins now, and a family OIDC
+    provider when single sign-on or the native apps need one. It compares four options (shared
+    Identity, a family OIDC provider, linking, staying separate) and lists what each product needs from the other two.
+    Nothing in it is built, and `.claude/rules/auth.md` keeps PF-01's restriction, now pointing to the record.
+  - **PC-40 is decided by the owner**: `identity.Accounts.ExternalAccountId` is random (version 4), required, unique
+    and immutable (EF refuses a change), and is not the `AccountId`. It is set at registration and backfilled by
+    the migration for accounts that already exist. No route, contract or event carries it.
+  - **The migration is hand-edited**. It adds the column nullable, runs `EXEC` `UPDATE … NEWID()`, then a raw
+    `ALTER … NOT NULL`, then the unique index. EF's own default would have given every existing account the same
+    empty Guid. EF's `AlterColumn` reads `sys.default_constraints`, which `SchemaOwnershipTests` refuses, and the
+    guard was not loosened.
+  - **PantryPress rules out shared accounts** (BIZ-010, ADR 0015). Any link needs the owner's change there, under
+    PantryPress's own process. That change is out of bounds here.
+- Review: `@integration-reviewer` found two blockers in the proposed link flow, and both are fixed in the record:
+  - The flow could be started by an attacker, who could link their own account into a victim's (the login-CSRF
+    shape). The product that holds the link now starts the flow, the code is bound to a verifier in the starter's
+    session, and nothing is redeemed on arrival.
+  - The code could have travelled in a server redirect. It now moves only by client-side navigation, in the URL
+    fragment.
+
+  Its warnings are applied as well:
+  - Consumption is atomic and redemption is idempotent, and links are unique per account and product.
+  - Every failed redemption gets one answer.
+  - Each partner gets a per-partner derived id rather than the external id itself, and `auth.md` now says so.
+  - The sibling facts are corrected: PantryPress's TOTP is optional and required for `PlatformAdmin`, its ADR 0013
+    is amended by 0019, and CreatorPantry has no recorded MFA.
+  - The exposure test now reads every exported type and both snapshots.
+  - The record states that the column and the `auth.md` note were made before the owner's review.
+
+  Left as a known gap: the backfill on existing rows was checked once by hand on SQL Server 2025, not by a
+  repeatable test, because Identity's tests run on SQLite.
+- Verification: the owner reviewed and approved the record (2026-12-03). `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean, and
+  all Identity tests pass, including the new `ExternalAccountIdTests` and `ExternalAccountIdMigrationTests`. Breaking
+  immutability on purpose failed its test. On a throwaway SQL Server 2025 container, three accounts made before the
+  migration each got their own version 4 id, both through `dotnet ef database update` and through the generated
+  script run as one batch.
+
 ## RP.0.7 Account preferences — MVP
 
 ```text
@@ -573,6 +612,51 @@ UTILIZATION: api-contract-checker after implementation.
 BEHAVIOR: Inspect what exists; show the model and the page; wait for approval; implement; verify with specs and
 a test that sensitive fields never reach a log; report anything that differs from what was asked.
 ```
+
+- done
+- Delivery note: preferences live in Identity (`identity.AccountPreferences`, one row per account). The routes are
+  `GET` and `PUT /api/v1/me/preferences` and `GET /api/v1/me/preferences/choices`, and the page is
+  `/app/account/preferences`. Six decisions are recorded in `docs/architecture-decisions/rp-0-7-preferences.md`
+  (PC-41..PC-46). What differs from what was asked:
+  - **No default store** (PC-42, the owner's choice). A store is a grocery partner's, so it belongs to Commerce, and
+    the grocery prompt adds it there.
+  - **Diets and allergens are fixed keys in Identity for now** (PC-41, the owner's choice): 8 diets and the 9 major
+    US allergens. RP.0.9 must create Catalog's terms under the same keys.
+  - **Dislikes are free text** (PC-43, the owner's choice), up to 30 short phrases kept as typed.
+  - **Protection at rest is the database's own encryption** (PC-44, the owner's choice). The fields are not
+    encrypted in the application.
+  - **The platform's first account-owned entity** (PC-45). `IAccountOwned` is new in BuildingBlocks.Persistence.
+    `IdentityDbContext` filters owned rows to the caller and refuses to write another account's.
+  - **The concurrency check is a `version` in the body**, not an `If-Match` header (PC-46). A save from an old read
+    gets `account.preferences.stale.conflict` (409, retry `reread`). Each of the three lists must be sent, so an
+    allergen list is never cleared by leaving it out.
+  - **No event is published yet**: `AccountPreferencesChanged` arrives with its first subscriber (Household, with
+    the member's consent).
+  - **Household size is a number field, not a stepper**, so "not told" stays possible.
+  - **No in-app "discard changes?" question**, because `ConfirmService` doesn't exist yet. The page warns on reload
+    or close and says "Unsaved changes" beside Save.
+- Review: `@api-contract-checker` and `@household-isolation-auditor` found no blocker. Applied:
+  - a guard on writes, as well as the query filter on reads;
+  - a first save that fails is answered "stale" only when the other save's row exists, and "not found" when the
+    account is gone;
+  - the page checks that household size is a whole number before sending;
+  - the decoders require every field;
+  - a gateway route assertion;
+  - tests for an HTTP two-account case (with a stray `accountId` in the body), a service acting for a real account,
+    one context following its caller, the cascade on account deletion, and a deleted account over HTTP.
+
+  Not applied, with the reason: `[ActivatorUtilitiesConstructor]`, which the container's own constructor choice
+  doesn't read; the write guard covers what it was for. Recorded as a known gap: the two races inside one repository
+  call are tested through Business, not end to end.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: 102 Identity, 139 platform, 77 BuildingBlocks.
+  - The OpenAPI snapshot is regenerated, and its diff is purely additive.
+  - `PreferencesApiTests.No_diet_allergen_or_dislike_ever_reaches_a_log` records every log line at every level
+    through a save, a read, a refused save and a stale save. It failed when the dislikes were logged on purpose.
+  - In `src/web`: `npm run build`, `npm run format:check` and `npm test` pass (page contract with 0 exemptions, 599
+    library and 47 app specs).
+  - The migration has not run against SQL Server yet. Restart `aspire run` so the MigrationService applies it.
 
 ## RP.0.8 Consent, data export and account deletion — MVP
 

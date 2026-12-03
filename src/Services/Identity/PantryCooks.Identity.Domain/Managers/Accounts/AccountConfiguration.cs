@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace PantryCooks.Identity.Domain.Managers.Accounts;
@@ -30,6 +31,11 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         builder.Property(account => account.DisplayName).HasMaxLength(AccountPolicy.DisplayNameMaxLength).IsRequired();
         builder.Property(account => account.CreatedAt).IsRequired();
+
+        // Stable by construction (PC-40): unique, and an update that changes it throws rather than saving.
+        builder.Property(account => account.ExternalAccountId).IsRequired().ValueGeneratedNever()
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Throw);
+        builder.HasIndex(account => account.ExternalAccountId).HasDatabaseName("ExternalAccountIdIndex").IsUnique();
 
         builder.HasMany<IdentityUserRole<Guid>>().WithOne().HasForeignKey(role => role.UserId).IsRequired();
     }
