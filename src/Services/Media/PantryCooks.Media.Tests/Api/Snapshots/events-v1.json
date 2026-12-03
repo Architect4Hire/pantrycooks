@@ -19,6 +19,102 @@
     ]
   },
   {
+    "eventType": "Media.MediaReady.v1",
+    "kind": "event",
+    "destination": "media-events",
+    "type": "PantryCooks.Media.Contracts.MediaReadyV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "assetId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "assetVersionId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "purpose",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "width",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "height",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "altText",
+        "type": "String",
+        "nullable": true
+      },
+      {
+        "name": "rightsHolder",
+        "type": "String",
+        "nullable": true
+      },
+      {
+        "name": "attribution",
+        "type": "String",
+        "nullable": true
+      },
+      {
+        "name": "readyAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      },
+      {
+        "name": "renditions",
+        "type": "IReadOnlyList\u003CMediaRenditionV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "id",
+            "type": "Guid",
+            "nullable": false
+          },
+          {
+            "name": "format",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "mediaType",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "width",
+            "type": "Int32",
+            "nullable": false
+          },
+          {
+            "name": "height",
+            "type": "Int32",
+            "nullable": false
+          },
+          {
+            "name": "byteSize",
+            "type": "Int64",
+            "nullable": false
+          }
+        ]
+      }
+    ]
+  },
+  {
     "eventType": "Media.ProcessAsset.v1",
     "kind": "command",
     "destination": "media-requests",

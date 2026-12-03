@@ -48,11 +48,14 @@ public sealed class MediaApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
+            // Only the messaging host, because there is no broker. MediaStorageInitializer stays registered, with a
+            // container initializer that does nothing: removing it would take the real registration out of the
+            // container's own lifetime validation, which is exactly how a singleton hosted service holding a scoped
+            // gateway reached an `aspire run` without a test noticing.
             foreach (var hosted in services
                 .Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
-                    && (descriptor.ImplementationType == typeof(MediaStorageInitializer)
-                        || (descriptor.ImplementationType?.Namespace ?? string.Empty)
-                            .StartsWith("PantryCooks.BuildingBlocks.Messaging", StringComparison.Ordinal)))
+                    && (descriptor.ImplementationType?.Namespace ?? string.Empty)
+                        .StartsWith("PantryCooks.BuildingBlocks.Messaging", StringComparison.Ordinal))
                 .ToList())
             {
                 services.Remove(hosted);
@@ -65,10 +68,17 @@ public sealed class MediaApiFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<MediaDbContext>(options => options.UseSqlite(connection));
 
+            // Each fake replaces its provider at the lifetime the real registration uses — the store and the scanner
+            // scoped, the container initializer a singleton. One instance either way, so a test still reads its
+            // counters; what matters is that the container validates the same lifetime graph the service runs with.
+            // Substituting a scoped service with a singleton is what hid a singleton hosted service holding a
+            // scoped gateway until an `aspire run` found it.
             services.RemoveAll<IPrivateObjectStore>();
-            services.AddSingleton<IPrivateObjectStore>(Store);
+            services.AddScoped<IPrivateObjectStore>(_ => Store);
             services.RemoveAll<IMalwareScanGateway>();
-            services.AddSingleton<IMalwareScanGateway>(Scanner);
+            services.AddScoped<IMalwareScanGateway>(_ => Scanner);
+            services.RemoveAll<IObjectContainerInitializer>();
+            services.AddSingleton<IObjectContainerInitializer>(new NoContainers());
         });
     }
 

@@ -3,6 +3,7 @@ using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PantryCooks.Media.Domain.Managers.Storage;
 
 namespace PantryCooks.Media.Domain.Gateways.Storage;
 
@@ -44,9 +45,15 @@ internal sealed class BlobObjectContainerInitializer(BlobServiceClient blobs, IL
 /// Creates Media's containers once the host starts, in the Api and in the Worker alike, because either may be the
 /// first to run on a new machine.
 /// </summary>
-internal sealed class MediaStorageInitializer(IMediaObjectGateway objects) : IHostedService
+/// <remarks>
+/// It takes the initializer, which is a singleton, rather than the object gateway, which is scoped: a hosted service
+/// is a singleton and cannot hold a scoped service. Creating containers needs no request, so there is nothing here
+/// a scope would be for.
+/// </remarks>
+internal sealed class MediaStorageInitializer(IObjectContainerInitializer containers) : IHostedService
 {
-    public Task StartAsync(CancellationToken cancellationToken) => objects.EnsureContainersAsync(cancellationToken);
+    public Task StartAsync(CancellationToken cancellationToken) =>
+        containers.EnsurePrivateContainersAsync(ObjectKeyGrammar.Containers, cancellationToken);
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

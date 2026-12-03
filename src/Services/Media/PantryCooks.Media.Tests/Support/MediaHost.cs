@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Media.Contracts;
 using PantryCooks.Media.Domain;
 using PantryCooks.Media.Domain.Business;
 using PantryCooks.Media.Domain.Facade;
@@ -49,9 +50,12 @@ public sealed class MediaHost : IAsyncDisposable
             services =>
             {
                 MediaDomain.AddMedia(services);
-                services.AddSingleton<IPrivateObjectStore>(store);
-                services.AddSingleton<IMalwareScanGateway>(scanner);
-                services.AddSingleton<PantryCooks.BuildingBlocks.Auth.ICurrentCaller>(caller);
+
+                // At the lifetimes the real registrations use, so the host validates the graph the service runs
+                // with (see MediaApiFactory). One instance either way, so a test still reads its counters.
+                services.AddScoped<IPrivateObjectStore>(_ => store);
+                services.AddScoped<IMalwareScanGateway>(_ => scanner);
+                services.AddScoped<PantryCooks.BuildingBlocks.Auth.ICurrentCaller>(_ => caller);
                 services.AddSingleton<IObjectContainerInitializer>(new NoContainers());
                 if (options is not null)
                 {
@@ -219,6 +223,23 @@ public sealed class MediaHost : IAsyncDisposable
         return assetId is null
             ? Assert.Single(commands)
             : Assert.Single(commands, command => command.AssetId == assetId);
+    }
+
+    /// <summary>
+    /// The <c>Media.MediaReady.v1</c> the outbox dispatcher sent for one asset, read back as a consumer would
+    /// receive it (RP.1.2).
+    /// </summary>
+    public async Task<Contracts.MediaReadyV1> PublishedReadyAsync(Guid assetId)
+    {
+        await Host.DispatchAsync();
+
+        var events = Host.Published
+            .Where(message => message.EventType == "Media.MediaReady.v1")
+            .Select(message => System.Text.Json.JsonSerializer.Deserialize<Contracts.MediaReadyV1>(
+                message.Body, PantryCooks.BuildingBlocks.Messages.MessageEnvelope.JsonOptions)!)
+            .ToList();
+
+        return Assert.Single(events, published => published.AssetId == assetId);
     }
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();

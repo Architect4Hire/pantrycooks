@@ -7,6 +7,7 @@
 
     <!-- Identity completes a deletion on each participant's AccountDataErased (PC-53); only its Contracts crosses. -->
     <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,100 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using PantryCooks.BuildingBlocks.Auth;
+using PantryCooks.BuildingBlocks.Problems;
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Recipes.Domain.Facade;
+using PantryCooks.Recipes.Domain.Managers.Recipes;
+
+namespace PantryCooks.Recipes.Api.Controllers;
+
+/// <summary>
+/// The editors' recipe routes (<c>/api/v1/admin/recipes</c>, RC-01): a signed-in person holding the <c>Editor</c>
+/// platform role, and no one else. Every change names the version it was read at.
+/// </summary>
+/// <remarks>
+/// There is no public way to write a recipe yet: community submissions are CM-01's, and the test kitchen's and the
+/// CMS's workflows are Editorial's (ED-01). Until those arrive this is how a recipe comes to exist, which is also
+/// what the slug-redirect behaviour is driven through.
+/// </remarks>
+[ApiController]
+[Authorize(Roles = PlatformRoleNames.Editor)]
+[Route("api/v1/admin/recipes")]
+public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : ControllerBase
+{
+    /// <summary>
+    /// Recipes in slug order, a page at a time. <c>status</c> is one of the recipe states; <c>q</c> matches part of
+    /// a title or a slug.
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType<AdminRecipePageServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> List(
+        [FromQuery] string? q,
+        [FromQuery] string? status,
+        [FromQuery] string? cursor,
+        [FromQuery] int? limit,
+        CancellationToken cancellationToken) =>
+        Respond(await recipes.ListAsync(q, status, cursor, limit, cancellationToken));
+
+    /// <summary>One recipe in any state, with every slug it has had.</summary>
+    [HttpGet("{recipeId:guid}")]
+    [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> Get(Guid recipeId, CancellationToken cancellationToken) =>
+        Respond(await recipes.GetAsync(recipeId, cancellationToken));
+
+    /// <summary>
+    /// A new recipe, as a draft. Its slug is the one given, or one taken from the title; either way it is chosen now
+    /// and only a rename changes it.
+    /// </summary>
+    [HttpPost]
+    [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> Create(CreateRecipeViewModel input, CancellationToken cancellationToken)
+    {
+        var result = await recipes.CreateAsync(input, cancellationToken);
+
+        return result.Succeeded
+            ? CreatedAtAction(nameof(Get), new { recipeId = result.Value.Id }, result.Value)
+            : this.ProblemFor(result.Error);
+    }
+
+    /// <summary>
+    /// Replaces the recipe, from the version it was read at. A <c>slug</c> different from the current one renames
+    /// it and keeps the old slug redirecting for good; a null <c>slug</c> leaves it alone.
+    /// </summary>
+    /// <remarks>
+    /// A save from an older version is refused with <c>recipes.recipe.stale.conflict</c>; a slug another recipe has
+    /// used, with <c>recipes.recipe.slug_taken.conflict</c>; a picture the photo pipeline has not finished, with
+    /// <c>recipes.recipe.picture_not_ready.conflict</c>.
+    /// </remarks>
+    [HttpPut("{recipeId:guid}")]
+    [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> Save(
+        Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken) =>
+        Respond(await recipes.SaveAsync(recipeId, input, cancellationToken));
+
+    /// <summary>
+    /// Makes the recipe public, from the version it was read at. Publishing one that is already published changes
+    /// nothing but its version.
+    /// </summary>
+    [HttpPost("{recipeId:guid}/publish")]
+    [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> Publish(
+        Guid recipeId, PublishRecipeViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return Respond(await recipes.PublishAsync(recipeId, input.Version, cancellationToken));
+    }
+
+    private IActionResult Respond<T>(OperationResult<T> result) =>
+        result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);
+}

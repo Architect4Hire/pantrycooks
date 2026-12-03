@@ -231,7 +231,13 @@ mediaWorker
     // hundreds of megabytes, and eight of them would be the host's whole memory spent on one burst of uploads.
     .WithEnvironment("Messaging__MaxConcurrentCalls", "2");
 
-PantryService[] services = [identity, catalog, media];
+// Recipes (RP.1.2, RC-01): the recipe library's aggregate root and its public read. It uses nothing beyond what
+// every service is given — a recipe's pictures are Media's bytes, named by id, and the facts needed to draw them
+// arrive on media-events. Its topic exists because Identity's deletion workflow subscribes to its answer (PC-101).
+var recipes = builder.AddPantryService(
+    platform, "recipes", "../../Services/Recipes/PantryCooks.Recipes.Api/PantryCooks.Recipes.Api.csproj");
+
+PantryService[] services = [identity, catalog, media, recipes];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -242,10 +248,23 @@ PantryService[] services = [identity, catalog, media];
 // ---------------------------------------------------------------------------------------------------------
 
 // Identity tells every service that holds account data to erase it.
-messaging.AddEventTopic("identity", firstSubscriber: "media", ordered: false, "Identity.AccountDeletionRequested.v1");
+var identityEvents = messaging.AddEventTopic(
+    "identity", firstSubscriber: "media", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// Recipes holds a projection of the pictures an account uploaded, so it is a participant too (PC-101).
+identityEvents.AddSubscriber("recipes", ordered: false, "Identity.AccountDeletionRequested.v1");
 
 // Media answers, and Identity completes the deletion when every participant has.
-messaging.AddEventTopic("media", firstSubscriber: "identity", ordered: false, "Media.AccountDataErased.v1");
+var mediaEvents = messaging.AddEventTopic(
+    "media", firstSubscriber: "identity", ordered: false, "Media.AccountDataErased.v1");
+
+// Recipes reads a finished picture into the projection a recipe page draws its photographs from (RP.1.2). Its own
+// subscription on the same topic, filtered to the one event it handles, so Identity's deletion messages are not
+// delivered to it and its pictures are not delivered to Identity.
+mediaEvents.AddSubscriber("recipes", ordered: false, "Media.MediaReady.v1");
+
+// And Recipes answers the deletion, which is what gives `recipes-events` its first subscriber.
+messaging.AddEventTopic("recipes", firstSubscriber: "identity", ordered: false, "Recipes.AccountDataErased.v1");
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. None yet. The gateway's own calls to Identity's

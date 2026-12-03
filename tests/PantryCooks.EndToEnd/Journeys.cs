@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -15,6 +16,36 @@ internal static partial class Journeys
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// A 400x300 PNG, encoded once and kept here, so this project needs no image library of its own. Its structure
+    /// is what <c>ImageFileInspector</c> walks and its pixels are what the renderer scales. Two journeys upload it:
+    /// the photo pipeline's (RP.1.1) and the recipe library's (RP.1.2).
+    /// </summary>
+    private const string PngBase64 =
+        "iVBORw0KGgoAAAANSUhEUgAAAZAAAAEsAgMAAACQ2Q1RAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6"
+        + "UTwAAAAJUExURS9PT/Xes/9FANMeVigAAAABYktHRAH/Ai3eAAAAB3RJTUUH6gwDEg8heB2rJAAAACV0RVh0ZGF0ZTpjcmVhdGUA"
+        + "MjAyNi0xMi0wM1QxODoxNTozMyswMDowMBm6jtYAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTItMDNUMTg6MTU6MzMrMDA6MDBo"
+        + "5zZqAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTEyLTAzVDE4OjE1OjMzKzAwOjAwP/IXtQAAAIpJREFUeNrtzTERADAIBLA3"
+        + "icmqrIHSiYlLDCT5qhGRSCQSiUQikUgkEolEIpFIJBKJRCKRSCQSiUQikUgkEolEIpFIJBKJRCKRSCQSiUQikUgkEolEIpFIJBKJ"
+        + "RCKRSCQSiUQikUgkEolEIpFIJBLJ+uQ8SCQSiUQikUgkEolEIpFIJBKJRCJpkwuXQMy9ce71UgAAAABJRU5ErkJggg==";
+
+    /// <summary>The same picture as bytes.</summary>
+    public static byte[] PictureBytes => Convert.FromBase64String(PngBase64);
+
+    /// <summary>One picture as a multipart form, the way a browser sends an upload.</summary>
+    public static MultipartFormDataContent PictureForm(byte[]? bytes = null)
+    {
+        var file = new ByteArrayContent(bytes ?? PictureBytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+
+        return new MultipartFormDataContent
+        {
+            { file, "file", "picture.png" },
+            { new StringContent("recipe-photo"), "purpose" },
+            { new StringContent("A bowl of soup on a wooden table."), "altText" },
+        };
+    }
 
     /// <summary>Signs a new account up, confirms it from its email, and signs this browser in; its address.</summary>
     public static async Task<string> SignedUpAndInAsync(AppHostFixture app, Browser browser)

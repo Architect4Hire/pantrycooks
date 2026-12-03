@@ -26,12 +26,9 @@ internal interface IMediaObjectGateway
 
     /// <summary>Every byte of one asset, originals and renditions alike. Returns how many objects went.</summary>
     Task<int> DeleteAssetAsync(Guid assetId, CancellationToken cancellationToken);
-
-    /// <summary>Creates the two containers if they are not there. Idempotent; run at startup.</summary>
-    Task EnsureContainersAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class MediaObjectGateway(IPrivateObjectStore store, IObjectContainerInitializer containers) : IMediaObjectGateway
+internal sealed class MediaObjectGateway(IPrivateObjectStore store) : IMediaObjectGateway
 {
     public Task PutOriginalAsync(string objectKey, string mediaType, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken) =>
         store.PutAsync(ObjectKeyGrammar.OriginalsContainer, objectKey, mediaType, bytes, cancellationToken);
@@ -52,7 +49,4 @@ internal sealed class MediaObjectGateway(IPrivateObjectStore store, IObjectConta
         deleted += await store.DeletePrefixAsync(ObjectKeyGrammar.RenditionsContainer, prefix, cancellationToken).ConfigureAwait(false);
         return deleted;
     }
-
-    public Task EnsureContainersAsync(CancellationToken cancellationToken) =>
-        containers.EnsurePrivateContainersAsync(ObjectKeyGrammar.Containers, cancellationToken);
 }

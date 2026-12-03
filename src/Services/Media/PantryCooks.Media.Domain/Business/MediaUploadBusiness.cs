@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Io;
 using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Media.Contracts;
 using PantryCooks.Media.Domain.Data;
 using PantryCooks.Media.Domain.Managers.Assets;
 using PantryCooks.Media.Domain.Managers.FileInspection;

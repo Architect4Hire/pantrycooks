@@ -27,6 +27,12 @@
     <Project Path="src/Services/Media/PantryCooks.Media.Tests/PantryCooks.Media.Tests.csproj" />
     <Project Path="src/Services/Media/PantryCooks.Media.Worker/PantryCooks.Media.Worker.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Recipes/">
+    <Project Path="src/Services/Recipes/PantryCooks.Recipes.Api/PantryCooks.Recipes.Api.csproj" />
+    <Project Path="src/Services/Recipes/PantryCooks.Recipes.Contracts/PantryCooks.Recipes.Contracts.csproj" />
+    <Project Path="src/Services/Recipes/PantryCooks.Recipes.Domain/PantryCooks.Recipes.Domain.csproj" />
+    <Project Path="src/Services/Recipes/PantryCooks.Recipes.Tests/PantryCooks.Recipes.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Identity/">
     <Project Path="src/Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj" />
     <Project Path="src/Services/Identity/PantryCooks.Identity.Contracts/PantryCooks.Identity.Contracts.csproj" />

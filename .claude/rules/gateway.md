@@ -10,7 +10,8 @@ directly.
 - **The signed-in app** (`/app/**`: pantry, lists, plans, recipe box, settings, moderation, CMS) is served as the
   client-rendered bundle by `PantryCooks.Web`.
 - **API calls** (`/api/v1/**`) go to the **owning service** by path, with a gateway-signed token for that service
-  attached. The route table is the service catalog's: `/api/v1/recipes`, `/api/v1/me/recipe-box` → Recipes;
+  attached. The route table is the service catalog's: `/api/v1/recipes`, `/api/v1/admin/recipes` (RP.1.2),
+  `/api/v1/me/recipe-box` → Recipes;
   `/api/v1/search` → Search; `/api/v1/catalog`, `/api/v1/admin/catalog` → Catalog (RP.0.9); `/api/v1/reviews`, `/api/v1/profiles`, `/api/v1/admin/moderation` → Community;
   `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;

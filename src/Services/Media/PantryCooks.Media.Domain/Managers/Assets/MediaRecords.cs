@@ -62,13 +62,18 @@ internal sealed record RenditionRecord(Guid Id, string Format, string MediaType,
 
 /// <summary>
 /// What the worker needs to render one version: the ids it was told, the key to read, and the original's own
-/// dimensions, so no width above them is written.
+/// dimensions, so no width above them is written — plus the words the asset carries, which go into
+/// <c>Media.MediaReady.v1</c> when the renditions are written (RP.1.2).
 /// </summary>
 internal sealed record RenderTarget(
     Guid AssetId,
     Guid VersionId,
     Guid OwnerAccountId,
     string Status,
+    string Purpose,
+    string? AltText,
+    string? RightsHolder,
+    string? Attribution,
     string ObjectKey,
     string Format,
     int Width,

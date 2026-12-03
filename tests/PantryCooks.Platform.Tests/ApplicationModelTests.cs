@@ -37,6 +37,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("catalog-api")]
     [InlineData("media-api")]
     [InlineData("media-worker")]
+    [InlineData("recipes-api")]
     [InlineData("clamav")]
     [InlineData("mail")]
     [InlineData("internal-token-signing-key")]
@@ -337,30 +338,44 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     }
 
     [Fact]
-    public void An_accounts_deletion_is_choreographed_by_two_topics_each_with_its_subscriber()
+    public void Every_subscription_is_named_for_its_consumer_and_filtered_to_what_that_consumer_handles()
     {
-        // Identity tells the services that hold account data to erase it, and completes the deletion on their
-        // answers (PC-53). Neither topic exists without a subscriber (PC-18).
+        // Identity tells the services that hold account data to erase it and completes the deletion on their
+        // answers (PC-53); Recipes reads a finished picture into its own projection (RP.1.2). No topic exists
+        // without a subscriber (PC-18), and no subscription receives an event its consumer does not handle.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
             .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}")
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(["identity-events/media", "media-events/identity"], subscriptions);
+        Assert.Equal(
+            [
+                "identity-events/media", "identity-events/recipes",
+                "media-events/identity", "media-events/recipes",
+                "recipes-events/identity",
+            ],
+            subscriptions);
 
-        foreach (var (topic, eventType) in new[]
+        foreach (var (topic, consumer, eventType) in new[]
         {
-            ("identity-events", "Identity.AccountDeletionRequested.v1"),
-            ("media-events", "Media.AccountDataErased.v1"),
+            // Both services that hold an account's data are told to erase it, and both answer (PC-53, PC-101).
+            ("identity-events", "media", "Identity.AccountDeletionRequested.v1"),
+            ("identity-events", "recipes", "Identity.AccountDeletionRequested.v1"),
+            ("media-events", "identity", "Media.AccountDataErased.v1"),
+            ("recipes-events", "identity", "Recipes.AccountDataErased.v1"),
+
+            // Recipes' own subscription on Media's topic, so Media's pictures are not delivered to Identity and
+            // Media's erasure answers are not delivered to Recipes.
+            ("media-events", "recipes", "Media.MediaReady.v1"),
         })
         {
             var subscription = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
-                .Single(candidate => candidate.Parent.TopicName == topic);
+                .Single(candidate => candidate.Parent.TopicName == topic && candidate.SubscriptionName == consumer);
             var rule = Assert.Single(subscription.Rules);
 
             Assert.Equal(eventType, rule.CorrelationFilter!.Properties["EventType"].ToString());
 
-            // Neither is ordered: an account is deleted once, and an answer is one fact.
+            // None is ordered: an account is deleted once, an answer is one fact, and a picture becomes ready once.
             Assert.False(subscription.RequiresSession);
         }
     }
@@ -437,6 +452,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("service-credential-identity")]
     [InlineData("service-credential-catalog")]
     [InlineData("service-credential-media")]
+    [InlineData("service-credential-recipes")]
     public void Every_generated_credential_is_a_secret_parameter(string name)
     {
         var parameter = Assert.IsType<ParameterResource>(model.Resource(name));
@@ -476,9 +492,16 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // object storage, and the malware scanner every upload passes through (.claude/rules/media.md).
             "media-api", "media-worker", "service-credential-media", "clamav",
 
-            // The first two topics, each with its first subscription (PC-18): the two halves of an account's
-            // deletion (PC-53).
-            "identity-events", "identity-events-media", "media-events", "media-events-identity",
+            // Recipes (RP.1.2) and its credential: the recipe library, using nothing beyond what every service is
+            // given. A recipe's pictures are Media's bytes, named by id.
+            "recipes-api", "service-credential-recipes",
+
+            // Three topics, each with its first subscription (PC-18): an account's deletion, which Media and
+            // Recipes both erase for and both answer (PC-53, PC-101), and Recipes' own subscription for a finished
+            // picture (RP.1.2).
+            "identity-events", "identity-events-media", "identity-events-recipes",
+            "media-events", "media-events-identity", "media-events-recipes",
+            "recipes-events", "recipes-events-identity",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

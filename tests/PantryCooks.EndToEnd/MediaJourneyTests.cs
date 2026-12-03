@@ -8,23 +8,15 @@ namespace PantryCooks.EndToEnd;
 /// <summary>
 /// The photo pipeline (RP.1.1, NF-10) across the real stack: a cook signs in, uploads a picture through the gateway,
 /// ClamAV scans it, Azurite holds the original, the worker writes the responsive renditions, and a visitor who is not
-/// signed in is served one. Then the cook deletes their account and every byte of it goes.
+/// signed in is served one. The same cook's next upload is EICAR, which the engine refuses. Then the cook deletes
+/// their account and every byte of it goes.
+///
+/// One journey rather than several, because every journey in the run shares one address and so one account
+/// rate-limit window at the gateway.
 /// </summary>
 [Collection(AppHostCollection.Name)]
 public sealed class MediaJourneyTests(AppHostFixture app)
 {
-    /// <summary>
-    /// A 400x300 PNG, encoded once and kept here, so this project needs no image library of its own. Its structure
-    /// is what <c>ImageFileInspector</c> walks and its pixels are what the renderer scales.
-    /// </summary>
-    private const string PngBase64 =
-        "iVBORw0KGgoAAAANSUhEUgAAAZAAAAEsAgMAAACQ2Q1RAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6"
-        + "UTwAAAAJUExURS9PT/Xes/9FANMeVigAAAABYktHRAH/Ai3eAAAAB3RJTUUH6gwDEg8heB2rJAAAACV0RVh0ZGF0ZTpjcmVhdGUA"
-        + "MjAyNi0xMi0wM1QxODoxNTozMyswMDowMBm6jtYAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTItMDNUMTg6MTU6MzMrMDA6MDBo"
-        + "5zZqAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTEyLTAzVDE4OjE1OjMzKzAwOjAwP/IXtQAAAIpJREFUeNrtzTERADAIBLA3"
-        + "icmqrIHSiYlLDCT5qhGRSCQSiUQikUgkEolEIpFIJBKJRCKRSCQSiUQikUgkEolEIpFIJBKJRCKRSCQSiUQikUgkEolEIpFIJBKJ"
-        + "RCKRSCQSiUQikUgkEolEIpFIJBLJ+uQ8SCQSiUQikUgkEolEIpFIJBKJRCJpkwuXQMy9ce71UgAAAABJRU5ErkJggg==";
-
     /// <summary>
     /// The EICAR test file: the one string every antivirus engine is required to report, and the only honest way to
     /// prove a scan really happens without putting malware in a repository.
@@ -41,7 +33,7 @@ public sealed class MediaJourneyTests(AppHostFixture app)
         await Journeys.SignedUpAndInAsync(app, cook);
 
         // ---- Upload -------------------------------------------------------------------------------------------
-        using var form = Picture();
+        using var form = Journeys.PictureForm();
         using var uploaded = await cook.PostFormAsync("/api/v1/media/uploads", form);
 
         // The scanner loads its signature database on a cold start; until it answers, an upload is refused with a
@@ -91,6 +83,33 @@ public sealed class MediaJourneyTests(AppHostFixture app)
         Assert.NotNull(served.Headers.ETag);
         Assert.NotEmpty(await served.Content.ReadAsByteArrayAsync(Cancel));
 
+        // ---- The scan is a real engine, not a stub -------------------------------------------------------------
+        //
+        // In the same journey as the accepted upload, deliberately: the scanner has demonstrably answered by now, so
+        // a refusal here is its verdict rather than a cold start — and a journey of its own would sign up a second
+        // account, which pushes the whole run past the gateway's account limit for this address.
+        //
+        // EICAR is the string every engine is required to report, and the only honest way to prove a scan happens
+        // without putting malware in a repository. It is given the shape of a picture so that what refuses it is the
+        // scanner and not the inspector.
+        var infected = Journeys.PictureBytes
+            .Concat(System.Text.Encoding.ASCII.GetBytes(Eicar))
+            .ToArray();
+
+        using var infectedForm = Journeys.PictureForm(infected);
+        using var refused = await cook.PostFormAsync("/api/v1/media/uploads", infectedForm);
+
+        // Either reader refuses it; both refusals mean nothing of it was stored.
+        Assert.Contains(refused.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity });
+
+        var refusal = await refused.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
+        Assert.Contains(
+            refusal.GetProperty("code").GetString(),
+            new[] { "media.upload.unreadable", "media.upload.infected.unprocessable" });
+
+        // Whatever the engine found, it is the engine's business and not the response's.
+        Assert.DoesNotContain("EICAR", refusal.ToString(), StringComparison.OrdinalIgnoreCase);
+
         // ---- Deleting the account erases the picture ----------------------------------------------------------
         using var removal = await cook.PostAsync("/api/v1/account/deletions", new { currentPassword = Journeys.Password });
         Assert.Equal(HttpStatusCode.OK, removal.StatusCode);
@@ -104,55 +123,11 @@ public sealed class MediaJourneyTests(AppHostFixture app)
         });
     }
 
-    [Fact]
-    public async Task The_scanner_refuses_the_industrys_own_test_file()
-    {
-        using var cook = new Browser(app);
-        await Journeys.SignedUpAndInAsync(app, cook);
-
-        // A picture it accepts first, so a refusal below is the scanner's answer and not a cold start.
-        using var warmUp = Picture();
-        using var accepted = await cook.PostFormAsync("/api/v1/media/uploads", warmUp);
-        if (accepted.StatusCode != HttpStatusCode.Accepted)
-        {
-            using var _ = await EventuallyAcceptedAsync(cook);
-        }
-
-        // EICAR is not a picture, so it would be refused by the inspector too — it is given the shape of one, with
-        // the string where a PNG's own bytes would be, so the scanner is what has to catch it.
-        var infected = Convert.FromBase64String(PngBase64).Concat(System.Text.Encoding.ASCII.GetBytes(Eicar)).ToArray();
-
-        using var form = Form(infected);
-        using var refused = await cook.PostFormAsync("/api/v1/media/uploads", form);
-
-        // Either reader refuses it; both refusals mean nothing of it was stored.
-        Assert.Contains(refused.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity });
-
-        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
-        var code = problem.GetProperty("code").GetString();
-        Assert.Contains(code, new[] { "media.upload.unreadable", "media.upload.infected.unprocessable" });
-    }
-
-    private static MultipartFormDataContent Picture() => Form(Convert.FromBase64String(PngBase64));
-
-    private static MultipartFormDataContent Form(byte[] bytes)
-    {
-        var file = new ByteArrayContent(bytes);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-
-        return new MultipartFormDataContent
-        {
-            { file, "file", "picture.png" },
-            { new StringContent("recipe-photo"), "purpose" },
-            { new StringContent("A bowl of soup on a wooden table."), "altText" },
-        };
-    }
-
     /// <summary>Uploads until the scanner has finished loading its signatures.</summary>
     private static async Task<HttpResponseMessage> EventuallyAcceptedAsync(Browser cook) =>
         await EventuallyAsync(async () =>
         {
-            using var form = Picture();
+            using var form = Journeys.PictureForm();
             var response = await cook.PostFormAsync("/api/v1/media/uploads", form);
             if (response.StatusCode == HttpStatusCode.Accepted)
             {

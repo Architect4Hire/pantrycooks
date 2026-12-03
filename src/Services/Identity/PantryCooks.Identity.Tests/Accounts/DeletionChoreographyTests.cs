@@ -54,20 +54,31 @@ public sealed class DeletionChoreographyTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_deletion_completes_when_every_participant_has_answered()
+    public async Task The_deletion_completes_when_every_participant_has_answered_and_not_before()
     {
         var accountId = await SignedUpAndDeletedAsync();
 
         Assert.Null(await CompletedAtAsync(accountId));
 
-        var completed = await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Media);
+        // Written over the list rather than over today's two services, so a service joining the workflow does not
+        // need this test rewritten — only its own handler and its name on the list.
+        var remaining = AccountDeletionParticipants.All.Count;
 
-        Assert.True(completed);
-        Assert.Equal(identity.Host.Clock.UtcNow, await CompletedAtAsync(accountId));
+        foreach (var participant in AccountDeletionParticipants.All)
+        {
+            var completed = await identity.ErasureAnsweredAsync(accountId.ToString(), participant);
 
-        var answer = await identity.Host.QueryAsync(context =>
-            context.AccountDeletionAcknowledgements.SingleAsync(row => row.AccountId == accountId));
-        Assert.Equal(AccountDeletionParticipants.Media, answer.Service);
+            // The point of the list: an account is not finished with while one service still holds its data.
+            Assert.Equal(--remaining == 0, completed);
+            Assert.Equal(remaining == 0 ? identity.Host.Clock.UtcNow : null, await CompletedAtAsync(accountId));
+        }
+
+        var answers = await identity.Host.QueryAsync(context => context.AccountDeletionAcknowledgements
+            .Where(row => row.AccountId == accountId)
+            .Select(row => row.Service)
+            .ToListAsync());
+
+        Assert.Equal(AccountDeletionParticipants.All.Order(StringComparer.Ordinal), answers.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -75,15 +86,37 @@ public sealed class DeletionChoreographyTests : IAsyncLifetime
     {
         var accountId = await SignedUpAndDeletedAsync();
 
-        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Media));
+        foreach (var participant in AccountDeletionParticipants.All)
+        {
+            await identity.ErasureAnsweredAsync(accountId.ToString(), participant);
+        }
+
         var completedAt = await CompletedAtAsync(accountId);
+        Assert.NotNull(completedAt);
 
         // Not "completed again": the instant stays the one it was finished at.
-        Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Media));
+        Assert.False(await identity.ErasureAnsweredAsync(
+            accountId.ToString(), AccountDeletionParticipants.All[0]));
         Assert.Equal(completedAt, await CompletedAtAsync(accountId));
 
-        Assert.Equal(1, await identity.Host.QueryAsync(context =>
-            context.AccountDeletionAcknowledgements.CountAsync(row => row.AccountId == accountId)));
+        Assert.Equal(
+            AccountDeletionParticipants.All.Count,
+            await identity.Host.QueryAsync(context =>
+                context.AccountDeletionAcknowledgements.CountAsync(row => row.AccountId == accountId)));
+    }
+
+    [Fact]
+    public async Task One_participants_answer_alone_does_not_complete_a_deletion()
+    {
+        var accountId = await SignedUpAndDeletedAsync();
+
+        // Media answers and Recipes has not (PC-101). Identity must not mark the account finished with: Recipes
+        // still holds its projection of that account's photographs, credit lines and all.
+        Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Media));
+        Assert.Null(await CompletedAtAsync(accountId));
+
+        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Recipes));
+        Assert.NotNull(await CompletedAtAsync(accountId));
     }
 
     [Fact]

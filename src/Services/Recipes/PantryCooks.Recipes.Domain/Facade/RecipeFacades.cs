@@ -1,0 +1,112 @@
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Domain.Business;
+using PantryCooks.Recipes.Domain.Data;
+using PantryCooks.Recipes.Domain.Managers.Recipes;
+
+namespace PantryCooks.Recipes.Domain.Facade;
+
+/// <summary>
+/// Reading a recipe (<c>/api/v1/recipes</c>). Public: a published recipe is what an anonymous visitor's page is
+/// served, and nothing else is ever answered.
+/// </summary>
+public interface IRecipeFacade
+{
+    /// <summary>
+    /// The published recipe a slug names. A retired slug answers the recipe it was renamed from, naming the slug
+    /// that was asked for, so the page can redirect to the canonical one (RC-01).
+    /// </summary>
+    Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The editors' recipe routes (<c>/api/v1/admin/recipes</c>), behind the <c>Editor</c> platform role. There is no
+/// public way to write a recipe until the community submission prompt (CM-01).
+/// </summary>
+public interface IRecipeAdminFacade
+{
+    Task<OperationResult<AdminRecipePageServiceModel>> ListAsync(
+        string? query, string? status, string? cursor, int? limit, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminRecipeServiceModel>> GetAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
+        CreateRecipeViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
+        Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>Makes the recipe public from the version the editor read.</summary>
+    Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
+        Guid recipeId, int version, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The projection of Media's ready pictures, called by the consumer of <c>Media.MediaReady.v1</c> and by nothing
+/// else (<c>.claude/rules/backend.md</c>: an event consumer calls a facade, like any other caller).
+/// </summary>
+public interface IRecipePictureFacade
+{
+    Task<bool> ApplyReadyPictureAsync(
+        MediaReadyV1 picture, DateTimeOffset occurredAt, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Recipes' part of an account's deletion (PC-53, PC-101), called by its handler for
+/// <c>Identity.AccountDeletionRequested.v1</c>.
+/// </summary>
+public interface IRecipeErasureFacade
+{
+    /// <summary>
+    /// Erases every picture of the account from the projection, takes those pictures off the recipes that showed
+    /// them, and publishes Recipes' answer. Idempotent: an account with nothing left still answers, because the
+    /// inbox is what makes a delivery happen once and Identity is still owed the reply.
+    /// </summary>
+    /// <returns>How many pictures were erased.</returns>
+    Task<int> EraseAccountAsync(string accountId, CancellationToken cancellationToken);
+}
+
+internal sealed class RecipeFacade(IRecipeReadBusiness recipes) : IRecipeFacade
+{
+    public Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken) =>
+        recipes.GetBySlugAsync(slug, cancellationToken);
+}
+
+internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes) : IRecipeAdminFacade
+{
+    public Task<OperationResult<AdminRecipePageServiceModel>> ListAsync(
+        string? query, string? status, string? cursor, int? limit, CancellationToken cancellationToken) =>
+        recipes.ListAsync(query, status, cursor, limit, cancellationToken);
+
+    public Task<OperationResult<AdminRecipeServiceModel>> GetAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        recipes.GetAsync(recipeId, cancellationToken);
+
+    public Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
+        CreateRecipeViewModel input, CancellationToken cancellationToken) =>
+        recipes.CreateAsync(input, cancellationToken);
+
+    public Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
+        Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken) =>
+        recipes.SaveAsync(recipeId, input, cancellationToken);
+
+    public Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
+        Guid recipeId, int version, CancellationToken cancellationToken) =>
+        recipes.PublishAsync(recipeId, version, cancellationToken);
+}
+
+internal sealed class RecipePictureFacade(IRecipePictureProjectionBusiness pictures) : IRecipePictureFacade
+{
+    public Task<bool> ApplyReadyPictureAsync(
+        MediaReadyV1 picture, DateTimeOffset occurredAt, CancellationToken cancellationToken) =>
+        pictures.ApplyAsync(picture, occurredAt, cancellationToken);
+}
+
+internal sealed class RecipeErasureFacade(IRecipeDataLayer recipes) : IRecipeErasureFacade
+{
+    public Task<int> EraseAccountAsync(string accountId, CancellationToken cancellationToken) =>
+        Guid.TryParse(accountId, out var account)
+            ? recipes.EraseAccountAsync(account, cancellationToken)
+
+            // An account id the producer's outbox wrote is still checked to be one (.claude/rules/messaging.md).
+            : throw new ArgumentException("Not an account id.", nameof(accountId));
+}

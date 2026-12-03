@@ -19,7 +19,7 @@ Date: 2026-12-03.
 | PC-90 | Renditions are served by Media, and an original never is | Decided |
 | PC-91 | Orientation is applied before metadata is stripped | Decided |
 | PC-92 | PC-53 is built now, with Media as its first participant | Decided by the owner |
-| PC-93 | No `MediaReady` yet: the event arrives with Recipes | Decided |
+| PC-93 | No `MediaReady` yet: the event arrives with Recipes | Decided; `MediaReady` arrived in RP.1.2 (PC-100) |
 | PC-94 | A raised body limit is one number in three places, held together by a test | Decided |
 | PC-95 | An erasure tombstones the account first, and sweeps until nothing is left | Decided (from the review) |
 | PC-96 | One frame only: an animation is refused at inspection | Decided (from the review) |
@@ -299,6 +299,11 @@ be filtered out of the one subscription that exists and dropped.
 Until then an asset is read through `GET /api/v1/media/assets/{id}`, which is what the uploading page polls while the
 worker finishes.
 
+**Answered in RP.1.2** (`rp-1-2-recipe-core.md`, PC-100): Recipes subscribes on `media-events`, so `MediaReady` is
+published now and carries the facts a page writes its `<picture>` from. `MediaRejected` still has no subscriber and
+is still not published — a projection row is only ever made for a picture that became ready, so a "rejected" row
+would say nothing, and the uploader's own page learns of a refusal by reading the asset.
+
 ## PC-94 A raised body limit is one number in three places, held together by a test
 
 Three numbers have to agree: `Media:MaxUploadBytes`, the action's `[RequestSizeLimit]`, and the gateway route's.
@@ -310,6 +315,28 @@ the gateway refusing below the action's limit would refuse every real upload at 
 it would carry twenty megabytes across the network to be refused at the far end, and either differing from
 `Media:MaxUploadBytes` would make the limit a person is told about not the limit that applies. A second platform test
 fails a route that raises the limit without being the upload route.
+
+## What the journey caught that no unit test could
+
+The first real `aspire run` of this service failed to start it: `MediaStorageInitializer` is a hosted service, so a
+singleton, and it took the scoped `IMediaObjectGateway`. The container refuses that, and it refused it before the Api
+served a request.
+
+Nothing in 138 passing tests saw it, for two compounding reasons, and both are now fixed:
+
+- the Api test factory **removed** the hosted service, so the registration was never in the graph the container
+  validated;
+- the factory and the domain test host replaced the scoped `IPrivateObjectStore` and `IMalwareScanGateway` with
+  **singletons**, so even a hosted service that did hold one would have validated.
+
+A fake now replaces its provider at the lifetime the real registration uses — the store and the scanner scoped, the
+container initializer a singleton — and the hosted service stays registered with a no-op initializer. Reintroducing
+the original mistake on purpose now fails `MediaApiTests` with the same message the dashboard showed, which is what
+makes this a test rather than a note. The initializer itself takes the singleton initializer, because creating
+containers needs no request and so nothing a scope is for.
+
+The lesson generalises past Media: **a test double registered at a different lifetime from the thing it replaces
+takes the lifetime graph out of validation**, and the services that follow will have fakes of their own.
 
 ## Review
 
@@ -380,8 +407,8 @@ ready instants (S7), which say nothing about anyone.
   shortens that and purges on erasure.
 - **The render holds its asset's row for the whole render** (W8 above), and the worker is capped at two at once
   rather than redesigning the consumer host's transaction here.
-- **The cross-service journey is outstanding.** `tests/PantryCooks.EndToEnd/MediaJourneyTests` is written and the
-  fixture's startup budget was raised from ten minutes to twenty for it, because the model gained two hosts and a
-  container that loads a virus database before it answers. It had not run green on the machine this was built on.
-  The service's own tests cover every stage against in-memory SQLite, a fake store and a fake scanner; the journey
-  is what proves the real engine, the real emulators and the gateway's routing of the upload and the rendition.
+- **The cross-service journey needs a twenty-minute startup budget**, raised from ten, because the model gained two
+  hosts and a container that loads a virus database before it answers. It is one journey rather than several on
+  purpose, and the fixture raises the gateway's `account` limit: every journey in a run comes from one address and so
+  shares one rate-limit window, and a sixth journey's sign-ups and deletion were enough to make the run refuse
+  itself with a 429. Thirty a minute per address is right for a deployment and wrong for a test host.

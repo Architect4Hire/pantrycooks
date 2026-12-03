@@ -180,6 +180,33 @@ public class GatewayRouteTableTests
         Assert.Equal("https+http://media-api", ReverseProxy["Clusters"]!["media"]!["Destinations"]!["media"]!["Address"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("recipes", "/api/v1/recipes/{**catch-all}", "public-read")]
+    [InlineData("recipes-admin", "/api/v1/admin/recipes/{**catch-all}", "account")]
+    public void Recipes_routes_go_to_recipes_with_a_user_token_for_it(string routeName, string path, string limit)
+    {
+        // .claude/rules/gateway.md: `/api/v1/recipes`, `/api/v1/admin/recipes` → Recipes (RP.1.2). A recipe page is
+        // a public read anyone makes; the editors' routes are on the account limit.
+        var route = ReverseProxy["Routes"]![routeName]!;
+
+        Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
+        Assert.Equal("recipes", route["ClusterId"]!.GetValue<string>());
+        Assert.Equal("recipes", route["Metadata"]!["Service"]!.GetValue<string>());
+        Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
+        Assert.Equal("https+http://recipes-api", ReverseProxy["Clusters"]!["recipes"]!["Destinations"]!["recipes"]!["Address"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_services_own_routes_are_matched_before_the_catch_alls()
+    {
+        // YARP picks the most specific match, but the table's order is what a reader checks, and a route added
+        // after the SPA's or the SSR host's catch-all reads as if it were unreachable.
+        var names = ReverseProxy["Routes"]!.AsObject().Select(route => route.Key).ToList();
+
+        Assert.Equal(names.Count - 2, names.IndexOf("app"));
+        Assert.Equal(names.Count - 1, names.IndexOf("public"));
+    }
+
     [Fact]
     public void Only_a_route_that_fronts_an_upload_raises_the_request_body_limit()
     {

@@ -10,14 +10,14 @@ table or a domain assembly.
 |---|---|---|---|
 | **Identity** | `identity` | accounts, ASP.NET Identity, platform roles, preferences (diets, allergens, units), consent, data-rights orchestration | `AccountDeletionRequested` (RP.1.1); `AccountRegistered`, `AccountPreferencesChanged` with their first subscriber |
 | **Catalog** | `catalog` | ingredients, aliases, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition source data | `IngredientChanged`, `IngredientsMerged`, `TaxonomyTermChanged` |
-| **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `RecipeSubmitted`, `RecipeVersionPublished`, `RecipeHidden`, `RecipeSaved` |
+| **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `AccountDataErased` (RP.1.2); `RecipeSubmitted`, `RecipeVersionPublished`, `RecipeHidden`, `RecipeSaved` with their first subscribers |
 | **Search** | `search` | the search index, queries and facets, saved searches and alerts, recommendations, trending and the home feed | `SavedSearchMatched` |
 | **Community** | `community` | ratings, reviews, tweaks, made-its, Q&A, comments, profiles, follows, collections, badges, reports, the moderation queue | `ReviewPublished`, `RatingChanged`, `ModerationDecided`, `ProfileVisibilityChanged` |
 | **Editorial** | `editorial` | CMS workflow, articles, test-kitchen status, curated menus, seasonal hubs, hub copy, newsletter content | `ArticlePublished`, `RecipeTested`, `MenuPublished` |
 | **Household** | `household` | households and membership, household profile, pantry, pantry match, shopping lists, meal plans, real-time sync, calendar feeds | `HouseholdMembershipChanged`, `PantryChanged`, `ShoppingListChanged`, `MealPlanChanged` |
 | **Commerce** | `commerce` | grocery partners and connections, product matching, cart hand-off, affiliates, sponsored placements, ad configuration, premium (Stripe), entitlements, revenue reporting | `CartHandedOff`, `OrderDelivered`, `EntitlementChanged` |
 | **AI** | `ai` | the AI gateway, prompt templates, metering and allowance, every AI task (assistant, adaptation, summaries, receipt extraction, plan re-rank, moderation scoring, query parsing) | `AiTaskCompleted`, `AiTaskFailed` |
-| **Media** | `media` | uploads, scanning, metadata stripping, renditions, video transcoding, CDN references | `AccountDataErased` (RP.1.1); `MediaReady`, `MediaRejected` with their first subscriber (RP.1.2) |
+| **Media** | `media` | uploads, scanning, metadata stripping, renditions, video transcoding, CDN references | `AccountDataErased` (RP.1.1), `MediaReady` (RP.1.2); `MediaRejected` with its first subscriber |
 | **Notifications** | `notifications` | the notification center, push, email, newsletter sending, per-type settings | `NotificationDelivered` |
 
 Edge and hosts outside the catalog: `PantryCooks.Gateway` (YARP BFF), `PantryCooks.Web` (signed-in app),

@@ -315,17 +315,67 @@ public static class EventContract
         throw new InvalidOperationException($"No test project contains {testFile}.");
     }
 
-    private static IEnumerable<JsonNode> Fields(Type type)
+    /// <summary>
+    /// Every field of a message, and of every message type nested inside it.
+    /// </summary>
+    /// <remarks>
+    /// A message may carry a record of its own — <c>MediaReadyV1</c> carries a list of <c>MediaRenditionV1</c>
+    /// (RP.1.2) — and those fields are as much of the contract as the top-level ones. The snapshot therefore
+    /// recurses into any type declared beside the message in a <c>PantryCooks.*.Contracts</c> assembly, so renaming
+    /// or removing a nested field fails <c>EventContractTests</c> like any other break. A type already on the way
+    /// down is not walked again, so a record that refers to itself cannot loop.
+    /// </remarks>
+    private static IEnumerable<JsonNode> Fields(Type type) => Fields(type, []);
+
+    private static IEnumerable<JsonNode> Fields(Type type, IReadOnlyCollection<Type> enclosing)
     {
         var nullability = new NullabilityInfoContext();
+
         return type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .OrderBy(property => property.MetadataToken)
-            .Select(property => (JsonNode)new JsonObject
+            .Select(property =>
             {
-                ["name"] = MessageEnvelope.JsonOptions.PropertyNamingPolicy?.ConvertName(property.Name) ?? property.Name,
-                ["type"] = TypeName(property.PropertyType),
-                ["nullable"] = nullability.Create(property).ReadState == NullabilityState.Nullable,
+                var field = new JsonObject
+                {
+                    ["name"] = MessageEnvelope.JsonOptions.PropertyNamingPolicy?.ConvertName(property.Name) ?? property.Name,
+                    ["type"] = TypeName(property.PropertyType),
+                    ["nullable"] = nullability.Create(property).ReadState == NullabilityState.Nullable,
+                };
+
+                if (NestedContractType(property.PropertyType, type) is { } nested && !enclosing.Contains(nested))
+                {
+                    field["fields"] = new JsonArray([.. Fields(nested, [.. enclosing, type])]);
+                }
+
+                return (JsonNode)field;
             });
+    }
+
+    /// <summary>
+    /// The type a property carries that the snapshot should walk into, directly or as the element of a collection,
+    /// or null when it carries something recorded by name alone (a string, a number, an instant, an id, an enum).
+    /// </summary>
+    /// <param name="type">The property's type.</param>
+    /// <param name="declaring">
+    /// The type the property is declared on. A type the producer declared <em>beside</em> the message — the same
+    /// assembly — is part of the contract and is walked; anything from another assembly is a primitive as far as
+    /// the snapshot is concerned.
+    /// </param>
+    private static Type? NestedContractType(Type type, Type declaring)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } underlying)
+        {
+            return NestedContractType(underlying, declaring);
+        }
+
+        if (type.IsGenericType && type.GetGenericArguments() is [var element])
+        {
+            return NestedContractType(element, declaring);
+        }
+
+        return !type.IsPrimitive && !type.IsEnum && type != typeof(string) && type.Assembly == declaring.Assembly
+            ? type
+            : null;
     }
 
     private static string TypeName(Type type) =>

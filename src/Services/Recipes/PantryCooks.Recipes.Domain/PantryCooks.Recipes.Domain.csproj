@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Recipes service's domain (RP.1.2, RC-01): the recipe aggregate root in the `recipes` schema — its title, its
+    stable slug with every slug it has ever had, its summary, and the Media assets it shows. A picture is only ever
+    a Media asset id: there is no URL column and no byte of an image anywhere in this schema, so a recipe's photographs
+    can only have come through the photo pipeline (.claude/rules/media.md).
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+
+    <!-- Recipes keeps a projection of Media's ready pictures (RP.1.2); only Media's Contracts crosses the boundary. -->
+    <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Recipes.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Recipes.Tests" />
+  </ItemGroup>
+
+</Project>

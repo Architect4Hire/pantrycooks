@@ -1,4 +1,5 @@
 using System.Globalization;
+using PantryCooks.Media.Contracts;
 using PantryCooks.Media.Domain.Managers.FileInspection;
 
 namespace PantryCooks.Media.Domain.Managers.Assets;
@@ -10,10 +11,10 @@ namespace PantryCooks.Media.Domain.Managers.Assets;
 internal static class MediaMapping
 {
     /// <summary>
-    /// Where a rendition is fetched from. A relative path, so the host is whoever served the page — the gateway in a
-    /// local run, the CDN in front of it in a deployment.
+    /// Where a rendition is fetched from: <c>MediaRoutes</c> in Media's own Contracts, which is also what a
+    /// consumer of <c>Media.MediaReady.v1</c> builds its URLs with, so there is one copy of the path.
     /// </summary>
-    internal const string RenditionRoute = "/api/v1/media/renditions/";
+    internal const string RenditionRoute = MediaRoutes.RenditionRoute;
 
     public static MediaAssetServiceModel ToServiceModel(AssetRecord asset) => new(
         asset.Id,
@@ -30,8 +31,7 @@ internal static class MediaMapping
         asset.CreatedAt,
         asset.ReadyAt);
 
-    public static string UrlOf(Guid renditionId) =>
-        RenditionRoute + renditionId.ToString("N", CultureInfo.InvariantCulture);
+    public static string UrlOf(Guid renditionId) => MediaRoutes.RenditionUrl(renditionId);
 
     /// <summary>
     /// One source per format, in <see cref="ImageFormats.Renditions"/> order — AVIF first, JPEG last — so a

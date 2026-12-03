@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
@@ -240,17 +241,57 @@ internal sealed class MediaDataLayer(
                 Guid.CreateVersion7(clock.UtcNow), image.Format, mediaType, image.Width, image.Height, image.Bytes.Length, key));
         }
 
+        var now = clock.UtcNow;
+
         // Every rendition's bytes are under the asset's own prefix, so an erasure reaches them whether or not their
         // rows were written: unlike an original, a rendition cannot be orphaned out of an account's deletion.
         //
+        // The rows and Media.MediaReady.v1 commit together (.claude/rules/messaging.md, "Publishing"). In
+        // production this already runs inside the consumer host's transaction, which is why the transaction is
+        // begun only when there is none: EF refuses a second one on the same connection.
+        await using var transaction = context.Database.CurrentTransaction is null
+            ? await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+
         // The asset may still have gone while this ran, if a deletion's first sweep passed between the claim and
         // here. Then nothing is written, and the erasure's next sweep takes the bytes just stored.
         if (!await assets.CompleteRenderAsync(
-            target.AssetId, target.VersionId, orientedWidth, orientedHeight, metadata, rows, clock.UtcNow, cancellationToken)
+            target.AssetId, target.VersionId, orientedWidth, orientedHeight, metadata, rows, now, cancellationToken)
             .ConfigureAwait(false))
         {
             logger.LogInformation("Asset {AssetId} went while it was being rendered; nothing was written.", target.AssetId);
+
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             return false;
+        }
+
+        // Only now, and only for an asset that is really ready: the facts a page writes its <picture> from, so a
+        // consumer renders the photograph from its own projection rather than calling Media while rendering.
+        outbox.Enqueue(new MediaReadyV1(
+            target.AssetId,
+            target.VersionId,
+            target.OwnerAccountId.ToString(),
+            target.Purpose,
+            orientedWidth,
+            orientedHeight,
+            target.AltText,
+            target.RightsHolder,
+            target.Attribution,
+            now,
+            [.. rows
+                .OrderBy(rendition => rendition.Width)
+                .Select(rendition => new MediaRenditionV1(
+                    rendition.Id, rendition.Format, rendition.MediaType, rendition.Width, rendition.Height, rendition.ByteSize))]));
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         return true;

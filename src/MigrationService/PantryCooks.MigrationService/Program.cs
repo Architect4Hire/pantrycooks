@@ -3,6 +3,7 @@ using PantryCooks.Catalog.Domain;
 using PantryCooks.Identity.Domain;
 using PantryCooks.Media.Domain;
 using PantryCooks.MigrationService;
+using PantryCooks.Recipes.Domain;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -22,6 +23,9 @@ migrations.Add<CatalogDbContext>(CatalogDbContext.SchemaName);
 
 builder.AddMigrationTarget<MediaDbContext, HostApplicationBuilder>();
 migrations.Add<MediaDbContext>(MediaDbContext.SchemaName);
+
+builder.AddMigrationTarget<RecipesDbContext, HostApplicationBuilder>();
+migrations.Add<RecipesDbContext>(RecipesDbContext.SchemaName);
 
 builder.Services.AddSingleton(migrations);
 builder.Services.AddHostedService<MigrationRunner>();

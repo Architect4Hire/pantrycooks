@@ -1,0 +1,342 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Outbox;
+using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Recipes.Contracts;
+using PantryCooks.Recipes.Domain.Managers.Pictures;
+using PantryCooks.Recipes.Domain.Managers.Recipes;
+
+namespace PantryCooks.Recipes.Domain.Data;
+
+/// <summary>
+/// Recipes' complete persistence operations, and the transactions around them
+/// (<c>.claude/rules/backend.md</c>, "Validation and transactions").
+/// </summary>
+internal interface IRecipeDataLayer
+{
+    Task<SlugOwner?> FindSlugAsync(string slug, CancellationToken cancellationToken);
+
+    Task<RecipeRecord?> FindPublishedBySlugAsync(string slug, CancellationToken cancellationToken);
+
+    Task<RecipeRecord?> FindPublishedByIdAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    Task<RecipeRecord?> FindForEditorAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    Task<List<RecipeSummaryRecord>> ListForEditorAsync(
+        string? status, string? query, string? cursor, int take, CancellationToken cancellationToken);
+
+    Task<bool> IsSlugTakenAsync(string slug, Guid? exceptRecipeId, CancellationToken cancellationToken);
+
+    /// <summary>What Media published each of <paramref name="assetIds"/> as; an unknown id is absent.</summary>
+    Task<Dictionary<Guid, string>> PurposesOfAsync(IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes a new draft recipe with its first slug and its gallery, in one transaction. False when the slug was
+    /// taken between the check and the write — two editors choosing one slug at once.
+    /// </summary>
+    Task<bool> CreateAsync(Guid recipeId, RecipeContent content, string slug, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the recipe, renaming it when the slug differs, in one transaction. <see cref="SaveOutcome.SlugTaken"/>
+    /// when the slug went to another recipe between the check and the write.
+    /// </summary>
+    Task<SaveOutcome> SaveAsync(Guid recipeId, RecipeContent content, int version, CancellationToken cancellationToken);
+
+    /// <summary>Writes the publication Business decided, from the version the editor read.</summary>
+    Task<bool> MarkPublishedAsync(
+        Guid recipeId, int version, DateTimeOffset publishedAt, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Applies Media's facts about one ready picture to the projection. False, having written nothing, when the
+    /// account's pictures have been erased (PC-101).
+    /// </summary>
+    Task<bool> ProjectPictureAsync(PictureUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Erases everything Recipes holds about an account — the projected pictures, and their place on the recipes
+    /// that showed them — and publishes Recipes' answer to Identity in the rows' own transaction.
+    /// </summary>
+    /// <returns>How many pictures were erased.</returns>
+    Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken);
+}
+
+/// <summary>How a write that inserts a slug ended.</summary>
+internal enum SlugWrite
+{
+    /// <summary>Written.</summary>
+    Written,
+
+    /// <summary>The write itself answered no, for its own reason.</summary>
+    Refused,
+
+    /// <summary>The slug's unique key refused it: another write took the slug at the same instant.</summary>
+    Collided,
+}
+
+/// <summary>What one save ended in.</summary>
+internal enum SaveOutcome
+{
+    /// <summary>Written.</summary>
+    Saved,
+
+    /// <summary>There is no such recipe.</summary>
+    Unknown,
+
+    /// <summary>The version the editor read is no longer the latest. Nothing was written.</summary>
+    Stale,
+
+    /// <summary>The slug belongs to another recipe, now or in the past. Nothing was written.</summary>
+    SlugTaken,
+}
+
+internal sealed class RecipeDataLayer(
+    IRecipeRepository recipes,
+    RecipesDbContext context,
+    IOutbox outbox,
+    IClock clock,
+    ILogger<RecipeDataLayer> logger) : IRecipeDataLayer
+{
+    /// <summary>
+    /// How many times the erasure sweeps before it answers anyway. Three, for Media's reason (PC-95): the first
+    /// deletes what was there, the second catches a picture that was in flight, and a third would mean messages are
+    /// still arriving long after every path began refusing them, which is a defect to report rather than a loop to
+    /// keep running.
+    /// </summary>
+    private const int ErasurePasses = 3;
+
+    public Task<SlugOwner?> FindSlugAsync(string slug, CancellationToken cancellationToken) =>
+        recipes.FindSlugAsync(slug, cancellationToken);
+
+    public Task<RecipeRecord?> FindPublishedBySlugAsync(string slug, CancellationToken cancellationToken) =>
+        recipes.FindPublishedBySlugAsync(slug, cancellationToken);
+
+    public Task<RecipeRecord?> FindPublishedByIdAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        recipes.FindPublishedByIdAsync(recipeId, cancellationToken);
+
+    public Task<RecipeRecord?> FindForEditorAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        recipes.FindForEditorAsync(recipeId, cancellationToken);
+
+    public Task<List<RecipeSummaryRecord>> ListForEditorAsync(
+        string? status, string? query, string? cursor, int take, CancellationToken cancellationToken) =>
+        recipes.ListForEditorAsync(status, query, cursor, take, cancellationToken);
+
+    public Task<bool> IsSlugTakenAsync(string slug, Guid? exceptRecipeId, CancellationToken cancellationToken) =>
+        recipes.IsSlugTakenAsync(slug, exceptRecipeId, cancellationToken);
+
+    public Task<Dictionary<Guid, string>> PurposesOfAsync(
+        IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken) =>
+        recipes.PurposesOfAsync(assetIds, cancellationToken);
+
+    public async Task<bool> CreateAsync(
+        Guid recipeId, RecipeContent content, string slug, CancellationToken cancellationToken)
+    {
+        var written = await WithoutSlugCollisionAsync(
+            slug,
+            exceptRecipeId: null,
+            () => InTransactionAsync(async ct =>
+            {
+                // Checked again inside the transaction, so the ordinary case is answered properly rather than by an
+                // exception. It is not enough on its own: two editors choosing one slug at the same instant both
+                // pass this read under READ COMMITTED, and the unique key is what actually decides between them —
+                // which is what WithoutSlugCollisionAsync turns back into an answer.
+                if (await recipes.IsSlugTakenAsync(slug, exceptRecipeId: null, ct).ConfigureAwait(false))
+                {
+                    return false;
+                }
+
+                await recipes.AddAsync(recipeId, content, slug, Now(), ct).ConfigureAwait(false);
+                return true;
+            }, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+
+        // A create fails for one reason: the slug belongs to a recipe already. Whether the read or the unique key
+        // was what said so does not change the answer.
+        return written == SlugWrite.Written;
+    }
+
+    public async Task<SaveOutcome> SaveAsync(
+        Guid recipeId, RecipeContent content, int version, CancellationToken cancellationToken)
+    {
+        var outcome = SaveOutcome.Saved;
+
+        var written = await WithoutSlugCollisionAsync(
+            content.Slug,
+            exceptRecipeId: recipeId,
+            () => InTransactionAsync(async ct =>
+            {
+                if (content.Slug is { } slug
+                    && await recipes.IsSlugTakenAsync(slug, exceptRecipeId: recipeId, ct).ConfigureAwait(false))
+                {
+                    outcome = SaveOutcome.SlugTaken;
+                    return false;
+                }
+
+                if (!await recipes.SaveAsync(recipeId, content, version, Now(), ct).ConfigureAwait(false))
+                {
+                    // Gone or moved on. Which of the two is Business's to tell, from the read it already made.
+                    outcome = SaveOutcome.Stale;
+                    return false;
+                }
+
+                return true;
+            }, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+
+        return written switch
+        {
+            SlugWrite.Written => SaveOutcome.Saved,
+
+            // The unique key refused the rename, so the read inside the transaction never got to.
+            SlugWrite.Collided => SaveOutcome.SlugTaken,
+            _ => outcome,
+        };
+    }
+
+    public Task<bool> MarkPublishedAsync(
+        Guid recipeId, int version, DateTimeOffset publishedAt, CancellationToken cancellationToken) =>
+        InTransactionAsync(
+            ct => recipes.MarkPublishedAsync(recipeId, version, publishedAt, Now(), ct), cancellationToken);
+
+    public async Task<bool> ProjectPictureAsync(PictureUpdate update, CancellationToken cancellationToken)
+    {
+        // Checked here, as late as possible before the write: Identity's deletion reaches Recipes and Media
+        // independently, and Media publishes a picture from its worker, so one can be delivered after this
+        // projection has already been swept (PC-101).
+        if (await recipes.IsAccountErasedAsync(update.OwnerAccountId, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await recipes.ProjectPictureAsync(update, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Tombstone, then sweep until nothing is left, then answer.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The tombstone is written and committed first, so every projection path refuses from that moment
+    /// (<see cref="ProjectPictureAsync"/>). Only then are the rows deleted.
+    /// </para>
+    /// <para>
+    /// Then it sweeps again, and keeps sweeping while it finds anything: a <c>MediaReady</c> that had already
+    /// passed its own tombstone check can still commit during the first pass, and Recipes must not tell Identity it
+    /// is finished while one of those is in the projection. The loop is bounded — every pass refuses more and
+    /// creates nothing — and a pass that still finds rows after the last is logged rather than hidden.
+    /// </para>
+    /// </remarks>
+    public async Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        await recipes.TombstoneAccountAsync(accountId, Now(), cancellationToken).ConfigureAwait(false);
+
+        var erased = 0;
+
+        for (var pass = 0; pass < ErasurePasses; pass++)
+        {
+            var assetIds = await recipes.ListPictureIdsOfAsync(accountId, cancellationToken).ConfigureAwait(false);
+            if (assetIds.Count == 0)
+            {
+                break;
+            }
+
+            erased += await recipes.ErasePicturesAsync(assetIds, Now(), cancellationToken).ConfigureAwait(false);
+
+            if (pass == ErasurePasses - 1)
+            {
+                logger.LogError(
+                    "An account's pictures were still arriving after {Passes} erasure passes; {Count} were erased in the last.",
+                    ErasurePasses,
+                    assetIds.Count);
+            }
+        }
+
+        await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
+        await AnalyticsDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);
+
+        // Recipes' answer, in the same save as the last of the erasure, so Identity is told only if the erasure
+        // committed (PC-53).
+        outbox.Enqueue(new AccountDataErasedV1(accountId.ToString(), Now()));
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return erased;
+    }
+
+    /// <summary>The instant a write records, so a test's clock is the one the rows carry.</summary>
+    private DateTimeOffset Now() => clock.UtcNow;
+
+    /// <summary>
+    /// Runs a write that may insert a slug, and reports the unique key's refusal as an answer rather than a fault.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every slug is checked before it is written, and the check is not enough on its own: two editors choosing one
+    /// slug at the same instant both read it as free under READ COMMITTED, and <c>UX_RecipeSlugs</c> is what decides
+    /// between them. Without this the loser's request became a 500 — a correct refusal reported as a fault. Now it
+    /// is the same <c>recipes.recipe.slug_taken.conflict</c> the sequential case gets, which is what it is.
+    /// </para>
+    /// <para>
+    /// The slug is read again before the exception is swallowed, so only a real collision is turned into an answer.
+    /// Any other constraint this write could break is still a fault, and still reaches the exception handler.
+    /// </para>
+    /// </remarks>
+    /// <param name="slug">The slug the write inserts, or null when it inserts none.</param>
+    /// <param name="exceptRecipeId">The recipe allowed to hold the slug already: its own former slug comes back.</param>
+    /// <param name="write">The write.</param>
+    /// <param name="cancellationToken">The request's token.</param>
+    private async Task<SlugWrite> WithoutSlugCollisionAsync(
+        string? slug, Guid? exceptRecipeId, Func<Task<bool>> write, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await write().ConfigureAwait(false) ? SlugWrite.Written : SlugWrite.Refused;
+        }
+        catch (DbUpdateException exception) when (exception is not DbUpdateConcurrencyException && slug is not null)
+        {
+            // The transaction rolled back with it, so nothing of the losing write was kept.
+            context.ChangeTracker.Clear();
+
+            if (!await recipes.IsSlugTakenAsync(slug, exceptRecipeId, cancellationToken).ConfigureAwait(false))
+            {
+                throw;
+            }
+
+            logger.LogInformation("Two writes chose one slug at once; the later one is refused as taken.");
+            return SlugWrite.Collided;
+        }
+    }
+
+    /// <summary>
+    /// One transaction around several repository calls, committed only when <paramref name="work"/> answers true.
+    /// Run under the context's execution strategy, so a transient SQL Server failure retries the whole unit rather
+    /// than half of it; begun only when there is none already, because a message handler brings its own
+    /// (<c>BuildingBlocks.Messaging</c>).
+    /// </summary>
+    private Task<bool> InTransactionAsync(Func<CancellationToken, Task<bool>> work, CancellationToken cancellationToken)
+    {
+        if (context.Database.CurrentTransaction is not null)
+        {
+            return work(cancellationToken);
+        }
+
+        var strategy = context.Database.CreateExecutionStrategy();
+        return strategy.ExecuteAsync(async ct =>
+        {
+            // A retried attempt starts from what the database holds, not from what the failed one left tracked.
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            if (!await work(ct).ConfigureAwait(false))
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                context.ChangeTracker.Clear();
+                return false;
+            }
+
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken);
+    }
+}

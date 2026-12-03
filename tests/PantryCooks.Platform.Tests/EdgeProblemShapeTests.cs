@@ -82,7 +82,9 @@ public sealed class EdgeProblemShapeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("/api/v1/recipes")]
+    // A path no service will ever own, rather than one a later prompt routes: this is about what the edge answers
+    // for an unknown path, and naming a real future route made the test fail the moment that service arrived.
+    [InlineData("/api/v1/nothing-owns-this")]
     [InlineData("/internal/v1/anything")]
     public async Task A_path_no_service_owns_is_a_problem_document_that_says_not_to_retry(string path)
     {

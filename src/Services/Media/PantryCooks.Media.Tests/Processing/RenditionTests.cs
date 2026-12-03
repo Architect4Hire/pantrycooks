@@ -1,4 +1,5 @@
 using ImageMagick;
+using PantryCooks.Media.Contracts;
 using PantryCooks.Media.Domain.Business;
 using PantryCooks.Media.Domain.Managers.Assets;
 using PantryCooks.Media.Domain.Managers.FileInspection;
@@ -293,5 +294,87 @@ public class RenditionTests
         }
 
         throw new InvalidOperationException("The fixture has no IDAT chunk.");
+    }
+}
+
+/// <summary>
+/// <c>Media.MediaReady.v1</c>, the event Recipes keeps its picture projection from (RP.1.2): written to the outbox
+/// with the renditions, carrying the facts a page writes a <c>&lt;picture&gt;</c> from and nothing private.
+/// </summary>
+public class MediaReadyEventTests
+{
+    private static readonly Guid Sam = Guid.Parse("0193a6c0-0000-7000-8000-00000000aaaa");
+
+    [Fact]
+    public async Task A_finished_picture_is_published_with_every_rendition_it_has()
+    {
+        await using var media = await MediaHost.CreateAsync();
+        var ready = await media.UploadedAndRenderedAsync(Sam, TestImages.Png(1000, 750));
+
+        var published = await media.PublishedReadyAsync(ready.Id);
+
+        Assert.Equal(ready.Id, published.AssetId);
+        Assert.Equal(Sam.ToString(), published.AccountId);
+        Assert.Equal(MediaPurposes.RecipePhoto, published.Purpose);
+
+        // The oriented original's own size, which a page lays out against (NF-06).
+        Assert.Equal(1000, published.Width);
+        Assert.Equal(750, published.Height);
+        Assert.Equal("A bowl of soup on a wooden table.", published.AltText);
+
+        // Every rendition of the version, narrowest first, exactly as the asset's own answer lists them.
+        Assert.Equal(15, published.Renditions.Count);
+        Assert.Equal(
+            [.. ready.Sources.SelectMany(source => source.Renditions).Select(rendition => rendition.Id).Order()],
+            [.. published.Renditions.Select(rendition => rendition.Id).Order()]);
+        Assert.Equal(
+            [.. published.Renditions.Select(rendition => rendition.Width)],
+            [.. published.Renditions.Select(rendition => rendition.Width).Order()]);
+        Assert.All(published.Renditions, rendition => Assert.StartsWith("image/", rendition.MediaType, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Nothing_is_published_for_a_picture_that_was_refused()
+    {
+        await using var media = await MediaHost.CreateAsync();
+
+        var uploaded = await media.UploadAsync(Sam, TestImages.Png(600, 450));
+        Assert.True(uploaded.Succeeded, uploaded.Error?.Code);
+        var command = await media.DispatchedCommandAsync(uploaded.Value!.Id);
+
+        // The stored original replaced with bytes no decoder will read: the worker refuses the asset for good.
+        var version = await media.VersionOfAsync(uploaded.Value.Id);
+        await media.ReplaceStoredOriginalAsync(version.ObjectKey, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+
+        Assert.Equal(RenderResult.Rejected, await media.RenderAsync(command.AssetId, command.AssetVersionId, Sam));
+
+        // MediaRejected has no subscriber yet, so it is not published; a page learns of a refusal by reading the
+        // asset (rp-1-1-photo-pipeline.md, PC-93).
+        await media.Host.DispatchAsync();
+        Assert.DoesNotContain(
+            media.Host.Published,
+            message => message.EventType.StartsWith("Media.Media", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Nothing_is_published_for_an_account_whose_pictures_have_been_erased()
+    {
+        await using var media = await MediaHost.CreateAsync();
+
+        var uploaded = await media.UploadAsync(Sam, TestImages.Png(600, 450));
+        Assert.True(uploaded.Succeeded, uploaded.Error?.Code);
+        var command = await media.DispatchedCommandAsync(uploaded.Value!.Id);
+
+        Assert.True(await media.ClaimAsync(command.AssetId, Sam));
+
+        // The account's deletion sweeps between the claim and the render. The rows are gone with the bytes, so the
+        // render finds nothing to do — and a consumer is never told a picture is ready that no longer exists.
+        Assert.Equal(1, await media.EraseAsync(Sam));
+        Assert.Equal(RenderResult.Unknown, await media.RenderAsync(command.AssetId, command.AssetVersionId, Sam));
+
+        await media.Host.DispatchAsync();
+        Assert.DoesNotContain(
+            media.Host.Published,
+            message => message.EventType == "Media.MediaReady.v1");
     }
 }

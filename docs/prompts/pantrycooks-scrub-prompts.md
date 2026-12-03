@@ -1059,16 +1059,33 @@ each stage and a refused file; report anything that differs from what was asked.
   - Tests: 138 Media (new), 156 BuildingBlocks (8 new, `Io/BoundedCopyTests`), 161 Identity (8 new in
     `Accounts/DeletionChoreographyTests`, and the existing deletion test updated because `CompletedAt` now waits),
     180 platform (6 new), 265 Catalog unchanged.
-  - **The cross-service journey has not yet run green.** `tests/PantryCooks.EndToEnd/MediaJourneyTests` is written —
-    a cook uploads through the gateway, ClamAV scans it, Azurite holds the original, the worker renders it, a visitor
-    who is not signed in is served a rendition, and deleting the account makes it 404 — and a second journey proves
-    the scan is real with EICAR, the string every engine is required to report. On the machine this was built on the
-    AppHost did not finish starting inside the fixture's budget (SQL Server, the Service Bus emulator, the storage
-    emulator and ClamAV's signature load, beside other containers already running), so the budget went from ten
-    minutes to twenty and the run is still outstanding. Everything the journey covers is covered by the service's own
-    tests against in-memory SQLite, a fake store and a fake scanner; what only the journey can prove is the real
-    engine, the real emulator and the gateway's own routing of the upload and the rendition. **Run it before this
-    prompt is trusted in CI.**
+  - **The cross-service journey caught a startup defect no unit test could see.**
+    `tests/PantryCooks.EndToEnd/MediaJourneyTests` is written — a cook uploads through the gateway, ClamAV scans it,
+    Azurite holds the original, the worker renders it, a visitor who is not signed in is served a rendition, and
+    deleting the account makes it 404 — with a second journey proving the scan is real using EICAR, the string every
+    engine is required to report.
+
+    Running it against the real stack is what found that `MediaStorageInitializer`, a hosted service and so a
+    singleton, held the scoped object gateway: the Api would not start at all. The 138 service tests missed it
+    because the test factory removed that hosted service and because the fakes replaced scoped providers with
+    singletons — so the lifetime graph was never validated. Both are fixed, each fake now matches the lifetime of
+    what it replaces, and reintroducing the mistake fails `MediaApiTests` with the container's own message. The
+    record's "What the journey caught that no unit test could" says why that matters for every service after this
+    one.
+    
+    With that fixed the pipeline runs end to end: **6 journeys pass**, the media one covering the upload through
+    the gateway, ClamAV's scan, the original in Azurite, the worker's renditions, an anonymous visitor served an
+    AVIF with an immutable cache header and an entity tag, EICAR refused by the real engine, and the rendition
+    answering 404 once the account was deleted — the two-service deletion choreography over real Service Bus
+    included.
+
+    Two things about the journey itself, neither a product defect. The EICAR check began as a journey of its own and
+    failed on a **429**, as did the deletion a run later: every journey in a run comes from one address and so shares
+    one `account` rate-limit window at the gateway, and a sixth journey's sign-ups and deletion exhaust thirty a
+    minute. So the EICAR check moved into the same journey as the accepted upload — where the scanner has
+    demonstrably answered, so a refusal is its verdict rather than a cold start — and the fixture raises
+    `Edge__AccountPermitsPerMinute`, the same way it already zeroes the session revalidation interval. What the
+    limit does is still asserted by the platform tests over the route table and by Identity's abuse tests.
   - The new tests check that:
     - each format is walked from its signature to its last byte, and a file cut short, malformed, padded, animated,
       or with bytes after the picture is refused with the reason;
@@ -1095,7 +1112,7 @@ each stage and a refused file; report anything that differs from what was asked.
     Identity's gained `Identity.AccountDeletionRequested.v1`. Media's `openapi-v1.json` is new: three routes,
     four models.
 
-## RP.1.2 Recipe core: title, slug, summary and media — MVP
+## RP.1.2 Recipe core: title, slug, summary and media — MVP — done
 
 ```text
 SCOPE: First prompt in the Recipes service: create it with the add-service skill (projects, schema, topology,
@@ -1108,6 +1125,134 @@ UTILIZATION: architecture-reviewer and api-contract-checker after implementation
 BEHAVIOR: Inspect what exists; show the entity, indexes and read contract; wait for approval; implement; verify
 with model-shape tests and slug redirect tests; report anything that differs from what was asked.
 ```
+
+- Delivered: the **Recipes** service (schema `recipes`) with its Api, Domain, Contracts and Tests, the recipe
+  aggregate root the rest of Phase 1 hangs from, and the decisions in
+  `docs/architecture-decisions/rp-1-2-recipe-core.md` (PC-97..PC-105). The owner approved the entity, its indexes and
+  the read contract before implementation and chose on the three questions the design could not settle (PC-99,
+  PC-100, PC-102).
+
+  The shape:
+
+  ```text
+  Recipes            Id · Slug · Title · Summary? · Status · HeroPictureAssetId? · VideoAssetId?
+                     CreatedAt · UpdatedAt · PublishedAt? · Version
+                     UX Slug · IX (Status, PublishedAt)
+  RecipeSlugs        Slug PK · RecipeId · IsCurrent · CreatedAt · RetiredAt?
+                     every slug the recipe has ever had; UX (RecipeId) WHERE IsCurrent = 1
+  RecipeGalleryItems Id · RecipeId → cascade · AssetId · Position
+                     UX (RecipeId, Position) · UX (RecipeId, AssetId)
+  RecipePictures     AssetId PK · AssetVersionId · Purpose · Width · Height · AltText? · RightsHolder?
+                     Attribution? · ReadyAt · ObservedAt      — a projection of Media.MediaReady
+  RecipePictureRenditions  Id PK · AssetId → cascade · Format · MediaType · Width · Height · ByteSize
+
+  GET  /api/v1/recipes/{slug}                   anonymous, published only; a retired slug answers the
+                                                recipe with redirectedFromSlug set
+  GET  /api/v1/admin/recipes                    Editor; by slug, cursor-paged, filterable by state
+  POST /api/v1/admin/recipes                    Editor; a draft
+  GET  /api/v1/admin/recipes/{id}               Editor; any state, with every slug it has had
+  PUT  /api/v1/admin/recipes/{id}               Editor; a different slug is a rename
+  POST /api/v1/admin/recipes/{id}/publish       Editor
+  ```
+
+  What differs from what was asked:
+  - **A recipe's pictures come from a projection of a new `Media.MediaReady.v1`** (PC-100), which is what RP.1.1
+    reserved for this prompt (PC-93). The owner chose it over returning bare asset ids: the recipe page's largest
+    element is its photograph, so its `<picture>`, `srcset` and dimensions belong in the recipe's own answer rather
+    than behind a second service's call during the render — and it is the only thing a picture can be *checked*
+    against, so "images go through the photo pipeline only" is enforced rather than hoped. `MediaRejected` is still
+    not published: nothing subscribes to it, and a projection row is only ever made for a picture that became ready.
+  - **`MediaPurposes` and the rendition route moved into Media's Contracts.** The event carries a purpose and a
+    consumer decides from it, so the values are published vocabulary; `MediaRoutes.RenditionUrl` means Media's own
+    responses and Recipes' projected URLs are built from one copy of the path.
+  - **A retired slug answers 200 with `redirectedFromSlug`**, not a 301 (PC-99) — Catalog's precedent for a merged
+    ingredient's key, and what lets the SSR page issue the 301 in RP.1.10. Uniqueness is over **every slug ever
+    issued**, not the live ones, so a rename never frees the old one for someone else (PC-98); the one case a slug
+    comes back is the recipe taking back its own.
+  - **Editor-only admin routes are how a recipe exists** until CM-01's submission flow (PC-102), mirroring Catalog's
+    AD-03 API. The owner declined a starter recipe set: a recipe is a title and a picture until RP.1.3–RP.1.5.
+  - **The whole state vocabulary is in the first migration; only `draft → published` is implemented** (PC-103). The
+    public read answers one state, so the public ServiceModel carries no `status` at all.
+  - **`VideoAssetId` ships with a column, a read field and no way to set one** (PC-104): Media cannot hold a video
+    until ED-03 (RP.10.17), and both halves exist now so that prompt adds behaviour rather than a schema change and
+    a contract field.
+  - **Recipes joins PC-53's deletion choreography** (PC-101), which RP.1.1 built with Media. The review showed why
+    it could not wait for RP.1.7: the projection holds the uploader's own description of a photograph and the credit
+    they asked for, and a recipe page serves both, so a photographer who deleted their account could still be named
+    beside a published recipe. Recipes now carries an author key on the projection (not `IAccountOwned` — that
+    filter would hide every photograph from every anonymous page, PC-88), a tombstone against a picture already in
+    flight, a handler for `Identity.AccountDeletionRequested`, `Recipes.AccountDataErased.v1` on its own topic, and
+    its name on `AccountDeletionParticipants.All` so Identity *waits* for it. Erasing takes the pictures off the
+    recipes that showed them; the recipes stay published, because a photographer's deletion is not a recipe's
+    retraction.
+  - **A published recipe is edited in place** (PC-108), which `.claude/rules/recipes.md` says a published version
+    should not be. RC-11's versioning is RP.10.13's, and refusing the edit until then would leave MVP with no way to
+    correct a published page — the owner's decision, recorded in the rule file as well as the record.
+  - **No `[OperationLimit]`**, the same gap RP.0.8, RP.0.11 and RP.1.1 recorded: `LimitedOperation` does not exist.
+  - **Publishing is gated and idempotent** (PC-106) and **a slug the unique key refuses is an answer** (PC-107),
+    both from the review rather than from the design shown: neither changes what the prompt asked for, and both
+    change what the service does when something goes wrong.
+- Review: `@architecture-reviewer` and `@api-contract-checker` found thirteen things between them. **Eleven are
+  fixed**, each with a test — the publish route accepted any state and a republish moved `updatedAt` (PC-106); the
+  slug race answered 500 (PC-107); `picture_not_ready` promised success for a picture that will never exist, and is
+  now two codes; the stale-version check ran after content validation; the OpenAPI document declared every create
+  field required while the server did not; `video` left the contract (PC-104); the repository made product decisions
+  and returned a ServiceModel; a view model sat in the controller file; the gallery's null semantics were
+  misdocumented; and — beyond this service — the event snapshot did not walk into records a message *carries*, so a
+  field of `MediaRenditionV1` could be renamed without `EventContractTests` noticing in any service. Two findings
+  are **open with the owner**, because each overturns a decision they took: the picture projection's account data
+  (PC-101) and editing a published recipe in place (RC-11). The record's "Review" and "Known gaps" sections have
+  both, and what was recorded rather than changed.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: 98 Recipes (new), 141 Media (3 new in `Processing/RenditionTests`), 162 Identity (1 new, and the two
+    choreography tests rewritten over `AccountDeletionParticipants.All` so the next service to join needs its
+    handler and not a test rewrite), 157 BuildingBlocks (1 new, for the event snapshot's nested fields), 189
+    platform (2 new), and 265 Catalog unchanged.
+  - **7 cross-service journeys pass**, the new one proving both seams this prompt adds over the real stack. An
+    editor uploads a picture through Media, ClamAV scans it, the worker renders it, `Media.MediaReady` travels over
+    the Service Bus emulator into Recipes' projection — and until it arrives the create is refused with
+    `recipes.recipe.picture_not_ready.conflict`, which the journey asserts on the way past rather than waiting
+    blindly. Then the recipe is published, a visitor who is not signed in reads it with the whole `srcset` in one
+    call, fetches a rendition's bytes from Media, and after a rename the old slug still answers with the canonical
+    one. Finally the account is deleted, and the journey watches all three services settle it: the recipe stays
+    published and stops showing the photograph, and the rendition answers 404.
+  - The new tests check that:
+    - a slug is taken from a title the same way every time, accents folded and punctuation collapsed, and a title
+      with nothing a slug can be made of is refused rather than given one;
+    - a rename keeps every slug the recipe has ever had, through a second rename, and a slug another recipe has
+      used — live or retired — is refused, while the recipe may take its own back;
+    - a save without a slug is not a rename, and a slug that is not one can neither be read nor written;
+    - a draft, and a retired slug of a draft, both answer exactly as a recipe that does not exist, byte for byte but
+      for the correlation id;
+    - the public answer carries no state, no concurrency token and nothing naming an account;
+    - a picture the pipeline has not finished, one uploaded for something other than a recipe, and one named twice
+      in a gallery are each refused, with the field each is about;
+    - a projected picture carries the `srcset` a page writes verbatim, every URL on Media's own rendition route;
+    - the same `MediaReady` delivered twice changes nothing, an older one does not undo a newer one, one with no
+      rendition and one for an unknown purpose are ignored, and a body that is not the event is dead-lettered;
+    - `Media.MediaReady` is written to Media's outbox with the renditions, and nothing is published for a picture
+      that was refused or for an account whose pictures have been erased;
+    - an erasure takes an account's projected pictures and their words, takes them off the recipes that showed them
+      while leaving those recipes published and leaving another account's pictures alone, answers even for an
+      account that uploaded nothing, answers twice without a second tombstone, and refuses a picture that arrives
+      during or after it — and an editor holding the old version is told to read again rather than saving the
+      picture back;
+    - a deletion is not complete until every service on `AccountDeletionParticipants.All` has answered, and Media's
+      answer alone no longer completes one;
+    - `PublishedAt` is set once, a save or a publish from an older version is refused and writes nothing, and the
+      editors' list pages by slug and filters by state.
+  - Broken on purpose, each was caught: enqueuing `MediaReady` before `CompleteRenderAsync` left the outbox row to
+    be committed by the inbox's save, so a consumer would have been told a picture was ready that no longer existed
+    (PC-105); the slug pre-check was disabled entirely and every slug test still passed, which is what proves the
+    unique key's refusal really becomes `slug_taken` and not a 500 (PC-107); and a seventh journey signing in
+    exhausted the gateway's sign-in limit for the run's single address, which is the fixture's problem rather than
+    the product's and is raised there with the others.
+  - `events-v1.json`: Recipes' is new and holds one event, its erasure answer, with a guard test tying it to the
+    `recipes-events` topic and its first subscriber. Media's gained `Media.MediaReady.v1`, additively, and then
+    `MediaRenditionV1`'s own fields when the snapshot learned to walk into a record a message carries; Identity's is
+    unchanged. Recipes' `openapi-v1.json` is new: five routes, eleven models, nothing required on create and
+    `version` alone on save.
 
 ## RP.1.3 Ingredient and step groups — MVP
 

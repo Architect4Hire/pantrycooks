@@ -14,7 +14,11 @@ structured, traceable and stable.
   Search, Household and Community consume.
 - `TestKitchen` status is decided in Editorial's workflow; Recipes stores it on Editorial's `RecipeTested` event.
 - A published version is immutable. An edit creates a new version that is reviewed before it replaces the published
-  one; the published page stays stable meanwhile (RC-11).
+  one; the published page stays stable meanwhile (RC-11). **Not yet true:** RC-11's versioning is RP.10.13's, and
+  until it lands the editors' route edits a published recipe in place and the page changes at once — the owner's
+  decision for RP.1.2, because there is no review queue to send an edit to and refusing the edit would leave MVP
+  with no way to correct a published page (`rp-1-2-recipe-core.md`, PC-108). A rename is unaffected: a slug is
+  expected to change and keeps a redirect.
 - Syndicated recipes keep the source's canonical URL and attribution.
 
 ## Model principles
@@ -29,7 +33,12 @@ structured, traceable and stable.
 - Yield keeps the author's wording, the measured batch and the serving count separately.
 - Taxonomy (cuisine, course, meal type, occasion, season, main ingredient, technique, equipment) comes from managed
   terms only; no free-text tags.
-- Slugs are unique and stable; a rename keeps the old slug as a redirect.
+- Slugs are unique and stable; a rename keeps the old slug as a redirect. Every slug a recipe has ever had is a row
+  (`RecipeSlugs`), uniqueness is over all of them, and a read by a retired slug answers the recipe with
+  `redirectedFromSlug` set, which is what the page turns into a 301 (RP.1.2, `rp-1-2-recipe-core.md`, PC-98, PC-99).
+- A picture or a video on a recipe is a **Media asset id** and never a URL. A recipe may name only an asset Media has
+  published as ready, which Recipes knows from `Media.MediaReady` into its own projection (PC-100); there is no byte
+  of an image and no URL column in the `recipes` schema.
 
 ## Scaling and conversion
 

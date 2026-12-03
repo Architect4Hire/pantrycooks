@@ -1,0 +1,67 @@
+using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
+
+namespace PantryCooks.Recipes.Domain.Managers.DataRights;
+
+/// <summary>
+/// Every table in the <c>recipes</c> schema, with what an account's deletion does to it (RP.0.8).
+/// </summary>
+/// <remarks>
+/// <para>
+/// One zone of this schema holds account data: the projection of the pictures an account uploaded
+/// (<see cref="Pictures.RecipePicture"/>). Those rows carry the uploader's own description of the photograph and
+/// the credit they asked for, and a recipe page serves both, so a deletion that left them would keep crediting a
+/// photographer who asked to be forgotten. Recipes therefore joins PC-53's choreography (PC-101): it erases the
+/// rows, takes the pictures off the recipes that showed them, and publishes <c>Recipes.AccountDataErased</c>.
+/// </para>
+/// <para>
+/// A recipe itself is not account data yet, and that is a fact about RP.1.2 rather than a view about recipes: a
+/// recipe has no author until RP.1.7 (RC-10). <c>AccountDataCoverageTests</c> holds this list to the model, so the
+/// column that names a recipe's author fails it until this file says what a deletion does to a byline.
+/// </para>
+/// <para>
+/// Nothing is exported, and that is PC-53's open question rather than a decision taken here, exactly as Media
+/// recorded it: how a second service's part reaches Identity's archive is decided by the prompt that joins the
+/// export. Deletion does not wait for that answer.
+/// </para>
+/// </remarks>
+public static class RecipesAccountData
+{
+    private const string ExportPending =
+        "The export's open question (PC-53): how a second service's part reaches Identity's archive is decided by "
+        + "the prompt that joins the export. Deletion does not wait for it.";
+
+    public static IReadOnlyList<AccountDataTable> Tables { get; } =
+    [
+        new("Recipes", AccountErasure.NotAccountData,
+            "Published content: a title, a slug, a summary and the ids of the pictures it shows. Its author "
+            + "arrives with RP.1.7 (RC-10), and this list says what a deletion does to a byline in that change. A "
+            + "deletion does edit these rows today — a picture of the deleted account is taken off them — but that "
+            + "is the picture's erasure reaching the recipe, not the recipe being an account's."),
+        new("RecipeSlugs", AccountErasure.NotAccountData,
+            "Every slug a recipe has had, so an old link still leads to it. Part of the recipe, not of a person."),
+        new("RecipeGalleryItems", AccountErasure.NotAccountData,
+            "Which Media assets a recipe shows, and in what order. Ids and positions only; a row naming an erased "
+            + "account's picture is deleted with that picture."),
+        new("RecipePictures", AccountErasure.Delete,
+            "The projection of every picture the account uploaded: its size, the uploader's own description and "
+            + "the credit they asked for. A recipe page serves all three, so they go with the account.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("RecipePictureRenditions", AccountErasure.Delete,
+            "The widths and formats Media rendered of those pictures. Deleted with the picture they belong to.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("RecipeAccountErasures", AccountErasure.Retain,
+            "The tombstone: the opaque account id and when its pictures went, nothing personal and nothing about "
+            + "the pictures. Kept because it is what refuses a picture already in flight when the erasure ran, and "
+            + "because it shows the erasure was done (PC-101).")
+        {
+            NotExportedBecause = "Written as the account's pictures are erased; there is no account left to export it to.",
+        },
+        .. TransportDataErasure.Tables,
+        .. AnalyticsDataErasure.Tables,
+    ];
+}

@@ -168,4 +168,38 @@ public class ContractTests
         // produce a snapshot at all.
         Assert.Throws<InvalidOperationException>(() => EventContract.Describe(typeof(ContractTests).Assembly, "Widgets"));
     }
+
+    /// <summary>A message may carry a record of the producer's own, and those fields are contract too (RP.1.2).</summary>
+    [IntegrationEvent("Widgets.WidgetPacked", 1)]
+    public sealed record WidgetPackedV1(Guid WidgetId, IReadOnlyList<PackedPart> Parts, PackedPart? Spare)
+        : IIntegrationEvent;
+
+    public sealed record PackedPart(string Code, int Count, PartSize Size);
+
+    public enum PartSize
+    {
+        Small,
+        Large,
+    }
+
+    [Fact]
+    public void The_event_contract_walks_into_a_record_the_message_carries()
+    {
+        var description = EventContract.Describe([MessageType.Of<WidgetPackedV1>()], "Widgets");
+
+        // Without this a field of PackedPart could be renamed or removed and every service's EventContractTests
+        // would still pass, on an event other services deserialise.
+        Assert.Contains("\"code\"", description, StringComparison.Ordinal);
+        Assert.Contains("\"count\"", description, StringComparison.Ordinal);
+
+        // Through a collection and through a nullable alike.
+        Assert.Equal(2, Occurrences(description, "\"code\""));
+
+        // An enum is recorded by name: it has no fields to walk, and its values are not property names.
+        Assert.Contains("\"type\": \"PartSize\"", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"small\"", description, StringComparison.Ordinal);
+    }
+
+    private static int Occurrences(string text, string value) =>
+        (text.Length - text.Replace(value, string.Empty, StringComparison.Ordinal).Length) / value.Length;
 }

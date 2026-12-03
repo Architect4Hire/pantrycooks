@@ -77,6 +77,12 @@ public static class AccountDeletionParticipants
     /// <summary>Media (RP.1.1) holds the pictures an account uploaded.</summary>
     public const string Media = "media";
 
+    /// <summary>
+    /// Recipes (RP.1.2) holds its projection of those pictures — the uploader's description of each and the credit
+    /// they asked for, both of which a recipe page serves (PC-101).
+    /// </summary>
+    public const string Recipes = "recipes";
+
     /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
-    public static IReadOnlyList<string> All { get; } = [Media];
+    public static IReadOnlyList<string> All { get; } = [Media, Recipes];
 }

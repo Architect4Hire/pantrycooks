@@ -346,7 +346,8 @@ internal sealed class MediaRepository(MediaDbContext context) : IMediaRepository
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return new RenderTarget(
-            asset.Id, version.Id, asset.OwnerAccountId, asset.Status, version.ObjectKey, version.Format,
+            asset.Id, version.Id, asset.OwnerAccountId, asset.Status, asset.Purpose, asset.AltText,
+            asset.RightsHolder, asset.Attribution, version.ObjectKey, version.Format,
             version.Width, version.Height, keys);
     }
 

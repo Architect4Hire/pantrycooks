@@ -1,3 +1,4 @@
+using PantryCooks.Media.Contracts;
 using PantryCooks.Media.Domain.Managers.FileInspection;
 
 namespace PantryCooks.Media.Domain.Managers.Assets;
@@ -18,21 +19,6 @@ public static class MediaSourceTypes
     public const string AiGenerated = "ai-generated";
 
     public static IReadOnlyList<string> All { get; } = [Original, Imported, Derived, AiGenerated];
-}
-
-/// <summary>
-/// What an asset was uploaded for. It decides nothing about the bytes; it is what a later prompt's moderation and
-/// retention rules act on, and what tells a recipe photo from a profile picture in Media's own tables.
-/// </summary>
-public static class MediaPurposes
-{
-    public const string RecipePhoto = "recipe-photo";
-
-    public const string ReviewPhoto = "review-photo";
-
-    public const string ProfilePhoto = "profile-photo";
-
-    public static IReadOnlyList<string> All { get; } = [RecipePhoto, ReviewPhoto, ProfilePhoto];
 }
 
 /// <summary>Where an asset is in the pipeline. Nothing but <see cref="Ready"/> is ever shown to anyone else.</summary>

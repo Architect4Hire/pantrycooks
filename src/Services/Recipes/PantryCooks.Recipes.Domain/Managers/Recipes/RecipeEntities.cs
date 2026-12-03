@@ -1,0 +1,136 @@
+namespace PantryCooks.Recipes.Domain.Managers.Recipes;
+
+/// <summary>
+/// Where a recipe is in its life (<c>.claude/rules/recipes.md</c>, "Sources and states"). Every name is here so the
+/// column's values are the published vocabulary from the first migration; RP.1.2 implements only the two
+/// transitions it owns — a draft becomes published, and a published recipe stays published while it is renamed.
+/// </summary>
+/// <remarks>
+/// <see cref="Submitted"/> and <see cref="InReview"/> are the community submission's, and a recipe reaches
+/// <see cref="Published"/> or <see cref="Hidden"/> from them only on Community's <c>ModerationDecided</c>;
+/// <see cref="Retired"/> is an editor's command. Each arrives with the prompt that owns the transition, so nothing
+/// here moves a recipe into a state no code can take it out of.
+/// </remarks>
+public static class RecipeStatuses
+{
+    /// <summary>Being written. Never public, and never in a sitemap or an index.</summary>
+    public const string Draft = "draft";
+
+    /// <summary>Sent for moderation by its author. Arrives with the submission prompt (CM-01).</summary>
+    public const string Submitted = "submitted";
+
+    /// <summary>A moderator has it. Arrives with the moderation queue (CM-07).</summary>
+    public const string InReview = "in-review";
+
+    /// <summary>Public: this is the only state an anonymous read ever returns.</summary>
+    public const string Published = "published";
+
+    /// <summary>Taken down by moderation. 404 publicly, and visible to its author with the reason (CM-07).</summary>
+    public const string Hidden = "hidden";
+
+    /// <summary>Withdrawn for good by an editor. Its slug keeps redirecting; it is not public.</summary>
+    public const string Retired = "retired";
+
+    public static IReadOnlyList<string> All { get; } = [Draft, Submitted, InReview, Published, Hidden, Retired];
+
+    /// <summary>The states an anonymous visitor may be shown. One, deliberately.</summary>
+    public static IReadOnlyList<string> PubliclyVisible { get; } = [Published];
+}
+
+/// <summary>
+/// One recipe: its title, the slug it is read by, its summary, and the pictures and video it shows (RC-01). The
+/// ingredients, steps, times, taxonomy, author and diet tags are the prompts that follow this one (RP.1.3–RP.1.9);
+/// this is the aggregate root they hang from.
+/// </summary>
+/// <remarks>
+/// Published content rather than account-owned (<c>.claude/rules/tenancy.md</c>, "Data zones"): a published recipe
+/// is what an anonymous visitor's page is served, so the row carries no owner key and no query filter hides it. Its
+/// author arrives with RP.1.7 (RC-10).
+/// </remarks>
+public sealed class Recipe
+{
+    public Guid Id { get; set; }
+
+    /// <summary>
+    /// The slug it is read by now. Denormalised from <see cref="RecipeSlug"/> so a read and a listing need no join;
+    /// exactly one <see cref="RecipeSlug"/> of this recipe is current, and it is this one.
+    /// </summary>
+    public string Slug { get; set; } = string.Empty;
+
+    /// <summary>The author's own title, kept as they wrote it.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The sentence or two under the title. Optional: a recipe may stand on its title alone.</summary>
+    public string? Summary { get; set; }
+
+    /// <summary>One of <see cref="RecipeStatuses"/>.</summary>
+    public string Status { get; set; } = RecipeStatuses.Draft;
+
+    /// <summary>
+    /// The Media asset shown at the top of the page, or null. An id, never a URL: the bytes are Media's, and the
+    /// facts the page draws it from come from <c>Media.MediaReady.v1</c>.
+    /// </summary>
+    public Guid? HeroPictureAssetId { get; set; }
+
+    /// <summary>
+    /// The Media asset of the recipe's video, or null — and null is all it can be until Media can hold a video
+    /// (ED-03, RP.10.17). The column exists from the first migration so that prompt adds behaviour, not a schema
+    /// change.
+    /// </summary>
+    public Guid? VideoAssetId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>When it first became public, or null. A rename does not change it.</summary>
+    public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>The optimistic-concurrency token every change names (<c>.claude/rules/api-contract.md</c>).</summary>
+    public int Version { get; set; }
+
+    public ICollection<RecipeGalleryItem> Gallery { get; } = [];
+
+    public ICollection<RecipeSlug> Slugs { get; } = [];
+}
+
+/// <summary>
+/// One slug a recipe has had. The current one and every retired one are rows here, so uniqueness across both is a
+/// single index and a read by slug is a single seek (RC-01, NF-06).
+/// </summary>
+/// <remarks>
+/// A rename never frees the old slug: a link someone wrote down, or a search engine indexed, keeps working, and the
+/// read answers the canonical recipe naming the slug that was asked for. A slug is therefore never reused by
+/// another recipe either — the uniqueness is over every slug ever issued, not over the live ones.
+/// </remarks>
+public sealed class RecipeSlug
+{
+    /// <summary>The slug itself, which is the key: no two recipes can ever have had the same one.</summary>
+    public string Slug { get; set; } = string.Empty;
+
+    public Guid RecipeId { get; set; }
+
+    /// <summary>Whether this is the slug the recipe is read by now. Exactly one per recipe is.</summary>
+    public bool IsCurrent { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When it stopped being current, or null while it is.</summary>
+    public DateTimeOffset? RetiredAt { get; set; }
+}
+
+/// <summary>One picture in a recipe's gallery, in the order an editor put it (RC-01).</summary>
+public sealed class RecipeGalleryItem
+{
+    public Guid Id { get; set; }
+
+    public Guid RecipeId { get; set; }
+
+    /// <summary>The Media asset. An id, never a URL.</summary>
+    public Guid AssetId { get; set; }
+
+    /// <summary>Its place in the gallery, from 1. Stable: a reorder rewrites every position.</summary>
+    public int Position { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}

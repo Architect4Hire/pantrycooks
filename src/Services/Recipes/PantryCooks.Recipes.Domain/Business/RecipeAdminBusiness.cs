@@ -1,0 +1,331 @@
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Domain.Data;
+using PantryCooks.Recipes.Domain.Managers.Recipes;
+
+namespace PantryCooks.Recipes.Domain.Business;
+
+/// <summary>
+/// The editors' changes to a recipe: creating one, saving it, renaming it and publishing it. Every rule about what
+/// a recipe may be lives here (RC-01).
+/// </summary>
+internal interface IRecipeAdminBusiness
+{
+    Task<OperationResult<AdminRecipePageServiceModel>> ListAsync(
+        string? query, string? status, string? cursor, int? limit, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminRecipeServiceModel>> GetAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
+        CreateRecipeViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
+        Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
+        Guid recipeId, int version, CancellationToken cancellationToken);
+}
+
+internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) : IRecipeAdminBusiness
+{
+    /// <summary>How many recipes a page of the editors' list holds by default, and at most.</summary>
+    public const int DefaultPageSize = 50;
+
+    public const int MaxPageSize = 200;
+
+    public async Task<OperationResult<AdminRecipePageServiceModel>> ListAsync(
+        string? query, string? status, string? cursor, int? limit, CancellationToken cancellationToken)
+    {
+        if (status is not null && !RecipeStatuses.All.Contains(status, StringComparer.Ordinal))
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "That is not a recipe state.",
+                "status",
+                $"Choose one of: {string.Join(", ", RecipeStatuses.All)}.");
+        }
+
+        if (limit is < 1 or > MaxPageSize)
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "That is not a page size.",
+                "limit",
+                $"Ask for between 1 and {MaxPageSize}.");
+        }
+
+        var take = limit ?? DefaultPageSize;
+
+        // One more than asked for: whether there is another page is a fact about the data, not a count query.
+        var found = await recipes.ListForEditorAsync(
+            status, Trimmed(query), Trimmed(cursor), take + 1, cancellationToken).ConfigureAwait(false);
+
+        var page = found.Take(take).Select(RecipeMapping.ToSummaryModel).ToList();
+
+        return found.Count > take
+            ? new AdminRecipePageServiceModel(page, page[^1].Slug)
+            : new AdminRecipePageServiceModel(page, null);
+    }
+
+    public async Task<OperationResult<AdminRecipeServiceModel>> GetAsync(
+        Guid recipeId, CancellationToken cancellationToken) =>
+        await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false) is { } recipe
+            ? RecipeMapping.ToAdminModel(recipe)
+            : NotFound();
+
+    public async Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
+        CreateRecipeViewModel input, CancellationToken cancellationToken)
+    {
+        var slug = input.Slug is null ? RecipeSlugs.FromTitle(input.Title) : Normalized(input.Slug);
+
+        if (slug is null || !RecipeSlugs.IsWellFormed(slug))
+        {
+            return SlugNotWellFormed(input.Slug is null);
+        }
+
+        var content = await ContentAsync(
+            input.Title, slug, input.Summary, input.HeroPictureAssetId, input.GalleryAssetIds, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!content.Succeeded)
+        {
+            return content.Error;
+        }
+
+        if (await recipes.IsSlugTakenAsync(slug, exceptRecipeId: null, cancellationToken).ConfigureAwait(false))
+        {
+            return SlugTaken(slug);
+        }
+
+        var recipeId = Guid.CreateVersion7();
+
+        if (!await recipes.CreateAsync(recipeId, content.Value, slug, cancellationToken).ConfigureAwait(false))
+        {
+            // Another editor took the slug between the check and the write.
+            return SlugTaken(slug);
+        }
+
+        return await GetAsync(recipeId, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
+        Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken)
+    {
+        var existing = await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            return NotFound();
+        }
+
+        // Before anything about the content: an editor whose copy is stale is told to read again, and is not sent
+        // away to wait for a picture or to shorten a title they are about to lose anyway.
+        if (existing.Version != input.Version)
+        {
+            return Stale();
+        }
+
+        // A null slug keeps the current one: a rename is always deliberate, and never a side effect of retitling.
+        var slug = input.Slug is null ? null : Normalized(input.Slug);
+        if (input.Slug is not null && (slug is null || !RecipeSlugs.IsWellFormed(slug)))
+        {
+            return SlugNotWellFormed(fromTitle: false);
+        }
+
+        var content = await ContentAsync(
+            input.Title,
+            string.Equals(slug, existing.Slug, StringComparison.Ordinal) ? null : slug,
+            input.Summary,
+            input.HeroPictureAssetId,
+            input.GalleryAssetIds,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!content.Succeeded)
+        {
+            return content.Error;
+        }
+
+        var outcome = await recipes.SaveAsync(recipeId, content.Value, input.Version, cancellationToken).ConfigureAwait(false);
+
+        return outcome switch
+        {
+            SaveOutcome.Saved => await GetAsync(recipeId, cancellationToken).ConfigureAwait(false),
+            SaveOutcome.SlugTaken => SlugTaken(slug!),
+            SaveOutcome.Unknown => NotFound(),
+
+            // The row went or moved on between the read above and the write; either way nothing was written.
+            _ => Stale(),
+        };
+    }
+
+    public async Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
+        Guid recipeId, int version, CancellationToken cancellationToken)
+    {
+        var existing = await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            return NotFound();
+        }
+
+        // Already public: nothing to write, so nothing moves — not the version, not `updatedAt`, which a page shows.
+        // Answered before the version is looked at, deliberately: a client whose first publish succeeded and whose
+        // answer was lost retries with the version it still holds, and the honest reply is the published recipe
+        // rather than "read it again". The version guards a change, and this change has already happened.
+        if (existing.Status == RecipeStatuses.Published)
+        {
+            return RecipeMapping.ToAdminModel(existing);
+        }
+
+        if (existing.Version != version)
+        {
+            return Stale();
+        }
+
+        // Only a draft is published here. A recipe moderation has hidden, or an editor has retired, leaves that
+        // state by its own command (`.claude/rules/recipes.md`, "Sources and states"), and a submitted or
+        // in-review recipe becomes public on Community's `ModerationDecided` and not on an editor's say-so. None of
+        // those states is reachable yet; the gate is here so that the prompt which makes one reachable does not
+        // silently hand this route a way around moderation.
+        if (existing.Status != RecipeStatuses.Draft)
+        {
+            return NotPublishable(existing.Status);
+        }
+
+        // Set once: a rename, an edit or a later publication does not move the date the recipe became public, which
+        // is what a page shows and what a sitemap will order by.
+        var publishedAt = existing.PublishedAt ?? now.UtcNow;
+
+        return await recipes.MarkPublishedAsync(recipeId, version, publishedAt, cancellationToken).ConfigureAwait(false)
+            ? await GetAsync(recipeId, cancellationToken).ConfigureAwait(false)
+            : Stale();
+    }
+
+    /// <summary>
+    /// The title, summary and pictures as they will be written, or the error an editor is shown. Every picture is
+    /// checked against the projection of Media's ready pictures: a recipe can only name a photograph the pipeline
+    /// has finished, which is what makes the pipeline the only way one reaches a recipe
+    /// (<c>.claude/rules/media.md</c>).
+    /// </summary>
+    private async Task<OperationResult<RecipeContent>> ContentAsync(
+        string? title,
+        string? slug,
+        string? summary,
+        Guid? heroPictureAssetId,
+        IReadOnlyList<Guid>? galleryAssetIds,
+        CancellationToken cancellationToken)
+    {
+        var trimmedTitle = Trimmed(title);
+
+        if (trimmedTitle is null)
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid, "A recipe needs a title.", "title", "Give the recipe a title.");
+        }
+
+        if (trimmedTitle.Length > RecipeLengths.Title)
+        {
+            return TooLong("title", RecipeLengths.Title);
+        }
+
+        var trimmedSummary = Trimmed(summary);
+        if (trimmedSummary is { } text && text.Length > RecipeLengths.Summary)
+        {
+            return TooLong("summary", RecipeLengths.Summary);
+        }
+
+        var gallery = galleryAssetIds ?? [];
+
+        if (gallery.Distinct().Count() != gallery.Count)
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "A picture appears in the gallery twice.",
+                "galleryAssetIds",
+                "Name each picture once.");
+        }
+
+        List<Guid> named = [.. gallery];
+        if (heroPictureAssetId is { } hero)
+        {
+            named.Add(hero);
+        }
+
+        if (named.Count > 0)
+        {
+            var purposes = await recipes.PurposesOfAsync(named, cancellationToken).ConfigureAwait(false);
+
+            foreach (var assetId in named)
+            {
+                var field = assetId == heroPictureAssetId ? "heroPictureAssetId" : "galleryAssetIds";
+
+                if (!purposes.TryGetValue(assetId, out var purpose))
+                {
+                    // Media has told Recipes nothing about it: still rendering, refused, or never there. Recipes
+                    // cannot tell those apart, so it says the one thing it knows and advises waiting.
+                    return OperationError.ForField(
+                        RecipeErrorCodes.PictureNotReady,
+                        "One of the pictures is not one PantryCooks has finished.",
+                        field,
+                        "Upload it through the photo pipeline and wait until it is ready.");
+                }
+
+                if (purpose != MediaPurposes.RecipePhoto)
+                {
+                    // Ready, and uploaded for something else. Waiting will not change it.
+                    return OperationError.ForField(
+                        RecipeErrorCodes.PictureNotARecipePhoto,
+                        "One of the pictures was not uploaded as a recipe photograph.",
+                        field,
+                        "Upload it as a recipe photograph.");
+                }
+            }
+        }
+
+        return new RecipeContent(trimmedTitle, slug, trimmedSummary, heroPictureAssetId, gallery);
+    }
+
+    private static string? Normalized(string slug) => Trimmed(slug)?.ToLowerInvariant();
+
+    private static string? Trimmed(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static OperationError NotFound() =>
+        OperationError.Of(RecipeErrorCodes.RecipeNotFound, "There is no such recipe.");
+
+    private static OperationError NotPublishable(string status) =>
+        OperationError.Of(
+            RecipeErrorCodes.NotPublishable,
+            $"A recipe that is '{status}' is not published from here. Only a draft is.");
+
+    private static OperationError Stale() =>
+        OperationError.Of(
+            RecipeErrorCodes.Stale,
+            "Another editor saved this recipe first. Read it again; nothing of this change was kept.");
+
+    private static OperationError SlugTaken(string slug) =>
+        OperationError.ForField(
+            RecipeErrorCodes.SlugTaken,
+            "That slug has already been used by a recipe.",
+            "slug",
+            $"'{slug}' belongs to another recipe, now or before it was renamed. Choose another.");
+
+    private static OperationError SlugNotWellFormed(bool fromTitle) =>
+        fromTitle
+            ? OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "No slug could be made from that title.",
+                "slug",
+                "Give the recipe a slug of lower-case words separated by hyphens.")
+            : OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "That is not a slug.",
+                "slug",
+                "Use lower-case letters, digits and single hyphens, beginning and ending with a letter or digit.");
+
+    private static OperationError TooLong(string field, int limit) =>
+        OperationError.ForField(
+            RecipeErrorCodes.RecipeInvalid,
+            $"The {field} is longer than PantryCooks keeps.",
+            field,
+            $"Use at most {limit} characters.");
+}
