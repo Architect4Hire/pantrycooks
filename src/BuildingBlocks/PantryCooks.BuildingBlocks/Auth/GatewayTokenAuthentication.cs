@@ -83,7 +83,7 @@ public static class GatewayTokenAuthentication
                 .AddRequirements(new TokenUseRequirement())
                 .Build());
 
-        builder.Services.AddScoped<ICurrentCaller, CurrentCaller>();
+        builder.Services.AddCurrentCaller();
         builder.Services.AddHostedService<InternalRouteGuard>();
 
         return builder;

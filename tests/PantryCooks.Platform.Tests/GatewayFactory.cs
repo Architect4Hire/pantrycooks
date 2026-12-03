@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Identity.Contracts;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace PantryCooks.Platform.Tests;
 
@@ -42,11 +43,16 @@ internal static class GatewayFactory
     /// <param name="identity">What answers for Identity's internal session routes; one that knows nobody by default.</param>
     /// <param name="settings">Further configuration, as the AppHost or a deployment would give it.</param>
     /// <param name="clock">The gateway's clock, when a test moves time; the system's otherwise.</param>
+    /// <param name="destination">
+    /// What answers the services the gateway proxies to, for a test that reads what the gateway forwarded. Without
+    /// one, a proxied route has nowhere to go and fails as it would in a run with the service down.
+    /// </param>
     public static WebApplicationFactory<Gateway::Program> Create(
         int? internalPort = null,
         StubIdentity? identity = null,
         IReadOnlyDictionary<string, string>? settings = null,
-        SettableClock? clock = null) =>
+        SettableClock? clock = null,
+        StubDestination? destination = null) =>
         new WebApplicationFactory<Gateway::Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("InternalTokens:SigningKeyPem", SigningKey.ExportPkcs8PrivateKeyPem());
@@ -86,6 +92,12 @@ internal static class GatewayFactory
                     services.RemoveAll<IClock>();
                     services.AddSingleton<IClock>(clock);
                 }
+
+                if (destination is not null)
+                {
+                    services.RemoveAll<IForwarderHttpClientFactory>();
+                    services.AddSingleton<IForwarderHttpClientFactory>(new StubForwarderFactory(destination));
+                }
             });
         });
 
@@ -121,6 +133,13 @@ internal sealed class StubIdentity : HttpMessageHandler
         var account = new SessionAccount(Guid.NewGuid(), displayName, roles, Guid.NewGuid().ToString("N"));
         accounts[email] = (password, account);
         return account;
+    }
+
+    /// <summary>What a consent decision does: Identity reports the new answer from the next call on (RP.0.11).</summary>
+    public void SetAnalyticsConsent(string email, bool granted)
+    {
+        var (password, account) = accounts[email];
+        accounts[email] = (password, account with { AnalyticsConsent = granted });
     }
 
     /// <summary>What a password change or reset does: every session signed in under the old stamp ends.</summary>
@@ -178,4 +197,35 @@ internal sealed class SettableClock : IClock
     public DateTimeOffset UtcNow { get; private set; } = DateTimeOffset.UtcNow;
 
     public void Advance(TimeSpan by) => UtcNow += by;
+}
+
+/// <summary>
+/// A service the gateway proxies to: it answers every request with an empty object and records the path and the
+/// token the gateway attached, which is what a test reads it for.
+/// </summary>
+internal sealed class StubDestination : HttpMessageHandler
+{
+    public ConcurrentQueue<(string Path, string Method, string? Authorization)> Forwarded { get; } = new();
+
+    /// <summary>The status the next request is answered with.</summary>
+    public HttpStatusCode Answer { get; set; } = HttpStatusCode.OK;
+
+    public (string Path, string Method, string? Authorization) Last => Forwarded.Last();
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Forwarded.Enqueue((request.RequestUri!.AbsolutePath, request.Method.Method, request.Headers.Authorization?.ToString()));
+
+        return Task.FromResult(new HttpResponseMessage(Answer)
+        {
+            Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
+            RequestMessage = request,
+        });
+    }
+}
+
+/// <summary>Hands YARP the stub destination instead of a socket.</summary>
+internal sealed class StubForwarderFactory(StubDestination destination) : IForwarderHttpClientFactory
+{
+    public HttpMessageInvoker CreateClient(ForwarderHttpClientContext context) => new(destination, disposeHandler: false);
 }

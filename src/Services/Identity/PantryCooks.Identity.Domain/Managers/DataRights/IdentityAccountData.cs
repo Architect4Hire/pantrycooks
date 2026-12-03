@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 
 namespace PantryCooks.Identity.Domain.Managers.DataRights;
 
@@ -42,6 +43,8 @@ public static class IdentityAccountData
                 ["TwoFactorEnabled"] = "Never used (no MFA, PC-32).",
                 ["ConfirmationLinkSentAt"] = "Bookkeeping that limits how often a link is emailed.",
                 ["ResetLinkSentAt"] = "Bookkeeping that limits how often a link is emailed.",
+                ["AnalyticsConsentVersion"] = "The current answer to the analytics purpose, which consent-history.json carries in full (PC-74).",
+                ["AnalyticsConsentGranted"] = "The current answer to the analytics purpose, which consent-history.json carries in full (PC-74).",
             },
         },
         new("AccountRoles", AccountErasure.Delete, "Which platform roles the account held.")
@@ -81,5 +84,6 @@ public static class IdentityAccountData
         new("Roles", AccountErasure.NotAccountData, "The four platform roles: reference data."),
         new("DataProtectionKeys", AccountErasure.NotAccountData, "The key ring email links are protected with."),
         .. TransportDataErasure.Tables,
+        .. AnalyticsDataErasure.Tables,
     ];
 }

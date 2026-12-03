@@ -13,6 +13,12 @@ internal interface IConsentRepository
     Task<ConsentDecisionRecord?> LatestAsync(Guid accountId, string purpose, CancellationToken cancellationToken);
 
     Task AppendAsync(Guid accountId, IReadOnlyList<ConsentDecisionRecord> decisions, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Keeps the account's answer to <c>analytics</c> on the account row, where the gateway's session routes read it
+    /// (RP.0.11, PC-74). Called inside the same transaction as the appended decision.
+    /// </summary>
+    Task SetAnalyticsAnswerAsync(Guid accountId, int version, bool granted, CancellationToken cancellationToken);
 }
 
 internal sealed class ConsentRepository(IdentityDbContext context) : IConsentRepository
@@ -55,6 +61,17 @@ internal sealed class ConsentRepository(IdentityDbContext context) : IConsentRep
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    public Task SetAnalyticsAnswerAsync(Guid accountId, int version, bool granted, CancellationToken cancellationToken) =>
+        // The account row is not account-owned and has no query filter: it is read by its own id, from the session
+        // or from a token the account was sent (IdentityDbContext). This update is by that id too.
+        context.Accounts
+            .Where(account => account.Id == accountId)
+            .ExecuteUpdateAsync(
+                account => account
+                    .SetProperty(row => row.AnalyticsConsentVersion, version)
+                    .SetProperty(row => row.AnalyticsConsentGranted, granted),
+                cancellationToken);
 
     private static ConsentDecisionRecord ToRecord(ConsentRecord row) =>
         new(row.Purpose, row.Version, row.Granted, row.Source, row.RecordedAt);

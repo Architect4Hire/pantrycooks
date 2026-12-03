@@ -1,12 +1,15 @@
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 
 namespace PantryCooks.Catalog.Domain.Managers.DataRights;
 
 /// <summary>
-/// Every table in the <c>catalog</c> schema, with what an account's deletion does to it (RP.0.8). The catalogue is
-/// platform reference data: no table holds anything about an account, so Catalog has nothing to erase or export and
-/// does not join the deletion workflow (PC-53) until it stores account data. <c>AccountDataCoverageTests</c> fails on a
-/// table left off, and on one listed here that gains an account key.
+/// Every table in the <c>catalog</c> schema, with what an account's deletion does to it (RP.0.8). Catalog is
+/// platform reference data and holds nothing about any account: its funnel rows (RP.0.11) name nobody, because
+/// Catalog has not declared that it erases them (<c>ErasesAnalyticsAccounts</c>, PC-82) and so records anonymous
+/// counts only. The day it joins the deletion workflow (PC-53) and declares the erasure, its rows may name a
+/// consenting account — in that same change. <c>AccountDataCoverageTests</c> fails on a table left off, and on one
+/// listed here that gains an account key.
 /// </summary>
 /// <remarks>
 /// Who changed an ingredient is not recorded here: that is the admin audit log's (RP.3.1, AD-09), which would make it
@@ -33,5 +36,6 @@ public static class CatalogAccountData
         new("NutritionSources", AccountErasure.NotAccountData, Vocabulary),
         new("MeasurementUnits", AccountErasure.NotAccountData, Vocabulary),
         .. TransportDataErasure.Tables,
+        .. AnalyticsDataErasure.Tables,
     ];
 }

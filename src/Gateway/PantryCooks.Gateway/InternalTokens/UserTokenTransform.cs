@@ -65,6 +65,10 @@ public static class UserTokenTransform
             return null;
         }
 
-        return new SessionPrincipal(accountId, sessionId, [.. user.FindAll(ClaimTypes.Role).Select(claim => claim.Value)]);
+        return new SessionPrincipal(
+            accountId,
+            sessionId,
+            [.. user.FindAll(ClaimTypes.Role).Select(claim => claim.Value)],
+            SessionClaims.HasAnalyticsConsent(user));
     }
 }

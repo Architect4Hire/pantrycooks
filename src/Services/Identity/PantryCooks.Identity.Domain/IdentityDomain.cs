@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Hosting;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.Identity.Domain.Business;
 using PantryCooks.Identity.Domain.Data;
@@ -95,6 +96,10 @@ public static class IdentityDomain
         services.AddScoped<IDataRightsBusiness, DataRightsBusiness>();
         services.AddScoped<IDataRightsDataLayer, DataRightsDataLayer>();
         services.AddScoped<IDataRightsRepository, DataRightsRepository>();
+
+        // Identity deletes an account's analytics rows in the erasure's own transaction (RP.0.11, PC-82;
+        // DataRightsRepository.EraseAccountAsync), so a row recorded here may name the account that consented.
+        services.ErasesAnalyticsAccounts();
         return services;
     }
 

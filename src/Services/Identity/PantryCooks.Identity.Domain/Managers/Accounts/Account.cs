@@ -27,6 +27,22 @@ public sealed class Account : IdentityUser<Guid>
 
     /// <summary>When a reset link was last sent, for <see cref="AccountPolicy.LinkCooldown"/>.</summary>
     public DateTimeOffset? ResetLinkSentAt { get; set; }
+
+    /// <summary>
+    /// The version of the <c>analytics</c> purpose's wording this account last answered, or null while it has never
+    /// answered (RP.0.11, PC-74). With <see cref="AnalyticsConsentGranted"/> it is the current answer, kept on the
+    /// account so the gateway's session routes — which act as the gateway, not as the account — can read it without
+    /// looking past the account query filter that guards what an account owns.
+    /// </summary>
+    /// <remarks>
+    /// <c>identity.ConsentRecords</c> stays the record: these two columns are written in the same transaction as the
+    /// decision that changed them, and the answer counts only while the version is the wording's current one, so
+    /// raising it asks again here as everywhere else.
+    /// </remarks>
+    public int? AnalyticsConsentVersion { get; set; }
+
+    /// <summary>The answer given to <see cref="AnalyticsConsentVersion"/>: yes, or no.</summary>
+    public bool AnalyticsConsentGranted { get; set; }
 }
 
 /// <summary>

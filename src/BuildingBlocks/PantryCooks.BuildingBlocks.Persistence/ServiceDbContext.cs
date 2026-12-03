@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Persistence.Idempotency;
 using PantryCooks.BuildingBlocks.Persistence.Inbox;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
@@ -8,8 +9,8 @@ namespace PantryCooks.BuildingBlocks.Persistence;
 
 /// <summary>
 /// The base of every service's <c>&lt;Name&gt;DbContext</c>: everything it maps lives in <see cref="Schema"/>, its
-/// own schema of the one shared database, beside the outbox, inbox and idempotency tables every service has
-/// (<c>.claude/rules/services.md</c>, "Data ownership").
+/// own schema of the one shared database, beside the outbox, inbox, idempotency and analytics tables every service
+/// has (<c>.claude/rules/services.md</c>, "Data ownership").
 /// </summary>
 /// <remarks>
 /// <para>
@@ -37,6 +38,9 @@ public abstract class ServiceDbContext(DbContextOptions options) : DbContext(opt
 
     internal DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
+    /// <summary>The funnel's rows (RP.0.11): written by the analytics writer, swept by it, read by a report.</summary>
+    internal DbSet<AnalyticsEventRow> AnalyticsEvents => Set<AnalyticsEventRow>();
+
     /// <summary>Set by <see cref="IOutbox"/> and cleared by the interceptor that wakes the dispatcher on commit.</summary>
     internal bool OutboxRowsAdded { get; set; }
 
@@ -51,6 +55,7 @@ public abstract class ServiceDbContext(DbContextOptions options) : DbContext(opt
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new IdempotencyRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new AnalyticsEventRowConfiguration());
 
         base.OnModelCreating(modelBuilder);
     }

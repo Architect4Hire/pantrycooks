@@ -115,6 +115,54 @@ namespace PantryCooks.Identity.Domain.Migrations
                     b.ToTable("AccountRoles", "identity");
                 });
 
+            modelBuilder.Entity("PantryCooks.BuildingBlocks.Persistence.Analytics.AnalyticsEventRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EventName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("SpanId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("IX_AnalyticsEvents_AccountId");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("IX_AnalyticsEvents_OccurredAt");
+
+                    b.HasIndex("EventName", "OccurredAt")
+                        .HasDatabaseName("IX_AnalyticsEvents_EventName_OccurredAt");
+
+                    b.ToTable("AnalyticsEvents", "identity");
+                });
+
             modelBuilder.Entity("PantryCooks.BuildingBlocks.Persistence.Idempotency.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -283,6 +331,12 @@ namespace PantryCooks.Identity.Domain.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("AccessFailedCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AnalyticsConsentGranted")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("AnalyticsConsentVersion")
                         .HasColumnType("int");
 
                     b.Property<string>("ConcurrencyStamp")

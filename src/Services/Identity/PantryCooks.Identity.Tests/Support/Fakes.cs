@@ -44,19 +44,23 @@ public sealed class TestCaller : ICurrentCaller
 
     public bool IsService { get; private set; }
 
-    public void SignedIn(Guid accountId)
+    /// <summary>What the gateway's token said about the <c>analytics</c> purpose (RP.0.11).</summary>
+    public bool HasAnalyticsConsent { get; private set; }
+
+    public void SignedIn(Guid accountId, bool analyticsConsent = false)
     {
-        (IsUser, IsService, AccountId, ServiceName) = (true, false, accountId.ToString(), null);
+        (IsUser, IsService, AccountId, ServiceName, HasAnalyticsConsent) =
+            (true, false, accountId.ToString(), null, analyticsConsent);
     }
 
     public void Service(string name, Guid? onBehalfOf = null)
     {
-        (IsUser, IsService, AccountId, ServiceName) = (false, true, onBehalfOf?.ToString(), name);
+        (IsUser, IsService, AccountId, ServiceName, HasAnalyticsConsent) = (false, true, onBehalfOf?.ToString(), name, false);
     }
 
     public void Anonymous()
     {
-        (IsUser, IsService, AccountId, ServiceName) = (false, false, null, null);
+        (IsUser, IsService, AccountId, ServiceName, HasAnalyticsConsent) = (false, false, null, null, false);
     }
 }
 

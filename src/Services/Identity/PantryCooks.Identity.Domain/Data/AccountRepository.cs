@@ -360,7 +360,9 @@ internal sealed class AccountRepository(UserManager<Account> accounts, ILogger<A
             account.DisplayName,
             [.. (await accounts.GetRolesAsync(account).ConfigureAwait(false)).Order(StringComparer.Ordinal)],
             await accounts.GetSecurityStampAsync(account).ConfigureAwait(false),
-            CanSignIn: account.EmailConfirmed && !await accounts.IsLockedOutAsync(account).ConfigureAwait(false));
+            CanSignIn: account.EmailConfirmed && !await accounts.IsLockedOutAsync(account).ConfigureAwait(false),
+            account.AnalyticsConsentVersion,
+            account.AnalyticsConsentGranted);
 
     private async Task<Account> RequireAsync(Guid accountId, CancellationToken cancellationToken)
     {

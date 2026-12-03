@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Idempotency;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Messages;
 using PantryCooks.BuildingBlocks.Persistence.Idempotency;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
@@ -62,6 +63,9 @@ public static class ServicePersistence
         builder.Services.AddScoped<ServiceDbContext>(provider => provider.GetRequiredService<TContext>());
         AddServicePersistenceCore(builder.Services, builder.Configuration, serviceName, schema);
 
+        // Only a host that serves requests writes what it records; the MigrationService and the tests do not.
+        builder.Services.AddAnalyticsWriter();
+
         return builder;
     }
 
@@ -81,7 +85,8 @@ public static class ServicePersistence
     }
 
     /// <summary>
-    /// The parts that do not depend on the provider: the outbox, the idempotency store and the conflict handler.
+    /// The parts that do not depend on the provider: the outbox, the idempotency store, the analytics recorder and
+    /// the conflict handler.
     /// Tests call it beside their own SQLite context.
     /// </summary>
     public static IServiceCollection AddServicePersistenceCore(
@@ -108,6 +113,10 @@ public static class ServicePersistence
                 "Idempotency:FingerprintKey must be a base64 secret of at least 32 bytes.")
             .ValidateOnStart();
         services.AddScoped<IIdempotentCommandExecutor, IdempotentCommandExecutor>();
+
+        // The funnel's recorder and the A/B flags (RP.0.11): every service records through them, and the rows land
+        // in its own schema.
+        services.AddServiceAnalyticsCore(configuration);
 
         services.AddExceptionHandler<ConcurrencyConflictHandler>();
 

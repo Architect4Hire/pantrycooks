@@ -15,6 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The analytics recorder, which lives beside the store, builds a catalogued event's field set; the test
+         helpers read one back. Nothing else may make one. -->
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Persistence" />
+    <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Testing" />
     <InternalsVisibleTo Include="PantryCooks.BuildingBlocks.Tests" />
   </ItemGroup>
 

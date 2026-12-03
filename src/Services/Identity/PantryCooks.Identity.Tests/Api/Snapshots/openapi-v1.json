@@ -1693,6 +1693,10 @@
           },
           "securityStamp": {
             "type": "string"
+          },
+          "analyticsConsent": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

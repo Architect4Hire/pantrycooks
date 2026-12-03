@@ -1,5 +1,7 @@
+using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Domain.Business;
+using PantryCooks.Catalog.Domain.Managers.Analytics;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Starter;
 
@@ -49,10 +51,25 @@ public interface IStarterCatalogueFacade
     Task<bool> ImportEmbeddedAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class CatalogFacade(ICatalogLookupBusiness business) : ICatalogFacade
+internal sealed class CatalogFacade(ICatalogLookupBusiness business, IAnalyticsLog analytics) : ICatalogFacade
 {
-    public Task<OperationResult<IngredientLookupServiceModel>> LookupAsync(string? query, string? locale, CancellationToken cancellationToken) =>
-        business.LookupAsync(query, locale, cancellationToken);
+    public async Task<OperationResult<IngredientLookupServiceModel>> LookupAsync(
+        string? query, string? locale, CancellationToken cancellationToken)
+    {
+        var result = await business.LookupAsync(query, locale, cancellationToken).ConfigureAwait(false);
+
+        // An answered lookup is a search in the funnel (RP.0.11): how many words were asked about and whether the
+        // catalogue knew them — never the words, and never the asker unless that account consented.
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.SearchPerformed, fields => fields
+                .Choice("surface", CatalogFunnel.Surface)
+                .Count("termCount", CatalogFunnel.TermsIn(query))
+                .Count("resultCount", result.Value.Match is null ? 0 : 1));
+        }
+
+        return result;
+    }
 
     public Task<OperationResult<IngredientSuggestionsServiceModel>> SuggestAsync(
         string? query, string? locale, int? limit, CancellationToken cancellationToken) =>

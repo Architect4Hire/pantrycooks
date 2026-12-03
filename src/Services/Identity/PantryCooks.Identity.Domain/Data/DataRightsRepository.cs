@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.Identity.Domain.Managers.DataRights;
 
 namespace PantryCooks.Identity.Domain.Data;
@@ -127,6 +128,10 @@ internal sealed class DataRightsRepository(IdentityDbContext context) : IDataRig
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
+
+        // Every funnel row that named the account (RP.0.11). A row that never named anyone is an anonymous count
+        // and is not this account's to delete.
+        await AnalyticsDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);
         return true;
     }
 }

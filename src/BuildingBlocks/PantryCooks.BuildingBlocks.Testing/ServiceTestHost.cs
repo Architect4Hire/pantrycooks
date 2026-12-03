@@ -11,6 +11,7 @@ using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.BuildingBlocks.Messaging.Consuming;
 using PantryCooks.BuildingBlocks.Messaging.Publishing;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 
@@ -60,6 +61,24 @@ public sealed record OutboxRow(
         message.HouseholdId, message.AccountId, message.SessionId, message.OccurredAt, message.Status, message.Attempts,
         message.AvailableAt, message.LastError);
 }
+
+/// <summary>One recorded funnel event as a test reads it. The row itself is internal to the building blocks.</summary>
+public sealed record AnalyticsRow(
+    Guid Id,
+    string EventName,
+    int Version,
+    string Service,
+    Guid? AccountId,
+    string SpanId,
+    DateTimeOffset OccurredAt,
+    string Fields)
+{
+    internal static AnalyticsRow From(AnalyticsEventRow row) => new(
+        row.Id, row.EventName, row.Version, row.Service, row.AccountId, row.SpanId, row.OccurredAt, row.Fields);
+}
+
+/// <summary>What one analytics sweep did.</summary>
+public sealed record AnalyticsSweepResult(int Anonymised, int Deleted);
 
 /// <summary>What the consumer host decided about one delivery.</summary>
 public sealed record DeliveryResult(DeliveryKind Kind, string? Outcome, string? Reason, string? Description, TimeSpan Delay);
@@ -117,6 +136,35 @@ public sealed class ServiceTestHost<TContext> : IAsyncDisposable where TContext 
 
     /// <summary>How many messages the service's handlers have recorded as handled.</summary>
     public Task<int> InboxCountAsync() => QueryAsync(context => context.InboxMessages.CountAsync());
+
+    /// <summary>The funnel events this service has written, oldest first.</summary>
+    public Task<List<AnalyticsRow>> AnalyticsAsync() =>
+        QueryAsync(async context => (await context.AnalyticsEvents.AsNoTracking().OrderBy(row => row.OccurredAt).ToListAsync()
+            .ConfigureAwait(false)).Select(AnalyticsRow.From).ToList());
+
+    /// <summary>How many recorded events were dropped rather than written, since this host started.</summary>
+    public long AnalyticsDropped => Services.GetRequiredService<AnalyticsBuffer>().Dropped;
+
+    /// <summary>One write pass, as the background writer would run it. Returns how many rows it wrote.</summary>
+    public async Task<int> WriteAnalyticsAsync()
+    {
+        var written = 0;
+        while (await Services.GetRequiredService<AnalyticsWriter>().WritePendingAsync(CancellationToken.None)
+            .ConfigureAwait(false) is { Written: > 0 } pass)
+        {
+            written += pass.Written;
+        }
+
+        return written;
+    }
+
+    /// <summary>One retention sweep, as the writer would run it: accounts dropped, then rows deleted.</summary>
+    public async Task<AnalyticsSweepResult> SweepAnalyticsAsync()
+    {
+        var (anonymised, deleted) = await Services.GetRequiredService<AnalyticsWriter>()
+            .SweepAsync(CancellationToken.None).ConfigureAwait(false);
+        return new AnalyticsSweepResult(anonymised, deleted);
+    }
 
     /// <param name="serviceName">The service's name, as its events' first segment, e.g. <c>SamplePublisher</c>.</param>
     /// <param name="configureServices">The service's own registrations: its layers and anything they need.</param>

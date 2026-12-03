@@ -35,7 +35,12 @@ public sealed class InternalTokenOptions
 }
 
 /// <summary>The browser session a user token is minted for (RP.0.5 creates sessions).</summary>
-public sealed record SessionPrincipal(string AccountId, string SessionId, IReadOnlyCollection<string> Roles);
+/// <param name="AnalyticsConsent">
+/// Whether the session's account has consented to <c>analytics</c>, as Identity last reported it: the one claim a
+/// service reads to decide whether a funnel event may name the account (RP.0.11).
+/// </param>
+public sealed record SessionPrincipal(
+    string AccountId, string SessionId, IReadOnlyCollection<string> Roles, bool AnalyticsConsent = false);
 
 /// <summary>
 /// Mints the short-lived gateway-signed tokens services accept (<c>.claude/rules/auth.md</c>, "Gateway-to-service
@@ -92,6 +97,12 @@ internal sealed class InternalTokenIssuer : IInternalTokenIssuer
             new(GatewayTokenDefaults.TokenUseClaim, GatewayTokenDefaults.UserTokenUse),
         };
         claims.AddRange(principal.Roles.Select(role => new Claim(GatewayTokenDefaults.RoleClaim, role)));
+
+        // Said only when it is true: a token without the claim is a token that may not name the account.
+        if (principal.AnalyticsConsent)
+        {
+            claims.Add(new Claim(GatewayTokenDefaults.AnalyticsConsentClaim, GatewayTokenDefaults.Granted));
+        }
 
         return Create(claims, audienceService);
     }

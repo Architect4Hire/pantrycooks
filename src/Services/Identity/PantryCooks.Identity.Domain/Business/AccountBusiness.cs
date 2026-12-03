@@ -7,6 +7,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain.Data;
 using PantryCooks.Identity.Domain.Managers.Accounts;
+using PantryCooks.Identity.Domain.Managers.Consent;
 
 namespace PantryCooks.Identity.Domain.Business;
 
@@ -274,8 +275,18 @@ internal sealed class AccountBusiness(IAccountDataLayer data, IClock clock, ILog
             : null;
     }
 
+    /// <summary>
+    /// The session as the gateway keeps it, with the account's answer to <c>analytics</c> — yes only if it was yes
+    /// to the wording shown today. The gateway stamps it on the user tokens it mints, so no service needs a consent
+    /// projection or a call of its own (RP.0.11).
+    /// </summary>
     private static SessionAccount ToSessionAccount(SessionAccountRecord account) =>
-        new(account.AccountId, account.DisplayName, account.Roles, account.SecurityStamp);
+        new(account.AccountId,
+            account.DisplayName,
+            account.Roles,
+            account.SecurityStamp,
+            ConsentPurposes.IsGrantedNow(
+                ConsentPurposes.Analytics, account.AnalyticsConsentVersion, account.AnalyticsConsentGranted));
 
     private static bool StampsMatch(string current, string presented) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(current), Encoding.UTF8.GetBytes(presented));

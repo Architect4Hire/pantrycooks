@@ -26,7 +26,10 @@ builder.AddBrowserSession();
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddServiceDiscoveryDestinationResolver()
-    .AddUserTokenTransform();
+    .AddUserTokenTransform()
+    // A route whose answer changes what the session holds — the consent write — has the session read again before
+    // its response is written (RP.0.11).
+    .AddSessionRefreshTransform();
 
 var app = builder.Build();
 

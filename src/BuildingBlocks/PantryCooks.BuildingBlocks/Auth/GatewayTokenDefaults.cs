@@ -23,6 +23,17 @@ public static class GatewayTokenDefaults
     public const string RoleClaim = "role";
 
     /// <summary>
+    /// On a user token, that the account has consented to <c>analytics</c> (RP.0.8's purpose, PC-47): the gateway
+    /// reads the answer from Identity when it signs the session in and at every session check, so a service needs
+    /// neither a consent projection nor a call of its own, and the browser cannot assert it. Absent means no: an
+    /// event recorded without it is an anonymous count (RP.0.11).
+    /// </summary>
+    public const string AnalyticsConsentClaim = "ana";
+
+    /// <summary>The claim's only value. A token carries the claim or does not carry it.</summary>
+    public const string Granted = "1";
+
+    /// <summary>
     /// On a service token, the account the call is made for — copied by the gateway from a user token it
     /// validated itself, so it is signed, never a plain header.
     /// </summary>

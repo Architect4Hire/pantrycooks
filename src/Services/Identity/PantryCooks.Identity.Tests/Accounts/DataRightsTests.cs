@@ -272,6 +272,7 @@ public sealed class AccountDeletionTests : IAsyncLifetime
         Assert.True((await identity.Preferences(preferences => preferences.SaveOwnAsync(
             new(0, ["vegan"], ["sesame"], ["olives"], null, "us", null), CancellationToken.None))).Succeeded);
         Assert.True((await identity.DataRights(rights => rights.RequestExportAsync(CancellationToken.None))).Succeeded);
+        await identity.RecordFunnelEventAsync(accountId);
 
         await identity.Host.QueryAsync(context => context.Database.ExecuteSqlAsync($"""
             INSERT INTO "IdempotencyRecords" ("Id", "AccountId", "HouseholdId", "Operation", "Key", "FingerprintHash", "ResultJson", "CreatedAt", "ExpiresAt")
@@ -303,6 +304,8 @@ public sealed class AccountDeletionTests : IAsyncLifetime
                 ["AccountPreferences"] = await context.AccountPreferences.IgnoreQueryFilters().CountAsync(row => row.AccountId == accountId),
                 ["ConsentRecords"] = await context.ConsentRecords.IgnoreQueryFilters().CountAsync(row => row.AccountId == accountId),
                 ["DataExports"] = await context.DataExports.IgnoreQueryFilters().CountAsync(row => row.AccountId == accountId),
+                ["AnalyticsEvents"] = await context.Database
+                    .SqlQuery<int>($"""SELECT COUNT(*) AS "Value" FROM "AnalyticsEvents" WHERE "AccountId" = {accountId}""").SingleAsync(),
                 ["IdempotencyRecords"] = await context.Database
                     .SqlQuery<int>($"""SELECT COUNT(*) AS "Value" FROM "IdempotencyRecords" WHERE "AccountId" = {id}""").SingleAsync(),
 

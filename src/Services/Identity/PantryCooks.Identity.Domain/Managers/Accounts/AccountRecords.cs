@@ -8,8 +8,17 @@ internal sealed record NewAccount(Guid AccountId, Guid ExternalAccountId, string
 internal sealed record AccountRecord(Guid AccountId, string Email, string DisplayName, bool EmailConfirmed);
 
 /// <summary>An account as a session needs it, and whether it may hold one at all.</summary>
+/// <param name="AnalyticsConsentVersion">The wording version its <c>analytics</c> answer was given to, if any.</param>
+/// <param name="AnalyticsConsentGranted">That answer. Business decides whether it counts now (RP.0.11).</param>
 internal sealed record SessionAccountRecord(
-    Guid AccountId, string Email, string DisplayName, IReadOnlyList<string> Roles, string SecurityStamp, bool CanSignIn);
+    Guid AccountId,
+    string Email,
+    string DisplayName,
+    IReadOnlyList<string> Roles,
+    string SecurityStamp,
+    bool CanSignIn,
+    int? AnalyticsConsentVersion = null,
+    bool AnalyticsConsentGranted = false);
 
 internal enum AccountCreationStatus
 {

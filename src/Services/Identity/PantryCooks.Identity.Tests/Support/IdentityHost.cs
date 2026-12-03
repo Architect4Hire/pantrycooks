@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Testing;
@@ -106,6 +107,25 @@ public sealed class IdentityHost : IAsyncDisposable
         Caller.Service(IdentityService.SessionCaller);
         return Sessions(sessions => sessions.ValidateSessionAsync(
             new ValidateSessionRequest(session.AccountId, session.SecurityStamp), CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Records a funnel event for <paramref name="accountId"/> and writes it, as a service that records one would
+    /// (RP.0.11). Identity records none of its own; this is how its own table gets a row to erase and to count.
+    /// </summary>
+    public async Task RecordFunnelEventAsync(Guid accountId, bool consented = true)
+    {
+        Caller.SignedIn(accountId, consented);
+        await Host.InScopeAsync(provider =>
+        {
+            provider.GetRequiredService<IAnalyticsLog>().Record(AnalyticsEventNames.RecipeViewed, fields => fields
+                .Id("recipeId", Guid.NewGuid())
+                .Choice("surface", AnalyticsSurfaces.RecipePage));
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal(1, await Host.WriteAnalyticsAsync());
+        Caller.SignedIn(accountId);
     }
 
     /// <summary>Gives an account a platform role directly, as an administrator's tool will.</summary>

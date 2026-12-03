@@ -885,6 +885,95 @@ with tests that a sensitive field is refused and consent off sends no identifier
 from what was asked.
 ```
 
+- done
+- Delivery note: the funnel is a building block, not a service: `BuildingBlocks/Analytics` (the catalogue, the field
+  kinds, `IAnalyticsLog`, the consent-gated subject, the flags) and `BuildingBlocks.Persistence/Analytics` (the row,
+  the buffer, the writer, the retention sweep). `ServiceDbContext` maps `<schema>.AnalyticsEvents` into every
+  service's own schema, as it already maps the outbox, inbox and idempotency tables. Eleven decisions are recorded
+  in `docs/architecture-decisions/rp-0-11-analytics.md` (PC-73..PC-83, the last two from the review), and the rules are
+  `.claude/rules/analytics.md`. The owner approved the design and chose four things in it:
+  - a per-service table rather than a twelfth service (PC-73);
+  - consent as a gateway-stamped claim on the user token rather than an event with a projection per service (PC-75);
+  - a buffered, lossy writer off the request path rather than a write in the action's transaction (PC-77);
+  - Catalog's ingredient lookup as one live producer, so the pipeline is not dead code (PC-78).
+
+  The catalogue is ten events — `recipe_viewed`, `search_performed`, `recipe_saved`, `recipe_planned`,
+  `list_lines_added`, `cart_handed_off`, `cook_started`, `cook_completed`, `review_submitted`,
+  `experiment_exposed` — and a field can only be an id, a count, a duration, a flag, a declared choice or a
+  configured token. **There is no text kind**, so free text cannot be recorded however the call is written (PC-74).
+
+  What differs from what was asked:
+  - **The store is queryable per service, not across them.** Each service owns its rows, so a funnel that spans
+    services needs the reporting path PC-81 proposes; the dashboards NF-11 mentions stay RP.12.21's and RP.13.x's.
+  - **Eight of the ten events have no producer yet**, because Recipes, Search, Household, Commerce and Community do
+    not exist. Each later prompt records its own as it builds the surface.
+  - **Nothing is recorded in the browser.** Every event is recorded by the service that served the action; cook
+    mode's client-side events get a decided route in the prompt that builds cook mode (PC-78).
+  - **Identity gained two columns and a decision.** The gateway's session routes act as the gateway, not as the
+    account, so Identity's account-filtered consent record cannot be read there. The account's current answer is kept
+    on the `Accounts` row, written in the consent decision's own transaction, rather than widening
+    `IgnoreQueryFilters` to a path `.claude/rules/tenancy.md` does not list (PC-75).
+  - **The gateway gained one transform.** A route that declares `Metadata.RefreshSession` — only the consent write —
+    has its session read again before the response is written, so a withdrawal is honoured on the next request
+    instead of up to five minutes later (PC-76).
+  - **Retention is two-stage**, not asked for: the account is dropped from a row after 90 days and the row after 400
+    (PC-80).
+  - **Only Identity may name an account in a row.** The review found that Catalog was naming accounts it has no way
+    to erase, so the right to name one is now tied to declaring the erasure (`ErasesAnalyticsAccounts()`, PC-82).
+    Catalog therefore records anonymous counts until it joins the deletion choreography — which keeps this prompt
+    out of PC-51's and PC-53's territory.
+  - **The `add-background-job` skill's shape was not used.** Its durable job row, lease, attempt count and
+    dead-letter path are for work someone is waiting for; the writer's work is lossy by design and has nothing to
+    recover, so it is a hosted service in the shape of the outbox dispatcher instead (PC-77).
+- Review: `@architecture-reviewer` found three blockers, three warnings and four suggestions after the build, and
+  every blocker and warning is fixed (the detail is in the record's "Review" section):
+  - Catalog named accounts nothing erases; naming one now requires declaring the erasure (PC-82);
+  - the caller's `X-Correlation-Id` reached the row, which was both free text and a visitor identifier; the row now
+    carries the server's own span id (PC-83);
+  - the retention sweep was skipped on a host's first pass, so a host restarting often never swept;
+  - the two new `Accounts` columns were not backfilled from the consent record;
+  - a malformed answer from Identity could 500 a consent write that had already committed;
+  - the sweep ran inline in the write loop and retried on every flush after a failure.
+
+  Three suggestions were applied — losses to shutdown are counted, a route-table test fails a consent route without
+  the refresh metadata, and an experiment's key and variants are held to the sensitive-name rule — and the fourth
+  was to correct the design text, which is done.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: 148 BuildingBlocks (62 new, in `Analytics/`), 153 Identity (5 new), 265 Catalog (5 new), 166 platform
+    (9 new).
+  - 5 journeys pass in `tests/PantryCooks.EndToEnd` on SQL Server 2025 from empty containers, now with Catalog
+    recording its lookups through the real writer.
+  - The new tests check that:
+    - no field kind can hold text, and the two kinds that take a string refuse a search term and a review body
+      without echoing either into the refusal;
+    - no field's name reads as sensitive or as content, by whole camel-case words, with a flag the only exemption;
+    - an undeclared event, an undeclared field, the wrong kind, an unoffered choice, a count or duration out of
+      range, a field set twice and a missing required field are each refused and record nothing;
+    - consent on names the account; consent off, never answered, a visitor, and a service acting for an account each
+      record an anonymous count, with the account nowhere in the row;
+    - a service that has not declared it erases an account's rows names nobody even with consent, and a caller's
+      own `X-Correlation-Id` reaches neither a row's handle nor its fields;
+    - a full buffer drops and counts rather than making a request wait; the sweep drops the account first and the
+      row later, works in bounded batches, and runs as soon as a host starts rather than after six hours of uptime;
+    - an experiment is stable per account and per salt, spreads by its weights, assigns nobody without a consenting
+      account, records an exposure only for an assigned subject, and refuses configuration that could not be read
+      back;
+    - Identity reports the answer at sign-in and at every session check, and another purpose never grants this one;
+    - the gateway stamps the claim only for a consenting account, forwards no token at all for a visitor, and
+      honours a withdrawal and a grant on the very next request — while a route that does not ask for a refresh
+      gets none, a refused write changes nothing, and Identity being down loses the refresh, not the session;
+    - Catalog records an answered lookup as a search with its counts and not its words, records nothing for a
+      refused one or for the type-ahead, and names nobody at all (PC-82);
+    - the migration copies each account's latest analytics decision onto its row.
+  - Broken on purpose, each was caught: a `reviewText` token field added to the catalogue failed the name rule and
+    the review event's own test; the consent check taken out of the subject named a signed-in account that had not
+    consented; Identity's `ErasesAnalyticsAccounts()` taken out left its deletion test with no analytics row to
+    erase; and the account-data list without `AnalyticsEvents` failed every service's coverage guard, which is how
+    the table was first listed.
+  - Identity's OpenAPI snapshot gained one optional boolean on `SessionAccount` (an internal session model);
+    `events-v1.json` is unchanged, since analytics events are not integration events and no route was added.
+
 ---
 
 # Phase 1 — Recipes

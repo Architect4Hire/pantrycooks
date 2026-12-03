@@ -1,5 +1,8 @@
+extern alias Gateway;
+
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Gateway::PantryCooks.Gateway.Sessions;
 
 namespace PantryCooks.Platform.Tests;
 
@@ -42,6 +45,33 @@ public class GatewayRouteTableTests
         }
 
         return data;
+    }
+
+    /// <summary>
+    /// A route that writes the account's consent must ask for the session refresh, or the consent claim on the user
+    /// tokens the gateway mints would stay out of date for up to the revalidation interval (RP.0.11, PC-76).
+    /// </summary>
+    [Fact]
+    public void Every_route_that_writes_consent_asks_for_the_session_refresh()
+    {
+        var consentRoutes = ReverseProxy["Routes"]!.AsObject()
+            .Where(route => route.Value!["Match"]!["Path"]!.GetValue<string>()
+                .Contains("/consent", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        Assert.NotEmpty(consentRoutes);
+
+        foreach (var (name, route) in consentRoutes)
+        {
+            // The policy route is a public read of the words, not a write of anybody's answer.
+            if (route!["Match"]!["Path"]!.GetValue<string>().Contains("consent-policy", StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.Null(route["Metadata"]?[SessionRefresh.MetadataKey]);
+                continue;
+            }
+
+            Assert.Equal("true", route["Metadata"]?[SessionRefresh.MetadataKey]?.GetValue<string>());
+        }
     }
 
     [Fact]

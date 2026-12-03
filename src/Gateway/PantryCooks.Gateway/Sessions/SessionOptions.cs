@@ -57,6 +57,13 @@ internal static class SessionClaims
     public const string AuthenticatedAt = "auth_time";
     public const string ValidatedAt = "validated_at";
 
+    /// <summary>
+    /// The account's answer to the <c>analytics</c> purpose, as Identity last reported it (RP.0.8, PC-47). Carried
+    /// in the ticket so the user token this gateway mints can say it, and a service can record a funnel event under
+    /// the account without a consent projection of its own (RP.0.11). Absent is no.
+    /// </summary>
+    public const string AnalyticsConsent = "analytics_consent";
+
     public static ClaimsPrincipal Create(SessionAccount account, string sessionId, DateTimeOffset authenticatedAt, DateTimeOffset validatedAt)
     {
         var claims = new List<Claim>
@@ -70,8 +77,17 @@ internal static class SessionClaims
         };
         claims.AddRange(account.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
+        if (account.AnalyticsConsent)
+        {
+            claims.Add(new Claim(AnalyticsConsent, bool.TrueString));
+        }
+
         return new ClaimsPrincipal(new ClaimsIdentity(claims, AuthenticationType, ClaimTypes.Name, ClaimTypes.Role));
     }
+
+    /// <summary>Whether the ticket says this account consented to <c>analytics</c>. No claim is no.</summary>
+    public static bool HasAnalyticsConsent(ClaimsPrincipal principal) =>
+        principal.HasClaim(AnalyticsConsent, bool.TrueString);
 
     public static DateTimeOffset? ReadTime(ClaimsPrincipal principal, string claimType) =>
         long.TryParse(principal.FindFirst(claimType)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)

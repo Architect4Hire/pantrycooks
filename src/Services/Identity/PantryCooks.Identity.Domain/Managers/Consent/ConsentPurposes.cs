@@ -57,6 +57,14 @@ public static class ConsentPurposes
     public static readonly IReadOnlyList<string> Sources = [FromBanner, FromSettings, FromVisit, FromPreferences];
 
     public static ConsentPurpose? Find(string? key) => All.FirstOrDefault(purpose => purpose.Key == key);
+
+    /// <summary>
+    /// Whether an answer counts as yes now: it was yes, and it was given to the wording this purpose shows today.
+    /// An answer to older words is unset, which behaves as denied — the rule the record's reads apply, applied here
+    /// to the answer the account row carries (RP.0.11, PC-74).
+    /// </summary>
+    public static bool IsGrantedNow(string purposeKey, int? answeredVersion, bool granted) =>
+        granted && Find(purposeKey) is { } purpose && answeredVersion == purpose.Version;
 }
 
 /// <param name="Key">Stable: renaming one is a breaking change.</param>

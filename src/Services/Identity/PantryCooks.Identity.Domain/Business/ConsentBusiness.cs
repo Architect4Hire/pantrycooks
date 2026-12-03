@@ -109,7 +109,15 @@ internal sealed class ConsentBusiness(IConsentDataLayer data, IClock clock, ILog
         var withdrawsSensitive = decisions.Any(decision =>
             decision.Purpose.Key == ConsentPurposes.SensitivePreferences && !decision.Granted);
 
-        if (!await data.RecordAsync(accountId, changes, withdrawsSensitive, now, cancellationToken).ConfigureAwait(false))
+        // The answer to analytics is also kept on the account row, in the same transaction, for the gateway's
+        // session routes to read (RP.0.11, PC-74). Every answer, not only a change: the row and the record can then
+        // never disagree, whichever this call repeats.
+        var analytics = decisions
+            .Where(decision => decision.Purpose.Key == ConsentPurposes.Analytics)
+            .Select(decision => ((int Version, bool Granted)?)(decision.Version, decision.Granted))
+            .FirstOrDefault();
+
+        if (!await data.RecordAsync(accountId, changes, withdrawsSensitive, analytics, now, cancellationToken).ConfigureAwait(false))
         {
             return AccountNotFound();
         }
