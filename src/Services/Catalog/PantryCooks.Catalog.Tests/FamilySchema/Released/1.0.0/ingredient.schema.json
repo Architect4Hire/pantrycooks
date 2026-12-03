@@ -45,7 +45,12 @@
       "additionalProperties": false,
       "required": ["gramsPerMillilitre", "citation"],
       "properties": {
-        "gramsPerMillilitre": { "type": "number", "minimum": 0.01, "maximum": 5 },
+        "gramsPerMillilitre": {
+          "description": "Grams per millilitre, exactly, as a decimal string so no precision is lost to a reader's floating point: from 0.01 to 5, at most six decimal places, no trailing zeros.",
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^(0\\.0[1-9]([0-9]{0,3}[1-9])?|0\\.[1-9]([0-9]{0,4}[1-9])?|[1-4](\\.[0-9]{0,5}[1-9])?|5)$"
+        },
         "citation": { "$ref": "#/$defs/citation" }
       }
     },

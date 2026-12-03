@@ -6,8 +6,8 @@ namespace PantryCooks.Catalog.Tests.FamilySchema;
 
 /// <summary>
 /// The shared schema itself (RP.0.10, PF-04): every file is JSON Schema 2020-12, the published examples are valid, and
-/// a document that breaks one of the contract's rules is refused by an independent validator, as another product's
-/// would refuse it.
+/// a document that breaks one of the contract's rules is refused by an independent validator, as a writer validating
+/// what it sends would refuse it. (A reader is tolerant instead: README.md, "Reading a document".)
 /// </summary>
 public class FamilySchemaDocumentTests
 {
@@ -19,7 +19,9 @@ public class FamilySchemaDocumentTests
     [MemberData(nameof(Schemas))]
     public void Every_schema_is_valid_JSON_Schema_2020_12_and_named_for_its_major(string file)
     {
-        var metaschema = JsonSchema.FromUri("https://json-schema.org/draft/2020-12/schema");
+        // The validator carries the 2020-12 meta-schema itself; nothing is fetched (no file system, no HTTP).
+        var metaschema = JsonSchema.FromUri(
+            "https://json-schema.org/draft/2020-12/schema", new JsonSchema.Options(allowFileSystemAndHttpResolution: false));
         var text = Read(Major, file);
 
         Assert.Empty(Errors(metaschema, text));
@@ -71,6 +73,10 @@ public class FamilySchemaDocumentTests
         ["an unknown product"] = recipe => recipe["source"]!["product"] = "elsewhere",
         ["a canonical URL over http"] = recipe => recipe["source"]!["canonicalUrl"] = "http://example.com/r",
         ["a canonical URL that is not a URI"] = recipe => recipe["source"]!["canonicalUrl"] = "https://exa mple.com/r",
+        ["a canonical URL with a password in it"] = recipe => recipe["source"]!["canonicalUrl"] = "https://cook:secret@example.com/r",
+        ["a picture URL with a user in it"] = recipe => recipe["images"] = JsonNode.Parse("""[{ "url": "https://cook@cdn.example.com/a.jpg", "width": 10, "height": 10, "role": "hero" }]"""),
+        ["a change time that is not UTC"] = recipe => recipe["source"]!["updatedAt"] = "2026-11-30T09:15:00+01:00",
+        ["a one-letter ingredient key"] = recipe => Line(recipe)["ingredient"] = "a",
         ["a total time"] = recipe => recipe["times"]!["totalMinutes"] = 62,
         ["negative minutes"] = recipe => recipe["times"]!["prepMinutes"] = -5,
         ["a timer in words"] = recipe => Step(recipe)["timers"] = JsonNode.Parse("""[{ "duration": "15 minutes" }]"""),
@@ -117,8 +123,11 @@ public class FamilySchemaDocumentTests
         ["a key with a space"] = ingredient => ingredient["key"] = "soy sauce",
         ["an unknown state"] = ingredient => ingredient["status"] = "deleted",
         ["no name"] = ingredient => ingredient["names"] = new JsonArray(),
-        ["a density no food has"] = ingredient => ingredient["density"] = JsonNode.Parse("""{ "gramsPerMillilitre": 9, "citation": "x" }"""),
-        ["a density with no source"] = ingredient => ingredient["density"] = JsonNode.Parse("""{ "gramsPerMillilitre": 1.08 }"""),
+        ["a density no food has"] = ingredient => ingredient["density"] = JsonNode.Parse("""{ "gramsPerMillilitre": "9", "citation": "x" }"""),
+        ["a density too light"] = ingredient => ingredient["density"] = JsonNode.Parse("""{ "gramsPerMillilitre": "0.005", "citation": "x" }"""),
+        ["a density as a floating-point number"] = ingredient => ingredient["density"] = JsonNode.Parse("""{ "gramsPerMillilitre": 1.08, "citation": "x" }"""),
+        ["a density with a trailing zero"] = ingredient => ingredient["density"] = JsonNode.Parse("""{ "gramsPerMillilitre": "1.080", "citation": "x" }"""),
+        ["a density with no source"] = ingredient => ingredient["density"] = JsonNode.Parse("""{ "gramsPerMillilitre": "1.08" }"""),
         ["who edited it"] = ingredient => ingredient["editedBy"] = "editor@example.com",
     };
 
@@ -133,6 +142,19 @@ public class FamilySchemaDocumentTests
         IngredientBreaks[rule](ingredient);
 
         Assert.NotEmpty(Errors(schema, Write(ingredient)));
+    }
+
+    [Fact]
+    public void A_measured_batch_takes_exactly_a_lines_amount_and_range()
+    {
+        // Two definitions of one thing: measuredQuantity is quantity without to-taste, and they may never drift.
+        var definitions = Parse(Read(Major, Recipe))["$defs"]!;
+        var quantity = definitions["quantity"]!["oneOf"]!.AsArray();
+        var measured = definitions["measuredQuantity"]!["oneOf"]!.AsArray();
+
+        Assert.Equal(2, measured.Count);
+        Assert.True(JsonNode.DeepEquals(quantity[0], measured[0]));
+        Assert.True(JsonNode.DeepEquals(quantity[1], measured[1]));
     }
 
     private static JsonObject Line(JsonObject recipe) => recipe["ingredientGroups"]![0]!["lines"]![0]!.AsObject();

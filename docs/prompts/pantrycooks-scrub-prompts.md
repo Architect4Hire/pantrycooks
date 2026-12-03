@@ -810,6 +810,66 @@ BEHAVIOR: Inspect what exists; show the package, its versioning and the consumer
 approval; implement; verify with contract tests in this repo; report anything that differs from what was asked.
 ```
 
+- done
+- Delivery note: the package is `src/Services/Catalog/PantryCooks.Catalog.Schema.Contracts/`, packed as
+  `PantryCooks.Schema` 1.0.0. It holds `schemas/v1/` (a recipe, an ingredient and a vocabulary schema, the vocabulary,
+  three examples) and a README for the consumers' engineers. Eight decisions are recorded in
+  `docs/architecture-decisions/rp-0-10-shared-schema.md` (PC-65..PC-72). The owner approved the design and chose three
+  things in it:
+  - schema files only, with no C# types (PC-65);
+  - ingredient keys resolved through Catalog's existing public lookup, with no new route and no snapshot (PC-68);
+  - a recipe's allergens as a contains-list only, with no diet claims (PC-66).
+
+  What differs from what was asked:
+  - **The package is data, not code.** PantryPress's ADR 0001 forbids it any other product's code, so the contract
+    is JSON Schema 2020-12 that any product can read; the package has no assembly.
+  - **Neither sibling is changed.** Each adopts the schema by a record in its own repository, and the transport and
+    attribution are RP.10.25's and RP.10.26's. The README gives each product's mapping notes.
+  - **Nothing in PantryCooks writes or reads a document yet**: Recipes does not exist. The 351 starter ingredients
+    are each validated as ingredient documents, through the editors' own rules.
+  - **No feed and no licence.** The package is packed locally; both are now in "Proposed, awaiting the owner".
+  - **The tests' validator is Corvus.Text.Json.Validator (Apache-2.0)**, not JsonSchema.Net, whose binaries carry a
+    maintenance-fee agreement for organisations with revenue (PC-72). Its CTJ001 analyzer is removed from the Catalog
+    test project's compilation.
+- Review: `@api-contract-checker` found five blockers, and all are fixed:
+  - a release could be frozen over a break; every version is now compared with the release before it;
+  - an appended `oneOf` branch overlapping an old one passed as an addition;
+  - closed lists had no reader rule; the README's "Reading a document" now has one, and an absent quantity means
+    "not structured";
+  - density was a floating-point number; it is now an exact decimal string;
+  - the README named the `{key}` route as serving the ingredient document.
+
+  Most warnings were applied:
+  - words compared per locale, and duplicate keys reported;
+  - unjudged shapes reported rather than thrown;
+  - URLs with credentials refused;
+  - `source.updatedAt` added;
+  - fractions reduced by the receiver;
+  - the ingredient key's length aligned with Catalog's;
+  - the meta-schema test runs offline;
+  - more gaps recorded.
+
+  Three were declined, with reasons in the record: release checksums, pinning description rules in a test, and a
+  pack-and-list test.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: 260 Catalog (141 new, in `FamilySchema/`), 157 platform, 86 BuildingBlocks.
+  - The new tests check that:
+    - every schema is valid 2020-12 and named for its major;
+    - the examples are valid, and 40 broken recipes and 15 broken ingredients are each refused;
+    - the vocabulary is Catalog's, key for key;
+    - every starter ingredient is a valid document;
+    - the key rule is Catalog's, case by case;
+    - no object is open, and no property is about a person;
+    - the comparison names breaking, additive and editorial changes correctly;
+    - the version follows the frozen releases.
+  - Broken on purpose, each was caught:
+    - an optional property added at 1.0.0 failed the version rules;
+    - an `authorAccountId` failed the privacy test;
+    - an object left open failed the closed-object test.
+  - `dotnet pack` was run and the package listed: `README.md` and `schemas/v1/…` with its examples, and no `lib/`.
+  - No OpenAPI or event snapshot changed: no route or event was added.
+
 ## RP.0.11 Event tracking and A/B flags — MVP
 
 ```text

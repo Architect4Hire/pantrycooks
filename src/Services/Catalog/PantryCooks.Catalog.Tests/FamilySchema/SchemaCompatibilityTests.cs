@@ -36,6 +36,12 @@ public class SchemaCompatibilityTests
         ["a property no longer required"] = (SchemaChangeKind.Additive, schema => Line(schema)["required"]!.AsArray().RemoveAt(0)),
         ["a kind of quantity added"] = (SchemaChangeKind.Additive, schema => Definitions(schema)["quantity"]!["oneOf"]!.AsArray()
             .Add(JsonNode.Parse("""{ "type": "object", "additionalProperties": false, "required": ["kind"], "properties": { "kind": { "const": "as-needed" } } }"""))),
+        ["a kind of quantity added that overlaps another"] = (SchemaChangeKind.Breaking, schema => Definitions(schema)["quantity"]!["oneOf"]!.AsArray()
+            .Add(JsonNode.Parse("""{ "type": "object", "required": ["kind"], "properties": { "kind": { "const": "amount" } } }"""))),
+        ["a kind of quantity added with no kind"] = (SchemaChangeKind.Breaking, schema => Definitions(schema)["quantity"]!["oneOf"]!.AsArray()
+            .Add(JsonNode.Parse("""{ "type": "object", "additionalProperties": false, "required": ["note"], "properties": { "note": { "type": "string" } } }"""))),
+        ["unknown properties allowed by a schema"] = (SchemaChangeKind.Breaking, schema => Properties(schema)["times"]!["additionalProperties"] = new JsonObject { ["type"] = "integer" }),
+        ["items as a tuple"] = (SchemaChangeKind.Breaking, schema => Properties(schema)["notes"]!["items"] = new JsonArray(new JsonObject { ["type"] = "string" })),
         ["a description reworded"] = (SchemaChangeKind.Editorial, schema => schema["description"] = "Reworded."),
     };
 
@@ -72,7 +78,10 @@ public class SchemaCompatibilityTests
     [InlineData("a unit's size changed", SchemaChangeKind.Breaking)]
     [InlineData("a unit's dimension changed", SchemaChangeKind.Breaking)]
     [InlineData("a locale removed", SchemaChangeKind.Breaking)]
+    [InlineData("a key listed twice", SchemaChangeKind.Breaking)]
+    [InlineData("a term's words in a locale removed", SchemaChangeKind.Breaking)]
     [InlineData("a key added", SchemaChangeKind.Additive)]
+    [InlineData("a term's words in a locale added", SchemaChangeKind.Additive)]
     [InlineData("a word corrected", SchemaChangeKind.Editorial)]
     public void A_change_to_the_vocabulary_is_called_what_it_is(string change, SchemaChangeKind expected)
     {
@@ -87,6 +96,9 @@ public class SchemaCompatibilityTests
             case "a unit's size changed": cup["baseAmount"] = "240"; break;
             case "a unit's dimension changed": cup["dimension"] = "mass"; break;
             case "a locale removed": current["locales"] = new JsonArray("fr-CA"); break;
+            case "a key listed twice": current["aisles"]!.AsArray().Add(current["aisles"]![0]!.DeepClone()); break;
+            case "a term's words in a locale removed": cup["labels"] = new JsonArray(); break;
+            case "a term's words in a locale added": cup["labels"]!.AsArray().Add(JsonNode.Parse("""{ "locale": "en-GB", "name": "cup", "plural": "cups", "abbreviation": "c" }""")); break;
             case "a key added": current["diets"]!.AsArray().Add(JsonNode.Parse("""{ "key": "halal", "labels": [{ "locale": "en-US", "name": "Halal" }] }""")); break;
             case "a word corrected": cup["labels"]![0]!["abbreviation"] = "C"; break;
         }
@@ -119,6 +131,29 @@ public class SchemaCompatibilityTests
             at,
             new Dictionary<int, IReadOnlyDictionary<string, JsonObject>> { [at.Major] = shipped },
             new Dictionary<ContractVersion, IReadOnlyDictionary<string, JsonObject>> { [new ContractVersion(1, 0, 0)] = released });
+
+        Assert.Equal(keepsTheRules, problems.Count == 0);
+    }
+
+    [Theory]
+    [InlineData("a property removed", false)]
+    [InlineData("an optional property added", true)]
+    public void Freezing_a_version_never_makes_a_break_acceptable(string change, bool keepsTheRules)
+    {
+        // RELEASE_FAMILY_SCHEMA=1 freezes the version under test before the rules run: the rules still compare it
+        // with the release before it.
+        var released = Current(Major);
+        var next = Current(Major).ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject(), StringComparer.Ordinal);
+        RecipeChanges[change].Change(next[Recipe]);
+
+        var problems = ContractReleases.Problems(
+            new ContractVersion(1, 1, 0),
+            new Dictionary<int, IReadOnlyDictionary<string, JsonObject>> { [1] = next },
+            new Dictionary<ContractVersion, IReadOnlyDictionary<string, JsonObject>>
+            {
+                [new ContractVersion(1, 0, 0)] = released,
+                [new ContractVersion(1, 1, 0)] = next,
+            });
 
         Assert.Equal(keepsTheRules, problems.Count == 0);
     }

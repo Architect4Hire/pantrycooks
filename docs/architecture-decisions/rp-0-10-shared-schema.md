@@ -66,17 +66,20 @@ Every field is the facts one product needs to hand a recipe to another (`recipe.
 
 - **Always:**
   - `schemaVersion` and `locale`;
-  - `source`: the product (`pantrypress`, `creatorpantry` or `pantrycooks`), its own opaque recipe id and version,
-    and the public canonical URL, which a syndicated copy points at;
+  - `source`: the product (`pantrypress`, `creatorpantry` or `pantrycooks`) and its own opaque recipe id;
   - `provenance.aiAssisted`, required so AI help is never left unsaid by omission (RP.10.26's "AI-assisted recipes
     say so");
   - a title, at least one ingredient line and at least one step.
 - **When known:**
+  - the source's own version, and when it last changed (`updatedAt`, UTC). A receiver applies a copy only when it is
+    newer than the one it holds, so a late or repeated copy changes nothing;
+  - the public canonical URL, which a syndicated copy points at;
   - a description;
   - a yield of three parts kept separately: the author's wording, the measured batch, the servings;
   - prep, cook and rest minutes;
   - notes;
-  - images by URL with their size, role and alt text;
+  - images by URL with their size, role and alt text. Every URL is https with no user name or password in it, which
+    the schema refuses, and the README asks for a lasting public URL rather than a signed one;
   - nutrition per serving, which says whether the author entered it or it was estimated and from what, and leaves
     out a value not known rather than send zero.
 - **Lines and steps:**
@@ -103,7 +106,9 @@ person.
 ## PC-67 Quantities are exact fractions of three kinds
 
 A quantity is `{ "kind": "amount", "value": { "numerator", "denominator" } }`, a `range` with a `low` and a `high`, or
-`to-taste`. A line with no amount at all ("salt") leaves it out.
+`to-taste`. A line whose amount is not given in structure leaves it out, and its original text says what it is. An
+absent quantity therefore means "not structured", never "no amount". A fraction need not be in lowest terms; the
+receiver reduces it, so a rule asking for lowest terms is never needed (it would be a narrowing).
 
 - **PantryPress** stores exact fractions, so a decimal form would lose 1/3 on the way in.
 - **CreatorPantry's** decimals convert exactly: 0.25 is 1 over 4.
@@ -129,7 +134,9 @@ resolves it.
 
 - its key, state and `mergedInto`;
 - its names and synonyms per locale, and its aisle;
-- its density in g/ml with a citation;
+- its density in g/ml with a citation. It is an exact decimal string (0.01 to 5, at most six places, no trailing
+  zeros), like a unit's size, because conversion is deterministic domain code (`.claude/rules/recipes.md`) and a
+  floating-point number would not survive the trip;
 - each allergen as `contains`, `does-not-contain` or `not-confirmed`.
 
 PC-61 is written into the schema as three branches:
@@ -138,7 +145,8 @@ PC-61 is written into the schema as three branches:
 - `does-not-contain` rests on an editor's review only;
 - `not-confirmed` carries no source.
 
-No route serves this document yet. `FamilySchemaCatalogueTests` therefore puts every one of the 351 starter
+No route serves this document yet. The public read `GET /api/v1/catalog/ingredients/{key}` answers in the catalogue's
+own one-locale API shape, which the README says, so nobody validates it against this schema. `FamilySchemaCatalogueTests` therefore puts every one of the 351 starter
 ingredients through the editors' own rules (`IngredientRules.Check`), writes each as a document, and validates it. The
 same tests hold the schema's states, allergen answers and sources to Catalog's constants. They also hold its key rule
 to `IngredientRules.IsValidKey`, case by case.
@@ -148,10 +156,17 @@ to `IngredientRules.IsValidKey`, case by case.
 - **Keys are checked by form, not by list.** A unit, allergen or ingredient key in a document is checked against its
   form (`^[a-z0-9]+(-[a-z0-9]+)*$`), never against an `enum`. A vocabulary key added in 1.1 therefore never makes a
   1.0 reader's validator refuse a document.
-- **The readers' rule:**
-  - a key a reader does not know is unmapped, never absent;
-  - an unknown allergen key holds the recipe for a person to review rather than being dropped;
-  - a unit the vocabulary lacks is left out, with the author's word in `unitText`.
+- **The readers' rule** (the README's "Reading a document"), for a reader on an older version than the document:
+  - a property it does not know is ignored;
+  - a key it does not know is unmapped, never absent, and an unknown allergen key holds the recipe for a person to
+    review rather than being dropped;
+  - a unit the vocabulary lacks is left out by the writer, with the author's word in `unitText`;
+  - a value of a closed list it does not know has a rule of its own:
+    - a quantity's `kind` leaves the line unstructured, on its original text;
+    - an image's `role` or a nutrition `method` drops that image or that nutrition;
+    - a `product`, an ingredient `status` or an allergen answer holds the document for a person.
+
+  Closed lists stay closed for a writer, so a writer can never send a value its own version does not know.
 - **`vocabulary.json` is Catalog's `CatalogVocabulary` exactly:**
   - 14 units, each with its dimension, its system and its exact size as a decimal string, so no precision is lost
     to a reader's floating point;
@@ -173,6 +188,8 @@ Each schema accepts only its own major.
 
 How it is enforced:
 
+- **Every version is compared with the release before it**, whether or not it is frozen itself, so freezing a
+  version with `RELEASE_FAMILY_SCHEMA=1` never makes a break acceptable.
 - **Released versions are frozen** in `PantryCooks.Catalog.Tests/FamilySchema/Released/<version>/`. A release is
   frozen with `RELEASE_FAMILY_SCHEMA=1`, which never rewrites one already there. 1.0.0 is frozen in this change.
   `The_current_version_is_released` fails until the version being shipped is frozen.
@@ -187,8 +204,13 @@ How it is enforced:
 - **The comparison** (`SchemaCompatibility`) understands exactly the keywords the schemas use, and reports any other
   as breaking. `Every_schema_uses_only_keywords_the_compatibility_check_judges` refuses an unknown keyword before it
   is ever released.
-  - `oneOf` branches are matched by position, and each is told apart by a distinct `kind` or `status` constant, so
-    an appended branch never makes an old document match two.
+  - `oneOf` branches are matched by position. An appended branch is an addition only when every branch is told
+    apart by one required property's constant and the new branch's constant is new. Otherwise it is a break, because a
+    document an old branch accepts could match the new one too, and `oneOf` would refuse it.
+  - A vocabulary term's words are compared per locale: words removed in a locale are a break, words added are an
+    addition, words corrected are editorial. A key listed twice is a break.
+  - A subschema the comparison cannot judge (a boolean schema, a tuple of items, `additionalProperties` as a schema)
+    is reported as a break, never thrown.
   - The rule is the writer's: within a major, everything an older version accepted is still accepted, because
     documents travel into PantryCooks from products on older versions. Readers ignore properties they do not know.
 
@@ -222,7 +244,44 @@ The tests validate with an independent 2020-12 implementation, as another produc
 
 ## Review
 
-`@api-contract-checker` reviews the change after it is built; its findings and what was done with each are added here.
+`@api-contract-checker` read the change after it was built. It found five blockers, and all are fixed:
+
+- **A release could be frozen over a break.** The rules compared a frozen version only with its own frozen copy, so
+  freezing a breaking 1.1.0 made it pass. Every version is now compared with the release before it as well.
+  `Freezing_a_version_never_makes_a_break_acceptable` holds this.
+- **An appended `oneOf` branch was always an addition.** A branch overlapping an old one (a second `amount`) would
+  have made 1.0 documents match two branches and be refused. It is now a break unless a new constant tells it apart
+  (PC-70).
+- **Closed lists had no reader rule.** The README promised readers tolerance but said nothing about a `kind` or a
+  `role` they do not know. An unknown quantity kind could have turned "2 cups" into a line with no amount. The rules
+  are now written (PC-69), and an absent quantity means "not structured" (PC-67).
+- **Density was a floating-point number**, against the exact-decimal rule the vocabulary keeps. It is an exact
+  decimal string now, before 1.0 leaves PantryCooks.
+- **The README sent consumers to `GET …/ingredients/{key}` for the ingredient document.** That route answers the
+  catalogue's own shape. The README says so now.
+
+Warnings applied:
+
+- vocabulary words compared per locale, and a key listed twice reported as a break;
+- unjudged subschemas reported rather than thrown, with the keyword check running on the frozen releases too;
+- URLs with a user name or password refused, and the rules for opaque ids, signed URLs and free text written down;
+- `source.updatedAt` added, so copies can be ordered;
+- receivers reduce fractions;
+- the recipe's `ingredient` key has the catalogue's two-to-sixty length;
+- the meta-schema test runs with file and network resolution off;
+- a test that a measured batch's quantity never drifts from a line's;
+- the gaps below.
+
+Declined, with the reason:
+
+- **Checksums of the frozen releases.** A release is frozen in git, and the rules compare every version with the one
+  before it, so a release changed in place fails against its predecessor or is visible in the diff. A checksum file
+  would be changed in the same commit.
+- **Pinning the rules stated in descriptions in a test.** No test can tell a reworded rule from a reworded sentence.
+  The README says instead that a change in a stated rule is a major version, and the review of the release diff
+  judges it.
+- **Testing the package layout by packing in a test.** It was packed and listed by hand for 1.0.0 (below), and a
+  layout change is a change to the project file, which is reviewed.
 
 ## Known gaps, accepted for now
 
@@ -230,8 +289,21 @@ The tests validate with an independent 2020-12 implementation, as another produc
   the intake, and the end-to-end proof that a document from each product lands as a recipe.
 - **No feed and no licence.** The package is packed locally. Which feed it goes to, and the licence it carries, are
   the owner's to choose before another product depends on it.
-- **Two rules a schema cannot state:** a range's high above its low, and `mergedInto` present exactly when the state is
-  `merged`. Both are in the descriptions; the receiver enforces them.
+- **Rules stated in words that the receiver enforces.** Some cannot be written in JSON Schema at all:
+  - a range's high above its low.
+
+  Others could be, but only with `not` or `if`, which the comparison does not judge and the schemas therefore do not
+  use:
+  - `mergedInto` present exactly when the state is `merged`;
+  - a step's `uses` and an image's `stepId` naming ids that exist;
+  - each line and step id unique;
+  - one `names` entry per locale, with `en-US` among them;
+  - each allergen answered at most once;
+  - an estimated nutrition naming its `source`.
+- **No oven temperature in structure.** A temperature is in the step's text, so PantryCooks' temperature conversion
+  cannot act on it yet. A structured temperature is an addition (a minor version).
+- **The caps** (500 characters a line, 200 lines a group, 30 groups) are set from the two products' models, not
+  measured against their data. Raising one is a minor version; lowering one would be a break.
 - **Units the vocabulary lacks** (clove, pinch, can, package) travel as the author's word. Adding one is a Catalog
   change (PC-63) and a minor version.
 - **PantryPress's six EU allergen codes** have no key. Adding allergen terms is a Catalog decision.

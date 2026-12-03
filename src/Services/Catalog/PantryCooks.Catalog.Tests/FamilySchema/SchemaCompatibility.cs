@@ -66,6 +66,18 @@ internal static class SchemaCompatibility
                     found.Add($"{path}/additionalProperties (only false is understood)");
                 }
 
+                var children = value switch
+                {
+                    JsonObject map when keyword is "properties" or "$defs" => map.Select(pair => pair.Value),
+                    JsonArray branches when keyword == "oneOf" => branches,
+                    _ when keyword is "items" => [value],
+                    _ => [],
+                };
+                if (children.Any(child => child is not JsonObject))
+                {
+                    found.Add($"{path}/{keyword} (only schema objects are understood here)");
+                }
+
                 foreach (var (childPath, child) in Subschemas(keyword, value, path))
                 {
                     Walk(child, childPath, found);
@@ -83,9 +95,10 @@ internal static class SchemaCompatibility
     }
 
     /// <summary>
-    /// Every change between two versions of the vocabulary's data (<c>vocabulary.json</c>): a key removed or a unit's
-    /// meaning changed is breaking, a key added is additive, a word changed is editorial. <c>schemaVersion</c> is not
-    /// compared: it moves with every release.
+    /// Every change between two versions of the vocabulary's data (<c>vocabulary.json</c>): a key removed, a key
+    /// listed twice, a unit's meaning changed or a term's words in a locale removed is breaking; a key or a locale's
+    /// words added is additive; a word corrected is editorial. <c>schemaVersion</c> is not compared: it moves with every
+    /// release.
     /// </summary>
     public static IReadOnlyList<SchemaChange> CompareVocabulary(JsonObject released, JsonObject current)
     {
@@ -98,8 +111,8 @@ internal static class SchemaCompatibility
 
         foreach (var list in new[] { "units", "allergens", "diets", "aisles" })
         {
-            var before = ByKey(released[list]);
-            var after = ByKey(current[list]);
+            var before = ByKey(released[list], list, changes);
+            var after = ByKey(current[list], list, changes);
 
             foreach (var (key, term) in before)
             {
@@ -117,10 +130,22 @@ internal static class SchemaCompatibility
                     }
                 }
 
-                if (!JsonNode.DeepEquals(term["labels"], now["labels"]))
+                var oldWords = ByLocale(term["labels"]);
+                var newWords = ByLocale(now["labels"]);
+                foreach (var (locale, words) in oldWords)
                 {
-                    changes.Add(new SchemaChange(SchemaChangeKind.Editorial, $"{list}/{key}", "words changed"));
+                    if (!newWords.TryGetValue(locale, out var nowWords))
+                    {
+                        changes.Add(new SchemaChange(SchemaChangeKind.Breaking, $"{list}/{key}", $"its words in {locale} removed"));
+                    }
+                    else if (!JsonNode.DeepEquals(words, nowWords))
+                    {
+                        changes.Add(new SchemaChange(SchemaChangeKind.Editorial, $"{list}/{key}", $"its words in {locale} changed"));
+                    }
                 }
+
+                changes.AddRange(newWords.Keys.Except(oldWords.Keys)
+                    .Select(locale => new SchemaChange(SchemaChangeKind.Additive, $"{list}/{key}", $"its words in {locale} added")));
             }
 
             changes.AddRange(after.Keys.Except(before.Keys).Select(key => new SchemaChange(SchemaChangeKind.Additive, list, $"{key} added")));
@@ -128,8 +153,32 @@ internal static class SchemaCompatibility
 
         return changes;
 
-        static Dictionary<string, JsonObject> ByKey(JsonNode? list) =>
-            (list as JsonArray ?? []).OfType<JsonObject>().ToDictionary(term => (string)term["key"]!, StringComparer.Ordinal);
+        // A key listed twice is reported, not thrown: the first is compared, as a reader taking the first would.
+        static Dictionary<string, JsonObject> ByKey(JsonNode? list, string name, List<SchemaChange> changes)
+        {
+            var byKey = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+            foreach (var term in (list as JsonArray ?? []).OfType<JsonObject>())
+            {
+                var key = (string?)term["key"] ?? string.Empty;
+                if (!byKey.TryAdd(key, term))
+                {
+                    changes.Add(new SchemaChange(SchemaChangeKind.Breaking, name, $"{key} listed twice"));
+                }
+            }
+
+            return byKey;
+        }
+
+        static Dictionary<string, JsonNode?> ByLocale(JsonNode? labels)
+        {
+            var byLocale = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+            foreach (var label in (labels as JsonArray ?? []).OfType<JsonObject>())
+            {
+                byLocale.TryAdd((string?)label["locale"] ?? string.Empty, label);
+            }
+
+            return byLocale;
+        }
     }
 
     private static void CompareSchema(JsonObject before, JsonObject after, string path, List<SchemaChange> changes)
@@ -215,13 +264,13 @@ internal static class SchemaCompatibility
         foreach (var (name, schema) in old)
         {
             var childPath = $"{path}/properties/{name}";
-            if (now[name] is not JsonObject current)
+            if (!now.ContainsKey(name))
             {
                 changes.Add(new SchemaChange(SchemaChangeKind.Breaking, childPath, "property removed"));
             }
             else
             {
-                CompareSchema((JsonObject)schema!, current, childPath, changes);
+                CompareChild(schema, now[name], childPath, changes);
             }
         }
 
@@ -241,6 +290,12 @@ internal static class SchemaCompatibility
 
     private static void CompareClosed(JsonNode? before, JsonNode? after, string path, List<SchemaChange> changes)
     {
+        if ((before is not null && before is not JsonValue) || (after is not null && after is not JsonValue))
+        {
+            changes.Add(new SchemaChange(SchemaChangeKind.Breaking, path, "additionalProperties as a schema is not judged; only false is"));
+            return;
+        }
+
         var wasClosed = before is JsonValue value && value.TryGetValue<bool>(out var open) && !open;
         var isClosed = after is JsonValue now && now.TryGetValue<bool>(out var nowOpen) && !nowOpen;
         if (wasClosed != isClosed)
@@ -320,15 +375,32 @@ internal static class SchemaCompatibility
                 changes.Add(new SchemaChange(SchemaChangeKind.Additive, path, $"{keyword} removed"));
                 return;
             default:
-                CompareSchema((JsonObject)before, (JsonObject)after, $"{path}/{keyword}", changes);
+                CompareChild(before, after, $"{path}/{keyword}", changes);
                 return;
         }
     }
 
     /// <summary>
-    /// Branches are matched by position: a branch is never removed or reordered, and a new one is appended. Each
-    /// branch here is told apart by a distinct <c>kind</c> or <c>status</c> constant, so an appended branch never makes
-    /// an old document match two.
+    /// Two subschemas: compared when both are schema objects, and otherwise — a boolean schema, a tuple of items — a
+    /// change the comparison cannot judge, reported as breaking rather than thrown.
+    /// </summary>
+    private static void CompareChild(JsonNode? before, JsonNode? after, string path, List<SchemaChange> changes)
+    {
+        if (before is JsonObject old && after is JsonObject now)
+        {
+            CompareSchema(old, now, path, changes);
+        }
+        else if (!JsonNode.DeepEquals(before, after))
+        {
+            changes.Add(new SchemaChange(SchemaChangeKind.Breaking, path, "a subschema the comparison does not judge"));
+        }
+    }
+
+    /// <summary>
+    /// Branches are matched by position: a branch is never removed or reordered, and a new one is appended. An appended
+    /// branch is an addition only when every branch is told apart by one required property's constant (a quantity's
+    /// <c>kind</c>, an allergen's <c>status</c>) and the new branch's constant is new: otherwise a document an old branch
+    /// accepts could match the new one too, and <c>oneOf</c> would then refuse it.
     /// </summary>
     private static void CompareOneOf(JsonNode? before, JsonNode? after, string path, List<SchemaChange> changes)
     {
@@ -343,8 +415,12 @@ internal static class SchemaCompatibility
             return;
         }
 
-        var old = (JsonArray)before;
-        var now = (JsonArray)after;
+        if (before is not JsonArray old || after is not JsonArray now)
+        {
+            changes.Add(new SchemaChange(SchemaChangeKind.Breaking, path, "a oneOf the comparison does not judge"));
+            return;
+        }
+
         for (var index = 0; index < old.Count; index++)
         {
             if (index >= now.Count)
@@ -353,15 +429,35 @@ internal static class SchemaCompatibility
             }
             else
             {
-                CompareSchema((JsonObject)old[index]!, (JsonObject)now[index]!, $"{path}/oneOf/{index}", changes);
+                CompareChild(old[index], now[index], $"{path}/oneOf/{index}", changes);
             }
         }
 
+        var discriminator = Discriminator(now);
         for (var index = old.Count; index < now.Count; index++)
         {
-            changes.Add(new SchemaChange(SchemaChangeKind.Additive, $"{path}/oneOf/{index}", "branch added"));
+            var value = discriminator is null ? null : Constant(now[index], discriminator);
+            var distinct = value is not null && !Enumerable.Range(0, index).Any(earlier => JsonNode.DeepEquals(Constant(now[earlier], discriminator!), value));
+            changes.Add(distinct
+                ? new SchemaChange(SchemaChangeKind.Additive, $"{path}/oneOf/{index}", $"branch added for {discriminator} {value!.ToJsonString()}")
+                : new SchemaChange(SchemaChangeKind.Breaking, $"{path}/oneOf/{index}", "branch added that is not told apart from the others by a new constant"));
         }
     }
+
+    /// <summary>The one required property every branch fixes to a constant, or null when there is none.</summary>
+    private static string? Discriminator(JsonArray branches) =>
+        branches.Count == 0
+            ? null
+            : branches
+                .Select(branch => (branch?["properties"] as JsonObject ?? [])
+                    .Where(pair => pair.Value?["const"] is not null && Strings(branch!["required"]).Contains(pair.Key))
+                    .Select(pair => pair.Key)
+                    .ToHashSet(StringComparer.Ordinal))
+                .Aggregate((common, next) => [.. common.Intersect(next, StringComparer.Ordinal)])
+                .Order(StringComparer.Ordinal)
+                .FirstOrDefault();
+
+    private static JsonNode? Constant(JsonNode? branch, string property) => branch?["properties"]?[property]?["const"];
 
     private static void CompareDefinitions(JsonNode? before, JsonNode? after, string path, List<SchemaChange> changes)
     {
@@ -371,13 +467,13 @@ internal static class SchemaCompatibility
         foreach (var (name, schema) in old)
         {
             var childPath = $"{path}/$defs/{name}";
-            if (now[name] is not JsonObject current)
+            if (!now.ContainsKey(name))
             {
                 changes.Add(new SchemaChange(SchemaChangeKind.Breaking, childPath, "definition removed"));
             }
             else
             {
-                CompareSchema((JsonObject)schema!, current, childPath, changes);
+                CompareChild(schema, now[name], childPath, changes);
             }
         }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Reference;
@@ -153,7 +154,7 @@ public class FamilySchemaCatalogueTests
 
         if (draft.Density is { } density)
         {
-            document["density"] = new JsonObject { ["gramsPerMillilitre"] = density.GramsPerMillilitre, ["citation"] = density.Citation };
+            document["density"] = new JsonObject { ["gramsPerMillilitre"] = density.GramsPerMillilitre.ToString("0.######", CultureInfo.InvariantCulture), ["citation"] = density.Citation };
         }
 
         document["allergens"] = new JsonArray([.. CatalogVocabulary.Allergens.Select(allergen =>

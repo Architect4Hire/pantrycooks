@@ -164,8 +164,22 @@ public class FamilySchemaVersionTests
     [InlineData(Recipe)]
     [InlineData(Ingredient)]
     [InlineData(VocabularySchema)]
-    public void Every_schema_uses_only_keywords_the_compatibility_check_judges(string file) =>
-        Assert.Empty(SchemaCompatibility.UnsupportedKeywords(Parse(Read(Now.Major, file))));
+    public void Every_schema_uses_only_keywords_the_compatibility_check_judges(string file)
+    {
+        // The shipped files and every frozen release: a release is what the next version is compared with.
+        var schemas = ShippedMajors().Select(major => Parse(Read(major, file)))
+            .Concat(Releases().Values.Select(release => release[file]));
+
+        Assert.All(schemas, schema => Assert.Empty(SchemaCompatibility.UnsupportedKeywords(schema)));
+    }
+
+    [Fact]
+    public void No_vocabulary_key_is_listed_twice()
+    {
+        var vocabulary = Parse(Read(Now.Major, Vocabulary));
+
+        Assert.Empty(SchemaCompatibility.CompareVocabulary(vocabulary, vocabulary));
+    }
 
     [Fact]
     public void The_package_is_the_schemas_and_no_code()

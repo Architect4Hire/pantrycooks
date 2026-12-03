@@ -44,7 +44,10 @@ internal static class ContractReleases
                     + string.Join("; ", changes));
             }
         }
-        else if (releases.Keys.Where(released => released.Major == version.Major && released < version).Order().ToList() is { Count: > 0 } earlier)
+
+        // Against the release before it, whether or not this version is frozen too: freezing a version never makes a
+        // break or an unannounced addition acceptable.
+        if (releases.Keys.Where(released => released.Major == version.Major && released < version).Order().ToList() is { Count: > 0 } earlier)
         {
             var previous = earlier[^1];
             var changes = Changes(releases[previous], current);
