@@ -98,6 +98,18 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         Assert.Equal(300, hero.GetProperty("height").GetInt32());
         Assert.Equal("A bowl of soup on a wooden table.", hero.GetProperty("altText").GetString());
 
+        // ---- And it is already divided into groups, with nothing to divide --------------------------------
+        //
+        // A recipe created without any has one of each kind, unnamed (RC-03, RP.1.3), so RP.1.4's steps and
+        // RP.1.8's lines always have exactly one group to belong to. A heading separates, and there is nothing
+        // here to separate from, so the page is given none to draw.
+        var onlyGroup = Assert.Single(read.GetProperty("ingredientGroups").EnumerateArray().ToList());
+        var ingredientGroupId = onlyGroup.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, onlyGroup.GetProperty("heading").ValueKind);
+        Assert.Equal(
+            JsonValueKind.Null,
+            Assert.Single(read.GetProperty("stepGroups").EnumerateArray().ToList()).GetProperty("heading").ValueKind);
+
         var sources = hero.GetProperty("sources").EnumerateArray().ToList();
         Assert.Equal(["avif", "webp", "jpeg"], [.. sources.Select(source => source.GetProperty("format").GetString())]);
 
@@ -122,6 +134,14 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
                 slug = "sheet-pan-chicken-traybake",
                 summary = "One tray, one hour, no washing up.",
                 heroPictureAssetId = assetId,
+
+                // The group it already had, by id, and a new one beside it. Naming the first by id is what keeps
+                // it — and what will keep the lines in it once RP.1.8 puts any there.
+                ingredientGroups = new object[]
+                {
+                    new { id = ingredientGroupId, name = "For the traybake" },
+                    new { name = "For the dressing" },
+                },
                 version = publishedRecipe.GetProperty("version").GetInt32(),
             });
 
@@ -134,6 +154,14 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         var canonical = await visitor.GetAsync<JsonElement>("/api/v1/recipes/sheet-pan-chicken-traybake");
         Assert.Equal(JsonValueKind.Null, canonical.GetProperty("redirectedFromSlug").ValueKind);
         Assert.Equal(recipeId, canonical.GetProperty("id").GetGuid());
+
+        // Two groups now, so both headings are worth drawing — and the first group is the one that was there
+        // before, with the same id, rather than a replacement wearing its name.
+        var groups = canonical.GetProperty("ingredientGroups").EnumerateArray().ToList();
+        Assert.Equal(
+            ["For the traybake", "For the dressing"],
+            [.. groups.Select(group => group.GetProperty("heading").GetString())]);
+        Assert.Equal(ingredientGroupId, groups[0].GetProperty("id").GetGuid());
 
         // ---- Deleting the account takes the photograph off the published recipe ------------------------------
         //

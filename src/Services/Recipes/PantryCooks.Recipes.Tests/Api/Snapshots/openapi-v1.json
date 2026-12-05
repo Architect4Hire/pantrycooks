@@ -426,6 +426,25 @@
   },
   "components": {
     "schemas": {
+      "AdminRecipeGroupServiceModel": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AdminRecipePageServiceModel": {
         "required": [
           "items",
@@ -458,6 +477,8 @@
           "version",
           "heroPicture",
           "gallery",
+          "ingredientGroups",
+          "stepGroups",
           "createdAt",
           "updatedAt",
           "publishedAt"
@@ -511,6 +532,18 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RecipePictureServiceModel"
+            }
+          },
+          "ingredientGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeGroupServiceModel"
+            }
+          },
+          "stepGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeGroupServiceModel"
             }
           },
           "createdAt": {
@@ -600,6 +633,24 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "ingredientGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeGroupViewModel"
+            }
+          },
+          "stepGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeGroupViewModel"
+            }
           }
         }
       },
@@ -654,6 +705,43 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "RecipeGroupServiceModel": {
+        "required": [
+          "id",
+          "heading"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "heading": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecipeGroupViewModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -767,6 +855,8 @@
           "summary",
           "heroPicture",
           "gallery",
+          "ingredientGroups",
+          "stepGroups",
           "publishedAt",
           "updatedAt"
         ],
@@ -808,6 +898,18 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RecipePictureServiceModel"
+            }
+          },
+          "ingredientGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeGroupServiceModel"
+            }
+          },
+          "stepGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeGroupServiceModel"
             }
           },
           "publishedAt": {
@@ -896,6 +998,24 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          "ingredientGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeGroupViewModel"
+            }
+          },
+          "stepGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeGroupViewModel"
             }
           }
         }

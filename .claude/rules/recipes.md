@@ -27,7 +27,12 @@ structured, traceable and stable.
   replaces the display text.
 - An ingredient line stores quantity (rational-friendly), unit id, canonical ingredient id, preparation note, optional
   flag, group and the original text, plus parse confidence. A low-confidence parse is confirmed by a person.
-- Ingredient groups and step groups are opt-in; a recipe with one group shows no heading.
+- Ingredient groups and step groups are opt-in **to the editor**, not to the schema: every recipe has at least one
+  group of each kind, unnamed until someone names it, so every line and step has exactly one group to belong to
+  (RP.1.3, `rp-1-3-recipe-groups.md`, PC-109). A recipe with one group shows no heading, named or not, and the
+  server decides that — the public read carries the `heading` to draw, or null, and the page computes nothing
+  (PC-111). A group's id is stable: a rename, a reorder and a neighbour's deletion all leave it alone, which is what
+  a step and a line reference (PC-110).
 - Steps have stable ids, explicit order, optional photo, optional timer and references to the lines they use.
 - Times: prep, cook and rest are entered; total is computed, never entered.
 - Yield keeps the author's wording, the measured batch and the serving count separately.

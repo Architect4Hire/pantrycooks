@@ -191,6 +191,11 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         AddGallery(recipeId, content.GalleryAssetIds, now);
 
+        // Every group is new on a create, whatever the drafts say: Business has already refused an id, because
+        // there is nothing yet for one to identify.
+        AddGroups(context.RecipeIngredientGroups, recipeId, content.IngredientGroups, now);
+        AddGroups(context.RecipeStepGroups, recipeId, content.StepGroups, now);
+
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -223,6 +228,13 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         // Rewritten rather than merged: positions are contiguous from 1, and a reorder changes most of them anyway.
         context.RecipeGalleryItems.RemoveRange(gallery);
         AddGallery(recipeId, content.GalleryAssetIds, now);
+
+        await ApplyGroupsAsync(
+            context.RecipeIngredientGroups, recipeId, content.IngredientGroups, now, cancellationToken)
+            .ConfigureAwait(false);
+
+        await ApplyGroupsAsync(context.RecipeStepGroups, recipeId, content.StepGroups, now, cancellationToken)
+            .ConfigureAwait(false);
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
@@ -433,6 +445,74 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         recipe.Slug = slug;
     }
 
+    /// <summary>
+    /// Writes the groups the drafts name, in the order they were given: one with an id keeps that row and
+    /// everything hanging from it, one without is inserted, and one the recipe has that no draft names is deleted
+    /// (RC-03). The caller owns the transaction and the save.
+    /// </summary>
+    /// <remarks>
+    /// The gallery beside it is rewritten wholesale, because a gallery row holds nothing but a position. A group
+    /// does: RP.1.4's steps and RP.1.8's ingredient lines hang from one, so a group's identity has to survive a
+    /// rename and a reorder, and only the rows an editor really removed may go.
+    /// </remarks>
+    private async Task ApplyGroupsAsync<TGroup>(
+        DbSet<TGroup> groups,
+        Guid recipeId,
+        IReadOnlyList<RecipeGroupDraft> drafts,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+        where TGroup : RecipeGroup, new()
+    {
+        var existing = await groups
+            .Where(group => group.RecipeId == recipeId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var kept = new HashSet<Guid>();
+        var position = 1;
+
+        foreach (var draft in drafts)
+        {
+            TGroup group;
+
+            if (draft.Id is { } id)
+            {
+                // Business checked this id against the recipe's own groups, and the recipe's version has been held
+                // since: the row is here, and if it is not, something wrote groups outside this seam.
+                group = existing.Single(row => row.Id == id);
+            }
+            else
+            {
+                group = new TGroup { Id = Guid.CreateVersion7(now), RecipeId = recipeId, CreatedAt = now };
+                groups.Add(group);
+            }
+
+            group.Name = draft.Name;
+            group.Position = position++;
+            kept.Add(group.Id);
+        }
+
+        groups.RemoveRange(existing.Where(group => !kept.Contains(group.Id)));
+    }
+
+    private static void AddGroups<TGroup>(
+        DbSet<TGroup> groups, Guid recipeId, IReadOnlyList<RecipeGroupDraft> drafts, DateTimeOffset now)
+        where TGroup : RecipeGroup, new()
+    {
+        var position = 1;
+
+        foreach (var draft in drafts)
+        {
+            groups.Add(new TGroup
+            {
+                Id = Guid.CreateVersion7(now),
+                RecipeId = recipeId,
+                Name = draft.Name,
+                Position = position++,
+                CreatedAt = now,
+            });
+        }
+    }
+
     private void AddGallery(Guid recipeId, IReadOnlyList<Guid> assetIds, DateTimeOffset now)
     {
         var position = 1;
@@ -474,6 +554,14 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             .Select(item => item.AssetId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+        // Always by position, in both kinds and on every path: the order a recipe's groups are read in is the one
+        // its editor put them in, and nothing else decides it (RC-03).
+        var ingredientGroups = await GroupsAsync(
+            context.RecipeIngredientGroups, recipe.Id, cancellationToken).ConfigureAwait(false);
+
+        var stepGroups = await GroupsAsync(context.RecipeStepGroups, recipe.Id, cancellationToken)
+            .ConfigureAwait(false);
+
         var wanted = gallery.ToList();
         if (recipe.HeroPictureAssetId is { } hero)
         {
@@ -495,10 +583,21 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             // A picture the projection has not caught up with yet is left out rather than returned half-drawn: the
             // page shows the recipe without it, and the next read has it (.claude/rules/services.md, "Consistency").
             [.. gallery.Select(assetId => pictures.TryGetValue(assetId, out var picture) ? picture : null).OfType<PictureRecord>()],
+            ingredientGroups,
+            stepGroups,
             recipe.CreatedAt,
             recipe.UpdatedAt,
             recipe.PublishedAt);
     }
+
+    private static async Task<List<RecipeGroupRecord>> GroupsAsync<TGroup>(
+        DbSet<TGroup> groups, Guid recipeId, CancellationToken cancellationToken)
+        where TGroup : RecipeGroup =>
+        await groups.AsNoTracking()
+            .Where(group => group.RecipeId == recipeId)
+            .OrderBy(group => group.Position)
+            .Select(group => new RecipeGroupRecord(group.Id, group.Name))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     private async Task<Dictionary<Guid, PictureRecord>> PicturesAsync(
         IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken)

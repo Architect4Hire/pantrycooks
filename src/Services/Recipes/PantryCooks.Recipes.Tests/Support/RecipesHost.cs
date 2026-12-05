@@ -96,6 +96,30 @@ public sealed class RecipesHost : IAsyncDisposable
     /// <summary>How many gallery rows Recipes holds in all.</summary>
     public Task<int> GalleryCountAsync() => Host.QueryAsync(context => context.RecipeGalleryItems.CountAsync());
 
+    /// <summary>
+    /// One recipe's ingredient groups as the rows hold them, in position order, with the positions themselves — so
+    /// a test can see that the order is the editor's and that the positions are contiguous from 1 (RC-03).
+    /// </summary>
+    public Task<List<(Guid Id, string? Name, int Position)>> IngredientGroupRowsAsync(Guid recipeId) =>
+        GroupRowsAsync<Domain.Managers.Recipes.RecipeIngredientGroup>(recipeId);
+
+    /// <summary>The same for its step groups.</summary>
+    public Task<List<(Guid Id, string? Name, int Position)>> StepGroupRowsAsync(Guid recipeId) =>
+        GroupRowsAsync<Domain.Managers.Recipes.RecipeStepGroup>(recipeId);
+
+    /// <summary>How many group rows of one kind Recipes holds in all, whatever recipe they belong to.</summary>
+    public Task<int> GroupCountAsync<TGroup>()
+        where TGroup : Domain.Managers.Recipes.RecipeGroup =>
+        Host.QueryAsync(context => context.Set<TGroup>().CountAsync());
+
+    private Task<List<(Guid Id, string? Name, int Position)>> GroupRowsAsync<TGroup>(Guid recipeId)
+        where TGroup : Domain.Managers.Recipes.RecipeGroup =>
+        Host.QueryAsync(async context => (await context.Set<TGroup>().AsNoTracking()
+            .Where(group => group.RecipeId == recipeId)
+            .OrderBy(group => group.Position)
+            .ToListAsync().ConfigureAwait(false))
+            .Select(group => (group.Id, group.Name, group.Position)).ToList());
+
     /// <summary>Recipes' answer to Identity, as the outbox dispatcher sent it.</summary>
     public async Task<Contracts.AccountDataErasedV1> PublishedErasureAnswerAsync(string accountId)
     {
@@ -110,12 +134,25 @@ public sealed class RecipesHost : IAsyncDisposable
         return Assert.Single(answers, answer => answer.AccountId == accountId);
     }
 
-    /// <summary>A published recipe with the title and pictures given, through the real editors' facade.</summary>
+    /// <summary>A published recipe with the title, pictures and group names given, through the real editors' facade.</summary>
     public async Task<AdminRecipeServiceModel> PublishedAsync(
-        string title, string? slug = null, Guid? heroPictureAssetId = null, IReadOnlyList<Guid>? gallery = null)
+        string title,
+        string? slug = null,
+        Guid? heroPictureAssetId = null,
+        IReadOnlyList<Guid>? gallery = null,
+        IReadOnlyList<string?>? ingredientGroups = null,
+        IReadOnlyList<string?>? stepGroups = null)
     {
         var created = await Editor(recipes => recipes.CreateAsync(
-            new CreateRecipeViewModel(title, slug, "A good supper.", heroPictureAssetId, gallery), CancellationToken.None));
+            new CreateRecipeViewModel(
+                title,
+                slug,
+                "A good supper.",
+                heroPictureAssetId,
+                gallery,
+                ingredientGroups is null ? null : [.. ingredientGroups.Select(name => new RecipeGroupViewModel(Name: name))],
+                stepGroups is null ? null : [.. stepGroups.Select(name => new RecipeGroupViewModel(Name: name))]),
+            CancellationToken.None));
         Assert.True(created.Succeeded, created.Error?.Code);
 
         var published = await Editor(recipes => recipes.PublishAsync(
@@ -126,6 +163,11 @@ public sealed class RecipesHost : IAsyncDisposable
     }
 
     /// <summary>Renames the recipe, which retires its current slug. The saved recipe.</summary>
+    /// <remarks>
+    /// It carries the recipe's groups forward by id, as an editors' screen renaming a recipe would: the save is a
+    /// replacement, so a rename that said nothing about grouping would clear it (PC-113) — which is a thing to
+    /// test deliberately, in <c>GroupTests</c>, and not to do by accident in every other test's fixture.
+    /// </remarks>
     public async Task<OperationResult<AdminRecipeServiceModel>> RenameAsync(
         AdminRecipeServiceModel recipe, string slug) =>
         await Editor(recipes => recipes.SaveAsync(
@@ -136,7 +178,31 @@ public sealed class RecipesHost : IAsyncDisposable
                 slug,
                 recipe.Summary,
                 recipe.HeroPicture?.AssetId,
-                [.. recipe.Gallery.Select(picture => picture.AssetId)]),
+                [.. recipe.Gallery.Select(picture => picture.AssetId)],
+                [.. recipe.IngredientGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))],
+                [.. recipe.StepGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))]),
+            CancellationToken.None));
+
+    /// <summary>
+    /// Saves the recipe with the groups given, keeping everything else it has. What an editor's screen sends when
+    /// the only thing they changed was the grouping.
+    /// </summary>
+    public Task<OperationResult<AdminRecipeServiceModel>> SaveGroupsAsync(
+        AdminRecipeServiceModel recipe,
+        IReadOnlyList<RecipeGroupViewModel?>? ingredientGroups = null,
+        IReadOnlyList<RecipeGroupViewModel?>? stepGroups = null,
+        int? version = null) =>
+        Editor(recipes => recipes.SaveAsync(
+            recipe.Id,
+            new SaveRecipeViewModel(
+                version ?? recipe.Version,
+                recipe.Title,
+                null,
+                recipe.Summary,
+                recipe.HeroPicture?.AssetId,
+                [.. recipe.Gallery.Select(picture => picture.AssetId)],
+                ingredientGroups ?? [.. recipe.IngredientGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))],
+                stepGroups ?? [.. recipe.StepGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))]),
             CancellationToken.None));
 
     /// <summary>

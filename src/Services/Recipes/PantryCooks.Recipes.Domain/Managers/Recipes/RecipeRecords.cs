@@ -11,12 +11,29 @@ namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 /// <param name="Summary">The summary, trimmed, or null.</param>
 /// <param name="HeroPictureAssetId">A ready recipe photograph, or null.</param>
 /// <param name="GalleryAssetIds">Ready recipe photographs in order, each named once.</param>
+/// <param name="IngredientGroups">Its ingredient groups in order, never empty (RC-03).</param>
+/// <param name="StepGroups">Its step groups in order, never empty.</param>
 internal sealed record RecipeContent(
     string Title,
     string? Slug,
     string? Summary,
     Guid? HeroPictureAssetId,
-    IReadOnlyList<Guid> GalleryAssetIds);
+    IReadOnlyList<Guid> GalleryAssetIds,
+    IReadOnlyList<RecipeGroupDraft> IngredientGroups,
+    IReadOnlyList<RecipeGroupDraft> StepGroups);
+
+/// <summary>
+/// One group as Business has checked it: the group it is, or null for one to be created, and the name to write.
+/// Its position is where it sits in the list that holds it.
+/// </summary>
+/// <param name="Id">The group this keeps, or null to add one.</param>
+/// <param name="Name">The heading, trimmed, or null for an unnamed group.</param>
+internal sealed record RecipeGroupDraft(Guid? Id, string? Name);
+
+/// <summary>One group as a repository reads it, in position order.</summary>
+/// <param name="Id">The group, stable for its life.</param>
+/// <param name="Name">The name an editor typed, or null.</param>
+internal sealed record RecipeGroupRecord(Guid Id, string? Name);
 
 /// <summary>Which recipe a slug names, and whether it is the one the recipe is read by now.</summary>
 /// <param name="RecipeId">The recipe.</param>
@@ -43,6 +60,8 @@ internal sealed record RecipeSummaryRecord(
 /// <param name="Version">The concurrency token.</param>
 /// <param name="HeroPicture">The hero picture's projected facts, or null when it has none or Media has not finished it.</param>
 /// <param name="Gallery">The gallery's projected facts, in position order.</param>
+/// <param name="IngredientGroups">Its ingredient groups, in position order; never empty.</param>
+/// <param name="StepGroups">Its step groups, in position order; never empty.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
 /// <param name="PublishedAt">When it first became public, or null.</param>
@@ -56,6 +75,8 @@ internal sealed record RecipeRecord(
     int Version,
     PictureRecord? HeroPicture,
     IReadOnlyList<PictureRecord> Gallery,
+    IReadOnlyList<RecipeGroupRecord> IngredientGroups,
+    IReadOnlyList<RecipeGroupRecord> StepGroups,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt);

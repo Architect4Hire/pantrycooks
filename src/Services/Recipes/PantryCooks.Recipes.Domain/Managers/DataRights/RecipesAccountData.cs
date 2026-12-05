@@ -43,6 +43,12 @@ public static class RecipesAccountData
         new("RecipeGalleryItems", AccountErasure.NotAccountData,
             "Which Media assets a recipe shows, and in what order. Ids and positions only; a row naming an erased "
             + "account's picture is deleted with that picture."),
+        new("RecipeIngredientGroups", AccountErasure.NotAccountData,
+            "The named parts a recipe's ingredients are divided into, and their order. A heading an editor typed "
+            + "about the recipe, not about a person; the lines inside them arrive with RP.1.8."),
+        new("RecipeStepGroups", AccountErasure.NotAccountData,
+            "The named parts a recipe's method is divided into, and their order. Part of the recipe, as above; the "
+            + "steps inside them arrive with RP.1.4."),
         new("RecipePictures", AccountErasure.Delete,
             "The projection of every picture the account uploaded: its size, the uploader's own description and "
             + "the credit they asked for. A recipe page serves all three, so they go with the account.")

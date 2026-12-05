@@ -13,6 +13,9 @@ public static class RecipeLengths
 
     public const int Summary = 500;
 
+    /// <summary>A group heading: "For the sauce", not a paragraph.</summary>
+    public const int GroupName = 100;
+
     /// <summary>A status, a source, a reason: a value from a published list.</summary>
     public const int Code = 40;
 
@@ -51,6 +54,14 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
 
         builder.HasMany(recipe => recipe.Slugs).WithOne()
             .HasForeignKey(slug => slug.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(recipe => recipe.IngredientGroups).WithOne()
+            .HasForeignKey(group => group.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(recipe => recipe.StepGroups).WithOne()
+            .HasForeignKey(group => group.RecipeId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

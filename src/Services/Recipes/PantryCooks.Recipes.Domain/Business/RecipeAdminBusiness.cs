@@ -85,8 +85,18 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
         }
 
         var content = await ContentAsync(
-            input.Title, slug, input.Summary, input.HeroPictureAssetId, input.GalleryAssetIds, cancellationToken)
-            .ConfigureAwait(false);
+            input.Title,
+            slug,
+            input.Summary,
+            input.HeroPictureAssetId,
+            input.GalleryAssetIds,
+            input.IngredientGroups,
+            input.StepGroups,
+
+            // A create identifies no group, because none of them exists yet.
+            existingIngredientGroups: [],
+            existingStepGroups: [],
+            cancellationToken).ConfigureAwait(false);
 
         if (!content.Succeeded)
         {
@@ -138,6 +148,10 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             input.Summary,
             input.HeroPictureAssetId,
             input.GalleryAssetIds,
+            input.IngredientGroups,
+            input.StepGroups,
+            [.. existing.IngredientGroups.Select(group => group.Id)],
+            [.. existing.StepGroups.Select(group => group.Id)],
             cancellationToken).ConfigureAwait(false);
 
         if (!content.Succeeded)
@@ -212,6 +226,10 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
         string? summary,
         Guid? heroPictureAssetId,
         IReadOnlyList<Guid>? galleryAssetIds,
+        IReadOnlyList<RecipeGroupViewModel?>? ingredientGroups,
+        IReadOnlyList<RecipeGroupViewModel?>? stepGroups,
+        IReadOnlyList<Guid> existingIngredientGroups,
+        IReadOnlyList<Guid> existingStepGroups,
         CancellationToken cancellationToken)
     {
         var trimmedTitle = Trimmed(title);
@@ -231,6 +249,20 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
         if (trimmedSummary is { } text && text.Length > RecipeLengths.Summary)
         {
             return TooLong("summary", RecipeLengths.Summary);
+        }
+
+        // Both kinds of group are checked together and every problem with them is answered at once, so an editor
+        // who mis-typed two headings fixes both in one go rather than one per request.
+        var groupErrors = new List<(string Field, string Message)>();
+
+        var checkedIngredientGroups = RecipeGroupRules.Check(
+            ingredientGroups, existingIngredientGroups, "ingredientGroups", groupErrors);
+
+        var checkedStepGroups = RecipeGroupRules.Check(stepGroups, existingStepGroups, "stepGroups", groupErrors);
+
+        if (groupErrors.Count > 0)
+        {
+            return Invalid(groupErrors);
         }
 
         var gallery = galleryAssetIds ?? [];
@@ -281,13 +313,34 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             }
         }
 
-        return new RecipeContent(trimmedTitle, slug, trimmedSummary, heroPictureAssetId, gallery);
+        return new RecipeContent(
+            trimmedTitle,
+            slug,
+            trimmedSummary,
+            heroPictureAssetId,
+            gallery,
+            checkedIngredientGroups,
+            checkedStepGroups);
     }
 
     private static string? Normalized(string slug) => Trimmed(slug)?.ToLowerInvariant();
 
     private static string? Trimmed(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Every problem with one part of a request, answered together, each under the path of the field it is about
+    /// (Catalog's shape, RP.0.9).
+    /// </summary>
+    private static OperationError Invalid(IEnumerable<(string Field, string Message)> errors) =>
+        new(RecipeErrorCodes.RecipeInvalid,
+            "That is not a recipe PantryCooks can keep.",
+            errors
+                .GroupBy(error => error.Field, StringComparer.Ordinal)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(error => error.Message).ToArray(),
+                    StringComparer.Ordinal));
 
     private static OperationError NotFound() =>
         OperationError.Of(RecipeErrorCodes.RecipeNotFound, "There is no such recipe.");

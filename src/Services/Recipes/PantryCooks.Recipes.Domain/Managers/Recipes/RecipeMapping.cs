@@ -24,6 +24,8 @@ internal static class RecipeMapping
         recipe.Summary,
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
+        ToHeadings(recipe.IngredientGroups),
+        ToHeadings(recipe.StepGroups),
         recipe.PublishedAt,
         recipe.UpdatedAt);
 
@@ -40,9 +42,24 @@ internal static class RecipeMapping
         recipe.Version,
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
+        [.. recipe.IngredientGroups.Select(group => new AdminRecipeGroupServiceModel(group.Id, group.Name))],
+        [.. recipe.StepGroups.Select(group => new AdminRecipeGroupServiceModel(group.Id, group.Name))],
         recipe.CreatedAt,
         recipe.UpdatedAt,
         recipe.PublishedAt);
+
+    /// <summary>
+    /// The groups a page draws, with the heading rule applied once, here, on the server (RC-03,
+    /// <c>.claude/rules/recipes.md</c>: "a recipe with one group shows no heading").
+    /// </summary>
+    /// <remarks>
+    /// A heading separates one group from another, so a recipe with a single group has nothing to separate from and
+    /// draws none — even when that group has a name. The name is not lost: it is still stored, the editors' answer
+    /// still carries it, and it comes back the moment a second group makes a heading worth drawing. Deciding it
+    /// here means the page, the SSR render and the apps cannot disagree about it.
+    /// </remarks>
+    private static IReadOnlyList<RecipeGroupServiceModel> ToHeadings(IReadOnlyList<RecipeGroupRecord> groups) =>
+        [.. groups.Select(group => new RecipeGroupServiceModel(group.Id, groups.Count > 1 ? group.Name : null))];
 
     private static RecipePictureServiceModel? ToPicture(PictureRecord? picture) => picture is null
         ? null

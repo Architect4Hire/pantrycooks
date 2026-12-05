@@ -1266,6 +1266,109 @@ BEHAVIOR: Inspect what exists; show the model and rendering rule; wait for appro
 ordering tests; report anything that differs from what was asked.
 ```
 
+- Delivered: the groups a recipe's ingredients and its method are divided into, through the recipe's own editors'
+  routes, and the decisions in `docs/architecture-decisions/rp-1-3-recipe-groups.md` (PC-109..PC-114). The owner
+  approved the model, the rendering rule and the write seam before implementation, and chose on the two questions
+  the design could not settle (PC-109, PC-110).
+
+  The shape:
+
+  ```text
+  RecipeIngredientGroups  Id · RecipeId → cascade · Name? (100) · Position · CreatedAt
+                          IX (RecipeId, Position) — not unique, deliberately (PC-112)
+  RecipeStepGroups        the same columns and the same index
+
+  POST /api/v1/admin/recipes          + ingredientGroups[], stepGroups[]  ({ name })
+  PUT  /api/v1/admin/recipes/{id}     + ingredientGroups[], stepGroups[]  ({ id?, name })
+  GET  /api/v1/recipes/{slug}         + ingredientGroups[], stepGroups[]  ({ id, heading })
+  GET  /api/v1/admin/recipes/{id}     + ingredientGroups[], stepGroups[]  ({ id, name })
+  ```
+
+  What differs from what was asked:
+  - **Every recipe has at least one group of each kind** (PC-109), unnamed until someone names it, rather than the
+    zero-or-more the rule file's "opt-in" could be read as. The owner chose it so that RP.1.4's steps and RP.1.8's
+    lines have exactly one home instead of a grouped path and an ungrouped one. `.claude/rules/recipes.md` now says
+    so, and the migration backfills one of each kind per existing recipe.
+  - **No new route.** Groups are fields of the recipe's own create and `PUT` (PC-110), because the recipe's
+    `Version` token already guards its aggregate; subresource routes were put to the owner and declined. A group
+    named by its `id` keeps its row and its contents, so a rename, a reorder and a deletion from the middle leave
+    every surviving group's id alone — unlike the gallery, which is still rewritten wholesale.
+  - **The public read carries `heading`, not `name`** (PC-111): the words to draw, or null when a recipe has one
+    group, named or not. The rendering rule is the server's in one place, so the page, the SSR render and the apps
+    cannot disagree; the editors' read still carries the stored `name`.
+  - **Neither index is unique** (PC-112). Position cannot be, because a reorder is a cycle of updates no statement
+    order satisfies; name is not, because an index would answer case-sensitively on SQLite and insensitively on SQL
+    Server and would answer with an exception rather than a field path. One method writes positions and one rules
+    class checks names.
+  - **An omitted group list means one unnamed group — the one the recipe already had** (PC-113), so a client that
+    says nothing about grouping keeps the group the recipe's future lines and steps are in. The `PUT`'s replace
+    semantics are otherwise RP.1.2's, third-group-and-beyond deletion included — and that is the one decision in
+    this prompt **left open with the owner**, because it grows: a forgotten `ingredientGroups` costs a heading
+    today and will cost the recipe's ingredients once RP.1.8 puts them inside a group. The record says what the two
+    ways out are and that nothing in MVP depends on the answer yet.
+  - **No new error code** (PC-114): every group refusal is `recipes.recipe.invalid` under the path of the group and
+    field it is about (`ingredientGroups[1].name`). Recipes now answers several field errors at once, through an
+    `Invalid(errors)` helper of Catalog's shape, because both kinds of group are checked together.
+  - **No `[OperationLimit]`**, the same gap RP.0.8, RP.0.11, RP.1.1 and RP.1.2 recorded.
+- Review: `@test-gap-analyzer` found eleven things. **One was a defect and is fixed** — a `null` *element* in a
+  group list was read as a new unnamed group, so a save sending one would have inserted a group and deleted the
+  recipe's own unnamed group with everything in it; it is now refused under that element's path. **Six were real
+  test gaps and are closed**, each with a test: the mixed save that proves positions come out 1..n, a refused
+  change writing nothing, a create refused for its slug leaving no group row, an erasure leaving groups alone while
+  still making an editor's save stale, a retired slug's read carrying its headings, and the bounds themselves (50
+  groups, a 100-character name after trimming) being allowed. **Three are recorded** rather than changed: the
+  concurrent race answers `concurrency.stale.conflict` where the sequential one answers
+  `recipes.recipe.stale.conflict` (both classified `reread`; RP.1.2's seam, and the SQLite host cannot interleave
+  two writers), no test executes the migration (`EnsureCreatedAsync`; the backfill was verified by hand against
+  SQL Server 2025 with rows present, and the missing snapshot-drift check is missing for every service), and NFC
+  and NFD spellings of one heading are different names. Writing the first of those tests found the omitted-field
+  edge biting in Recipes' **own fixture**: `RecipesHost.RenameAsync` omitted the group fields, so every rename in
+  the suite was silently clearing the recipe's grouping. The helper now carries them forward by id, and the
+  behaviour is pinned by a test of its own — which is also why PC-113 is left open with the owner.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: **130 Recipes**, up from RP.1.2's 98 — 31 of them the new `Recipes/GroupTests.cs` and one new in
+    `Recipes/ErasureTests.cs` — and 157 BuildingBlocks, 265 Catalog, 162 Identity, 141 Media and 189 platform all
+    unchanged and passing.
+  - **7 cross-service journeys pass.** The recipe journey now also proves the groups over the real stack: a recipe
+    created with none answers one unnamed group of each kind with no heading to draw, the rename's `PUT` names that
+    group by its id and adds a second beside it, and the visitor's next read carries both headings with the first
+    group's id unchanged — a group kept rather than replaced, over the gateway and the Service Bus.
+  - The new tests check that:
+    - a recipe created without groups has one unnamed group of each kind, as a row and in both reads;
+    - groups are written in the order given, with contiguous positions from 1, and read back in it from a second
+      query;
+    - a reorder keeps all three rows and all three ids and rewrites the positions; a rename keeps the id and leaves
+      its neighbours alone; a deletion from the middle closes the positions up and takes only that row;
+    - a save that names no groups at all keeps the group the recipe already had, by id, and one that sends an empty
+      list keeps the first of several and deletes the rest;
+    - a blank name is an unnamed group and a name is trimmed; one unnamed group beside named ones is allowed;
+    - two groups sharing a name in either case, two unnamed groups, a name longer than its column, more groups than
+      a recipe may have, an id on a create, another recipe's id and the same id twice are each refused — the last
+      five under the path of the group and field they are about, and with neither recipe losing a group;
+    - a save from an older version writes no group, leaving the first editor's two in place;
+    - problems with both kinds of group are answered in one response;
+    - a recipe with one group draws no heading even when that group is named, a second group brings the first's
+      heading back without it being typed again, an unnamed group beside a named one draws none of its own, and a
+      read through a retired slug carries the headings as the canonical one does;
+    - one save may keep a group, insert one in the middle and delete another, and the positions come out exactly
+      1..n in the order given — which is the whole of what the non-unique position index gives up;
+    - a `null` in the list is refused rather than taken for an unnamed group, and neither of the recipe's own
+      groups moves;
+    - a refusal writes nothing: not the group that was fine, not the version, not a position, and a create refused
+      for its slug leaves no group row behind;
+    - an account's erasure leaves a recipe's groups exactly as they were — both group tables are `NotAccountData` —
+      while still moving the recipe's version, so an editor part way through regrouping it is told to read again;
+    - the bounds themselves are allowed: 50 groups, and a 100-character name measured after it is trimmed;
+    - the two kinds of group do not share a namespace, so one recipe may have an ingredient group and a step group
+      both called "For the sauce".
+  - The migration's backfill, which no unit test executes (`EnsureCreatedAsync`) and which the journeys only run
+    against an empty table, was run by hand against SQL Server 2025 with three recipes present: three unnamed
+    groups of each kind at position 1, stamped `+00:00`.
+  - `openapi-v1.json` regenerated and the diff read: purely additive — two optional request fields on the create
+    and the save, two response arrays on each read model, and three new schemas. `events-v1.json` is unchanged;
+    Recipes publishes nothing new.
+
 ## RP.1.4 Ordered steps with photos, timers and ingredient references — MVP
 
 ```text

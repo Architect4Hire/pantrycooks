@@ -6,9 +6,9 @@ using PantryCooks.Recipes.Domain.Managers.Recipes;
 namespace PantryCooks.Recipes.Domain;
 
 /// <summary>
-/// The Recipes service's context, in the <c>recipes</c> schema (RP.1.2): recipes, every slug each has ever had, the
-/// ordered gallery of pictures on each, and the projection of Media's ready pictures the recipe page is rendered
-/// from — beside the outbox, inbox, idempotency and analytics tables every service has.
+/// The Recipes service's context, in the <c>recipes</c> schema (RP.1.2, RP.1.3): recipes, every slug each has ever
+/// had, the ordered gallery of pictures on each, the groups its ingredients and its method are divided into, and
+/// the projection of Media's ready pictures the recipe page is rendered from — beside the outbox, inbox, idempotency and analytics tables every service has.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -47,6 +47,12 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
 
     internal DbSet<RecipeGalleryItem> RecipeGalleryItems => Set<RecipeGalleryItem>();
 
+    /// <summary>The named parts a recipe's ingredients are divided into, in order (RC-03).</summary>
+    internal DbSet<RecipeIngredientGroup> RecipeIngredientGroups => Set<RecipeIngredientGroup>();
+
+    /// <summary>The named parts its method is divided into, in order.</summary>
+    internal DbSet<RecipeStepGroup> RecipeStepGroups => Set<RecipeStepGroup>();
+
     /// <summary>Media's published facts about one ready picture, as a projection (RP.1.2).</summary>
     internal DbSet<RecipePicture> RecipePictures => Set<RecipePicture>();
 
@@ -62,6 +68,8 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
         modelBuilder.ApplyConfiguration(new RecipeConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeSlugConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeGalleryItemConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeIngredientGroupConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeStepGroupConfiguration());
         modelBuilder.ApplyConfiguration(new RecipePictureConfiguration());
         modelBuilder.ApplyConfiguration(new RecipePictureRenditionConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeAccountErasureConfiguration());

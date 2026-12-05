@@ -3,6 +3,20 @@ using PantryCooks.BuildingBlocks.Problems;
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 
 /// <summary>
+/// One group of a recipe's ingredients or of its method, as an editor sends it (RC-03). Its position is where it
+/// sits in the list it arrives in, so reordering is sending the same groups in a different order.
+/// </summary>
+/// <param name="Id">
+/// The group to keep, which keeps everything in it, or null to add one. A group the recipe has and the request does
+/// not name is deleted with its contents; on a create there is nothing to identify, so an id is refused.
+/// </param>
+/// <param name="Name">
+/// The heading — "For the sauce" — or null for an unnamed group. Blank is unnamed. A recipe may leave one group
+/// unnamed and no more, and two groups may not share a name.
+/// </param>
+public sealed record RecipeGroupViewModel(Guid? Id = null, string? Name = null);
+
+/// <summary>
 /// A new recipe, as an editor sends it (<c>POST /api/v1/admin/recipes</c>). A recipe is created as a draft: nothing
 /// is public until someone publishes it.
 /// </summary>
@@ -14,12 +28,19 @@ namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 /// <param name="Summary">The sentence or two under the title, or null.</param>
 /// <param name="HeroPictureAssetId">A Media asset id, or null. It must be a picture Media has made ready.</param>
 /// <param name="GalleryAssetIds">Media asset ids in the order they should appear, or null for no gallery.</param>
+/// <param name="IngredientGroups">
+/// The ingredient groups, in order, or null for one unnamed group. A recipe always has at least one group, so a
+/// recipe created without any is created with one and nothing in the schema has to cope with none (RC-03).
+/// </param>
+/// <param name="StepGroups">The step groups, in order, or null for one unnamed group.</param>
 public sealed record CreateRecipeViewModel(
     string? Title = null,
     string? Slug = null,
     string? Summary = null,
     Guid? HeroPictureAssetId = null,
-    IReadOnlyList<Guid>? GalleryAssetIds = null);
+    IReadOnlyList<Guid>? GalleryAssetIds = null,
+    IReadOnlyList<RecipeGroupViewModel?>? IngredientGroups = null,
+    IReadOnlyList<RecipeGroupViewModel?>? StepGroups = null);
 
 /// <summary>
 /// A recipe as an editor saves it (<c>PUT /api/v1/admin/recipes/{recipeId}</c>), from the version it was read at.
@@ -34,6 +55,13 @@ public sealed record CreateRecipeViewModel(
 /// <param name="Summary">The summary, or null to clear it.</param>
 /// <param name="HeroPictureAssetId">A ready Media asset id, or null to show no hero picture.</param>
 /// <param name="GalleryAssetIds">The gallery, in order. Null and empty both clear it.</param>
+/// <param name="IngredientGroups">
+/// The ingredient groups, in order. A group named by its id is kept, with everything in it; one named without an id
+/// is added; one the recipe has and this list does not name is deleted with its contents. Null and empty both leave
+/// the recipe with one unnamed group — the one it already had, so a save that says nothing about grouping does not
+/// throw away the lines in it.
+/// </param>
+/// <param name="StepGroups">The step groups, in order, by the same rules.</param>
 /// <param name="Version">The version the editor read, so a save from an older one is refused.</param>
 /// <remarks>
 /// This is a <c>PUT</c>, so it replaces: an omitted field is a field set to nothing, and the summary, the hero
@@ -47,7 +75,9 @@ public sealed record SaveRecipeViewModel(
     string? Slug = null,
     string? Summary = null,
     Guid? HeroPictureAssetId = null,
-    IReadOnlyList<Guid>? GalleryAssetIds = null);
+    IReadOnlyList<Guid>? GalleryAssetIds = null,
+    IReadOnlyList<RecipeGroupViewModel?>? IngredientGroups = null,
+    IReadOnlyList<RecipeGroupViewModel?>? StepGroups = null);
 
 /// <summary>What publishing a recipe takes: the version the editor read, so two editors cannot both publish.</summary>
 /// <param name="Version">The version the recipe was read at.</param>
@@ -99,6 +129,18 @@ public sealed record RecipePictureServiceModel(
     IReadOnlyList<RecipeSourceServiceModel> Sources);
 
 /// <summary>
+/// One group of a recipe's ingredients or of its method, as a page draws it (RC-03).
+/// </summary>
+/// <param name="Id">The group, which its lines and steps belong to.</param>
+/// <param name="Heading">
+/// The heading to draw, or null when there is none to draw. A heading separates, so a recipe with a single group
+/// has nothing to separate from and this is null even when the group has a name — the name is kept, and comes back
+/// the moment a second group makes a heading worth drawing. The server decides this, not the page
+/// (<c>.claude/rules/frontend.md</c>: the browser renders the server's figures).
+/// </param>
+public sealed record RecipeGroupServiceModel(Guid Id, string? Heading);
+
+/// <summary>
 /// A recipe as a public page is served it (<c>GET /api/v1/recipes/{slug}</c>). Only a published recipe is ever
 /// answered, so nothing here needs a state a visitor has to interpret.
 /// </summary>
@@ -112,6 +154,10 @@ public sealed record RecipePictureServiceModel(
 /// <param name="Summary">The sentence or two under the title, or null.</param>
 /// <param name="HeroPicture">The picture at the top of the page, or null.</param>
 /// <param name="Gallery">The rest of its pictures, in order; empty when it has none.</param>
+/// <param name="IngredientGroups">
+/// Its ingredient groups, in the author's order; never empty. The lines in them arrive with RP.1.8 (RC-02).
+/// </param>
+/// <param name="StepGroups">Its step groups, in order; never empty. The steps arrive with RP.1.4 (RC-04).</param>
 /// <remarks>
 /// There is no <c>video</c> field. The column exists (<c>Recipe.VideoAssetId</c>) so the prompt that brings video
 /// adds behaviour rather than a schema change, but Media cannot hold a video until ED-03 (RP.10.17) and an optional
@@ -128,8 +174,17 @@ public sealed record RecipeServiceModel(
     string? Summary,
     RecipePictureServiceModel? HeroPicture,
     IReadOnlyList<RecipePictureServiceModel> Gallery,
+    IReadOnlyList<RecipeGroupServiceModel> IngredientGroups,
+    IReadOnlyList<RecipeGroupServiceModel> StepGroups,
     DateTimeOffset? PublishedAt,
     DateTimeOffset UpdatedAt);
+
+/// <summary>
+/// One group as its editors see it: the name as it was typed, whether or not a page would draw it.
+/// </summary>
+/// <param name="Id">The group, to name on the next save to keep it and everything in it.</param>
+/// <param name="Name">The name an editor typed, or null for an unnamed group.</param>
+public sealed record AdminRecipeGroupServiceModel(Guid Id, string? Name);
 
 /// <summary>
 /// A recipe as its editors see it: in any state, with the version to name on the next change, and the pictures it
@@ -144,6 +199,8 @@ public sealed record RecipeServiceModel(
 /// <param name="Version">The version to name on the next save.</param>
 /// <param name="HeroPicture">The hero picture, or null.</param>
 /// <param name="Gallery">The gallery, in order.</param>
+/// <param name="IngredientGroups">Its ingredient groups, in order; never empty.</param>
+/// <param name="StepGroups">Its step groups, in order; never empty.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
 /// <param name="PublishedAt">When it first became public, or null.</param>
@@ -157,6 +214,8 @@ public sealed record AdminRecipeServiceModel(
     int Version,
     RecipePictureServiceModel? HeroPicture,
     IReadOnlyList<RecipePictureServiceModel> Gallery,
+    IReadOnlyList<AdminRecipeGroupServiceModel> IngredientGroups,
+    IReadOnlyList<AdminRecipeGroupServiceModel> StepGroups,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt);

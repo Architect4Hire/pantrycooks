@@ -48,6 +48,10 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
     /// A new recipe, as a draft. Its slug is the one given, or one taken from the title; either way it is chosen now
     /// and only a rename changes it.
     /// </summary>
+    /// <remarks>
+    /// A recipe created without <c>ingredientGroups</c> or <c>stepGroups</c> is created with one unnamed group of
+    /// each kind (RC-03): a recipe always has at least one, and an unnamed single group draws no heading.
+    /// </remarks>
     [HttpPost]
     [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -69,6 +73,12 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
     /// A save from an older version is refused with <c>recipes.recipe.stale.conflict</c>; a slug another recipe has
     /// used, with <c>recipes.recipe.slug_taken.conflict</c>; a picture the photo pipeline has not finished, with
     /// <c>recipes.recipe.picture_not_ready.conflict</c>.
+    /// </remarks>
+    /// <remarks>
+    /// <c>ingredientGroups</c> and <c>stepGroups</c> are the recipe's groups in order (RC-03). A group named by its
+    /// <c>id</c> is kept with everything in it; one named without an id is added; one the recipe has that the list
+    /// does not name is deleted with its contents. Omitting the field leaves the recipe with one unnamed group —
+    /// the one it already had, so a save that says nothing about grouping keeps what is in it.
     /// </remarks>
     [HttpPut("{recipeId:guid}")]
     [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]

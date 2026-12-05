@@ -38,9 +38,10 @@ public static class RecipeStatuses
 }
 
 /// <summary>
-/// One recipe: its title, the slug it is read by, its summary, and the pictures and video it shows (RC-01). The
-/// ingredients, steps, times, taxonomy, author and diet tags are the prompts that follow this one (RP.1.3–RP.1.9);
-/// this is the aggregate root they hang from.
+/// One recipe: its title, the slug it is read by, its summary, the pictures and video it shows (RC-01) and the
+/// groups its ingredients and its method are divided into (RC-03). The ingredient lines, steps, times, taxonomy,
+/// author and diet tags are the prompts that follow this one (RP.1.4–RP.1.9); this is the aggregate root they hang
+/// from.
 /// </summary>
 /// <remarks>
 /// Published content rather than account-owned (<c>.claude/rules/tenancy.md</c>, "Data zones"): a published recipe
@@ -92,6 +93,12 @@ public sealed class Recipe
     public ICollection<RecipeGalleryItem> Gallery { get; } = [];
 
     public ICollection<RecipeSlug> Slugs { get; } = [];
+
+    /// <summary>Its ingredient groups, at least one of them (RC-03). The lines in them arrive with RP.1.8.</summary>
+    public ICollection<RecipeIngredientGroup> IngredientGroups { get; } = [];
+
+    /// <summary>Its step groups, at least one. The steps in them arrive with RP.1.4.</summary>
+    public ICollection<RecipeStepGroup> StepGroups { get; } = [];
 }
 
 /// <summary>

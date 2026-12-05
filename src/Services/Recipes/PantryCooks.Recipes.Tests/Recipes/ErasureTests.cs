@@ -188,4 +188,35 @@ public class ErasureTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => recipes.EraseAsync("not-an-account"));
     }
+
+    [Fact]
+    public async Task An_erasure_leaves_a_recipes_groups_alone_and_makes_an_editors_group_save_stale()
+    {
+        await using var recipes = await RecipesHost.CreateAsync();
+        var hero = await recipes.ReadyPictureAsync("A tray of roast chicken.", ownerAccountId: Ada);
+
+        var recipe = await recipes.PublishedAsync(
+            "Weeknight Chicken Traybake",
+            heroPictureAssetId: hero,
+            ingredientGroups: ["For the traybake", "For the dressing"]);
+
+        var before = await recipes.IngredientGroupRowsAsync(recipe.Id);
+
+        Assert.Equal(1, await recipes.EraseAsync(Ada));
+
+        // A photographer's deletion is about the photograph. The grouping of the recipe's ingredients is the
+        // recipe's own (RecipesAccountData lists both group tables as not account data), so not a row of it moves.
+        Assert.Equal(before, await recipes.IngredientGroupRowsAsync(recipe.Id));
+
+        // But the recipe's version did move, because what the page shows changed — so an editor who was part way
+        // through regrouping it is told to read again rather than saving the picture back with the groups.
+        var saved = await recipes.SaveGroupsAsync(
+            recipe,
+            ingredientGroups: [new RecipeGroupViewModel(before[0].Id, "For the traybake")],
+            version: recipe.Version);
+
+        Assert.False(saved.Succeeded);
+        Assert.Equal(RecipeErrorCodes.Stale, saved.Error!.Code);
+        Assert.Equal(before, await recipes.IngredientGroupRowsAsync(recipe.Id));
+    }
 }
