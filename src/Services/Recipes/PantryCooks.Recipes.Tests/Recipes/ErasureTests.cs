@@ -212,11 +212,70 @@ public class ErasureTests
         // through regrouping it is told to read again rather than saving the picture back with the groups.
         var saved = await recipes.SaveGroupsAsync(
             recipe,
-            ingredientGroups: [new RecipeGroupViewModel(before[0].Id, "For the traybake")],
+            ingredientGroups: [new RecipeIngredientGroupViewModel(before[0].Id, "For the traybake")],
             version: recipe.Version);
 
         Assert.False(saved.Succeeded);
         Assert.Equal(RecipeErrorCodes.Stale, saved.Error!.Code);
         Assert.Equal(before, await recipes.IngredientGroupRowsAsync(recipe.Id));
+    }
+
+    [Fact]
+    public async Task One_erased_picture_comes_off_every_place_it_was_shown_in_every_recipe()
+    {
+        await using var recipes = await RecipesHost.CreateAsync();
+        var picture = await recipes.ReadyPictureAsync("A tray of roast chicken.", ownerAccountId: Ada);
+
+        // The same photograph as one recipe's hero, in another's gallery, and on a step of each: one picture, four
+        // places, two recipes (PC-119).
+        var first = await recipes.PublishedAsync("Traybake", "traybake", heroPictureAssetId: picture);
+        var second = await recipes.PublishedAsync("Lasagne", "lasagne", gallery: [picture]);
+
+        foreach (var recipe in new[] { first, second })
+        {
+            var saved = await recipes.SaveGroupsAsync(recipe, stepGroups:
+            [
+                new RecipeStepGroupViewModel(recipe.StepGroups[0].Id, Steps:
+                    [new RecipeStepViewModel(Text: "Into the oven.", PictureAssetId: picture)]),
+            ]);
+
+            Assert.True(saved.Succeeded, saved.Error?.Code);
+        }
+
+        var versionsBefore = await Task.WhenAll(new[] { first, second }.Select(VersionOfAsync));
+
+        // One picture erased, however many rows named it.
+        Assert.Equal(1, await recipes.EraseAsync(Ada));
+        Assert.Equal(0, await recipes.PictureCountAsync());
+
+        Assert.Null(Assert.Single(await recipes.StepRowsAsync(first.Id)).PictureAssetId);
+        Assert.Null(Assert.Single(await recipes.StepRowsAsync(second.Id)).PictureAssetId);
+        Assert.Equal(0, await recipes.GalleryCountAsync());
+
+        var read = await recipes.Public(facade => facade.GetBySlugAsync("traybake", CancellationToken.None));
+        Assert.True(read.Succeeded, read.Error?.Code);
+        Assert.Null(read.Value!.HeroPicture);
+        Assert.Null(Assert.Single(read.Value.StepGroups[0].Steps).Picture);
+
+        // Both recipes moved on, because what each of them shows changed.
+        var versionsAfter = await Task.WhenAll(new[] { first, second }.Select(VersionOfAsync));
+        Assert.True(versionsAfter[0] > versionsBefore[0]);
+        Assert.True(versionsAfter[1] > versionsBefore[1]);
+
+        // And a step cannot be given it back: the projection no longer holds it, so it is a picture PantryCooks
+        // has not finished, as any other unknown asset is.
+        var again = await recipes.SaveGroupsAsync(
+            first with { Version = versionsAfter[0] },
+            stepGroups:
+            [
+                new RecipeStepGroupViewModel(first.StepGroups[0].Id, Steps:
+                    [new RecipeStepViewModel(Text: "Into the oven.", PictureAssetId: picture)]),
+            ]);
+
+        Assert.False(again.Succeeded);
+        Assert.Equal(RecipeErrorCodes.PictureNotReady, again.Error!.Code);
+
+        async Task<int> VersionOfAsync(AdminRecipeServiceModel recipe) =>
+            (await recipes.Editor(facade => facade.GetAsync(recipe.Id, CancellationToken.None))).Value!.Version;
     }
 }

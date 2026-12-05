@@ -39,11 +39,11 @@ public class GroupTests
                 "Lasagne",
                 IngredientGroups:
                 [
-                    new RecipeGroupViewModel(Name: "For the ragù"),
-                    new RecipeGroupViewModel(Name: "For the béchamel"),
-                    new RecipeGroupViewModel(Name: "To assemble"),
+                    new RecipeIngredientGroupViewModel(Name: "For the ragù"),
+                    new RecipeIngredientGroupViewModel(Name: "For the béchamel"),
+                    new RecipeIngredientGroupViewModel(Name: "To assemble"),
                 ],
-                StepGroups: [new RecipeGroupViewModel(Name: "Make the sauces"), new RecipeGroupViewModel(Name: "Build it")]),
+                StepGroups: [new RecipeStepGroupViewModel(Name: "Make the sauces"), new RecipeStepGroupViewModel(Name: "Build it")]),
             CancellationToken.None));
 
         Assert.True(created.Succeeded, created.Error?.Code);
@@ -81,9 +81,9 @@ public class GroupTests
             recipe,
             ingredientGroups:
             [
-                new RecipeGroupViewModel(before[2].Id, before[2].Name),
-                new RecipeGroupViewModel(before[0].Id, before[0].Name),
-                new RecipeGroupViewModel(before[1].Id, before[1].Name),
+                new RecipeIngredientGroupViewModel(before[2].Id, before[2].Name),
+                new RecipeIngredientGroupViewModel(before[0].Id, before[0].Name),
+                new RecipeIngredientGroupViewModel(before[1].Id, before[1].Name),
             ]);
 
         Assert.True(reordered.Succeeded, reordered.Error?.Code);
@@ -113,8 +113,8 @@ public class GroupTests
             recipe,
             ingredientGroups:
             [
-                new RecipeGroupViewModel(recipe.IngredientGroups[0].Id, "For the ragù"),
-                new RecipeGroupViewModel(recipe.IngredientGroups[1].Id, recipe.IngredientGroups[1].Name),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, "For the ragù"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[1].Id, recipe.IngredientGroups[1].Name),
             ]);
 
         Assert.True(renamed.Succeeded, renamed.Error?.Code);
@@ -135,8 +135,8 @@ public class GroupTests
             recipe,
             ingredientGroups:
             [
-                new RecipeGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
-                new RecipeGroupViewModel(recipe.IngredientGroups[2].Id, "To assemble"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[2].Id, "To assemble"),
             ]);
 
         Assert.True(saved.Succeeded, saved.Error?.Code);
@@ -163,14 +163,14 @@ public class GroupTests
 
         Assert.True(saved.Succeeded, saved.Error?.Code);
 
-        // The same group, not a new one: whatever is in it — RP.1.8's lines, RP.1.4's steps — is still in it.
+        // The same group, not a new one: whatever is in it — its lines, its steps — is still in it.
         Assert.Equal(group.Id, Assert.Single(saved.Value!.IngredientGroups).Id);
         Assert.Null(saved.Value.IngredientGroups[0].Name);
         Assert.Equal(1, await recipes.GroupCountAsync<RecipeIngredientGroup>());
     }
 
     [Fact]
-    public async Task A_save_that_names_no_groups_clears_the_grouping_and_keeps_the_first_group()
+    public async Task An_empty_list_clears_the_grouping_and_keeps_the_first_group()
     {
         await using var recipes = await RecipesHost.CreateAsync();
         var recipe = await recipes.PublishedAsync("Lasagne", ingredientGroups: ["Ragù", "Béchamel"]);
@@ -179,8 +179,8 @@ public class GroupTests
 
         Assert.True(saved.Succeeded, saved.Error?.Code);
 
-        // An empty list means "no grouping", which is one unnamed group — and it is the first of the ones it had,
-        // so what was in that group survives; the second really is gone, as a PUT that does not name it says.
+        // An explicit empty list is the one way to say "no grouping", which is one unnamed group — the first of the
+        // ones it had, by id. The second really is gone, as a list that does not name it says.
         var left = Assert.Single(saved.Value!.IngredientGroups);
         Assert.Equal(recipe.IngredientGroups[0].Id, left.Id);
         Assert.Null(left.Name);
@@ -195,7 +195,7 @@ public class GroupTests
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
                 "Lasagne",
-                IngredientGroups: [new RecipeGroupViewModel(Name: "   "), new RecipeGroupViewModel(Name: "  For the ragù  ")]),
+                IngredientGroups: [new RecipeIngredientGroupViewModel(Name: "   "), new RecipeIngredientGroupViewModel(Name: "  For the ragù  ")]),
             CancellationToken.None));
 
         Assert.True(created.Succeeded, created.Error?.Code);
@@ -209,14 +209,24 @@ public class GroupTests
     {
         await using var recipes = await RecipesHost.CreateAsync();
 
-        RecipeGroupViewModel?[] groups =
-            [new RecipeGroupViewModel(Name: "For the sauce"), new RecipeGroupViewModel(Name: "FOR THE SAUCE")];
-
+        // Two kinds, one rule, so each kind is asserted against the same pair of names under its own field.
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
                 "Lasagne",
-                IngredientGroups: field == "ingredientGroups" ? groups : null,
-                StepGroups: field == "stepGroups" ? groups : null),
+                IngredientGroups: field == "ingredientGroups"
+                    ?
+                    [
+                        new RecipeIngredientGroupViewModel(Name: "For the sauce"),
+                        new RecipeIngredientGroupViewModel(Name: "FOR THE SAUCE"),
+                    ]
+                    : null,
+                StepGroups: field == "stepGroups"
+                    ?
+                    [
+                        new RecipeStepGroupViewModel(Name: "For the sauce"),
+                        new RecipeStepGroupViewModel(Name: "FOR THE SAUCE"),
+                    ]
+                    : null),
             CancellationToken.None));
 
         Assert.False(created.Succeeded);
@@ -233,7 +243,7 @@ public class GroupTests
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
                 "Lasagne",
-                IngredientGroups: [new RecipeGroupViewModel(), new RecipeGroupViewModel(Name: null)]),
+                IngredientGroups: [new RecipeIngredientGroupViewModel(), new RecipeIngredientGroupViewModel(Name: null)]),
             CancellationToken.None));
 
         Assert.False(created.Succeeded);
@@ -250,7 +260,7 @@ public class GroupTests
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
                 "Lasagne",
-                IngredientGroups: [new RecipeGroupViewModel(), new RecipeGroupViewModel(Name: "For the sauce")]),
+                IngredientGroups: [new RecipeIngredientGroupViewModel(), new RecipeIngredientGroupViewModel(Name: "For the sauce")]),
             CancellationToken.None));
 
         Assert.True(created.Succeeded, created.Error?.Code);
@@ -267,8 +277,8 @@ public class GroupTests
                 "Lasagne",
                 IngredientGroups:
                 [
-                    new RecipeGroupViewModel(Name: "For the ragù"),
-                    new RecipeGroupViewModel(Name: new string('a', RecipeLengths.GroupName + 1)),
+                    new RecipeIngredientGroupViewModel(Name: "For the ragù"),
+                    new RecipeIngredientGroupViewModel(Name: new string('a', RecipeLengths.GroupName + 1)),
                 ]),
             CancellationToken.None));
 
@@ -288,7 +298,7 @@ public class GroupTests
             new CreateRecipeViewModel(
                 "Lasagne",
                 IngredientGroups: [.. Enumerable.Range(1, RecipeGroupRules.MaxGroups + 1)
-                    .Select(number => new RecipeGroupViewModel(Name: $"Part {number}"))]),
+                    .Select(number => new RecipeIngredientGroupViewModel(Name: $"Part {number}"))]),
             CancellationToken.None));
 
         Assert.False(created.Succeeded);
@@ -303,7 +313,7 @@ public class GroupTests
 
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
-                "Lasagne", IngredientGroups: [new RecipeGroupViewModel(Guid.CreateVersion7(), "For the ragù")]),
+                "Lasagne", IngredientGroups: [new RecipeIngredientGroupViewModel(Guid.CreateVersion7(), "For the ragù")]),
             CancellationToken.None));
 
         Assert.False(created.Succeeded);
@@ -319,7 +329,7 @@ public class GroupTests
         var theirs = await recipes.PublishedAsync("Moussaka", "moussaka", ingredientGroups: ["Lamb"]);
 
         var saved = await recipes.SaveGroupsAsync(
-            mine, ingredientGroups: [new RecipeGroupViewModel(theirs.IngredientGroups[0].Id, "Ragù")]);
+            mine, ingredientGroups: [new RecipeIngredientGroupViewModel(theirs.IngredientGroups[0].Id, "Ragù")]);
 
         Assert.False(saved.Succeeded);
         Assert.Equal(RecipeErrorCodes.RecipeInvalid, saved.Error!.Code);
@@ -339,7 +349,7 @@ public class GroupTests
 
         var saved = await recipes.SaveGroupsAsync(
             recipe,
-            ingredientGroups: [new RecipeGroupViewModel(group, "Ragù"), new RecipeGroupViewModel(group, "Béchamel")]);
+            ingredientGroups: [new RecipeIngredientGroupViewModel(group, "Ragù"), new RecipeIngredientGroupViewModel(group, "Béchamel")]);
 
         Assert.False(saved.Succeeded);
         Assert.Equal(RecipeErrorCodes.RecipeInvalid, saved.Error!.Code);
@@ -356,13 +366,13 @@ public class GroupTests
             recipe,
             ingredientGroups:
             [
-                new RecipeGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
-                new RecipeGroupViewModel(Name: "Béchamel"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
+                new RecipeIngredientGroupViewModel(Name: "Béchamel"),
             ]);
         Assert.True(first.Succeeded, first.Error?.Code);
 
         var second = await recipes.SaveGroupsAsync(
-            recipe, ingredientGroups: [new RecipeGroupViewModel(Name: "To assemble")], version: recipe.Version);
+            recipe, ingredientGroups: [new RecipeIngredientGroupViewModel(Name: "To assemble")], version: recipe.Version);
 
         Assert.False(second.Succeeded);
         Assert.Equal(RecipeErrorCodes.Stale, second.Error!.Code);
@@ -379,8 +389,8 @@ public class GroupTests
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
                 "Lasagne",
-                IngredientGroups: [new RecipeGroupViewModel(Name: "Sauce"), new RecipeGroupViewModel(Name: "sauce")],
-                StepGroups: [new RecipeGroupViewModel(), new RecipeGroupViewModel()]),
+                IngredientGroups: [new RecipeIngredientGroupViewModel(Name: "Sauce"), new RecipeIngredientGroupViewModel(Name: "sauce")],
+                StepGroups: [new RecipeStepGroupViewModel(), new RecipeStepGroupViewModel()]),
             CancellationToken.None));
 
         Assert.False(created.Succeeded);
@@ -421,8 +431,8 @@ public class GroupTests
             recipe,
             ingredientGroups:
             [
-                new RecipeGroupViewModel(recipe.IngredientGroups[0].Id, recipe.IngredientGroups[0].Name),
-                new RecipeGroupViewModel(Name: "For the béchamel"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, recipe.IngredientGroups[0].Name),
+                new RecipeIngredientGroupViewModel(Name: "For the béchamel"),
             ]);
         Assert.True(saved.Succeeded, saved.Error?.Code);
 
@@ -440,7 +450,7 @@ public class GroupTests
             new CreateRecipeViewModel(
                 "Lasagne",
                 "lasagne",
-                IngredientGroups: [new RecipeGroupViewModel(), new RecipeGroupViewModel(Name: "For the sauce")]),
+                IngredientGroups: [new RecipeIngredientGroupViewModel(), new RecipeIngredientGroupViewModel(Name: "For the sauce")]),
             CancellationToken.None));
         Assert.True(created.Succeeded, created.Error?.Code);
 
@@ -453,16 +463,16 @@ public class GroupTests
     }
 
     [Fact]
-    public async Task A_save_that_omits_the_field_clears_the_headings_and_keeps_only_the_first_group()
+    public async Task A_save_that_omits_the_field_leaves_every_group_and_its_heading_alone()
     {
         await using var recipes = await RecipesHost.CreateAsync();
         var recipe = await recipes.PublishedAsync(
             "Lasagne", "lasagne", ingredientGroups: ["For the ragù", "For the béchamel"]);
 
-        // The sharp edge of a PUT that replaces (PC-113, and RP.1.2's rule for the summary and the gallery before
-        // it): a client that knows nothing of groups sends a save without them, and that is a save that says the
-        // recipe has no grouping. Pinned here rather than discovered: the first group stays, by id, so what is in
-        // it survives — and its heading goes with the grouping, because an ungrouped recipe has no heading to draw.
+        // PC-116, which replaced RP.1.3's rule before anything went inside a group: a client that knows nothing of
+        // groups — or a screen renaming a recipe — sends a save without them, and that changes none of them. Under
+        // the old rule this request kept the first group and deleted the rest, which would now take the recipe's
+        // ingredients and method with it.
         var saved = await recipes.Editor(facade => facade.SaveAsync(
             recipe.Id,
             new SaveRecipeViewModel(recipe.Version, recipe.Title, Summary: recipe.Summary),
@@ -470,10 +480,14 @@ public class GroupTests
 
         Assert.True(saved.Succeeded, saved.Error?.Code);
 
-        var left = Assert.Single(saved.Value!.IngredientGroups);
-        Assert.Equal(recipe.IngredientGroups[0].Id, left.Id);
-        Assert.Null(left.Name);
-        Assert.Equal(1, await recipes.GroupCountAsync<RecipeIngredientGroup>());
+        Assert.Equal(
+            recipe.IngredientGroups.Select(group => (group.Id, group.Name)),
+            saved.Value!.IngredientGroups.Select(group => (group.Id, group.Name)));
+
+        Assert.Equal(
+            recipe.StepGroups.Select(group => group.Id), saved.Value.StepGroups.Select(group => group.Id));
+
+        Assert.Equal(2, await recipes.GroupCountAsync<RecipeIngredientGroup>());
     }
 
     [Fact]
@@ -486,9 +500,9 @@ public class GroupTests
             recipe,
             ingredientGroups:
             [
-                new RecipeGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
-                new RecipeGroupViewModel(Name: "For the pasta"),
-                new RecipeGroupViewModel(recipe.IngredientGroups[2].Id, "To assemble"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
+                new RecipeIngredientGroupViewModel(Name: "For the pasta"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[2].Id, "To assemble"),
             ]);
 
         Assert.True(saved.Succeeded, saved.Error?.Code);
@@ -517,7 +531,7 @@ public class GroupTests
             ingredientGroups:
             [
                 null,
-                new RecipeGroupViewModel(recipe.IngredientGroups[1].Id, "For the sauce"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[1].Id, "For the sauce"),
             ]);
 
         Assert.False(saved.Succeeded);
@@ -540,9 +554,9 @@ public class GroupTests
             recipe,
             ingredientGroups:
             [
-                new RecipeGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
-                new RecipeGroupViewModel(Name: "RAGÙ"),
-                new RecipeGroupViewModel(Name: "To assemble"),
+                new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, "Ragù"),
+                new RecipeIngredientGroupViewModel(Name: "RAGÙ"),
+                new RecipeIngredientGroupViewModel(Name: "To assemble"),
             ]);
 
         Assert.False(refused.Succeeded);
@@ -565,7 +579,7 @@ public class GroupTests
 
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
-                "Lasagne Again", "lasagne", IngredientGroups: [new RecipeGroupViewModel(Name: "Ragù")]),
+                "Lasagne Again", "lasagne", IngredientGroups: [new RecipeIngredientGroupViewModel(Name: "Ragù")]),
             CancellationToken.None));
 
         Assert.False(created.Succeeded);
@@ -603,8 +617,8 @@ public class GroupTests
 
         // 51 groups and 101 characters are refused; 50 and 100 are the bound, not past it.
         var groups = bound == 50
-            ? Enumerable.Range(1, RecipeGroupRules.MaxGroups).Select(number => new RecipeGroupViewModel(Name: $"Part {number}"))
-            : [new RecipeGroupViewModel(Name: $"  {new string('a', RecipeLengths.GroupName)}  ")];
+            ? Enumerable.Range(1, RecipeGroupRules.MaxGroups).Select(number => new RecipeIngredientGroupViewModel(Name: $"Part {number}"))
+            : [new RecipeIngredientGroupViewModel(Name: $"  {new string('a', RecipeLengths.GroupName)}  ")];
 
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel("Lasagne", IngredientGroups: [.. groups]), CancellationToken.None));
@@ -629,8 +643,12 @@ public class GroupTests
         var created = await recipes.Editor(facade => facade.CreateAsync(
             new CreateRecipeViewModel(
                 "Lasagne",
-                IngredientGroups: [new RecipeGroupViewModel(Name: "For the sauce"), new RecipeGroupViewModel(Name: "To assemble")],
-                StepGroups: [new RecipeGroupViewModel(Name: "For the sauce"), new RecipeGroupViewModel(Name: "To assemble")]),
+                IngredientGroups: [new RecipeIngredientGroupViewModel(Name: "For the sauce"), new RecipeIngredientGroupViewModel(Name: "To assemble")],
+                StepGroups:
+                [
+                    new RecipeStepGroupViewModel(Name: "For the sauce"),
+                    new RecipeStepGroupViewModel(Name: "To assemble"),
+                ]),
             CancellationToken.None));
 
         Assert.True(created.Succeeded, created.Error?.Code);

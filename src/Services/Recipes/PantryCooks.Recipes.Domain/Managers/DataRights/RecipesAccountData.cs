@@ -45,10 +45,19 @@ public static class RecipesAccountData
             + "account's picture is deleted with that picture."),
         new("RecipeIngredientGroups", AccountErasure.NotAccountData,
             "The named parts a recipe's ingredients are divided into, and their order. A heading an editor typed "
-            + "about the recipe, not about a person; the lines inside them arrive with RP.1.8."),
+            + "about the recipe, not about a person."),
         new("RecipeStepGroups", AccountErasure.NotAccountData,
-            "The named parts a recipe's method is divided into, and their order. Part of the recipe, as above; the "
-            + "steps inside them arrive with RP.1.4."),
+            "The named parts a recipe's method is divided into, and their order. Part of the recipe, as above."),
+        new("RecipeIngredientLines", AccountErasure.NotAccountData,
+            "One ingredient of a recipe, as its author typed it, and its place in its group. Published content "
+            + "about the recipe; its author's byline arrives with RP.1.7 (RC-10) and is listed then."),
+        new("RecipeSteps", AccountErasure.NotAccountData,
+            "One step of a recipe's method: its words, its place, its timer and the id of the photograph it shows. "
+            + "Published content, as the recipe is. A deletion does edit these rows — a photograph of the deleted "
+            + "account is taken off the step that showed it (PC-119) — but that is the picture's erasure reaching "
+            + "the step, not the step being an account's."),
+        new("RecipeStepIngredientLines", AccountErasure.NotAccountData,
+            "Which ingredient lines a step uses, and in what order. Two ids and a position; nothing of a person."),
         new("RecipePictures", AccountErasure.Delete,
             "The projection of every picture the account uploaded: its size, the uploader's own description and "
             + "the credit they asked for. A recipe page serves all three, so they go with the account.")

@@ -441,6 +441,39 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("RecipeIngredientGroups", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeIngredientLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("IngredientGroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipeId")
+                        .HasDatabaseName("IX_RecipeIngredientLines_Recipe");
+
+                    b.HasIndex("IngredientGroupId", "Position")
+                        .HasDatabaseName("IX_RecipeIngredientLines_Group_Position");
+
+                    b.ToTable("RecipeIngredientLines", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeSlug", b =>
                 {
                     b.Property<string>("Slug")
@@ -470,6 +503,49 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("RecipeSlugs", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("PictureAssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StepGroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("TimerSeconds")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PictureAssetId")
+                        .HasDatabaseName("IX_RecipeSteps_Picture")
+                        .HasFilter("[PictureAssetId] IS NOT NULL");
+
+                    b.HasIndex("RecipeId")
+                        .HasDatabaseName("IX_RecipeSteps_Recipe");
+
+                    b.HasIndex("StepGroupId", "Position")
+                        .HasDatabaseName("IX_RecipeSteps_Group_Position");
+
+                    b.ToTable("RecipeSteps", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStepGroup", b =>
                 {
                     b.Property<Guid>("Id")
@@ -494,6 +570,26 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasDatabaseName("IX_RecipeStepGroups_Recipe_Position");
 
                     b.ToTable("RecipeStepGroups", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStepIngredientLine", b =>
+                {
+                    b.Property<Guid>("StepId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IngredientLineId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("StepId", "IngredientLineId")
+                        .HasName("PK_RecipeStepIngredientLines");
+
+                    b.HasIndex("IngredientLineId")
+                        .HasDatabaseName("IX_RecipeStepIngredientLines_Line");
+
+                    b.ToTable("RecipeStepIngredientLines", "recipes");
                 });
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Pictures.RecipePictureRendition", b =>
@@ -523,11 +619,29 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeIngredientLine", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeIngredientGroup", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("IngredientGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeSlug", b =>
                 {
                     b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.Recipe", null)
                         .WithMany("Slugs")
                         .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStep", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStepGroup", null)
+                        .WithMany("Steps")
+                        .HasForeignKey("StepGroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -538,6 +652,21 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .WithMany("StepGroups")
                         .HasForeignKey("RecipeId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStepIngredientLine", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeIngredientLine", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStep", null)
+                        .WithMany("IngredientLines")
+                        .HasForeignKey("StepId")
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
                 });
 
@@ -555,6 +684,21 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Navigation("Slugs");
 
                     b.Navigation("StepGroups");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeIngredientGroup", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStep", b =>
+                {
+                    b.Navigation("IngredientLines");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStepGroup", b =>
+                {
+                    b.Navigation("Steps");
                 });
 #pragma warning restore 612, 618
         }

@@ -20,6 +20,12 @@ internal abstract class RecipeGroupConfiguration<TGroup> : IEntityTypeConfigurat
 {
     protected abstract string TableName { get; }
 
+    /// <summary>
+    /// What hangs from this kind of group — its lines or its steps — which cascades from it, so deleting a group
+    /// takes its contents with it (PC-118). Declared per kind because the two kinds hold different rows.
+    /// </summary>
+    protected abstract void Contents(EntityTypeBuilder<TGroup> builder);
+
     public void Configure(EntityTypeBuilder<TGroup> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -39,15 +45,27 @@ internal abstract class RecipeGroupConfiguration<TGroup> : IEntityTypeConfigurat
         // write them; the ordering tests are what hold that.
         builder.HasIndex(group => new { group.RecipeId, group.Position })
             .HasDatabaseName($"IX_{TableName}_Recipe_Position");
+
+        Contents(builder);
     }
 }
 
 internal sealed class RecipeIngredientGroupConfiguration : RecipeGroupConfiguration<RecipeIngredientGroup>
 {
     protected override string TableName => "RecipeIngredientGroups";
+
+    protected override void Contents(EntityTypeBuilder<RecipeIngredientGroup> builder) =>
+        builder.HasMany(group => group.Lines).WithOne()
+            .HasForeignKey(line => line.IngredientGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
 }
 
 internal sealed class RecipeStepGroupConfiguration : RecipeGroupConfiguration<RecipeStepGroup>
 {
     protected override string TableName => "RecipeStepGroups";
+
+    protected override void Contents(EntityTypeBuilder<RecipeStepGroup> builder) =>
+        builder.HasMany(group => group.Steps).WithOne()
+            .HasForeignKey(step => step.StepGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
 }

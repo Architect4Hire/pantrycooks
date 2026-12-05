@@ -9,13 +9,14 @@ namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 /// <para>
 /// Groups are opt-in in the sense the rule file means (<c>.claude/rules/recipes.md</c>, "Model principles"): an
 /// editor opts in by naming a group and adding another. They are not opt-in in the schema — <b>every recipe has at
-/// least one group of each kind</b>, unnamed until someone names it. That is deliberate: RP.1.4's steps and
-/// RP.1.8's ingredient lines then have exactly one place to belong, and there is never an ungrouped path beside the
+/// least one group of each kind</b>, unnamed until someone names it. That is deliberate: a recipe's steps (RC-04)
+/// and its ingredient lines then have exactly one place to belong, and there is never an ungrouped path beside the
 /// grouped one.
 /// </para>
 /// <para>
 /// A group's <see cref="Id"/> is stable for its life. Renaming a group, reordering the groups around it or deleting
-/// another group never changes it, so a step's or a line's reference survives every one of those.
+/// another group never changes it, so the steps and lines inside it survive every one of those. Deleting the group
+/// itself takes its contents with it, which is what a <c>PUT</c> that does not name it asks for.
 /// </para>
 /// </remarks>
 public abstract class RecipeGroup
@@ -36,8 +37,16 @@ public abstract class RecipeGroup
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-/// <summary>A group of a recipe's ingredient lines. The lines themselves arrive with RP.1.8 (RC-02).</summary>
-public sealed class RecipeIngredientGroup : RecipeGroup;
+/// <summary>A group of a recipe's ingredient lines (RC-02, RC-04).</summary>
+public sealed class RecipeIngredientGroup : RecipeGroup
+{
+    /// <summary>The lines in it, in the author's order. Deleted with the group (PC-118).</summary>
+    public ICollection<RecipeIngredientLine> Lines { get; } = [];
+}
 
-/// <summary>A group of a recipe's steps. The steps themselves arrive with RP.1.4 (RC-04).</summary>
-public sealed class RecipeStepGroup : RecipeGroup;
+/// <summary>A group of a recipe's steps (RC-04).</summary>
+public sealed class RecipeStepGroup : RecipeGroup
+{
+    /// <summary>The steps in it, in the author's order. Deleted with the group.</summary>
+    public ICollection<RecipeStep> Steps { get; } = [];
+}

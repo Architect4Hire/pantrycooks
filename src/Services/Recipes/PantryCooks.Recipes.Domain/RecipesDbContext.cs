@@ -6,9 +6,10 @@ using PantryCooks.Recipes.Domain.Managers.Recipes;
 namespace PantryCooks.Recipes.Domain;
 
 /// <summary>
-/// The Recipes service's context, in the <c>recipes</c> schema (RP.1.2, RP.1.3): recipes, every slug each has ever
-/// had, the ordered gallery of pictures on each, the groups its ingredients and its method are divided into, and
-/// the projection of Media's ready pictures the recipe page is rendered from — beside the outbox, inbox, idempotency and analytics tables every service has.
+/// The Recipes service's context, in the <c>recipes</c> schema (RP.1.2–RP.1.4): recipes, every slug each has ever
+/// had, the ordered gallery of pictures on each, the groups its ingredients and its method are divided into, the
+/// ingredient lines and the ordered steps inside those groups with the references between them, and the projection
+/// of Media's ready pictures the recipe page is rendered from — beside the outbox, inbox, idempotency and analytics tables every service has.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -53,6 +54,15 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
     /// <summary>The named parts its method is divided into, in order.</summary>
     internal DbSet<RecipeStepGroup> RecipeStepGroups => Set<RecipeStepGroup>();
 
+    /// <summary>The ingredient lines inside those groups, as their author typed them (RP.1.4, RC-02's row).</summary>
+    internal DbSet<RecipeIngredientLine> RecipeIngredientLines => Set<RecipeIngredientLine>();
+
+    /// <summary>The steps inside the step groups, with their photographs and timers (RC-04).</summary>
+    internal DbSet<RecipeStep> RecipeSteps => Set<RecipeStep>();
+
+    /// <summary>Which ingredient lines each step uses (RC-04).</summary>
+    internal DbSet<RecipeStepIngredientLine> RecipeStepIngredientLines => Set<RecipeStepIngredientLine>();
+
     /// <summary>Media's published facts about one ready picture, as a projection (RP.1.2).</summary>
     internal DbSet<RecipePicture> RecipePictures => Set<RecipePicture>();
 
@@ -70,6 +80,9 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
         modelBuilder.ApplyConfiguration(new RecipeGalleryItemConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeIngredientGroupConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeStepGroupConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeIngredientLineConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeStepConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeStepIngredientLineConfiguration());
         modelBuilder.ApplyConfiguration(new RecipePictureConfiguration());
         modelBuilder.ApplyConfiguration(new RecipePictureRenditionConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeAccountErasureConfiguration());

@@ -107,6 +107,39 @@ public sealed class RecipesHost : IAsyncDisposable
     public Task<List<(Guid Id, string? Name, int Position)>> StepGroupRowsAsync(Guid recipeId) =>
         GroupRowsAsync<Domain.Managers.Recipes.RecipeStepGroup>(recipeId);
 
+    /// <summary>
+    /// One recipe's ingredient lines as the rows hold them, in group then line order, with their positions.
+    /// </summary>
+    public Task<List<(Guid Id, Guid GroupId, string Text, int Position)>> LineRowsAsync(Guid recipeId) =>
+        Host.QueryAsync(async context => (await context.RecipeIngredientLines.AsNoTracking()
+            .Where(line => line.RecipeId == recipeId)
+            .OrderBy(line => line.Position)
+            .ToListAsync().ConfigureAwait(false))
+            .Select(line => (line.Id, line.IngredientGroupId, line.Text, line.Position)).ToList());
+
+    /// <summary>One recipe's steps as the rows hold them, in position order within each group.</summary>
+    public Task<List<(Guid Id, Guid GroupId, string Text, int Position, Guid? PictureAssetId, int? TimerSeconds)>>
+        StepRowsAsync(Guid recipeId) =>
+        Host.QueryAsync(async context => (await context.RecipeSteps.AsNoTracking()
+            .Where(step => step.RecipeId == recipeId)
+            .OrderBy(step => step.Position)
+            .ToListAsync().ConfigureAwait(false))
+            .Select(step => (step.Id, step.StepGroupId, step.Text, step.Position, step.PictureAssetId, step.TimerSeconds))
+            .ToList());
+
+    /// <summary>Every step-to-line reference Recipes holds, whatever recipe it belongs to.</summary>
+    public Task<List<(Guid StepId, Guid LineId, int Position)>> ReferenceRowsAsync() =>
+        Host.QueryAsync(async context => (await context.RecipeStepIngredientLines.AsNoTracking()
+            .OrderBy(reference => reference.Position)
+            .ToListAsync().ConfigureAwait(false))
+            .Select(reference => (reference.StepId, reference.IngredientLineId, reference.Position)).ToList());
+
+    /// <summary>How many ingredient lines Recipes holds in all.</summary>
+    public Task<int> LineCountAsync() => Host.QueryAsync(context => context.RecipeIngredientLines.CountAsync());
+
+    /// <summary>How many steps Recipes holds in all.</summary>
+    public Task<int> StepCountAsync() => Host.QueryAsync(context => context.RecipeSteps.CountAsync());
+
     /// <summary>How many group rows of one kind Recipes holds in all, whatever recipe they belong to.</summary>
     public Task<int> GroupCountAsync<TGroup>()
         where TGroup : Domain.Managers.Recipes.RecipeGroup =>
@@ -150,8 +183,12 @@ public sealed class RecipesHost : IAsyncDisposable
                 "A good supper.",
                 heroPictureAssetId,
                 gallery,
-                ingredientGroups is null ? null : [.. ingredientGroups.Select(name => new RecipeGroupViewModel(Name: name))],
-                stepGroups is null ? null : [.. stepGroups.Select(name => new RecipeGroupViewModel(Name: name))]),
+                ingredientGroups is null
+                    ? null
+                    : [.. ingredientGroups.Select(name => new RecipeIngredientGroupViewModel(Name: name))],
+                stepGroups is null
+                    ? null
+                    : [.. stepGroups.Select(name => new RecipeStepGroupViewModel(Name: name))]),
             CancellationToken.None));
         Assert.True(created.Succeeded, created.Error?.Code);
 
@@ -164,9 +201,9 @@ public sealed class RecipesHost : IAsyncDisposable
 
     /// <summary>Renames the recipe, which retires its current slug. The saved recipe.</summary>
     /// <remarks>
-    /// It carries the recipe's groups forward by id, as an editors' screen renaming a recipe would: the save is a
-    /// replacement, so a rename that said nothing about grouping would clear it (PC-113) — which is a thing to
-    /// test deliberately, in <c>GroupTests</c>, and not to do by accident in every other test's fixture.
+    /// It says nothing about grouping, which is what an editors' screen renaming a recipe sends and which now
+    /// leaves the groups, lines and steps exactly as they are (PC-116). Under RP.1.3's rule it cleared them, which
+    /// is what this very helper got wrong, and is why the rule changed before anything was put inside a group.
     /// </remarks>
     public async Task<OperationResult<AdminRecipeServiceModel>> RenameAsync(
         AdminRecipeServiceModel recipe, string slug) =>
@@ -178,19 +215,17 @@ public sealed class RecipesHost : IAsyncDisposable
                 slug,
                 recipe.Summary,
                 recipe.HeroPicture?.AssetId,
-                [.. recipe.Gallery.Select(picture => picture.AssetId)],
-                [.. recipe.IngredientGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))],
-                [.. recipe.StepGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))]),
+                [.. recipe.Gallery.Select(picture => picture.AssetId)]),
             CancellationToken.None));
 
     /// <summary>
     /// Saves the recipe with the groups given, keeping everything else it has. What an editor's screen sends when
-    /// the only thing they changed was the grouping.
+    /// the only thing they changed was the grouping; a null list leaves that kind of group alone (PC-116).
     /// </summary>
     public Task<OperationResult<AdminRecipeServiceModel>> SaveGroupsAsync(
         AdminRecipeServiceModel recipe,
-        IReadOnlyList<RecipeGroupViewModel?>? ingredientGroups = null,
-        IReadOnlyList<RecipeGroupViewModel?>? stepGroups = null,
+        IReadOnlyList<RecipeIngredientGroupViewModel?>? ingredientGroups = null,
+        IReadOnlyList<RecipeStepGroupViewModel?>? stepGroups = null,
         int? version = null) =>
         Editor(recipes => recipes.SaveAsync(
             recipe.Id,
@@ -201,8 +236,8 @@ public sealed class RecipesHost : IAsyncDisposable
                 recipe.Summary,
                 recipe.HeroPicture?.AssetId,
                 [.. recipe.Gallery.Select(picture => picture.AssetId)],
-                ingredientGroups ?? [.. recipe.IngredientGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))],
-                stepGroups ?? [.. recipe.StepGroups.Select(group => new RecipeGroupViewModel(group.Id, group.Name))]),
+                ingredientGroups,
+                stepGroups),
             CancellationToken.None));
 
     /// <summary>

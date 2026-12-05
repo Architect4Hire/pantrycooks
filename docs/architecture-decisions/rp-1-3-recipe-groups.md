@@ -14,7 +14,7 @@ Date: 2026-12-05.
 | PC-110 | Groups are written through the recipe's own create and `PUT`, by id | Decided by the owner |
 | PC-111 | The server decides whether a heading is drawn; the public read carries `heading`, not `name` | Decided |
 | PC-112 | Neither group index is unique, because a reorder is a cycle of updates | Decided |
-| PC-113 | An empty or omitted group list means one unnamed group — the one the recipe already had | Decided; open with the owner before RP.1.8 |
+| PC-113 | An empty or omitted group list means one unnamed group — the one the recipe already had | **Superseded by PC-116** (RP.1.4) |
 | PC-114 | An unknown group id is a bad request, not a conflict | Decided |
 
 ## PC-109 Every recipe has at least one group of each kind, unnamed until someone names it
@@ -90,6 +90,11 @@ suite and the deployment would disagree about what is allowed. `RecipeGroupRules
 
 ## PC-113 An empty or omitted group list means one unnamed group — the one the recipe already had
 
+> **Superseded by PC-116** (`rp-1-4-recipe-steps.md`, RP.1.4). The owner revisited this before anything went
+> inside a group, as the last paragraph of this decision asked. An omitted `ingredientGroups` or `stepGroups` now
+> leaves the recipe's grouping, lines and steps exactly as they are, and an explicit empty list is what clears
+> them. The reasoning below is kept because it is why the question was left open, not because it is still the rule.
+
 The editors' `PUT` replaces: RP.1.2 decided that an omitted field is a field set to nothing, and the summary, the
 hero picture and the gallery all clear by omission. Groups keep that rule rather than inventing a merge rule for one
 field, and PC-109 fixes what "nothing" means for them — one unnamed group, because a recipe cannot have none.
@@ -112,6 +117,8 @@ which a reviewed `PATCH` could soften later for every field at once rather than 
 inside a group.** A forgotten `ingredientGroups` costs a heading today; it will cost the recipe's ingredients then.
 The review below says how easily it is forgotten — Recipes' own test fixture forgot it — and the known gaps say
 what the two ways out are.
+
+It was revisited in RP.1.4, and the second of those two ways out is what the owner took (PC-116).
 
 ## PC-114 An unknown group id is a bad request, not a conflict
 
@@ -184,7 +191,9 @@ does.
 
 ## Known gaps, accepted for now
 
-- **A save that omits the group fields clears the recipe's grouping** (PC-113). This is the known gap that matters
+- ~~**A save that omits the group fields clears the recipe's grouping** (PC-113).~~ **Closed in RP.1.4 by PC-116**,
+  which is the second of the two ways out this entry names. The rest of the entry is kept as the record of why.
+  This is the known gap that matters
   most, and it is worth more than its place in this list, because it grows: today an omitted
   `ingredientGroups` costs a heading and some empty rows, and once RP.1.8 puts ingredient lines inside those
   groups the same omitted field deletes the recipe's ingredients. The semantics are RP.1.2's `PUT` and the owner

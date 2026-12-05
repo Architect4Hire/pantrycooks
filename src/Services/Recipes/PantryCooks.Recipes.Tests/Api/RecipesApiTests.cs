@@ -163,6 +163,65 @@ public sealed class RecipesApiTests(RecipesApiFactory api) : IClassFixture<Recip
     }
 
     [Fact]
+    public async Task An_absent_group_field_and_an_empty_one_are_told_apart_on_the_wire()
+    {
+        using var editor = api.AsEditor();
+
+        using var created = await editor.PostAsJsonAsync(
+            Admin,
+            new
+            {
+                title = "Traybake",
+                slug = "wire-traybake",
+                ingredientGroups = new object[]
+                {
+                    new { name = "For the tray", lines = new object[] { new { text = "6 chicken thighs" } } },
+                },
+                stepGroups = new object[]
+                {
+                    new { name = "Roast", steps = new object[] { new { text = "Roast it." } } },
+                },
+            },
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recipe = (await created.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!;
+        Assert.Empty(recipe.Warnings);
+
+        // Absent: the JSON has no such property at all, which has to reach the facade as null and change nothing.
+        // This is the distinction PC-116 rests on, and it is a deserialisation fact as much as a domain rule.
+        using var untouched = await editor.PutAsJsonAsync(
+            $"{Admin}/{recipe.Id}", new { title = "Traybake", version = recipe.Version }, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, untouched.StatusCode);
+        var kept = (await untouched.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!;
+
+        Assert.Equal("For the tray", Assert.Single(kept.IngredientGroups).Name);
+        Assert.Equal("6 chicken thighs", Assert.Single(kept.IngredientGroups[0].Lines).Text);
+        Assert.Equal("Roast it.", Assert.Single(kept.StepGroups[0].Steps).Text);
+
+        // Present and empty: the one way to clear, back to one unnamed empty group.
+        using var cleared = await editor.PutAsJsonAsync(
+            $"{Admin}/{recipe.Id}",
+            new
+            {
+                title = "Traybake",
+                version = kept.Version,
+                ingredientGroups = Array.Empty<object>(),
+            },
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        var after = (await cleared.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!;
+
+        Assert.Null(Assert.Single(after.IngredientGroups).Name);
+        Assert.Empty(after.IngredientGroups[0].Lines);
+
+        // And the step groups, which that request did not mention, still hold the method.
+        Assert.Equal("Roast it.", Assert.Single(after.StepGroups[0].Steps).Text);
+    }
+
+    [Fact]
     public async Task The_editors_list_pages_filters_and_refuses_a_page_size_it_does_not_offer()
     {
         using var editor = api.AsEditor();

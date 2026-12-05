@@ -106,9 +106,12 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         var onlyGroup = Assert.Single(read.GetProperty("ingredientGroups").EnumerateArray().ToList());
         var ingredientGroupId = onlyGroup.GetProperty("id").GetGuid();
         Assert.Equal(JsonValueKind.Null, onlyGroup.GetProperty("heading").ValueKind);
-        Assert.Equal(
-            JsonValueKind.Null,
-            Assert.Single(read.GetProperty("stepGroups").EnumerateArray().ToList()).GetProperty("heading").ValueKind);
+        Assert.Empty(onlyGroup.GetProperty("lines").EnumerateArray());
+
+        var onlyStepGroup = Assert.Single(read.GetProperty("stepGroups").EnumerateArray().ToList());
+        var stepGroupId = onlyStepGroup.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, onlyStepGroup.GetProperty("heading").ValueKind);
+        Assert.Empty(onlyStepGroup.GetProperty("steps").EnumerateArray());
 
         var sources = hero.GetProperty("sources").EnumerateArray().ToList();
         Assert.Equal(["avif", "webp", "jpeg"], [.. sources.Select(source => source.GetProperty("format").GetString())]);
@@ -139,13 +142,25 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
                 // it — and what will keep the lines in it once RP.1.8 puts any there.
                 ingredientGroups = new object[]
                 {
-                    new { id = ingredientGroupId, name = "For the traybake" },
-                    new { name = "For the dressing" },
+                    new
+                    {
+                        id = ingredientGroupId,
+                        name = "For the traybake",
+                        lines = new object[] { new { text = "6 chicken thighs" }, new { text = "2 peppers" } },
+                    },
+                    new { name = "For the dressing", lines = new object[] { new { text = "1 lemon" } } },
                 },
                 version = publishedRecipe.GetProperty("version").GetInt32(),
             });
 
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        var withLines = await renamed.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
+
+        // The save said nothing about stepGroups, and that leaves them exactly as they are (PC-116) — the rule
+        // that replaced RP.1.3's before anything went inside a group.
+        Assert.Equal(
+            stepGroupId,
+            Assert.Single(withLines.GetProperty("stepGroups").EnumerateArray().ToList()).GetProperty("id").GetGuid());
 
         var old = await visitor.GetAsync<JsonElement>("/api/v1/recipes/weeknight-chicken-traybake");
         Assert.Equal("sheet-pan-chicken-traybake", old.GetProperty("slug").GetString());
@@ -162,6 +177,142 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
             ["For the traybake", "For the dressing"],
             [.. groups.Select(group => group.GetProperty("heading").GetString())]);
         Assert.Equal(ingredientGroupId, groups[0].GetProperty("id").GetGuid());
+        Assert.Equal(["6 chicken thighs", "2 peppers"], [.. groups[0].GetProperty("lines").EnumerateArray()
+            .Select(line => line.GetProperty("text").GetString())]);
+
+        // ---- The method, with a timer, a photograph and the lines each step uses (RC-04) ---------------------
+        var lineIds = groups.SelectMany(group => group.GetProperty("lines").EnumerateArray())
+            .Select(line => line.GetProperty("id").GetGuid())
+            .ToList();
+
+        using var withMethod = await editor.SendAsync(
+            HttpMethod.Put,
+            $"/api/v1/admin/recipes/{recipeId}",
+            new
+            {
+                title = "Sheet-Pan Chicken Traybake",
+                summary = "One tray, one hour, no washing up.",
+                heroPictureAssetId = assetId,
+                stepGroups = new object[]
+                {
+                    new
+                    {
+                        id = stepGroupId,
+                        name = "Roast",
+                        steps = new object[]
+                        {
+                            new
+                            {
+                                text = "Toss the chicken and peppers in the tray.",
+                                ingredientLineIds = new[] { lineIds[0], lineIds[1] },
+                                pictureAssetId = assetId,
+                            },
+                            new { text = "Roast for forty minutes.", timerSeconds = 2400 },
+                        },
+                    },
+                    new
+                    {
+                        name = "Dress",
+                        steps = new object[]
+                        {
+                            new { text = "Squeeze the lemon over it.", ingredientLineIds = new[] { lineIds[2] } },
+                        },
+                    },
+                },
+                version = withLines.GetProperty("version").GetInt32(),
+            });
+
+        Assert.Equal(HttpStatusCode.OK, withMethod.StatusCode);
+        var methodSaved = await withMethod.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
+        Assert.Empty(methodSaved.GetProperty("warnings").EnumerateArray());
+
+        var withSteps = await visitor.GetAsync<JsonElement>("/api/v1/recipes/sheet-pan-chicken-traybake");
+        var steps = withSteps.GetProperty("stepGroups").EnumerateArray()
+            .SelectMany(group => group.GetProperty("steps").EnumerateArray())
+            .ToList();
+
+        // Numbered 1 to n across the heading, by the server, so a phone and an app mean the same step (PC-117).
+        Assert.Equal([1, 2, 3], [.. steps.Select(step => step.GetProperty("number").GetInt32())]);
+        Assert.Equal(2400, steps[1].GetProperty("timerSeconds").GetInt32());
+        Assert.Equal([lineIds[0], lineIds[1]],
+            [.. steps[0].GetProperty("ingredientLineIds").EnumerateArray().Select(id => id.GetGuid())]);
+
+        // A step's photograph is the same projection the hero is drawn from, renditions and all.
+        Assert.Equal(assetId, steps[0].GetProperty("picture").GetProperty("assetId").GetGuid());
+
+        // ---- Removing a line drops the reference to it, and says so ------------------------------------------
+        //
+        // RP.1.4's restriction over the real stack: the lemon goes, the step that used it is not mentioned, and
+        // the reference goes with the line rather than being left to point at nothing (PC-118).
+        using var withoutLemon = await editor.SendAsync(
+            HttpMethod.Put,
+            $"/api/v1/admin/recipes/{recipeId}",
+            new
+            {
+                title = "Sheet-Pan Chicken Traybake",
+                summary = "One tray, one hour, no washing up.",
+                heroPictureAssetId = assetId,
+                ingredientGroups = new object[]
+                {
+                    new
+                    {
+                        id = ingredientGroupId,
+                        name = "For the traybake",
+                        lines = new object[] { new { id = lineIds[0], text = "6 chicken thighs" } },
+                    },
+                },
+                version = methodSaved.GetProperty("version").GetInt32(),
+            });
+
+        Assert.Equal(HttpStatusCode.OK, withoutLemon.StatusCode);
+        var dropped = await withoutLemon.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
+
+        var warning = Assert.Single(dropped.GetProperty("warnings").EnumerateArray().ToList());
+        Assert.Equal("ingredientGroups", warning.GetProperty("path").GetString());
+
+        var afterDrop = await visitor.GetAsync<JsonElement>("/api/v1/recipes/sheet-pan-chicken-traybake");
+
+        var referenced = afterDrop.GetProperty("stepGroups").EnumerateArray()
+            .SelectMany(group => group.GetProperty("steps").EnumerateArray())
+            .SelectMany(step => step.GetProperty("ingredientLineIds").EnumerateArray())
+            .Select(id => id.GetGuid())
+            .ToList();
+
+        Assert.DoesNotContain(lineIds[2], referenced);
+        Assert.Contains(lineIds[0], referenced);
+
+        // ---- Deleting a step group takes its referenced step with it -----------------------------------------
+        //
+        // The one thing the unit suite cannot prove. RecipeStepIngredientLines' foreign key to the step is
+        // NO ACTION in the database, because the cascade the restriction needs is the line's and two cascading
+        // paths into one table is what SQL Server refuses (PC-118). So nothing but the application's own removal
+        // stops this request being a 547, and only a real SQL Server says which.
+        using var fewerGroups = await editor.SendAsync(
+            HttpMethod.Put,
+            $"/api/v1/admin/recipes/{recipeId}",
+            new
+            {
+                title = "Sheet-Pan Chicken Traybake",
+                summary = "One tray, one hour, no washing up.",
+                heroPictureAssetId = assetId,
+                stepGroups = new object[]
+                {
+                    new { id = stepGroupId, name = "Roast", steps = Array.Empty<object>() },
+                },
+                version = dropped.GetProperty("version").GetInt32(),
+            });
+
+        Assert.Equal(HttpStatusCode.OK, fewerGroups.StatusCode);
+
+        var swept = await visitor.GetAsync<JsonElement>("/api/v1/recipes/sheet-pan-chicken-traybake");
+        var leftGroup = Assert.Single(swept.GetProperty("stepGroups").EnumerateArray().ToList());
+
+        // The second group went with its step, and the first group's steps went because it named none: the whole
+        // method is gone and the one ingredient line that is left is untouched.
+        Assert.Empty(leftGroup.GetProperty("steps").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, leftGroup.GetProperty("heading").ValueKind);
+        Assert.Single(swept.GetProperty("ingredientGroups").EnumerateArray()
+            .SelectMany(group => group.GetProperty("lines").EnumerateArray()));
 
         // ---- Deleting the account takes the photograph off the published recipe ------------------------------
         //

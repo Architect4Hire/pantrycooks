@@ -49,8 +49,10 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
     /// and only a rename changes it.
     /// </summary>
     /// <remarks>
-    /// A recipe created without <c>ingredientGroups</c> or <c>stepGroups</c> is created with one unnamed group of
-    /// each kind (RC-03): a recipe always has at least one, and an unnamed single group draws no heading.
+    /// A recipe created without <c>ingredientGroups</c> or <c>stepGroups</c> is created with one unnamed, empty
+    /// group of each kind (RC-03): a recipe always has at least one, and an unnamed single group draws no heading.
+    /// Lines and steps may be created with it; a step cannot reference a line created in the same request, because
+    /// that line has no id yet (PC-120).
     /// </remarks>
     [HttpPost]
     [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status201Created)]
@@ -75,10 +77,16 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
     /// <c>recipes.recipe.picture_not_ready.conflict</c>.
     /// </remarks>
     /// <remarks>
-    /// <c>ingredientGroups</c> and <c>stepGroups</c> are the recipe's groups in order (RC-03). A group named by its
-    /// <c>id</c> is kept with everything in it; one named without an id is added; one the recipe has that the list
-    /// does not name is deleted with its contents. Omitting the field leaves the recipe with one unnamed group —
-    /// the one it already had, so a save that says nothing about grouping keeps what is in it.
+    /// <c>ingredientGroups</c> and <c>stepGroups</c> are the recipe's groups in order, each with the lines or the
+    /// steps in it (RC-03, RC-04). A group, a line or a step named by its <c>id</c> is kept; one named without an
+    /// id is added; one the recipe has that the list does not name is deleted. <b>Omitting the field leaves the
+    /// recipe's grouping, lines and steps exactly as they are</b>, and an explicit empty list clears them back to
+    /// one unnamed empty group (PC-116).
+    /// </remarks>
+    /// <remarks>
+    /// A step's <c>ingredientLineIds</c> name the lines it uses. One this same save removes is dropped rather than
+    /// left dangling, and the answer's <c>warnings</c> say so (PC-118); one that names no line of this recipe at
+    /// all is refused with <c>recipes.recipe.invalid</c> under that step's path.
     /// </remarks>
     [HttpPut("{recipeId:guid}")]
     [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]

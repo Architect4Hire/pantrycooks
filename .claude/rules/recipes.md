@@ -31,9 +31,23 @@ structured, traceable and stable.
   group of each kind, unnamed until someone names it, so every line and step has exactly one group to belong to
   (RP.1.3, `rp-1-3-recipe-groups.md`, PC-109). A recipe with one group shows no heading, named or not, and the
   server decides that — the public read carries the `heading` to draw, or null, and the page computes nothing
-  (PC-111). A group's id is stable: a rename, a reorder and a neighbour's deletion all leave it alone, which is what
-  a step and a line reference (PC-110).
-- Steps have stable ids, explicit order, optional photo, optional timer and references to the lines they use.
+  (PC-111). A group's id is stable: a rename, a reorder and a neighbour's deletion all leave it alone, and so is a
+  line's and a step's, through a reorder and a move to another group (PC-110).
+- The editors' `PUT` replaces, with three documented exceptions, each because what an omission destroys cannot be
+  put back: an omitted `slug` keeps the current one, and an omitted `ingredientGroups` or `stepGroups` leaves the
+  recipe's grouping, lines and steps exactly as they are. An explicit empty list is what clears them, back to one
+  unnamed empty group (RP.1.4, `rp-1-4-recipe-steps.md`, PC-116, replacing RP.1.3's PC-113).
+- Steps have stable ids, explicit order, optional photo, optional timer and references to the lines they use
+  (RP.1.4, `rp-1-4-recipe-steps.md`). A step's `Position` is within its step group; the **number a cook reads runs
+  1..n across the whole method**, through every heading, and is computed by the server on the way out and stored
+  nowhere (PC-117). A timer is seconds, one second to twenty-four hours; a longer rest is prose in the step's text.
+  A step's photograph is a Media asset id held to the same pipeline as the recipe's hero picture, and an account's
+  erasure takes it off the step (PC-119).
+- An ingredient line is a row from RP.1.4, carrying the author's text, its group and its position; RP.1.8 (RC-02)
+  adds the parse columns to that row (PC-115). A step references a line by id. A reference to a line a save
+  **removes** is dropped and the answer's `warnings` say so; one naming a line the recipe never had is refused. The
+  reference table's line-side foreign key cascades, so a reference can never outlive its line (PC-118). A step
+  cannot reference a line created in the same request, because that line has no id yet (PC-120).
 - Times: prep, cook and rest are entered; total is computed, never entered.
 - Yield keeps the author's wording, the measured batch and the serving count separately.
 - Taxonomy (cuisine, course, meal type, occasion, season, main ingredient, technique, equipment) comes from managed

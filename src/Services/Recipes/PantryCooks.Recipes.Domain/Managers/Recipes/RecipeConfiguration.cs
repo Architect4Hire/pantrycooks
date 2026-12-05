@@ -16,6 +16,12 @@ public static class RecipeLengths
     /// <summary>A group heading: "For the sauce", not a paragraph.</summary>
     public const int GroupName = 100;
 
+    /// <summary>One ingredient line as its author typed it: "2 tbsp olive oil, plus more for the tin".</summary>
+    public const int IngredientLineText = 500;
+
+    /// <summary>One step of a method. Long enough for a paragraph, short enough that it is still one step.</summary>
+    public const int StepText = 2000;
+
     /// <summary>A status, a source, a reason: a value from a published list.</summary>
     public const int Code = 40;
 

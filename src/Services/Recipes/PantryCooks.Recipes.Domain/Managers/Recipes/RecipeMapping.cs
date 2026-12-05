@@ -24,15 +24,18 @@ internal static class RecipeMapping
         recipe.Summary,
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
-        ToHeadings(recipe.IngredientGroups),
-        ToHeadings(recipe.StepGroups),
+        [.. recipe.IngredientGroups.Select((group, index) => new RecipeIngredientGroupServiceModel(
+            group.Id, Heading(group.Name, recipe.IngredientGroups.Count), Lines(group.Lines)))],
+        [.. Numbered(recipe.StepGroups).Select(numbered => new RecipeStepGroupServiceModel(
+            numbered.Group.Id, Heading(numbered.Group.Name, recipe.StepGroups.Count), numbered.Steps))],
         recipe.PublishedAt,
         recipe.UpdatedAt);
 
     public static AdminRecipeSummaryServiceModel ToSummaryModel(RecipeSummaryRecord recipe) => new(
         recipe.Id, recipe.Slug, recipe.Title, recipe.Status, recipe.HasHeroPicture, recipe.UpdatedAt);
 
-    public static AdminRecipeServiceModel ToAdminModel(RecipeRecord recipe) => new(
+    public static AdminRecipeServiceModel ToAdminModel(
+        RecipeRecord recipe, IReadOnlyList<RecipeWarningServiceModel>? warnings = null) => new(
         recipe.Id,
         recipe.Slug,
         recipe.RetiredSlugs,
@@ -42,14 +45,17 @@ internal static class RecipeMapping
         recipe.Version,
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
-        [.. recipe.IngredientGroups.Select(group => new AdminRecipeGroupServiceModel(group.Id, group.Name))],
-        [.. recipe.StepGroups.Select(group => new AdminRecipeGroupServiceModel(group.Id, group.Name))],
+        [.. recipe.IngredientGroups.Select(group => new AdminRecipeIngredientGroupServiceModel(
+            group.Id, group.Name, Lines(group.Lines)))],
+        [.. Numbered(recipe.StepGroups).Select(numbered => new AdminRecipeStepGroupServiceModel(
+            numbered.Group.Id, numbered.Group.Name, numbered.Steps))],
         recipe.CreatedAt,
         recipe.UpdatedAt,
-        recipe.PublishedAt);
+        recipe.PublishedAt,
+        warnings ?? []);
 
     /// <summary>
-    /// The groups a page draws, with the heading rule applied once, here, on the server (RC-03,
+    /// The heading a page draws for one group, with the rule applied once, here, on the server (RC-03,
     /// <c>.claude/rules/recipes.md</c>: "a recipe with one group shows no heading").
     /// </summary>
     /// <remarks>
@@ -58,8 +64,46 @@ internal static class RecipeMapping
     /// still carries it, and it comes back the moment a second group makes a heading worth drawing. Deciding it
     /// here means the page, the SSR render and the apps cannot disagree about it.
     /// </remarks>
-    private static IReadOnlyList<RecipeGroupServiceModel> ToHeadings(IReadOnlyList<RecipeGroupRecord> groups) =>
-        [.. groups.Select(group => new RecipeGroupServiceModel(group.Id, groups.Count > 1 ? group.Name : null))];
+    private static string? Heading(string? name, int groupCount) => groupCount > 1 ? name : null;
+
+    private static IReadOnlyList<RecipeIngredientLineServiceModel> Lines(
+        IReadOnlyList<RecipeIngredientLineRecord> lines) =>
+        [.. lines.Select(line => new RecipeIngredientLineServiceModel(line.Id, line.Text))];
+
+    /// <summary>
+    /// Every step group's steps with the number a cook reads: 1 to n across the whole method, running on through
+    /// each heading rather than restarting at it (PC-117).
+    /// </summary>
+    /// <remarks>
+    /// Counted here, on the server, for the reason the heading is: the browser does no domain arithmetic
+    /// (<c>.claude/rules/frontend.md</c>), and a number computed in three clients is three chances for a cook
+    /// following step 7 on a phone and step 7 read aloud by an app to be looking at different steps. It is not
+    /// stored, because it is not a fact about the step — it is a fact about where the step sits, and a reorder or a
+    /// group's deletion changes it without touching the step at all.
+    /// </remarks>
+    private static IEnumerable<(RecipeStepGroupRecord Group, IReadOnlyList<RecipeStepServiceModel> Steps)> Numbered(
+        IReadOnlyList<RecipeStepGroupRecord> groups)
+    {
+        var number = 0;
+
+        foreach (var group in groups)
+        {
+            var steps = new List<RecipeStepServiceModel>(group.Steps.Count);
+
+            foreach (var step in group.Steps)
+            {
+                steps.Add(new RecipeStepServiceModel(
+                    step.Id,
+                    ++number,
+                    step.Text,
+                    ToPicture(step.Picture),
+                    step.TimerSeconds,
+                    step.IngredientLineIds));
+            }
+
+            yield return (group, steps);
+        }
+    }
 
     private static RecipePictureServiceModel? ToPicture(PictureRecord? picture) => picture is null
         ? null

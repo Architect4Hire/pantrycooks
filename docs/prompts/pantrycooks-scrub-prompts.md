@@ -1381,6 +1381,92 @@ BEHAVIOR: Inspect what exists; show the step model; wait for approval; implement
 references and timers; report anything that differs from what was asked.
 ```
 
+- Delivered: a recipe's ordered steps with their photographs, their timers and the ingredient lines they use,
+  inside the step groups RP.1.3 built, and the decisions in
+  `docs/architecture-decisions/rp-1-4-recipe-steps.md` (PC-115..PC-120). The owner approved the step model, the
+  write seam and the reference rule before implementation, and chose on the three questions the design could not
+  settle (PC-115, PC-116, PC-120).
+
+  The shape:
+
+  ```text
+  RecipeIngredientLines        Id · RecipeId (indexed, no FK) · IngredientGroupId → cascade · Position
+                               Text (500) · CreatedAt
+  RecipeSteps                  Id · RecipeId (indexed, no FK) · StepGroupId → cascade · Position
+                               Text (2000) · PictureAssetId? · TimerSeconds? · CreatedAt
+  RecipeStepIngredientLines    (StepId, IngredientLineId) · Position
+                               line side cascades; step side NO ACTION + EF ClientCascade (PC-118)
+
+  POST /api/v1/admin/recipes        ingredientGroups[].lines[]  ({ id?, text })
+  PUT  /api/v1/admin/recipes/{id}   stepGroups[].steps[]        ({ id?, text, pictureAssetId?, timerSeconds?,
+                                                                  ingredientLineIds[] })
+  GET  /api/v1/recipes/{slug}       + lines[] ({ id, text }) and steps[] ({ id, number, text, picture?,
+                                                                            timerSeconds?, ingredientLineIds[] })
+  GET  /api/v1/admin/recipes/{id}   the same, with `name` for `heading`, plus warnings[] ({ path, message })
+  ```
+
+  What differs from what was asked:
+  - **The ingredient line row arrives here** (PC-115), minimally: the author's text, its group and its position,
+    and nothing parsed. RC-04's references had nothing to reference — RP.1.3 parked the row in RP.1.8, whose own
+    scope (RC-02) is the parser — so without it the prompt's `SCOPE` line, its `RESTRICTION` and its "verify with
+    tests for references" were all undeliverable. RP.1.8 adds its columns to a row that exists.
+  - **PC-113 is replaced** (PC-116), as RP.1.3's record asked be decided "before RP.1.4 and RP.1.8 put anything
+    inside a group". An omitted `ingredientGroups` or `stepGroups` now leaves the recipe's grouping, lines and
+    steps alone, and an explicit `[]` is what clears them. Under PC-113 the same omitted field would have deleted
+    the recipe's ingredients and its whole method and answered `200`. It breaks the `PUT`'s replace rule for two
+    fields; `Slug` has been that exception since RP.1.2 for the same reason, and the `PATCH` the record describes
+    stays available rather than taken.
+  - **A step's number is the server's and is stored nowhere** (PC-117): 1..n across the whole method, running on
+    through each heading rather than restarting at it, computed in `RecipeMapping` exactly as the heading rule is
+    (PC-111). `Position` stays within the group, so a reorder or a group's deletion renumbers without touching a
+    step.
+  - **A new warning channel** (PC-118). A reference to a line the same save removes is dropped, the save succeeds,
+    and `warnings: [{ path, message }]` on `AdminRecipeServiceModel` says so — a shape nothing in PantryCooks had,
+    now also in `.claude/rules/api-contract.md`. A reference naming a line the recipe never had is refused
+    `recipes.recipe.invalid` under the step's path, by PC-114's reasoning. The line-side foreign key cascades, so
+    "never dangling" is the schema's guarantee too; the step side cannot also cascade, because two cascade paths
+    into one table are what SQL Server refuses.
+  - **A step cannot reference a line created in the same request** (PC-120): a new line has no id yet. Client-chosen
+    ids and request-local keys were both put to the owner and declined.
+  - **No new error code and no new route**, continuing PC-110 and PC-114.
+  - **No `[OperationLimit]`**, the same gap RP.0.8, RP.0.11, RP.1.1, RP.1.2 and RP.1.3 recorded.
+- Review: `@test-gap-analyzer` found eleven things. **One was a defect and is fixed** — a step's
+  `ingredientLineIds` were checked for duplicates against the references already *kept*, so a line the same save
+  removes, named twice in one step, was counted as two dropped references and the save succeeded, where the
+  identical mistake about a surviving line is refused; the two halves of PC-118's boundary disagreed, and it now
+  checks every id named. **Seven were real test gaps and are closed**, the worst of them PC-116's own rule, which
+  was pinned only by group id and would have survived a regression that emptied the lines and steps under a kept
+  group; also the absent-versus-`[]` distinction over HTTP, a line and a step moved out of a group the same save
+  deletes (which only works because EF writes the move before the old group's deletion), deleting a step with
+  references — the one path nothing but the application protects, now also in the journey against real SQL Server —
+  another recipe's line or step id, step deletion and `stepGroups: []`, and one erased picture in four places
+  across two recipes. One more was added beside them, closing a gap RP.1.3 recorded as missing for **every**
+  service: `MigrationTests` asserts `HasPendingModelChanges` is false, because the suite's SQLite host builds its
+  schema from the model and never reads a migration. **Three are recorded** rather than changed: two editors saving
+  at one version (RP.1.2's seam, needing a SQL Server fixture the repository does not have), the delete actions
+  themselves not being asserted in `sys.foreign_keys` — the journey proves the behaviour that depends on them
+  instead — and the absence of `CHECK` constraints, which is a question about every table.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: **178 Recipes**, up from RP.1.3's 130 — 45 of them the new `Recipes/StepTests.cs`, one the new
+    `Architecture/MigrationTests.cs`, with `GroupTests` rewritten where PC-116 changed what an omitted field does
+    and `ErasureTests` and `RecipesApiTests` each gaining one — and 157 BuildingBlocks, 265 Catalog, 162 Identity,
+    141 Media and 189 platform all unchanged and passing.
+  - **7 cross-service journeys pass.** The recipe journey now also proves the method over the real stack: the
+    rename's `PUT` adds lines to both groups and says nothing about the step groups, which keeps them (PC-116); a
+    second save writes three steps across two groups, one with a photograph and a reference, one with a 2400-second
+    timer; the visitor's read answers them numbered 1, 2, 3 across the heading with the step's picture drawn from
+    the same projection as the hero's; and a third save removes a line without mentioning the steps, answers one
+    warning under `ingredientGroups`, and the visitor's next read no longer references that line. A fourth save
+    then deletes a step group holding a referenced step, which is the one thing the unit suite cannot prove: the
+    reference table's foreign key to the step is `NO ACTION`, so only a real SQL Server says whether the
+    application's own removal is what keeps that request from being a 547.
+  - `openapi-v1.json` regenerated and the diff read: no route changed and no request field became required. The
+    group view models split in two and gained optional `lines`/`steps`, so a request that predates this prompt is
+    unchanged on the wire; the response models gained `lines`, `steps` and `warnings`, and seven schemas are new.
+  - The migration adds three empty tables and backfills nothing: unlike a group, of which every recipe has at least
+    one, a line and a step are zero-or-more.
+
 ## RP.1.5 Times, yield, servings and difficulty — MVP
 
 ```text

@@ -191,10 +191,11 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         AddGallery(recipeId, content.GalleryAssetIds, now);
 
-        // Every group is new on a create, whatever the drafts say: Business has already refused an id, because
-        // there is nothing yet for one to identify.
-        AddGroups(context.RecipeIngredientGroups, recipeId, content.IngredientGroups, now);
-        AddGroups(context.RecipeStepGroups, recipeId, content.StepGroups, now);
+        // Every group, line and step is new on a create, whatever the drafts say: Business has already refused an
+        // id, because there is nothing yet for one to identify. A create is given a list of each kind for the same
+        // reason — "leave it alone" has no meaning when there is nothing there (PC-116).
+        AddIngredientGroups(recipeId, content.IngredientGroups!, now);
+        AddStepGroups(recipeId, content.StepGroups!, now);
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -229,12 +230,17 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         context.RecipeGalleryItems.RemoveRange(gallery);
         AddGallery(recipeId, content.GalleryAssetIds, now);
 
-        await ApplyGroupsAsync(
-            context.RecipeIngredientGroups, recipeId, content.IngredientGroups, now, cancellationToken)
-            .ConfigureAwait(false);
+        // Null means the recipe's grouping, its lines and its steps are left exactly as they are (PC-116), so the
+        // rows are not read and not written. A reference to a line this save removed still goes, below.
+        if (content.IngredientGroups is { } ingredientGroups)
+        {
+            await ApplyIngredientGroupsAsync(recipeId, ingredientGroups, now, cancellationToken).ConfigureAwait(false);
+        }
 
-        await ApplyGroupsAsync(context.RecipeStepGroups, recipeId, content.StepGroups, now, cancellationToken)
-            .ConfigureAwait(false);
+        if (content.StepGroups is { } stepGroups)
+        {
+            await ApplyStepGroupsAsync(recipeId, stepGroups, now, cancellationToken).ConfigureAwait(false);
+        }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
@@ -358,6 +364,29 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             Touch(recipe, now);
         }
 
+        // A step's photograph, by the same reasoning: the bytes are gone, so the step keeps its words and loses its
+        // picture rather than pointing at nothing (PC-119).
+        var steps = await context.RecipeSteps
+            .Where(step => step.PictureAssetId != null && assetIds.Contains(step.PictureAssetId.Value))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        if (steps.Count > 0)
+        {
+            var recipeIds = steps.Select(step => step.RecipeId).Distinct().ToList();
+
+            foreach (var step in steps)
+            {
+                step.PictureAssetId = null;
+            }
+
+            foreach (var recipe in await context.Recipes
+                .Where(recipe => recipeIds.Contains(recipe.Id))
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            {
+                Touch(recipe, now);
+            }
+        }
+
         var galleryItems = await context.RecipeGalleryItems
             .Where(item => assetIds.Contains(item.AssetId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -446,70 +475,257 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     }
 
     /// <summary>
-    /// Writes the groups the drafts name, in the order they were given: one with an id keeps that row and
-    /// everything hanging from it, one without is inserted, and one the recipe has that no draft names is deleted
-    /// (RC-03). The caller owns the transaction and the save.
+    /// Writes the ingredient groups the drafts name, in the order they were given, with the lines in each: one
+    /// named by its id keeps that row and everything hanging from it, one without is inserted, and one the recipe
+    /// has that no draft names is deleted with its lines (RC-03). The caller owns the transaction and the save.
     /// </summary>
     /// <remarks>
-    /// The gallery beside it is rewritten wholesale, because a gallery row holds nothing but a position. A group
-    /// does: RP.1.4's steps and RP.1.8's ingredient lines hang from one, so a group's identity has to survive a
-    /// rename and a reorder, and only the rows an editor really removed may go.
+    /// The gallery beside it is rewritten wholesale, because a gallery row holds nothing but a position. A line
+    /// does: a step references one, so a line's identity has to survive a rename, a reorder and a move to another
+    /// group, and only the rows an editor really removed may go.
     /// </remarks>
-    private async Task ApplyGroupsAsync<TGroup>(
-        DbSet<TGroup> groups,
+    private async Task ApplyIngredientGroupsAsync(
         Guid recipeId,
-        IReadOnlyList<RecipeGroupDraft> drafts,
+        IReadOnlyList<RecipeIngredientGroupDraft> drafts,
         DateTimeOffset now,
         CancellationToken cancellationToken)
-        where TGroup : RecipeGroup, new()
     {
-        var existing = await groups
+        var existingGroups = await context.RecipeIngredientGroups
             .Where(group => group.RecipeId == recipeId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var kept = new HashSet<Guid>();
-        var position = 1;
+        var existingLines = await context.RecipeIngredientLines
+            .Where(line => line.RecipeId == recipeId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var keptGroups = new HashSet<Guid>();
+        var keptLines = new HashSet<Guid>();
+        var groupPosition = 1;
 
         foreach (var draft in drafts)
         {
-            TGroup group;
-
-            if (draft.Id is { } id)
-            {
-                // Business checked this id against the recipe's own groups, and the recipe's version has been held
-                // since: the row is here, and if it is not, something wrote groups outside this seam.
-                group = existing.Single(row => row.Id == id);
-            }
-            else
-            {
-                group = new TGroup { Id = Guid.CreateVersion7(now), RecipeId = recipeId, CreatedAt = now };
-                groups.Add(group);
-            }
-
+            var group = Group(context.RecipeIngredientGroups, existingGroups, draft.Id, recipeId, now);
             group.Name = draft.Name;
-            group.Position = position++;
-            kept.Add(group.Id);
+            group.Position = groupPosition++;
+            keptGroups.Add(group.Id);
+
+            var linePosition = 1;
+
+            foreach (var lineDraft in draft.Lines)
+            {
+                RecipeIngredientLine line;
+
+                if (lineDraft.Id is { } id)
+                {
+                    // Business checked this id against the recipe's own lines, and the recipe's version has been
+                    // held since: the row is here, and if it is not, something wrote lines outside this seam.
+                    line = existingLines.Single(row => row.Id == id);
+                }
+                else
+                {
+                    line = new RecipeIngredientLine { Id = Guid.CreateVersion7(now), RecipeId = recipeId, CreatedAt = now };
+                    context.RecipeIngredientLines.Add(line);
+                }
+
+                line.IngredientGroupId = group.Id;
+                line.Position = linePosition++;
+                line.Text = lineDraft.Text;
+                keptLines.Add(line.Id);
+            }
         }
 
-        groups.RemoveRange(existing.Where(group => !kept.Contains(group.Id)));
+        var goneLines = existingLines.Where(line => !keptLines.Contains(line.Id)).ToList();
+
+        if (goneLines.Count > 0)
+        {
+            // Every reference to a line that is going, taken off before the line is: the database would cascade it
+            // anyway (PC-118), and doing it here means the rule holds whether or not the reference rows happen to be
+            // tracked, and on every database the suite runs on.
+            var goneIds = goneLines.Select(line => line.Id).ToList();
+
+            context.RecipeStepIngredientLines.RemoveRange(
+                await context.RecipeStepIngredientLines
+                    .Where(reference => goneIds.Contains(reference.IngredientLineId))
+                    .ToListAsync(cancellationToken).ConfigureAwait(false));
+
+            context.RecipeIngredientLines.RemoveRange(goneLines);
+        }
+
+        context.RecipeIngredientGroups.RemoveRange(existingGroups.Where(group => !keptGroups.Contains(group.Id)));
     }
 
-    private static void AddGroups<TGroup>(
-        DbSet<TGroup> groups, Guid recipeId, IReadOnlyList<RecipeGroupDraft> drafts, DateTimeOffset now)
-        where TGroup : RecipeGroup, new()
+    /// <summary>
+    /// The same for the step groups and the steps in them, with each step's references rewritten to what the draft
+    /// names — which Business has already held to lines this save keeps (PC-118).
+    /// </summary>
+    private async Task ApplyStepGroupsAsync(
+        Guid recipeId,
+        IReadOnlyList<RecipeStepGroupDraft> drafts,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
-        var position = 1;
+        var existingGroups = await context.RecipeStepGroups
+            .Where(group => group.RecipeId == recipeId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var existingSteps = await context.RecipeSteps
+            .Include(step => step.IngredientLines)
+            .Where(step => step.RecipeId == recipeId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var keptGroups = new HashSet<Guid>();
+        var keptSteps = new HashSet<Guid>();
+        var groupPosition = 1;
 
         foreach (var draft in drafts)
         {
-            groups.Add(new TGroup
+            var group = Group(context.RecipeStepGroups, existingGroups, draft.Id, recipeId, now);
+            group.Name = draft.Name;
+            group.Position = groupPosition++;
+            keptGroups.Add(group.Id);
+
+            var stepPosition = 1;
+
+            foreach (var stepDraft in draft.Steps)
             {
-                Id = Guid.CreateVersion7(now),
+                RecipeStep step;
+
+                if (stepDraft.Id is { } id)
+                {
+                    step = existingSteps.Single(row => row.Id == id);
+
+                    // Rewritten rather than merged: a reference row holds nothing but the pair and its place, so
+                    // there is no identity in one to keep, and the draft is the whole set the step now uses.
+                    context.RecipeStepIngredientLines.RemoveRange(step.IngredientLines);
+                }
+                else
+                {
+                    step = new RecipeStep { Id = Guid.CreateVersion7(now), RecipeId = recipeId, CreatedAt = now };
+                    context.RecipeSteps.Add(step);
+                }
+
+                step.StepGroupId = group.Id;
+                step.Position = stepPosition++;
+                step.Text = stepDraft.Text;
+                step.PictureAssetId = stepDraft.PictureAssetId;
+                step.TimerSeconds = stepDraft.TimerSeconds;
+                keptSteps.Add(step.Id);
+
+                var referencePosition = 1;
+
+                foreach (var lineId in stepDraft.IngredientLineIds)
+                {
+                    context.RecipeStepIngredientLines.Add(new RecipeStepIngredientLine
+                    {
+                        StepId = step.Id,
+                        IngredientLineId = lineId,
+                        Position = referencePosition++,
+                    });
+                }
+            }
+        }
+
+        var goneSteps = existingSteps.Where(step => !keptSteps.Contains(step.Id)).ToList();
+
+        // A deleted step's references go with it explicitly: the database's own cascade into the reference table
+        // comes from the line's side, so this side is EF's to do (PC-118).
+        context.RecipeStepIngredientLines.RemoveRange(goneSteps.SelectMany(step => step.IngredientLines));
+        context.RecipeSteps.RemoveRange(goneSteps);
+
+        context.RecipeStepGroups.RemoveRange(existingGroups.Where(group => !keptGroups.Contains(group.Id)));
+    }
+
+    /// <summary>
+    /// The group a draft names — the row the recipe already has, or a new one — without touching its name or its
+    /// position, which the caller writes.
+    /// </summary>
+    private static TGroup Group<TGroup>(
+        DbSet<TGroup> groups, List<TGroup> existing, Guid? id, Guid recipeId, DateTimeOffset now)
+        where TGroup : RecipeGroup, new()
+    {
+        if (id is { } value)
+        {
+            // Business checked this id against the recipe's own groups, and the recipe's version has been held
+            // since: the row is here, and if it is not, something wrote groups outside this seam.
+            return existing.Single(row => row.Id == value);
+        }
+
+        var group = new TGroup { Id = Guid.CreateVersion7(now), RecipeId = recipeId, CreatedAt = now };
+        groups.Add(group);
+        return group;
+    }
+
+    private void AddIngredientGroups(
+        Guid recipeId, IReadOnlyList<RecipeIngredientGroupDraft> drafts, DateTimeOffset now)
+    {
+        var groupPosition = 1;
+
+        foreach (var draft in drafts)
+        {
+            var groupId = Guid.CreateVersion7(now);
+
+            context.RecipeIngredientGroups.Add(new RecipeIngredientGroup
+            {
+                Id = groupId,
                 RecipeId = recipeId,
                 Name = draft.Name,
-                Position = position++,
+                Position = groupPosition++,
                 CreatedAt = now,
             });
+
+            var linePosition = 1;
+
+            foreach (var line in draft.Lines)
+            {
+                context.RecipeIngredientLines.Add(new RecipeIngredientLine
+                {
+                    Id = Guid.CreateVersion7(now),
+                    RecipeId = recipeId,
+                    IngredientGroupId = groupId,
+                    Position = linePosition++,
+                    Text = line.Text,
+                    CreatedAt = now,
+                });
+            }
+        }
+    }
+
+    private void AddStepGroups(Guid recipeId, IReadOnlyList<RecipeStepGroupDraft> drafts, DateTimeOffset now)
+    {
+        var groupPosition = 1;
+
+        foreach (var draft in drafts)
+        {
+            var groupId = Guid.CreateVersion7(now);
+
+            context.RecipeStepGroups.Add(new RecipeStepGroup
+            {
+                Id = groupId,
+                RecipeId = recipeId,
+                Name = draft.Name,
+                Position = groupPosition++,
+                CreatedAt = now,
+            });
+
+            var stepPosition = 1;
+
+            foreach (var step in draft.Steps)
+            {
+                context.RecipeSteps.Add(new RecipeStep
+                {
+                    Id = Guid.CreateVersion7(now),
+                    RecipeId = recipeId,
+                    StepGroupId = groupId,
+                    Position = stepPosition++,
+                    Text = step.Text,
+                    PictureAssetId = step.PictureAssetId,
+                    TimerSeconds = step.TimerSeconds,
+                    CreatedAt = now,
+                });
+
+                // A step created with the recipe references no line: there is no line with an id yet for it to
+                // name, and Business refuses one that tries (PC-120).
+            }
         }
     }
 
@@ -554,19 +770,23 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             .Select(item => item.AssetId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        // Always by position, in both kinds and on every path: the order a recipe's groups are read in is the one
-        // its editor put them in, and nothing else decides it (RC-03).
-        var ingredientGroups = await GroupsAsync(
-            context.RecipeIngredientGroups, recipe.Id, cancellationToken).ConfigureAwait(false);
-
-        var stepGroups = await GroupsAsync(context.RecipeStepGroups, recipe.Id, cancellationToken)
-            .ConfigureAwait(false);
+        // Always by position, in every kind and on every path: the order a recipe's groups, lines and steps are
+        // read in is the one its editor put them in, and nothing else decides it (RC-03, RC-04).
+        var ingredientGroups = await IngredientGroupsAsync(recipe.Id, cancellationToken).ConfigureAwait(false);
+        var stepGroups = await StepGroupsAsync(recipe.Id, cancellationToken).ConfigureAwait(false);
 
         var wanted = gallery.ToList();
         if (recipe.HeroPictureAssetId is { } hero)
         {
             wanted.Add(hero);
         }
+
+        // A step's photograph is drawn from the same projection as the recipe's own, so it is fetched in the same
+        // query rather than one per step.
+        wanted.AddRange(stepGroups
+            .SelectMany(group => group.Steps)
+            .Select(step => step.PictureAssetId)
+            .OfType<Guid>());
 
         var pictures = await PicturesAsync(wanted, cancellationToken).ConfigureAwait(false);
 
@@ -584,20 +804,75 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             // page shows the recipe without it, and the next read has it (.claude/rules/services.md, "Consistency").
             [.. gallery.Select(assetId => pictures.TryGetValue(assetId, out var picture) ? picture : null).OfType<PictureRecord>()],
             ingredientGroups,
-            stepGroups,
+            [.. stepGroups.Select(group => new RecipeStepGroupRecord(
+                group.Id,
+                group.Name,
+                [.. group.Steps.Select(step => new RecipeStepRecord(
+                    step.Id,
+                    step.Text,
+                    step.PictureAssetId is { } assetId && pictures.TryGetValue(assetId, out var stepPicture)
+                        ? stepPicture
+                        : null,
+                    step.TimerSeconds,
+                    step.IngredientLineIds))]))],
             recipe.CreatedAt,
             recipe.UpdatedAt,
             recipe.PublishedAt);
     }
 
-    private static async Task<List<RecipeGroupRecord>> GroupsAsync<TGroup>(
-        DbSet<TGroup> groups, Guid recipeId, CancellationToken cancellationToken)
-        where TGroup : RecipeGroup =>
-        await groups.AsNoTracking()
+    /// <summary>One recipe's ingredient groups with the lines in each, both in position order.</summary>
+    private async Task<List<RecipeIngredientGroupRecord>> IngredientGroupsAsync(
+        Guid recipeId, CancellationToken cancellationToken) =>
+        await context.RecipeIngredientGroups.AsNoTracking()
             .Where(group => group.RecipeId == recipeId)
             .OrderBy(group => group.Position)
-            .Select(group => new RecipeGroupRecord(group.Id, group.Name))
+            .Select(group => new RecipeIngredientGroupRecord(
+                group.Id,
+                group.Name,
+                group.Lines
+                    .OrderBy(line => line.Position)
+                    .Select(line => new RecipeIngredientLineRecord(line.Id, line.Text))
+                    .ToList()))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// One recipe's step groups with the steps in each, both in position order, and each step's references in the
+    /// order the editor named them.
+    /// </summary>
+    /// <remarks>
+    /// The asset id rather than the picture: the projected facts of every picture a recipe shows are fetched in one
+    /// query, after this, so the caller resolves them.
+    /// </remarks>
+    private async Task<List<StepGroupRows>> StepGroupsAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        await context.RecipeStepGroups.AsNoTracking()
+            .Where(group => group.RecipeId == recipeId)
+            .OrderBy(group => group.Position)
+            .Select(group => new StepGroupRows(
+                group.Id,
+                group.Name,
+                group.Steps
+                    .OrderBy(step => step.Position)
+                    .Select(step => new StepRow(
+                        step.Id,
+                        step.Text,
+                        step.PictureAssetId,
+                        step.TimerSeconds,
+                        step.IngredientLines
+                            .OrderBy(reference => reference.Position)
+                            .Select(reference => reference.IngredientLineId)
+                            .ToList()))
+                    .ToList()))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// One step group's rows as the query reads them, before the pictures are resolved: a step carries the asset
+    /// it names, and the caller turns that into the projected facts a page draws (PC-100).
+    /// </summary>
+    private sealed record StepGroupRows(Guid Id, string? Name, List<StepRow> Steps);
+
+    /// <summary>One step's row, with the ids of the lines it uses in the order the editor named them.</summary>
+    private sealed record StepRow(
+        Guid Id, string Text, Guid? PictureAssetId, int? TimerSeconds, List<Guid> IngredientLineIds);
 
     private async Task<Dictionary<Guid, PictureRecord>> PicturesAsync(
         IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken)

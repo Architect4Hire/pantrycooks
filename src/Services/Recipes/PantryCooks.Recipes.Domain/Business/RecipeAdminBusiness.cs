@@ -68,10 +68,18 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             : new AdminRecipePageServiceModel(page, null);
     }
 
-    public async Task<OperationResult<AdminRecipeServiceModel>> GetAsync(
+    public Task<OperationResult<AdminRecipeServiceModel>> GetAsync(
         Guid recipeId, CancellationToken cancellationToken) =>
+        ReadAsync(recipeId, warnings: [], cancellationToken);
+
+    /// <summary>
+    /// The recipe as its editors see it, with what the write that has just finished cost them. A read carries an
+    /// empty list: the warnings are a fact about one write, not about the recipe (PC-118).
+    /// </summary>
+    private async Task<OperationResult<AdminRecipeServiceModel>> ReadAsync(
+        Guid recipeId, IReadOnlyList<RecipeWarningServiceModel> warnings, CancellationToken cancellationToken) =>
         await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false) is { } recipe
-            ? RecipeMapping.ToAdminModel(recipe)
+            ? RecipeMapping.ToAdminModel(recipe, warnings)
             : NotFound();
 
     public async Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
@@ -93,9 +101,8 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             input.IngredientGroups,
             input.StepGroups,
 
-            // A create identifies no group, because none of them exists yet.
-            existingIngredientGroups: [],
-            existingStepGroups: [],
+            // A create identifies no group, no line and no step, because none of them exists yet.
+            existing: null,
             cancellationToken).ConfigureAwait(false);
 
         if (!content.Succeeded)
@@ -110,12 +117,13 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
 
         var recipeId = Guid.CreateVersion7();
 
-        if (!await recipes.CreateAsync(recipeId, content.Value, slug, cancellationToken).ConfigureAwait(false))
+        if (!await recipes.CreateAsync(recipeId, content.Value.Content, slug, cancellationToken).ConfigureAwait(false))
         {
             // Another editor took the slug between the check and the write.
             return SlugTaken(slug);
         }
 
+        // A create cannot drop a reference, because there is no line yet to have referenced (PC-120).
         return await GetAsync(recipeId, cancellationToken).ConfigureAwait(false);
     }
 
@@ -150,8 +158,7 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             input.GalleryAssetIds,
             input.IngredientGroups,
             input.StepGroups,
-            [.. existing.IngredientGroups.Select(group => group.Id)],
-            [.. existing.StepGroups.Select(group => group.Id)],
+            existing,
             cancellationToken).ConfigureAwait(false);
 
         if (!content.Succeeded)
@@ -159,11 +166,12 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             return content.Error;
         }
 
-        var outcome = await recipes.SaveAsync(recipeId, content.Value, input.Version, cancellationToken).ConfigureAwait(false);
+        var outcome = await recipes.SaveAsync(
+            recipeId, content.Value.Content, input.Version, cancellationToken).ConfigureAwait(false);
 
         return outcome switch
         {
-            SaveOutcome.Saved => await GetAsync(recipeId, cancellationToken).ConfigureAwait(false),
+            SaveOutcome.Saved => await ReadAsync(recipeId, content.Value.Warnings, cancellationToken).ConfigureAwait(false),
             SaveOutcome.SlugTaken => SlugTaken(slug!),
             SaveOutcome.Unknown => NotFound(),
 
@@ -215,21 +223,20 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
     }
 
     /// <summary>
-    /// The title, summary and pictures as they will be written, or the error an editor is shown. Every picture is
-    /// checked against the projection of Media's ready pictures: a recipe can only name a photograph the pipeline
-    /// has finished, which is what makes the pipeline the only way one reaches a recipe
-    /// (<c>.claude/rules/media.md</c>).
+    /// The recipe as it will be written and what writing it costs, or the error an editor is shown. Every picture
+    /// — the hero, the gallery and every step's — is checked against the projection of Media's ready pictures: a
+    /// recipe can only name a photograph the pipeline has finished, which is what makes the pipeline the only way
+    /// one reaches a recipe (<c>.claude/rules/media.md</c>).
     /// </summary>
-    private async Task<OperationResult<RecipeContent>> ContentAsync(
+    private async Task<OperationResult<CheckedContent>> ContentAsync(
         string? title,
         string? slug,
         string? summary,
         Guid? heroPictureAssetId,
         IReadOnlyList<Guid>? galleryAssetIds,
-        IReadOnlyList<RecipeGroupViewModel?>? ingredientGroups,
-        IReadOnlyList<RecipeGroupViewModel?>? stepGroups,
-        IReadOnlyList<Guid> existingIngredientGroups,
-        IReadOnlyList<Guid> existingStepGroups,
+        IReadOnlyList<RecipeIngredientGroupViewModel?>? ingredientGroups,
+        IReadOnlyList<RecipeStepGroupViewModel?>? stepGroups,
+        RecipeRecord? existing,
         CancellationToken cancellationToken)
     {
         var trimmedTitle = Trimmed(title);
@@ -252,13 +259,26 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
         }
 
         // Both kinds of group are checked together and every problem with them is answered at once, so an editor
-        // who mis-typed two headings fixes both in one go rather than one per request.
+        // who mis-typed two headings fixes both in one go rather than one per request. The ingredients are checked
+        // first because the steps' references are held to the lines that survive them (PC-118).
         var groupErrors = new List<(string Field, string Message)>();
+        var warnings = new List<RecipeWarningServiceModel>();
 
-        var checkedIngredientGroups = RecipeGroupRules.Check(
-            ingredientGroups, existingIngredientGroups, "ingredientGroups", groupErrors);
+        var checkedIngredientGroups = RecipeGroupRules.CheckIngredientGroups(
+            ingredientGroups, existing?.IngredientGroups ?? [], groupErrors);
 
-        var checkedStepGroups = RecipeGroupRules.Check(stepGroups, existingStepGroups, "stepGroups", groupErrors);
+        var recipeLineIds = (existing?.IngredientGroups ?? [])
+            .SelectMany(group => group.Lines)
+            .Select(line => line.Id)
+            .ToHashSet();
+
+        var checkedStepGroups = RecipeGroupRules.CheckStepGroups(
+            stepGroups,
+            existing?.StepGroups ?? [],
+            recipeLineIds,
+            RecipeGroupRules.KeptLineIds(checkedIngredientGroups, recipeLineIds),
+            groupErrors,
+            warnings);
 
         if (groupErrors.Count > 0)
         {
@@ -276,20 +296,32 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
                 "Name each picture once.");
         }
 
-        List<Guid> named = [.. gallery];
+        // Every picture this write names, each with the field it arrived in, so a refusal points at the step rather
+        // than at the recipe.
+        List<(Guid AssetId, string Field)> named = [.. gallery.Select(assetId => (assetId, "galleryAssetIds"))];
+
         if (heroPictureAssetId is { } hero)
         {
-            named.Add(hero);
+            named.Add((hero, "heroPictureAssetId"));
+        }
+
+        if (checkedStepGroups is not null)
+        {
+            named.AddRange(checkedStepGroups
+                .SelectMany((group, groupIndex) => group.Steps.Select((step, stepIndex) => (step, groupIndex, stepIndex)))
+                .Where(each => each.step.PictureAssetId is not null)
+                .Select(each => (
+                    each.step.PictureAssetId!.Value,
+                    $"stepGroups[{each.groupIndex}].steps[{each.stepIndex}].pictureAssetId")));
         }
 
         if (named.Count > 0)
         {
-            var purposes = await recipes.PurposesOfAsync(named, cancellationToken).ConfigureAwait(false);
+            var purposes = await recipes.PurposesOfAsync(
+                [.. named.Select(picture => picture.AssetId).Distinct()], cancellationToken).ConfigureAwait(false);
 
-            foreach (var assetId in named)
+            foreach (var (assetId, field) in named)
             {
-                var field = assetId == heroPictureAssetId ? "heroPictureAssetId" : "galleryAssetIds";
-
                 if (!purposes.TryGetValue(assetId, out var purpose))
                 {
                     // Media has told Recipes nothing about it: still rendering, refused, or never there. Recipes
@@ -313,15 +345,23 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             }
         }
 
-        return new RecipeContent(
-            trimmedTitle,
-            slug,
-            trimmedSummary,
-            heroPictureAssetId,
-            gallery,
-            checkedIngredientGroups,
-            checkedStepGroups);
+        return new CheckedContent(
+            new RecipeContent(
+                trimmedTitle,
+                slug,
+                trimmedSummary,
+                heroPictureAssetId,
+                gallery,
+                checkedIngredientGroups,
+                checkedStepGroups),
+            warnings);
     }
+
+    /// <summary>
+    /// A recipe as it will be written, and what writing it costs the caller anyway — today, the step references it
+    /// drops because the lines they named are going (PC-118).
+    /// </summary>
+    private sealed record CheckedContent(RecipeContent Content, IReadOnlyList<RecipeWarningServiceModel> Warnings);
 
     private static string? Normalized(string slug) => Trimmed(slug)?.ToLowerInvariant();
 

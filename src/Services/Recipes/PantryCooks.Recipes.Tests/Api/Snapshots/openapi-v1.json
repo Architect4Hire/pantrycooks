@@ -426,10 +426,11 @@
   },
   "components": {
     "schemas": {
-      "AdminRecipeGroupServiceModel": {
+      "AdminRecipeIngredientGroupServiceModel": {
         "required": [
           "id",
-          "name"
+          "name",
+          "lines"
         ],
         "type": "object",
         "properties": {
@@ -442,6 +443,12 @@
               "null",
               "string"
             ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeIngredientLineServiceModel"
+            }
           }
         }
       },
@@ -481,7 +488,8 @@
           "stepGroups",
           "createdAt",
           "updatedAt",
-          "publishedAt"
+          "publishedAt",
+          "warnings"
         ],
         "type": "object",
         "properties": {
@@ -537,13 +545,13 @@
           "ingredientGroups": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AdminRecipeGroupServiceModel"
+              "$ref": "#/components/schemas/AdminRecipeIngredientGroupServiceModel"
             }
           },
           "stepGroups": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AdminRecipeGroupServiceModel"
+              "$ref": "#/components/schemas/AdminRecipeStepGroupServiceModel"
             }
           },
           "createdAt": {
@@ -560,6 +568,38 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeWarningServiceModel"
+            }
+          }
+        }
+      },
+      "AdminRecipeStepGroupServiceModel": {
+        "required": [
+          "id",
+          "name",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeStepServiceModel"
+            }
           }
         }
       },
@@ -640,7 +680,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/RecipeGroupViewModel"
+              "$ref": "#/components/schemas/RecipeIngredientGroupViewModel"
             }
           },
           "stepGroups": {
@@ -649,7 +689,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/RecipeGroupViewModel"
+              "$ref": "#/components/schemas/RecipeStepGroupViewModel"
             }
           }
         }
@@ -708,10 +748,11 @@
           }
         }
       },
-      "RecipeGroupServiceModel": {
+      "RecipeIngredientGroupServiceModel": {
         "required": [
           "id",
-          "heading"
+          "heading",
+          "lines"
         ],
         "type": "object",
         "properties": {
@@ -724,10 +765,16 @@
               "null",
               "string"
             ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeIngredientLineServiceModel"
+            }
           }
         }
       },
-      "RecipeGroupViewModel": {
+      "RecipeIngredientGroupViewModel": {
         "type": "object",
         "properties": {
           "id": {
@@ -738,6 +785,49 @@
             "format": "uuid"
           },
           "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeIngredientLineViewModel"
+            }
+          }
+        }
+      },
+      "RecipeIngredientLineServiceModel": {
+        "required": [
+          "id",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "RecipeIngredientLineViewModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "text": {
             "type": [
               "null",
               "string"
@@ -903,13 +993,13 @@
           "ingredientGroups": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RecipeGroupServiceModel"
+              "$ref": "#/components/schemas/RecipeIngredientGroupServiceModel"
             }
           },
           "stepGroups": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RecipeGroupServiceModel"
+              "$ref": "#/components/schemas/RecipeStepGroupServiceModel"
             }
           },
           "publishedAt": {
@@ -948,6 +1038,172 @@
             "items": {
               "$ref": "#/components/schemas/RecipeRenditionServiceModel"
             }
+          }
+        }
+      },
+      "RecipeStepGroupServiceModel": {
+        "required": [
+          "id",
+          "heading",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "heading": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeStepServiceModel"
+            }
+          }
+        }
+      },
+      "RecipeStepGroupViewModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeStepViewModel"
+            }
+          }
+        }
+      },
+      "RecipeStepServiceModel": {
+        "required": [
+          "id",
+          "number",
+          "text",
+          "picture",
+          "timerSeconds",
+          "ingredientLineIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipePictureServiceModel"
+              }
+            ]
+          },
+          "timerSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ingredientLineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "RecipeStepViewModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pictureAssetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "timerSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ingredientLineIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "RecipeWarningServiceModel": {
+        "required": [
+          "path",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         }
       },
@@ -1006,7 +1262,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/RecipeGroupViewModel"
+              "$ref": "#/components/schemas/RecipeIngredientGroupViewModel"
             }
           },
           "stepGroups": {
@@ -1015,7 +1271,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/RecipeGroupViewModel"
+              "$ref": "#/components/schemas/RecipeStepGroupViewModel"
             }
           }
         }
