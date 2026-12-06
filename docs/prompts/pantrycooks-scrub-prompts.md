@@ -1479,6 +1479,83 @@ BEHAVIOR: Inspect what exists; show the fields and computation; wait for approva
 report anything that differs from what was asked.
 ```
 
+- Delivered: a recipe's prep, cook and rest times, its computed total, its yield wording, its serving count and
+  its difficulty. The decisions are in `docs/architecture-decisions/rp-1-5-recipe-times.md` (PC-121..PC-126). The
+  owner approved the fields and the computation before implementation, and chose on three questions:
+  - what total time is when only some parts are entered (PC-122);
+  - when the measured batch lands (PC-124);
+  - what happens to a total a client sends (PC-123).
+
+  The shape:
+
+  ```text
+  Recipes   + PrepMinutes? · CookMinutes? · RestMinutes?      0..43,200 minutes; 0 is an answer, null is not
+            + YieldText? (100) · Servings? (1..1,000) · Difficulty? (easy | medium | hard)
+
+  POST/PUT /api/v1/admin/recipes   times { prepMinutes?, cookMinutes?, restMinutes? }   totalMinutes → refused
+                                   yield { text?, servings? } · difficulty?
+  GET  /api/v1/recipes/{slug}      times { prepMinutes, cookMinutes, restMinutes, totalMinutes } | null
+  GET  /api/v1/admin/recipes/{id}  yield { text, servings } | null · difficulty | null
+  ```
+
+  What differs from what was asked:
+  - **The measured batch is not here** (PC-124). `.claude/rules/recipes.md` keeps a yield as three parts. RP.1.5
+    ships the author's wording and the serving count. The batch ("2 loaves", "22–26 cookies") needs the exact
+    quantity type and Catalog's unit ids, both of which arrive with RP.1.8. The owner chose to wait rather than
+    have two shapes of a quantity in the meantime.
+  - **Total time is the sum of the parts entered** (PC-122). It is null only when none was entered, and then there
+    is no `times` at all. It is computed on every read and stored nowhere, for the same reason a step's number is
+    (PC-117).
+  - **A `totalMinutes` in a request is refused** under `times.totalMinutes` (PC-123), rather than skipped as an
+    unknown field. The cost is a documented request field whose only accepted value is null.
+  - **The bounds are the family schema's** (PC-121), so every recipe kept here makes a valid PF-04 document. A test
+    reads `recipe.schema.json` itself to hold them together.
+  - **The `PUT` replaces them** (PC-126): one left out is cleared, as the summary is. They are not PC-116's
+    exceptions, because a figure can be typed again. The rename and save test helpers now send them back.
+  - **No new error code, no new route, no event**, and **no `[OperationLimit]`**: the same gap every prompt since
+    RP.0.8 has recorded.
+- Review: `@test-gap-analyzer` raised eight points. **Two were test gaps and are closed:**
+  - a malformed or overflowing number is a model-binding 400 that names its field, and never a 500;
+  - the journey proves on real SQL Server that a `PUT` without times clears them.
+
+  **Six are recorded rather than changed**, each in the record's "Review" section:
+  - that 400 carries no stable `code`, which is a BuildingBlocks change for every service;
+  - the read model is not itself a family-schema document, because a mapper writes that;
+  - there are no `CHECK` constraints, a question about every table;
+  - RP.1.2's title check still answers alone;
+  - the family schema has no difficulty, and yield wording is counted in UTF-16 units, which makes PantryCooks the
+    stricter side;
+  - no event carries these fields yet.
+- Verification:
+  - `dotnet build` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: **230 Recipes**, up from RP.1.4's 178. 46 of them are the new `Recipes/TimesAndYieldTests.cs` and 6 are
+    new in `Api/RecipesApiTests.cs`. Platform (189) and Catalog (265) are unchanged and pass.
+  - The new tests check that:
+    - the six values are kept and both reads carry them;
+    - a recipe that says none of it answers null, never zeros;
+    - total time is the sum of whichever parts were entered, across nine combinations, including 0 as an answer;
+    - a cook time of 0 is kept apart from one not given;
+    - `totalMinutes` is refused, alone or beside the parts, and nothing is written;
+    - minutes below 0 or above the ceiling, servings of 0, negative or above 1,000, a yield over 100 characters and
+      a difficulty off the list (including `Easy`) are each refused under their own path;
+    - the bounds themselves are allowed, and three parts at the ceiling still add up;
+    - every problem with the times, yield, difficulty and groups is answered in one response;
+    - a save replaces them and clears what it leaves out, and a save that sends back what it was answered with
+      changes nothing;
+    - a refused save and a stale save write none of it;
+    - a retired slug reads them as the canonical one does, and a draft's are not public;
+    - the limits equal the family schema's;
+    - over HTTP, the parts and the computed total are under the names a page binds to, a sent total is refused
+      under its own path, and a non-whole serving count is refused before the recipe.
+  - **The recipe journey was extended but not run.** It needs Docker and `aspire run` stopped, and `aspire run`
+    was live. It now creates the recipe with times, yield and difficulty and reads a total of 60 that no one typed,
+    from the columns MigrationService adds. It then reads them cleared after the rename's `PUT`.
+  - `openapi-v1.json` was regenerated and the diff read: it is purely additive, with no line removed. Two optional
+    request objects and `difficulty` were added on the create and the save, three nullable response fields on each
+    read model, and four new schemas. `events-v1.json` is unchanged.
+  - The migration adds six nullable columns to `recipes.Recipes` and backfills nothing: every existing recipe
+    simply has not said.
+
 ## RP.1.6 Recipe taxonomy — MVP
 
 ```text
@@ -1491,6 +1568,75 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the taxonomy model and seed terms; wait for approval; implement; verify with
 tests; report anything that differs from what was asked.
 ```
+
+- Delivered: a recipe's cuisine, course, meal type, occasion, season, main ingredient, technique and equipment as
+  managed taxonomy terms, and the decisions in `docs/architecture-decisions/rp-1-6-recipe-taxonomy.md`
+  (PC-127..PC-133). The owner approved the taxonomy model and the 112 seed terms before implementation, and chose on
+  three questions:
+  - how Recipes first learns the terms: by the event **and** a backfill now (PC-130);
+  - what an omitted taxonomy does on a `PUT`: clears it (PC-131);
+  - whether a visitor sees a retired term: never (PC-132).
+
+  The shape:
+
+  ```text
+  Catalog   TaxonomyTerms (Facet, Key unique) · TaxonomyTermNames (TermId, Locale)
+            GET /api/v1/catalog/taxonomy?facet=&locale=       anyone; active terms by facet
+            GET /internal/v1/catalog/taxonomy-terms           service tokens only; every term
+            Catalog.TaxonomyTermChanged.v1 → catalog-events/recipes
+  Recipes   TaxonomyTerms + TaxonomyTermNames (projection) · RecipeTaxonomyTerms (RecipeId, TermId) · Position
+            POST/PUT /api/v1/admin/recipes   taxonomy { cuisines[], courses[], mealTypes[], occasions[], seasons[],
+                                                        mainIngredients[], techniques[], equipment[] }   — keys
+            GET /api/v1/recipes/{slug}       taxonomy { cuisines: [{ key, name }], … }
+            GET /api/v1/admin/recipes/{id}   taxonomy { cuisines: [{ key, name, retired }], … }
+  ```
+
+  What differs from what was asked:
+  - **Two services, not one** (PC-127). The prompt names Recipes, but taxonomy is Catalog's in the service catalog,
+    and RP.4.5 edits terms there. So Catalog owns the terms, the seed, the public read and the event, and Recipes keeps
+    a projection, as it does Media's pictures. This is Catalog's first event; `IngredientChanged` and
+    `IngredientsMerged` still wait for a subscriber (PC-60).
+  - **The first service-to-service call** (PC-130). Recipes reads every term from Catalog's internal API when it
+    starts, so a message the emulator lost is made good. It uses RP.0.3's service-token building blocks for the first
+    time, and the AppHost declares the edge `(recipes, catalog)`.
+  - **The starter terms are code, loaded once per version with an event each** (PC-128), by the same loader as the
+    starter catalogue, rather than migration seed data, which cannot write the outbox.
+  - **A retired term may be kept but never added** (PC-131), so retiring a cuisine does not make its recipes
+    unsaveable.
+  - **Not here** (PC-133): schema.org `recipeCuisine`/`recipeCategory` (RP.1.12), taxonomy in the family schema
+    (PF-04, a release change), an event from Recipes carrying the terms (with Search's subscription), an editor
+    screen, and `[OperationLimit]`, the gap every prompt since RP.0.8 has recorded.
+- Review: `@service-boundary-auditor` found no blocker. **Its one warning was a defect and is fixed:** a malformed
+  term was completed and logged, out of sight of the dead-letter monitoring, and is now dead-lettered with its
+  reason. `@test-gap-analyzer` found thirteen things. **Six are closed:**
+  - that same defect, whose test had pinned the wrong behaviour;
+  - a term with no default-locale name would have been drawn as its bare key;
+  - nothing held Recipes' facets to Catalog's list;
+  - the Gateway's mapping of Catalog's JSON was untested;
+  - a rollback test accepted any exception;
+  - a malformed taxonomy shape over HTTP was untested.
+
+  **Seven are recorded** in the record's "Known gaps": a save racing a retirement, the backfill racing a delivery,
+  the hosted retry loops, a publish that does not re-check terms, a key conflict blocking the backfill, one-character
+  keys, and the unrun journey.
+- Verification:
+  - `dotnet build PantryCooks.slnx` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: **283 Recipes**, up from RP.1.5's 230 — 48 in the new `Recipes/TaxonomyTests.cs` and 5 in
+    `Api/RecipesApiTests.cs`; **282 Catalog**, up from 265 — the new `Catalogue/TaxonomyTests.cs`,
+    `Api/TaxonomyApiTests.cs` and a topic guard; **189 platform**, with the new topic, subscription and internal-call
+    edge; 157 BuildingBlocks, 162 Identity and 141 Media unchanged and passing.
+  - Two rules were broken on purpose to check the tests catch them: showing a retired term to a visitor, and refusing
+    a retired term a recipe already has. Each failed a test, and both were restored.
+  - **The recipe journey was extended but not run**: it needs Docker and `aspire run` stopped, and `aspire run` was
+    live. It now reads Catalog's starter cuisines through the gateway, creates the recipe with four terms (waiting
+    out the taxonomy's 400 until the terms reach Recipes by event or backfill), reads them back, and reads them
+    cleared after the rename's `PUT`.
+  - `openapi-v1.json` regenerated for both services and the diffs read: additions only. Catalog gains its two
+    routes and six schemas; Recipes gains an optional `taxonomy` on the create and the save, `taxonomy` on both reads,
+    and five schemas.
+    Catalog's `events-v1.json` goes from `[]` to its one event; Recipes' is unchanged.
+  - Two migrations: Catalog's adds two empty tables, which the loader fills; Recipes' adds three empty tables, which
+    the event and the backfill fill. Neither backfills a recipe: every existing recipe simply has no terms.
 
 ## RP.1.7 Author, source and test-kitchen status — MVP
 

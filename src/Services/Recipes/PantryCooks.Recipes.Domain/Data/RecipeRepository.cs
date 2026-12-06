@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Data;
 
@@ -167,7 +169,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     public async Task AddAsync(
         Guid recipeId, RecipeContent content, string slug, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        context.Recipes.Add(new Recipe
+        var recipe = new Recipe
         {
             Id = recipeId,
             Slug = slug,
@@ -179,7 +181,10 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             HeroPictureAssetId = content.HeroPictureAssetId,
             CreatedAt = now,
             UpdatedAt = now,
-        });
+        };
+
+        WriteFacts(recipe, content.Facts);
+        context.Recipes.Add(recipe);
 
         context.RecipeSlugs.Add(new RecipeSlug
         {
@@ -196,6 +201,11 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         // reason — "leave it alone" has no meaning when there is nothing there (PC-116).
         AddIngredientGroups(recipeId, content.IngredientGroups!, now);
         AddStepGroups(recipeId, content.StepGroups!, now);
+
+        foreach (var term in content.Terms)
+        {
+            context.RecipeTaxonomyTerms.Add(new RecipeTaxonomyTerm { RecipeId = recipeId, TermId = term.TermId, Position = term.Position });
+        }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -214,6 +224,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         recipe.Title = content.Title;
         recipe.Summary = content.Summary;
         recipe.HeroPictureAssetId = content.HeroPictureAssetId;
+        WriteFacts(recipe, content.Facts);
         recipe.UpdatedAt = now;
         recipe.Version++;
 
@@ -241,6 +252,8 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         {
             await ApplyStepGroupsAsync(recipeId, stepGroups, now, cancellationToken).ConfigureAwait(false);
         }
+
+        await ApplyTermsAsync(recipeId, content.Terms, cancellationToken).ConfigureAwait(false);
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
@@ -747,6 +760,51 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     }
 
     /// <summary>
+    /// Makes the recipe's terms exactly <paramref name="drafts"/> (PC-131): a term it keeps keeps its row and takes
+    /// its new place, one it drops is removed, one it gains is added. Updated in place rather than deleted and added
+    /// again, so a save that changes nothing writes nothing.
+    /// </summary>
+    private async Task ApplyTermsAsync(Guid recipeId, IReadOnlyList<RecipeTermDraft> drafts, CancellationToken cancellationToken)
+    {
+        var current = await context.RecipeTaxonomyTerms
+            .Where(link => link.RecipeId == recipeId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var wanted = drafts.ToDictionary(draft => draft.TermId);
+
+        foreach (var link in current)
+        {
+            if (wanted.Remove(link.TermId, out var draft))
+            {
+                link.Position = draft.Position;
+            }
+            else
+            {
+                context.RecipeTaxonomyTerms.Remove(link);
+            }
+        }
+
+        foreach (var draft in wanted.Values)
+        {
+            context.RecipeTaxonomyTerms.Add(new RecipeTaxonomyTerm { RecipeId = recipeId, TermId = draft.TermId, Position = draft.Position });
+        }
+    }
+
+    /// <summary>
+    /// The times, yield and difficulty Business checked, every one written whether or not it is null: a save
+    /// replaces them, so one left out is cleared (PC-126). There is no total to write (PC-122).
+    /// </summary>
+    private static void WriteFacts(Recipe recipe, RecipeFacts facts)
+    {
+        recipe.PrepMinutes = facts.PrepMinutes;
+        recipe.CookMinutes = facts.CookMinutes;
+        recipe.RestMinutes = facts.RestMinutes;
+        recipe.YieldText = facts.YieldText;
+        recipe.Servings = facts.Servings;
+        recipe.Difficulty = facts.Difficulty;
+    }
+
+    /// <summary>
     /// One recipe with its slugs, its gallery and the projected facts of every picture it shows. The <c>where</c>
     /// the caller supplied is what decides which recipes may be read, so there is exactly one shape of this query.
     /// </summary>
@@ -789,6 +847,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             .OfType<Guid>());
 
         var pictures = await PicturesAsync(wanted, cancellationToken).ConfigureAwait(false);
+        var terms = await TermsAsync(recipe.Id, cancellationToken).ConfigureAwait(false);
 
         return new RecipeRecord(
             recipe.Id,
@@ -798,6 +857,13 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             recipe.Summary,
             recipe.Status,
             recipe.Version,
+            new RecipeFacts(
+                recipe.PrepMinutes,
+                recipe.CookMinutes,
+                recipe.RestMinutes,
+                recipe.YieldText,
+                recipe.Servings,
+                recipe.Difficulty),
             recipe.HeroPictureAssetId is { } id && pictures.TryGetValue(id, out var heroPicture) ? heroPicture : null,
 
             // A picture the projection has not caught up with yet is left out rather than returned half-drawn: the
@@ -815,9 +881,40 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
                         : null,
                     step.TimerSeconds,
                     step.IngredientLineIds))]))],
+            terms,
             recipe.CreatedAt,
             recipe.UpdatedAt,
             recipe.PublishedAt);
+    }
+
+    /// <summary>
+    /// One recipe's taxonomy terms in every state, by facet and then position, each with its words in the default
+    /// locale — the one the recipe pages serve until a locale is chosen per request (NF-12).
+    /// </summary>
+    private async Task<List<RecipeTermRecord>> TermsAsync(Guid recipeId, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from link in context.RecipeTaxonomyTerms.AsNoTracking()
+                where link.RecipeId == recipeId
+                join term in context.TaxonomyTerms.AsNoTracking() on link.TermId equals term.Id
+                orderby term.Facet, link.Position
+                select new
+                {
+                    term.Id,
+                    term.Facet,
+                    term.Key,
+                    term.State,
+                    link.Position,
+                    Name = term.Names
+                        .Where(name => name.Locale == TaxonomyLocales.Default)
+                        .Select(name => name.Name)
+                        .FirstOrDefault(),
+                })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // Catalog refuses a term without its default locale's words, so the key stands in only for a row written
+        // around that rule — never an empty chip.
+        return [.. rows.Select(row => new RecipeTermRecord(row.Id, row.Facet, row.Key, row.Name ?? row.Key, row.State, row.Position))];
     }
 
     /// <summary>One recipe's ingredient groups with the lines in each, both in position order.</summary>

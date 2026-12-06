@@ -5,6 +5,35 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/internal/v1/catalog/taxonomy-terms": {
+      "get": {
+        "tags": [
+          "InternalTaxonomy"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyTermsV1"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyTermsV1"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyTermsV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/catalog/ingredients": {
       "get": {
         "tags": [
@@ -773,6 +802,61 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CatalogReferenceServiceModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/taxonomy": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "parameters": [
+          {
+            "name": "facet",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyServiceModel"
                 }
               }
             }
@@ -1782,6 +1866,126 @@
           }
         }
       },
+      "TaxonomyFacetServiceModel": {
+        "required": [
+          "facet",
+          "terms"
+        ],
+        "type": "object",
+        "properties": {
+          "facet": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyTermServiceModel"
+            }
+          }
+        }
+      },
+      "TaxonomyServiceModel": {
+        "required": [
+          "locale",
+          "facets"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "facets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyFacetServiceModel"
+            }
+          }
+        }
+      },
+      "TaxonomyTermNameV1": {
+        "required": [
+          "locale",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxonomyTermServiceModel": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxonomyTermsV1": {
+        "required": [
+          "terms"
+        ],
+        "type": "object",
+        "properties": {
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyTermV1"
+            }
+          }
+        }
+      },
+      "TaxonomyTermV1": {
+        "required": [
+          "termId",
+          "facet",
+          "key",
+          "state",
+          "version",
+          "names"
+        ],
+        "type": "object",
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "facet": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyTermNameV1"
+            }
+          }
+        }
+      },
       "TermServiceModel": {
         "required": [
           "singular",
@@ -1896,6 +2100,9 @@
     }
   },
   "tags": [
+    {
+      "name": "InternalTaxonomy"
+    },
     {
       "name": "CatalogAdmin"
     },

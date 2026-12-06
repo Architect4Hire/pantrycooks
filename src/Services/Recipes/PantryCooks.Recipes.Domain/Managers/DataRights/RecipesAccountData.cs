@@ -34,7 +34,8 @@ public static class RecipesAccountData
     public static IReadOnlyList<AccountDataTable> Tables { get; } =
     [
         new("Recipes", AccountErasure.NotAccountData,
-            "Published content: a title, a slug, a summary and the ids of the pictures it shows. Its author "
+            "Published content: a title, a slug, a summary, its times, yield and difficulty, and the ids of the "
+            + "pictures it shows. Its author "
             + "arrives with RP.1.7 (RC-10), and this list says what a deletion does to a byline in that change. A "
             + "deletion does edit these rows today — a picture of the deleted account is taken off them — but that "
             + "is the picture's erasure reaching the recipe, not the recipe being an account's."),
@@ -58,6 +59,13 @@ public static class RecipesAccountData
             + "the step, not the step being an account's."),
         new("RecipeStepIngredientLines", AccountErasure.NotAccountData,
             "Which ingredient lines a step uses, and in what order. Two ids and a position; nothing of a person."),
+        new("RecipeTaxonomyTerms", AccountErasure.NotAccountData,
+            "Which managed taxonomy terms a recipe is described by, and in what order (RP.1.6). Two ids and a "
+            + "position; part of the recipe, not of a person."),
+        new("TaxonomyTerms", AccountErasure.NotAccountData,
+            "The projection of Catalog's managed taxonomy terms (RP.1.6): platform reference data, nobody's own."),
+        new("TaxonomyTermNames", AccountErasure.NotAccountData,
+            "A projected taxonomy term's words in one locale: platform reference data, as the term is."),
         new("RecipePictures", AccountErasure.Delete,
             "The projection of every picture the account uploaded: its size, the uploader's own description and "
             + "the credit they asked for. A recipe page serves all three, so they go with the account.")

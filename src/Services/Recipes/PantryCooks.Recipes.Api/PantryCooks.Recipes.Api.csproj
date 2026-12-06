@@ -10,6 +10,9 @@
 
     <!-- And answers Identity's AccountDeletionRequested, because it holds that projection (PC-101). -->
     <ProjectReference Include="..\..\Identity\PantryCooks.Identity.Contracts\PantryCooks.Identity.Contracts.csproj" />
+
+    <!-- And projects Catalog's taxonomy, backfilled through Catalog's typed internal client (RP.1.6). -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

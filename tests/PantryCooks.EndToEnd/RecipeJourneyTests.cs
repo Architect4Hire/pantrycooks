@@ -34,8 +34,24 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         using var signedIn = await editor.PostAsync("/bff/sign-in", new { email, password = Journeys.Password });
         Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
 
+        using var visitorOfCatalog = new Browser(app);
+
         // ---- A picture through the photo pipeline ------------------------------------------------------------
         var assetId = await UploadedAndRenderedAsync(editor);
+
+        // ---- The managed taxonomy, from Catalog's starter list (RP.1.6) ----------------------------------------
+        //
+        // Catalog loads its starter terms behind startup and publishes each from its outbox; a visitor's read of the
+        // list goes through the gateway to Catalog.
+        var cuisines = await EventuallyAsync<JsonElement>(async () =>
+        {
+            var offered = await visitorOfCatalog.GetAsync<JsonElement>("/api/v1/catalog/taxonomy?facet=cuisine");
+            var terms = offered.GetProperty("facets")[0].GetProperty("terms");
+            return terms.GetArrayLength() > 0 ? terms : null;
+        });
+        Assert.Contains(
+            cuisines.EnumerateArray(),
+            term => term.GetProperty("key").GetString() == "american" && term.GetProperty("name").GetString() == "American");
 
         // ---- The picture reaches Recipes by event ------------------------------------------------------------
         //
@@ -52,6 +68,16 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
                     slug = "weeknight-chicken-traybake",
                     summary = "One tray, one hour, no washing up.",
                     heroPictureAssetId = assetId,
+                    times = new { prepMinutes = 15, cookMinutes = 45 },
+                    @yield = new { text = "One large tray", servings = 4 },
+                    difficulty = "easy",
+                    taxonomy = new
+                    {
+                        cuisines = new[] { "american" },
+                        courses = new[] { "main-dish" },
+                        techniques = new[] { "roasting" },
+                        equipment = new[] { "sheet-pan" },
+                    },
                 });
 
             if (created.StatusCode == HttpStatusCode.Created)
@@ -59,9 +85,23 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
                 return (JsonElement?)await created.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
             }
 
-            // 409 recipes.recipe.picture_not_ready.conflict until the event has been handled: the one refusal this
-            // loop is waiting out. Anything else is a defect and fails the journey now.
             var problem = await created.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
+
+            // 400 on the taxonomy alone until Catalog's terms reach Recipes' projection — by Catalog.TaxonomyTermChanged
+            // over the emulator, or by Recipes' startup backfill through Catalog's internal API, whichever is first
+            // (PC-127, PC-130). Checked before the picture, because Business answers every problem with the content
+            // at once and a picture is looked at only when the rest is sound.
+            if (created.StatusCode == HttpStatusCode.BadRequest)
+            {
+                Assert.Equal("recipes.recipe.invalid", problem.GetProperty("code").GetString());
+                Assert.All(
+                    problem.GetProperty("errors").EnumerateObject(),
+                    error => Assert.StartsWith("taxonomy.", error.Name, StringComparison.Ordinal));
+                return null;
+            }
+
+            // 409 recipes.recipe.picture_not_ready.conflict until the event has been handled: the other refusal this
+            // loop is waiting out. Anything else is a defect and fails the journey now.
             Assert.Equal(HttpStatusCode.Conflict, created.StatusCode);
             Assert.Equal("recipes.recipe.picture_not_ready.conflict", problem.GetProperty("code").GetString());
             Assert.Equal("later", problem.GetProperty("retry").GetString());
@@ -91,6 +131,30 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         // No video field at all until Media can hold one (ED-03, RP.10.17): an optional field added then is a
         // compatible change, and one shipped now would freeze a shape nobody has designed.
         Assert.False(read.TryGetProperty("video", out _));
+
+        // ---- Its times, with the total the server worked out (RC-05, RP.1.5) ---------------------------------
+        //
+        // Entered as two parts and read back with a third figure no one typed: the total is the sum of the parts
+        // entered, computed on the read and stored nowhere (PC-122). Read from the columns MigrationService added.
+        var times = read.GetProperty("times");
+        Assert.Equal(15, times.GetProperty("prepMinutes").GetInt32());
+        Assert.Equal(45, times.GetProperty("cookMinutes").GetInt32());
+        Assert.Equal(JsonValueKind.Null, times.GetProperty("restMinutes").ValueKind);
+        Assert.Equal(60, times.GetProperty("totalMinutes").GetInt32());
+        Assert.Equal("One large tray", read.GetProperty("yield").GetProperty("text").GetString());
+        Assert.Equal(4, read.GetProperty("yield").GetProperty("servings").GetInt32());
+        Assert.Equal("easy", read.GetProperty("difficulty").GetString());
+
+        // ---- Its terms, by key and by Catalog's name for them (RC-06, RP.1.6) ----------------------------------
+        //
+        // Sent as keys, stored as Catalog's term ids, and read back with the names from Recipes' own projection:
+        // the page makes no call to Catalog to draw them.
+        var taxonomy = read.GetProperty("taxonomy");
+        var american = Assert.Single(taxonomy.GetProperty("cuisines").EnumerateArray().ToList());
+        Assert.Equal("american", american.GetProperty("key").GetString());
+        Assert.Equal("American", american.GetProperty("name").GetString());
+        Assert.Equal("Sheet pan", Assert.Single(taxonomy.GetProperty("equipment").EnumerateArray().ToList()).GetProperty("name").GetString());
+        Assert.Equal(0, taxonomy.GetProperty("seasons").GetArrayLength());
 
         var hero = read.GetProperty("heroPicture");
         Assert.Equal(assetId, hero.GetProperty("assetId").GetGuid());
@@ -169,6 +233,17 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         var canonical = await visitor.GetAsync<JsonElement>("/api/v1/recipes/sheet-pan-chicken-traybake");
         Assert.Equal(JsonValueKind.Null, canonical.GetProperty("redirectedFromSlug").ValueKind);
         Assert.Equal(recipeId, canonical.GetProperty("id").GetGuid());
+
+        // The rename sent no times, yield or difficulty, and the PUT replaces: all three are cleared (PC-126),
+        // unlike the step groups beside them, which an omission leaves alone (PC-116).
+        Assert.Equal(JsonValueKind.Null, canonical.GetProperty("times").ValueKind);
+        Assert.Equal(JsonValueKind.Null, canonical.GetProperty("yield").ValueKind);
+        Assert.Equal(JsonValueKind.Null, canonical.GetProperty("difficulty").ValueKind);
+
+        // And its terms, by the same rule (PC-131): each facet is answered, and empty.
+        Assert.All(
+            canonical.GetProperty("taxonomy").EnumerateObject(),
+            facet => Assert.Equal(0, facet.Value.GetArrayLength()));
 
         // Two groups now, so both headings are worth drawing — and the first group is the one that was there
         // before, with the same id, rather than a replacement wearing its name.

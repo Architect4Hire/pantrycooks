@@ -29,7 +29,12 @@ public static class CatalogAccountData
         new("IngredientAllergens", AccountErasure.NotAccountData, Reference),
         new("IngredientDensities", AccountErasure.NotAccountData, Reference),
         new("IngredientNutritionReferences", AccountErasure.NotAccountData, Reference),
-        new("StarterImports", AccountErasure.NotAccountData, "Which version of the starter catalogue was loaded, and when."),
+        new("StarterImports", AccountErasure.NotAccountData,
+            "Which version of the starter catalogue and the starter taxonomy was loaded, and when."),
+        new("TaxonomyTerms", AccountErasure.NotAccountData,
+            "Platform reference data: the managed terms a recipe is described by (RP.1.6). Who changed one is the "
+            + "admin audit log's (RP.3.1), as for an ingredient (PC-62)."),
+        new("TaxonomyTermNames", AccountErasure.NotAccountData, "A taxonomy term's words in one locale."),
         new("Aisles", AccountErasure.NotAccountData, Vocabulary),
         new("Allergens", AccountErasure.NotAccountData, Vocabulary),
         new("Diets", AccountErasure.NotAccountData, Vocabulary),

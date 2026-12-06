@@ -1,1 +1,53 @@
-[]
+[
+  {
+    "eventType": "Catalog.TaxonomyTermChanged.v1",
+    "kind": "event",
+    "destination": "catalog-events",
+    "type": "PantryCooks.Catalog.Contracts.TaxonomyTermChangedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "termId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "facet",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "state",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "names",
+        "type": "IReadOnlyList\u003CTaxonomyTermNameV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "locale",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": "String",
+            "nullable": false
+          }
+        ]
+      }
+    ]
+  }
+]

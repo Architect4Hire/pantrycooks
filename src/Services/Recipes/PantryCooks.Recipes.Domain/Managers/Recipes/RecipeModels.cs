@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Problems;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 
@@ -66,6 +67,34 @@ public sealed record RecipeStepGroupViewModel(
     Guid? Id = null, string? Name = null, IReadOnlyList<RecipeStepViewModel?>? Steps = null);
 
 /// <summary>
+/// How long a recipe takes, as an editor enters it (RC-05): three parts, each a whole number of minutes from 0 to
+/// <see cref="RecipeFactLimits.MaxMinutes"/>, or null when the author did not say. 0 is an answer — a no-cook salad's
+/// cook time — and null is not one.
+/// </summary>
+/// <param name="PrepMinutes">Hands-on preparation, in minutes.</param>
+/// <param name="CookMinutes">Cooking, in minutes; 0 when there is none.</param>
+/// <param name="RestMinutes">Resting, chilling, rising or marinating, in minutes.</param>
+/// <param name="TotalMinutes">
+/// <b>Always refused.</b> Total time is worked out by the server from the three parts every time the recipe is
+/// read, and is never entered (RC-05, PC-122). The field is named here only so that sending one is refused under its
+/// own path rather than silently dropped (PC-123).
+/// </param>
+public sealed record RecipeTimesViewModel(
+    int? PrepMinutes = null, int? CookMinutes = null, int? RestMinutes = null, int? TotalMinutes = null);
+
+/// <summary>
+/// What a recipe makes, as an editor enters it (RC-05): the author's own wording and the serving count, kept apart.
+/// The measured batch — "2 loaves", "22–26 cookies" as an amount and a unit — arrives with RP.1.8's quantity type
+/// (PC-124).
+/// </summary>
+/// <param name="Text">The author's wording, as written: "About 24 cookies". Blank is none.</param>
+/// <param name="Servings">
+/// How many it serves: a whole number from <see cref="RecipeFactLimits.MinServings"/> to
+/// <see cref="RecipeFactLimits.MaxServings"/>, or null. What scaling (CK-01) will scale from.
+/// </param>
+public sealed record RecipeYieldViewModel(string? Text = null, int? Servings = null);
+
+/// <summary>
 /// A new recipe, as an editor sends it (<c>POST /api/v1/admin/recipes</c>). A recipe is created as a draft: nothing
 /// is public until someone publishes it.
 /// </summary>
@@ -83,6 +112,10 @@ public sealed record RecipeStepGroupViewModel(
 /// none (RC-03).
 /// </param>
 /// <param name="StepGroups">The step groups with their steps, in order, or null for one unnamed empty group.</param>
+/// <param name="Times">Its prep, cook and rest times, or null when the author gave none.</param>
+/// <param name="Yield">What it makes and how many it serves, or null.</param>
+/// <param name="Difficulty">One of <see cref="RecipeDifficulties"/>, or null.</param>
+/// <param name="Taxonomy">Its managed taxonomy terms by facet, or null for none (RC-06).</param>
 public sealed record CreateRecipeViewModel(
     string? Title = null,
     string? Slug = null,
@@ -90,7 +123,11 @@ public sealed record CreateRecipeViewModel(
     Guid? HeroPictureAssetId = null,
     IReadOnlyList<Guid>? GalleryAssetIds = null,
     IReadOnlyList<RecipeIngredientGroupViewModel?>? IngredientGroups = null,
-    IReadOnlyList<RecipeStepGroupViewModel?>? StepGroups = null);
+    IReadOnlyList<RecipeStepGroupViewModel?>? StepGroups = null,
+    RecipeTimesViewModel? Times = null,
+    RecipeYieldViewModel? Yield = null,
+    string? Difficulty = null,
+    RecipeTaxonomyViewModel? Taxonomy = null);
 
 /// <summary>
 /// A recipe as an editor saves it (<c>PUT /api/v1/admin/recipes/{recipeId}</c>), from the version it was read at.
@@ -112,10 +149,18 @@ public sealed record CreateRecipeViewModel(
 /// group (PC-116).
 /// </param>
 /// <param name="StepGroups">The step groups with their steps, in order, by the same rules.</param>
+/// <param name="Times">Its prep, cook and rest times. Null, or a part left out, clears it.</param>
+/// <param name="Yield">What it makes and how many it serves. Null, or a part left out, clears it.</param>
+/// <param name="Difficulty">One of <see cref="RecipeDifficulties"/>, or null to clear it.</param>
+/// <param name="Taxonomy">
+/// Its managed taxonomy terms by facet. Null, or a facet left out, clears them (PC-131); a retired term the recipe
+/// already has is kept only when it is sent back.
+/// </param>
 /// <param name="Version">The version the editor read, so a save from an older one is refused.</param>
 /// <remarks>
 /// This is a <c>PUT</c>, so it replaces: an omitted field is a field set to nothing, and the summary, the hero
-/// picture and the gallery are all cleared by omitting them. <paramref name="Slug"/>,
+/// picture, the gallery, the times, the yield, the difficulty and the taxonomy terms are all cleared by omitting them
+/// (PC-126, PC-131). <paramref name="Slug"/>,
 /// <paramref name="IngredientGroups"/> and <paramref name="StepGroups"/> are the exceptions, and each for the same
 /// reason — what an omission would destroy cannot be put back. A rename never frees the old slug again; a dropped
 /// group takes the recipe's ingredients and method with it (PC-116). Those three are changed only when the request
@@ -129,7 +174,11 @@ public sealed record SaveRecipeViewModel(
     Guid? HeroPictureAssetId = null,
     IReadOnlyList<Guid>? GalleryAssetIds = null,
     IReadOnlyList<RecipeIngredientGroupViewModel?>? IngredientGroups = null,
-    IReadOnlyList<RecipeStepGroupViewModel?>? StepGroups = null);
+    IReadOnlyList<RecipeStepGroupViewModel?>? StepGroups = null,
+    RecipeTimesViewModel? Times = null,
+    RecipeYieldViewModel? Yield = null,
+    string? Difficulty = null,
+    RecipeTaxonomyViewModel? Taxonomy = null);
 
 /// <summary>What publishing a recipe takes: the version the editor read, so two editors cannot both publish.</summary>
 /// <param name="Version">The version the recipe was read at.</param>
@@ -239,6 +288,27 @@ public sealed record RecipeStepGroupServiceModel(
     Guid Id, string? Heading, IReadOnlyList<RecipeStepServiceModel> Steps);
 
 /// <summary>
+/// How long a recipe takes (RC-05): the parts its author entered and the total the server worked out from them.
+/// Present only when the author entered at least one part, so a page that has this has a total to show.
+/// </summary>
+/// <param name="PrepMinutes">Hands-on preparation, in minutes, or null when the author did not say.</param>
+/// <param name="CookMinutes">Cooking, in minutes, or null; 0 is a recipe with no cooking.</param>
+/// <param name="RestMinutes">Resting, chilling, rising or marinating, in minutes, or null.</param>
+/// <param name="TotalMinutes">
+/// The sum of the parts above that were entered (PC-122). Computed by the server on every read and stored nowhere,
+/// so it can never disagree with its parts; the page formats it ("1 hr 15 min") and adds nothing.
+/// </param>
+public sealed record RecipeTimesServiceModel(int? PrepMinutes, int? CookMinutes, int? RestMinutes, int TotalMinutes);
+
+/// <summary>
+/// What a recipe makes (RC-05): the author's wording and the serving count, kept apart. Present only when the author
+/// gave at least one.
+/// </summary>
+/// <param name="Text">The author's wording, as written: "About 24 cookies". Null when they gave only a count.</param>
+/// <param name="Servings">How many it serves, a whole number of at least one, or null.</param>
+public sealed record RecipeYieldServiceModel(string? Text, int? Servings);
+
+/// <summary>
 /// A recipe as a public page is served it (<c>GET /api/v1/recipes/{slug}</c>). Only a published recipe is ever
 /// answered, so nothing here needs a state a visitor has to interpret.
 /// </summary>
@@ -250,6 +320,12 @@ public sealed record RecipeStepGroupServiceModel(
 /// </param>
 /// <param name="Title">The title, as its author wrote it.</param>
 /// <param name="Summary">The sentence or two under the title, or null.</param>
+/// <param name="Times">Its times with the total worked out, or null when its author gave none.</param>
+/// <param name="Yield">What it makes and how many it serves, or null when its author gave neither.</param>
+/// <param name="Difficulty">One of <see cref="RecipeDifficulties"/>, or null.</param>
+/// <param name="Taxonomy">
+/// Its offered taxonomy terms by facet, each list in its editor's order and empty when it has none; never null.
+/// </param>
 /// <param name="HeroPicture">The picture at the top of the page, or null.</param>
 /// <param name="Gallery">The rest of its pictures, in order; empty when it has none.</param>
 /// <param name="IngredientGroups">
@@ -270,6 +346,10 @@ public sealed record RecipeServiceModel(
     string? RedirectedFromSlug,
     string Title,
     string? Summary,
+    RecipeTimesServiceModel? Times,
+    RecipeYieldServiceModel? Yield,
+    string? Difficulty,
+    RecipeTaxonomyServiceModel Taxonomy,
     RecipePictureServiceModel? HeroPicture,
     IReadOnlyList<RecipePictureServiceModel> Gallery,
     IReadOnlyList<RecipeIngredientGroupServiceModel> IngredientGroups,
@@ -320,6 +400,10 @@ public sealed record RecipeWarningServiceModel(string Path, string Message);
 /// <param name="Summary">The summary, or null.</param>
 /// <param name="Status">One of <see cref="RecipeStatuses"/>.</param>
 /// <param name="Version">The version to name on the next save.</param>
+/// <param name="Times">Its times with the total worked out, or null when none was entered.</param>
+/// <param name="Yield">What it makes and how many it serves, or null.</param>
+/// <param name="Difficulty">One of <see cref="RecipeDifficulties"/>, or null.</param>
+/// <param name="Taxonomy">Every taxonomy term it has by facet, retired ones marked; never null.</param>
 /// <param name="HeroPicture">The hero picture, or null.</param>
 /// <param name="Gallery">The gallery, in order.</param>
 /// <param name="IngredientGroups">Its ingredient groups with their lines, in order; never empty.</param>
@@ -339,6 +423,10 @@ public sealed record AdminRecipeServiceModel(
     string? Summary,
     string Status,
     int Version,
+    RecipeTimesServiceModel? Times,
+    RecipeYieldServiceModel? Yield,
+    string? Difficulty,
+    AdminRecipeTaxonomyServiceModel Taxonomy,
     RecipePictureServiceModel? HeroPicture,
     IReadOnlyList<RecipePictureServiceModel> Gallery,
     IReadOnlyList<AdminRecipeIngredientGroupServiceModel> IngredientGroups,
@@ -365,7 +453,10 @@ public sealed record AdminRecipePageServiceModel(
 /// <summary>Recipes' stable error codes (<c>.claude/rules/api-contract.md</c>, "Shapes").</summary>
 public static class RecipeErrorCodes
 {
-    /// <summary>A missing title, a slug that is not one, or words longer than the columns that hold them.</summary>
+    /// <summary>
+    /// A missing title, a slug that is not one, words longer than the columns that hold them, or a taxonomy key that
+    /// is not on the managed list (RP.1.6).
+    /// </summary>
     public const string RecipeInvalid = "recipes.recipe.invalid";
 
     /// <summary>No recipe with that id or slug, or none this caller may see. The same answer either way.</summary>

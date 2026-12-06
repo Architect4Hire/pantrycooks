@@ -830,6 +830,64 @@ namespace PantryCooks.Catalog.Domain.Migrations
                     b.ToTable("StarterImports", "catalog");
                 });
 
+            modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Taxonomy.TaxonomyTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Facet")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Facet", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TaxonomyTerms_Facet_Key");
+
+                    b.ToTable("TaxonomyTerms", "catalog");
+                });
+
+            modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Taxonomy.TaxonomyTermName", b =>
+                {
+                    b.Property<Guid>("TermId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("TermId", "Locale");
+
+                    b.ToTable("TaxonomyTermNames", "catalog");
+                });
+
             modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Ingredients.Ingredient", b =>
                 {
                     b.HasOne("PantryCooks.Catalog.Domain.Managers.Ingredients.ReferenceAisle", null)
@@ -915,6 +973,15 @@ namespace PantryCooks.Catalog.Domain.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Taxonomy.TaxonomyTermName", b =>
+                {
+                    b.HasOne("PantryCooks.Catalog.Domain.Managers.Taxonomy.TaxonomyTerm", null)
+                        .WithMany("Names")
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Ingredients.Ingredient", b =>
                 {
                     b.Navigation("Allergens");
@@ -926,6 +993,11 @@ namespace PantryCooks.Catalog.Domain.Migrations
                     b.Navigation("NutritionReferences");
 
                     b.Navigation("Synonyms");
+                });
+
+            modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Taxonomy.TaxonomyTerm", b =>
+                {
+                    b.Navigation("Names");
                 });
 #pragma warning restore 612, 618
         }

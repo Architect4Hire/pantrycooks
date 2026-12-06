@@ -335,14 +335,30 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("CookMinutes")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Difficulty")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<Guid?>("HeroPictureAssetId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("PrepMinutes")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("RestMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Servings")
+                        .HasColumnType("int");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -372,6 +388,10 @@ namespace PantryCooks.Recipes.Domain.Migrations
 
                     b.Property<Guid?>("VideoAssetId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("YieldText")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
 
@@ -592,6 +612,76 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("RecipeStepIngredientLines", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.RecipeTaxonomyTerm", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TermId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("RecipeId", "TermId");
+
+                    b.HasIndex("TermId")
+                        .HasDatabaseName("IX_RecipeTaxonomyTerms_Term");
+
+                    b.ToTable("RecipeTaxonomyTerms", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.TaxonomyTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Facet")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Facet", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TaxonomyTerms_Facet_Key");
+
+                    b.ToTable("TaxonomyTerms", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.TaxonomyTermName", b =>
+                {
+                    b.Property<Guid>("TermId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("TermId", "Locale");
+
+                    b.ToTable("TaxonomyTermNames", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Pictures.RecipePictureRendition", b =>
                 {
                     b.HasOne("PantryCooks.Recipes.Domain.Managers.Pictures.RecipePicture", null)
@@ -670,6 +760,30 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.RecipeTaxonomyTerm", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Taxonomy.TaxonomyTerm", null)
+                        .WithMany()
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.TaxonomyTermName", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Taxonomy.TaxonomyTerm", null)
+                        .WithMany("Names")
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Pictures.RecipePicture", b =>
                 {
                     b.Navigation("Renditions");
@@ -699,6 +813,11 @@ namespace PantryCooks.Recipes.Domain.Migrations
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeStepGroup", b =>
                 {
                     b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.TaxonomyTerm", b =>
+                {
+                    b.Navigation("Names");
                 });
 #pragma warning restore 612, 618
         }

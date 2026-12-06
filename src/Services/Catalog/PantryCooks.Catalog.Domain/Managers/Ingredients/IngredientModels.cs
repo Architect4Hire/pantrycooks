@@ -155,7 +155,10 @@ public sealed record AdminIngredientServiceModel(
 
 public static class CatalogErrorCodes
 {
-    /// <summary>A lookup or suggestion with no usable words, or in a locale the catalogue does not support.</summary>
+    /// <summary>
+    /// A lookup or suggestion with no usable words, a taxonomy read for a facet there is not (RP.1.6), or any read in
+    /// a locale the catalogue does not support.
+    /// </summary>
     public const string LookupInvalid = "catalog.lookup.invalid";
 
     public const string IngredientInvalid = "catalog.ingredient.invalid";

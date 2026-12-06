@@ -64,6 +64,89 @@ public sealed class RecipesApiTests(RecipesApiFactory api) : IClassFixture<Recip
     }
 
     [Fact]
+    public async Task A_recipes_terms_are_sent_as_keys_and_read_as_keys_with_names_under_the_names_a_page_binds_to()
+    {
+        // Unique keys, because the factory's projection is shared by every test in the class.
+        var cuisine = $"cuisine-{Guid.NewGuid():N}";
+        var season = $"season-{Guid.NewGuid():N}";
+        await api.ProjectTermAsync(TestTerms.Term(Catalog.Contracts.TaxonomyFacets.Cuisine, cuisine, "Persian"));
+        await api.ProjectTermAsync(TestTerms.Term(Catalog.Contracts.TaxonomyFacets.Season, season, "Winter"));
+
+        using var editor = api.AsEditor();
+        using var created = await editor.PostAsJsonAsync(
+            Admin,
+            new { title = "Fesenjan", slug = $"fesenjan-{Guid.NewGuid():N}", taxonomy = new { cuisines = new[] { cuisine }, seasons = new[] { season } } },
+            Cancel);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recipe = (await created.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!;
+
+        using var published = await editor.PostAsJsonAsync($"{Admin}/{recipe.Id}/publish", new { version = recipe.Version }, Cancel);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+
+        using var visitor = api.Anonymous();
+        var read = JsonNode.Parse(await visitor.GetStringAsync($"/api/v1/recipes/{recipe.Slug}", Cancel))!;
+        var taxonomy = read["taxonomy"]!;
+
+        Assert.Equal(cuisine, taxonomy["cuisines"]![0]!["key"]!.GetValue<string>());
+        Assert.Equal("Persian", taxonomy["cuisines"]![0]!["name"]!.GetValue<string>());
+        Assert.Equal("Winter", taxonomy["seasons"]![0]!["name"]!.GetValue<string>());
+
+        // Every facet is a list, empty when the recipe has none, and never null.
+        foreach (var facet in new[] { "cuisines", "courses", "mealTypes", "occasions", "seasons", "mainIngredients", "techniques", "equipment" })
+        {
+            Assert.NotNull(taxonomy[facet]!.AsArray());
+        }
+
+        // The editors' read marks whether each is still offered.
+        var forEditors = JsonNode.Parse(await editor.GetStringAsync($"{Admin}/{recipe.Id}", Cancel))!;
+        Assert.False(forEditors["taxonomy"]!["cuisines"]![0]!["retired"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task A_key_that_is_not_on_the_list_is_refused_under_its_own_path()
+    {
+        using var editor = api.AsEditor();
+
+        using var refused = await editor.PostAsJsonAsync(
+            Admin,
+            new { title = "Untagged", slug = $"untagged-{Guid.NewGuid():N}", taxonomy = new { cuisines = new[] { "klingon" }, techniques = new[] { "Braising" } } },
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal(RecipeErrorCodes.RecipeInvalid, problem.GetProperty("code").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("taxonomy.cuisines[0]", out _));
+        Assert.True(problem.GetProperty("errors").TryGetProperty("taxonomy.techniques[0]", out _));
+    }
+
+    [Theory]
+    [InlineData("\"italian\"")]
+    [InlineData("{ \"cuisines\": \"italian\" }")]
+    [InlineData("{ \"cuisines\": [ 7 ] }")]
+    public async Task A_taxonomy_of_the_wrong_shape_is_refused_before_it_reaches_the_recipe(string taxonomy)
+    {
+        using var editor = api.AsEditor();
+        var slug = $"wire-taxonomy-{Guid.NewGuid():N}";
+
+        using var content = new StringContent(
+            $$"""{ "title": "Misshapen", "slug": "{{slug}}", "taxonomy": {{taxonomy}} }""",
+            System.Text.Encoding.UTF8,
+            "application/json");
+        using var refused = await editor.PostAsync(Admin, content, Cancel);
+
+        // ASP.NET's validation problem while the body is read, as for every malformed field in every service — never
+        // a 500, and naming the field.
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Contains(
+            problem.GetProperty("errors").EnumerateObject(),
+            error => error.Name.Contains("taxonomy", StringComparison.OrdinalIgnoreCase));
+
+        var page = await editor.GetFromJsonAsync<AdminRecipePageServiceModel>($"{Admin}?q={slug}", Json, Cancel);
+        Assert.Empty(page!.Items);
+    }
+
+    [Fact]
     public async Task A_renamed_recipe_answers_on_its_old_slug_with_the_canonical_one()
     {
         using var editor = api.AsEditor();
@@ -219,6 +302,89 @@ public sealed class RecipesApiTests(RecipesApiFactory api) : IClassFixture<Recip
 
         // And the step groups, which that request did not mention, still hold the method.
         Assert.Equal("Roast it.", Assert.Single(after.StepGroups[0].Steps).Text);
+    }
+
+    [Fact]
+    public async Task Times_yield_and_difficulty_go_in_as_parts_and_come_out_with_the_total_worked_out()
+    {
+        using var editor = api.AsEditor();
+
+        using var created = await editor.PostAsJsonAsync(
+            Admin,
+            new
+            {
+                title = "Overnight Oats",
+                slug = "wire-overnight-oats",
+                times = new { prepMinutes = 5, cookMinutes = 0, restMinutes = 480 },
+                @yield = new { text = "Two jars", servings = 2 },
+                difficulty = "easy",
+            },
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recipe = (await created.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!;
+
+        using var published = await editor.PostAsJsonAsync(
+            $"{Admin}/{recipe.Id}/publish", new { version = recipe.Version }, Cancel);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+
+        // Read as raw JSON, so the names a page and the SSR render bind to are what is asserted.
+        using var visitor = api.Anonymous();
+        var read = JsonNode.Parse(await visitor.GetStringAsync("/api/v1/recipes/wire-overnight-oats", Cancel))!;
+
+        Assert.Equal(5, (int)read["times"]!["prepMinutes"]!);
+        Assert.Equal(0, (int)read["times"]!["cookMinutes"]!);
+        Assert.Equal(480, (int)read["times"]!["restMinutes"]!);
+        Assert.Equal(485, (int)read["times"]!["totalMinutes"]!);
+        Assert.Equal("Two jars", (string?)read["yield"]!["text"]);
+        Assert.Equal(2, (int)read["yield"]!["servings"]!);
+        Assert.Equal("easy", (string?)read["difficulty"]);
+    }
+
+    [Fact]
+    public async Task A_total_time_on_the_wire_is_refused_under_its_own_path_rather_than_dropped()
+    {
+        using var editor = api.AsEditor();
+
+        // The API skips a property it does not know; this one it knows, so that it can say no (PC-123).
+        using var refused = await editor.PostAsJsonAsync(
+            Admin,
+            new { title = "Told Total", slug = "wire-told-total", times = new { prepMinutes = 10, totalMinutes = 10 } },
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal(RecipeErrorCodes.RecipeInvalid, problem.GetProperty("code").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("times.totalMinutes", out _));
+    }
+
+    [Theory]
+    [InlineData("2.5")]
+    [InlineData("\"2.5\"")]
+    [InlineData("true")]
+    [InlineData("3000000000")]
+    public async Task Servings_that_are_not_a_whole_number_are_refused_before_they_reach_the_recipe(string servings)
+    {
+        using var editor = api.AsEditor();
+        var slug = $"wire-servings-{Guid.NewGuid():N}";
+
+        using var content = new StringContent(
+            $$"""{ "title": "Fractional", "slug": "{{slug}}", "yield": { "servings": {{servings}} } }""",
+            System.Text.Encoding.UTF8,
+            "application/json");
+        using var refused = await editor.PostAsync(Admin, content, Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        // Refused while the body is read, before Business, as every malformed number in every service is: the
+        // answer is ASP.NET's validation problem, and it still names the field it is about.
+        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Contains(
+            problem.GetProperty("errors").EnumerateObject(),
+            error => error.Name.Contains("yield.servings", StringComparison.OrdinalIgnoreCase));
+
+        var page = await editor.GetFromJsonAsync<AdminRecipePageServiceModel>($"{Admin}?q={slug}", Json, Cancel);
+        Assert.Empty(page!.Items);
     }
 
     [Fact]

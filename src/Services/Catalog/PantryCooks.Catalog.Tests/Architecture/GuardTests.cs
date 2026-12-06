@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Catalog.Api.Controllers;
 using PantryCooks.Catalog.Contracts;
@@ -35,12 +36,55 @@ public class AccountDataCoverageTests
         Assert.Empty(AccountDataCoverage.Violations<CatalogDbContext>(CatalogAccountData.Tables));
 }
 
-/// <summary>The messages it owns match the reviewed <c>Api/Snapshots/events-v1.json</c>: none yet (PC-60).</summary>
+/// <summary>
+/// The messages it owns match the reviewed <c>Api/Snapshots/events-v1.json</c>: one, the taxonomy term Recipes
+/// projects (RP.1.6). <c>IngredientChanged</c> and <c>IngredientsMerged</c> arrive with their first subscriber (PC-60).
+/// </summary>
 public class EventContractTests
 {
     [Fact]
     public void The_published_events_match_the_reviewed_snapshot() =>
         Assert.Empty(EventContract.Differences(typeof(CatalogService).Assembly, CatalogDomain.ServiceName));
+
+    [Fact]
+    public void Every_event_it_publishes_has_a_topic_with_a_subscriber()
+    {
+        // The emulator refuses a topic with no subscription (PC-18), so an event and its first subscriber move
+        // together: Catalog's first is Recipes' projection of the taxonomy.
+        var declared = JsonSerializer.Deserialize<JsonElement>(
+            File.ReadAllText(EventContract.SnapshotPath(SourcePath(), "events-v1.json")));
+
+        var events = declared.EnumerateArray()
+            .Where(message => message.GetProperty("kind").GetString() == "event")
+            .Select(message => message.GetProperty("eventType").GetString())
+            .ToList();
+
+        Assert.Equal(["Catalog.TaxonomyTermChanged.v1"], events);
+
+        var appHost = string.Join(
+            '\n',
+            File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "AppHost", "PantryCooks.AppHost", "AppHost.cs"))
+                .Split('\n')
+                .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+
+        Assert.Contains(
+            "AddEventTopic(\"catalog\", firstSubscriber: \"recipes\", ordered: false, \"Catalog.TaxonomyTermChanged.v1\")",
+            appHost,
+            StringComparison.Ordinal);
+    }
+
+    private static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(Path.GetDirectoryName(SourcePath())!);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "PantryCooks.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
+    }
 }
 
 /// <summary>Every conflict code is classified (<c>.claude/rules/api-contract.md</c>, "Shapes").</summary>

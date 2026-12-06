@@ -2,14 +2,17 @@ using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain;
 
 /// <summary>
-/// The Recipes service's context, in the <c>recipes</c> schema (RP.1.2–RP.1.4): recipes, every slug each has ever
+/// The Recipes service's context, in the <c>recipes</c> schema (RP.1.2–RP.1.6): recipes, every slug each has ever
 /// had, the ordered gallery of pictures on each, the groups its ingredients and its method are divided into, the
-/// ingredient lines and the ordered steps inside those groups with the references between them, and the projection
-/// of Media's ready pictures the recipe page is rendered from — beside the outbox, inbox, idempotency and analytics tables every service has.
+/// ingredient lines and the ordered steps inside those groups with the references between them, the taxonomy terms
+/// each is described by, the projection of Media's ready pictures the recipe page is rendered from, and the
+/// projection of Catalog's managed taxonomy those terms are checked against — beside the outbox, inbox, idempotency
+/// and analytics tables every service has.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -68,6 +71,14 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
 
     internal DbSet<RecipePictureRendition> RecipePictureRenditions => Set<RecipePictureRendition>();
 
+    /// <summary>The managed taxonomy terms each recipe is described by, in its editor's order (RC-06).</summary>
+    internal DbSet<RecipeTaxonomyTerm> RecipeTaxonomyTerms => Set<RecipeTaxonomyTerm>();
+
+    /// <summary>Catalog's published taxonomy terms, as a projection (RP.1.6).</summary>
+    internal DbSet<TaxonomyTerm> TaxonomyTerms => Set<TaxonomyTerm>();
+
+    internal DbSet<TaxonomyTermName> TaxonomyTermNames => Set<TaxonomyTermName>();
+
     /// <summary>Which accounts have been erased, so nothing of theirs is projected after the fact (PC-101).</summary>
     internal DbSet<RecipeAccountErasure> RecipeAccountErasures => Set<RecipeAccountErasure>();
 
@@ -86,6 +97,9 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
         modelBuilder.ApplyConfiguration(new RecipePictureConfiguration());
         modelBuilder.ApplyConfiguration(new RecipePictureRenditionConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeAccountErasureConfiguration());
+        modelBuilder.ApplyConfiguration(new TaxonomyTermConfiguration());
+        modelBuilder.ApplyConfiguration(new TaxonomyTermNameConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeTaxonomyTermConfiguration());
     }
 }
 

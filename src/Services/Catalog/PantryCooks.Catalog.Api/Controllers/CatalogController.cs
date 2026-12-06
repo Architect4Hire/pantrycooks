@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Domain.Facade;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
+using PantryCooks.Catalog.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Catalog.Api.Controllers;
 
@@ -14,7 +15,7 @@ namespace PantryCooks.Catalog.Api.Controllers;
 [ApiController]
 [AllowAnonymous]
 [Route("api/v1/catalog")]
-public sealed class CatalogController(ICatalogFacade catalog) : ControllerBase
+public sealed class CatalogController(ICatalogFacade catalog, ITaxonomyFacade taxonomy) : ControllerBase
 {
     /// <summary>
     /// The ingredient one phrase means: a name, a synonym or a stored plural, ignoring case and accents, then the fixed
@@ -51,6 +52,17 @@ public sealed class CatalogController(ICatalogFacade catalog) : ControllerBase
     [ProducesResponseType<CatalogReferenceServiceModel>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public IActionResult Reference([FromQuery] string? locale) => Respond(catalog.Reference(locale));
+
+    /// <summary>
+    /// The managed taxonomy (RP.1.6, RC-06): every term a recipe may be given, by facet — cuisine, course, meal type,
+    /// occasion, season, main ingredient, technique and equipment — or one facet's when <c>facet</c> names it. A
+    /// retired term is not offered and is not listed.
+    /// </summary>
+    [HttpGet("taxonomy")]
+    [ProducesResponseType<TaxonomyServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> Taxonomy([FromQuery] string? facet, [FromQuery] string? locale, CancellationToken cancellationToken) =>
+        Respond(await taxonomy.OfferedAsync(facet, locale, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);

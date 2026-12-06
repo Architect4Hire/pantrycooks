@@ -13,7 +13,7 @@ namespace PantryCooks.Catalog.Domain;
 
 public static class CatalogDomain
 {
-    /// <summary>The producer name its events will carry: the first segment of <c>Catalog.IngredientChanged</c>.</summary>
+    /// <summary>The producer name its events carry: the first segment of <c>Catalog.TaxonomyTermChanged</c>.</summary>
     public const string ServiceName = "Catalog";
 
     /// <summary>The context in the <c>catalog</c> schema, the catalogue's options and its layers.</summary>
@@ -39,13 +39,17 @@ public static class CatalogDomain
         services.AddScoped<ICatalogFacade, CatalogFacade>();
         services.AddScoped<IIngredientAdminFacade, IngredientAdminFacade>();
         services.AddScoped<IStarterCatalogueFacade, StarterCatalogueFacade>();
+        services.AddScoped<ITaxonomyFacade, TaxonomyFacade>();
 
         services.AddScoped<ICatalogLookupBusiness, CatalogLookupBusiness>();
         services.AddScoped<IIngredientAdminBusiness, IngredientAdminBusiness>();
         services.AddScoped<IStarterCatalogueBusiness, StarterCatalogueBusiness>();
+        services.AddScoped<ITaxonomyBusiness, TaxonomyBusiness>();
 
         services.AddScoped<IIngredientDataLayer, IngredientDataLayer>();
         services.AddScoped<IIngredientRepository, IngredientRepository>();
+        services.AddScoped<ITaxonomyDataLayer, TaxonomyDataLayer>();
+        services.AddScoped<ITaxonomyRepository, TaxonomyRepository>();
 
         ProblemResults.RegisterCodes(typeof(CatalogErrorCodes).Assembly);
         return services;

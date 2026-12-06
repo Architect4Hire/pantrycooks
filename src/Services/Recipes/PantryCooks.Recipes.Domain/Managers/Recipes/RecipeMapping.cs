@@ -1,6 +1,8 @@
 using System.Globalization;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 
@@ -22,6 +24,10 @@ internal static class RecipeMapping
         redirectedFromSlug,
         recipe.Title,
         recipe.Summary,
+        Times(recipe.Facts),
+        Yield(recipe.Facts),
+        recipe.Facts.Difficulty,
+        PublicTaxonomy(recipe.Terms),
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select((group, index) => new RecipeIngredientGroupServiceModel(
@@ -43,6 +49,10 @@ internal static class RecipeMapping
         recipe.Summary,
         recipe.Status,
         recipe.Version,
+        Times(recipe.Facts),
+        Yield(recipe.Facts),
+        recipe.Facts.Difficulty,
+        AdminTaxonomy(recipe.Terms),
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select(group => new AdminRecipeIngredientGroupServiceModel(
@@ -65,6 +75,69 @@ internal static class RecipeMapping
     /// here means the page, the SSR render and the apps cannot disagree about it.
     /// </remarks>
     private static string? Heading(string? name, int groupCount) => groupCount > 1 ? name : null;
+
+    /// <summary>
+    /// The recipe's times with the total worked out, or null when its author entered none — so a page that is given
+    /// times always has a total to show (PC-122).
+    /// </summary>
+    private static RecipeTimesServiceModel? Times(RecipeFacts facts) =>
+        RecipeFactRules.TotalMinutes(facts.PrepMinutes, facts.CookMinutes, facts.RestMinutes) is { } total
+            ? new RecipeTimesServiceModel(facts.PrepMinutes, facts.CookMinutes, facts.RestMinutes, total)
+            : null;
+
+    /// <summary>What the recipe makes, or null when its author gave neither its wording nor a serving count.</summary>
+    private static RecipeYieldServiceModel? Yield(RecipeFacts facts) =>
+        facts.YieldText is null && facts.Servings is null
+            ? null
+            : new RecipeYieldServiceModel(facts.YieldText, facts.Servings);
+
+    /// <summary>
+    /// The recipe's offered terms by facet, in its editor's order. A retired term is left out: a page does not show a
+    /// term a visitor can no longer browse by, and the recipe keeps it for its editors (PC-132).
+    /// </summary>
+    private static RecipeTaxonomyServiceModel PublicTaxonomy(IReadOnlyList<RecipeTermRecord> terms)
+    {
+        IReadOnlyList<RecipeTermServiceModel> Of(string facet) =>
+        [
+            .. terms
+                .Where(term => term.Facet == facet && term.State == TaxonomyTermStates.Active)
+                .OrderBy(term => term.Position)
+                .Select(term => new RecipeTermServiceModel(term.Key, term.Name)),
+        ];
+
+        return new RecipeTaxonomyServiceModel(
+            Of(TaxonomyFacets.Cuisine),
+            Of(TaxonomyFacets.Course),
+            Of(TaxonomyFacets.MealType),
+            Of(TaxonomyFacets.Occasion),
+            Of(TaxonomyFacets.Season),
+            Of(TaxonomyFacets.MainIngredient),
+            Of(TaxonomyFacets.Technique),
+            Of(TaxonomyFacets.Equipment));
+    }
+
+    /// <summary>Every one of the recipe's terms by facet, in its editor's order, with whether it is still offered.</summary>
+    private static AdminRecipeTaxonomyServiceModel AdminTaxonomy(IReadOnlyList<RecipeTermRecord> terms)
+    {
+        IReadOnlyList<AdminRecipeTermServiceModel> Of(string facet) =>
+        [
+            .. terms
+                .Where(term => term.Facet == facet)
+                .OrderBy(term => term.Position)
+                .Select(term => new AdminRecipeTermServiceModel(
+                    term.Key, term.Name, Retired: term.State != TaxonomyTermStates.Active)),
+        ];
+
+        return new AdminRecipeTaxonomyServiceModel(
+            Of(TaxonomyFacets.Cuisine),
+            Of(TaxonomyFacets.Course),
+            Of(TaxonomyFacets.MealType),
+            Of(TaxonomyFacets.Occasion),
+            Of(TaxonomyFacets.Season),
+            Of(TaxonomyFacets.MainIngredient),
+            Of(TaxonomyFacets.Technique),
+            Of(TaxonomyFacets.Equipment));
+    }
 
     private static IReadOnlyList<RecipeIngredientLineServiceModel> Lines(
         IReadOnlyList<RecipeIngredientLineRecord> lines) =>

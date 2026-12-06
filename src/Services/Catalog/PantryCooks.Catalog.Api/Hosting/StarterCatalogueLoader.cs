@@ -3,7 +3,8 @@ using PantryCooks.Catalog.Domain.Facade;
 namespace PantryCooks.Catalog.Api.Hosting;
 
 /// <summary>
-/// Loads the embedded starter catalogue behind startup, once per version (RP.0.9). The service answers meanwhile, and
+/// Loads the embedded starter catalogue (RP.0.9) and starter taxonomy (RP.1.6) behind startup, each once per version.
+/// The service answers meanwhile, and
 /// while the database cannot be reached it keeps trying with backoff rather than failing to start
 /// (<c>.claude/rules/services.md</c>, "Operation"). Several instances may try at once: one loads it, and the others
 /// find it loaded.
@@ -22,7 +23,12 @@ internal sealed partial class StarterCatalogueLoader(
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IStarterCatalogueFacade>().ImportEmbeddedAsync(stoppingToken).ConfigureAwait(false);
+                var starter = scope.ServiceProvider.GetRequiredService<IStarterCatalogueFacade>();
+                await starter.ImportEmbeddedAsync(stoppingToken).ConfigureAwait(false);
+
+                // Each is loaded once per version and finds itself loaded on a retry, so a failure in the second
+                // retries both without doing the first twice.
+                await starter.ImportStarterTaxonomyAsync(stoppingToken).ConfigureAwait(false);
                 return;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

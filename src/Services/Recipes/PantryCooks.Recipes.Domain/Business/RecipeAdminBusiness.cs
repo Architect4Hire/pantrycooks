@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Business;
 
@@ -100,6 +101,10 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             input.GalleryAssetIds,
             input.IngredientGroups,
             input.StepGroups,
+            input.Times,
+            input.Yield,
+            input.Difficulty,
+            input.Taxonomy,
 
             // A create identifies no group, no line and no step, because none of them exists yet.
             existing: null,
@@ -158,6 +163,10 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             input.GalleryAssetIds,
             input.IngredientGroups,
             input.StepGroups,
+            input.Times,
+            input.Yield,
+            input.Difficulty,
+            input.Taxonomy,
             existing,
             cancellationToken).ConfigureAwait(false);
 
@@ -236,6 +245,10 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
         IReadOnlyList<Guid>? galleryAssetIds,
         IReadOnlyList<RecipeIngredientGroupViewModel?>? ingredientGroups,
         IReadOnlyList<RecipeStepGroupViewModel?>? stepGroups,
+        RecipeTimesViewModel? times,
+        RecipeYieldViewModel? yield,
+        string? difficulty,
+        RecipeTaxonomyViewModel? taxonomy,
         RecipeRecord? existing,
         CancellationToken cancellationToken)
     {
@@ -258,14 +271,17 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             return TooLong("summary", RecipeLengths.Summary);
         }
 
-        // Both kinds of group are checked together and every problem with them is answered at once, so an editor
-        // who mis-typed two headings fixes both in one go rather than one per request. The ingredients are checked
-        // first because the steps' references are held to the lines that survive them (PC-118).
-        var groupErrors = new List<(string Field, string Message)>();
+        // The times, yield and difficulty and both kinds of group are checked together and every problem with them
+        // is answered at once, so an editor who mis-typed a cook time and two headings fixes all three in one go
+        // rather than one per request. The ingredients are checked before the steps because the steps' references
+        // are held to the lines that survive them (PC-118).
+        var errors = new List<(string Field, string Message)>();
         var warnings = new List<RecipeWarningServiceModel>();
 
+        var facts = RecipeFactRules.Check(times, yield, difficulty, errors);
+
         var checkedIngredientGroups = RecipeGroupRules.CheckIngredientGroups(
-            ingredientGroups, existing?.IngredientGroups ?? [], groupErrors);
+            ingredientGroups, existing?.IngredientGroups ?? [], errors);
 
         var recipeLineIds = (existing?.IngredientGroups ?? [])
             .SelectMany(group => group.Lines)
@@ -277,12 +293,26 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             existing?.StepGroups ?? [],
             recipeLineIds,
             RecipeGroupRules.KeptLineIds(checkedIngredientGroups, recipeLineIds),
-            groupErrors,
+            errors,
             warnings);
 
-        if (groupErrors.Count > 0)
+        // The terms are checked with everything above and answered with it: their shape here, then whether each key
+        // is on Catalog's list, which only the projection can say (RC-06, PC-129). A retired term the recipe already
+        // has may stay; one it does not have may not be added (PC-131).
+        var requestedTerms = RecipeTaxonomyRules.Check(taxonomy, errors);
+
+        var knownTerms = await recipes.FindTermsAsync(
+            [.. requestedTerms.Select(term => (term.Facet, term.Key))], cancellationToken).ConfigureAwait(false);
+
+        var terms = RecipeTaxonomyRules.Resolve(
+            requestedTerms,
+            knownTerms,
+            (existing?.Terms ?? []).Select(term => term.TermId).ToHashSet(),
+            errors);
+
+        if (errors.Count > 0)
         {
-            return Invalid(groupErrors);
+            return Invalid(errors);
         }
 
         var gallery = galleryAssetIds ?? [];
@@ -353,7 +383,9 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
                 heroPictureAssetId,
                 gallery,
                 checkedIngredientGroups,
-                checkedStepGroups),
+                checkedStepGroups,
+                facts,
+                terms),
             warnings);
     }
 

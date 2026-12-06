@@ -5,6 +5,7 @@ using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Facade;
+using PantryCooks.Recipes.Domain.Gateways.Catalog;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 
 namespace PantryCooks.Recipes.Domain;
@@ -32,13 +33,21 @@ public static class RecipesDomain
         services.AddScoped<IRecipeAdminFacade, RecipeAdminFacade>();
         services.AddScoped<IRecipePictureFacade, RecipePictureFacade>();
         services.AddScoped<IRecipeErasureFacade, RecipeErasureFacade>();
+        services.AddScoped<IRecipeTaxonomyFacade, RecipeTaxonomyFacade>();
 
         services.AddScoped<IRecipeReadBusiness, RecipeReadBusiness>();
         services.AddScoped<IRecipeAdminBusiness, RecipeAdminBusiness>();
         services.AddScoped<IRecipePictureProjectionBusiness, RecipePictureProjectionBusiness>();
+        services.AddScoped<ITaxonomyProjectionBusiness, TaxonomyProjectionBusiness>();
 
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();
+        services.AddScoped<ITaxonomyProjectionDataLayer, TaxonomyProjectionDataLayer>();
+        services.AddScoped<ITaxonomyProjectionRepository, TaxonomyProjectionRepository>();
+
+        // Over Catalog's typed internal client, which the Api registers with its service token and discovery
+        // (AddInternalServiceClient); a test host gives the gateway a stand-in instead.
+        services.AddScoped<ICatalogTaxonomyGateway, CatalogTaxonomyGateway>();
 
         ProblemResults.RegisterCodes(typeof(RecipeErrorCodes).Assembly);
         return services;

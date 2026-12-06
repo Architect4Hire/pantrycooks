@@ -1,9 +1,11 @@
 using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Catalog.Domain.Business;
 using PantryCooks.Catalog.Domain.Managers.Analytics;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Starter;
+using PantryCooks.Catalog.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Catalog.Domain.Facade;
 
@@ -44,11 +46,30 @@ public interface IIngredientAdminFacade
     Task<OperationResult<AdminIngredientServiceModel>> MergeAsync(Guid id, MergeIngredientViewModel input, CancellationToken cancellationToken);
 }
 
-/// <summary>Loads the embedded starter catalogue, once per version. Called by the Api's startup job.</summary>
+/// <summary>
+/// The managed taxonomy (RP.1.6, RC-06): the public read an editor picks a recipe's terms from, and the internal read
+/// another service's projection is filled from. Nothing here is anyone's own.
+/// </summary>
+public interface ITaxonomyFacade
+{
+    /// <summary>The active terms of <paramref name="facet"/>, or of every facet when it is null, by name.</summary>
+    Task<OperationResult<TaxonomyServiceModel>> OfferedAsync(string? facet, string? locale, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every term in every state, for a service filling its projection when it starts (PC-60's backfill). Behind the
+    /// internal route, which takes service tokens only.
+    /// </summary>
+    Task<TaxonomyTermsV1> AllForServicesAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Loads the embedded starter catalogue and starter taxonomy, each once per version. Called by the Api's startup job.</summary>
 public interface IStarterCatalogueFacade
 {
     /// <summary>True when this call loaded it; false when it was already loaded.</summary>
     Task<bool> ImportEmbeddedAsync(CancellationToken cancellationToken);
+
+    /// <summary>The starter taxonomy (RP.1.6): true when this call loaded it; false when it was already loaded.</summary>
+    Task<bool> ImportStarterTaxonomyAsync(CancellationToken cancellationToken);
 }
 
 internal sealed class CatalogFacade(ICatalogLookupBusiness business, IAnalyticsLog analytics) : ICatalogFacade
@@ -106,8 +127,19 @@ internal sealed class IngredientAdminFacade(IIngredientAdminBusiness business) :
         business.MergeAsync(id, input, cancellationToken);
 }
 
-internal sealed class StarterCatalogueFacade(IStarterCatalogueBusiness business) : IStarterCatalogueFacade
+internal sealed class TaxonomyFacade(ITaxonomyBusiness business) : ITaxonomyFacade
+{
+    public Task<OperationResult<TaxonomyServiceModel>> OfferedAsync(string? facet, string? locale, CancellationToken cancellationToken) =>
+        business.OfferedAsync(facet, locale, cancellationToken);
+
+    public Task<TaxonomyTermsV1> AllForServicesAsync(CancellationToken cancellationToken) => business.AllAsync(cancellationToken);
+}
+
+internal sealed class StarterCatalogueFacade(IStarterCatalogueBusiness business, ITaxonomyBusiness taxonomy) : IStarterCatalogueFacade
 {
     public async Task<bool> ImportEmbeddedAsync(CancellationToken cancellationToken) =>
         !(await business.ImportAsync(StarterCatalogue.Load(), cancellationToken).ConfigureAwait(false)).AlreadyApplied;
+
+    public async Task<bool> ImportStarterTaxonomyAsync(CancellationToken cancellationToken) =>
+        !(await taxonomy.ImportStarterAsync(StarterTaxonomy.Version, StarterTaxonomy.Terms, cancellationToken).ConfigureAwait(false)).AlreadyApplied;
 }

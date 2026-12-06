@@ -10,7 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Api.Hosting;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain;
 using PantryCooks.Recipes.Domain.Facade;
@@ -38,6 +40,10 @@ public sealed class RecipesApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("GatewayToken:PublicKeyPem", Tokens.PublicKeyPem);
         builder.UseSetting("Idempotency:FingerprintKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 
+        // Its identity at the gateway's token endpoint, which Catalog's typed client needs to be registered at all.
+        // Nothing asks for a token here: the backfill that would is left out below.
+        builder.UseSetting("ServiceIdentity:Secret", Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)));
+
         builder.ConfigureTestServices(services =>
         {
             // Only the messaging host, because there is no broker. Every other registration is left exactly as the
@@ -47,6 +53,16 @@ public sealed class RecipesApiFactory : WebApplicationFactory<Program>
                 .Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
                     && (descriptor.ImplementationType?.Namespace ?? string.Empty)
                         .StartsWith("PantryCooks.BuildingBlocks.Messaging", StringComparison.Ordinal))
+                .ToList())
+            {
+                services.Remove(hosted);
+            }
+
+            // And the taxonomy backfill, because there is no Catalog to read; the projection is filled through the
+            // consumer's facade instead (ProjectTermAsync).
+            foreach (var hosted in services
+                .Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
+                    && descriptor.ImplementationType == typeof(TaxonomyBackfill))
                 .ToList())
             {
                 services.Remove(hosted);
@@ -88,6 +104,15 @@ public sealed class RecipesApiFactory : WebApplicationFactory<Program>
 
         Assert.True(kept);
         return picture.AssetId;
+    }
+
+    /// <summary>Projects one taxonomy term, as the consumer of <c>Catalog.TaxonomyTermChanged.v1</c> does.</summary>
+    public async Task ProjectTermAsync(TaxonomyTermChangedV1 term)
+    {
+        using var scope = Services.CreateScope();
+        var (outcome, _) = await scope.ServiceProvider.GetRequiredService<IRecipeTaxonomyFacade>()
+            .ApplyTermAsync(term, CancellationToken.None);
+        Assert.Equal(Domain.Managers.Taxonomy.TermApplication.Applied, outcome);
     }
 
     /// <summary>A client with no token: a visitor who is not signed in.</summary>

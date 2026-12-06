@@ -1,4 +1,5 @@
 using PantryCooks.Recipes.Domain.Managers.Pictures;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 
@@ -16,6 +17,11 @@ namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 /// <b>null to leave the recipe's groups, lines and steps exactly as they are</b> (PC-116).
 /// </param>
 /// <param name="StepGroups">Its step groups in order with the steps in each, by the same rule.</param>
+/// <param name="Facts">Its times, yield and difficulty, checked; what is null is written as null (PC-126).</param>
+/// <param name="Terms">
+/// Its taxonomy terms, each on the managed list and offered or already the recipe's; the recipe's terms become
+/// exactly these (PC-131).
+/// </param>
 internal sealed record RecipeContent(
     string Title,
     string? Slug,
@@ -23,7 +29,9 @@ internal sealed record RecipeContent(
     Guid? HeroPictureAssetId,
     IReadOnlyList<Guid> GalleryAssetIds,
     IReadOnlyList<RecipeIngredientGroupDraft>? IngredientGroups,
-    IReadOnlyList<RecipeStepGroupDraft>? StepGroups);
+    IReadOnlyList<RecipeStepGroupDraft>? StepGroups,
+    RecipeFacts Facts,
+    IReadOnlyList<RecipeTermDraft> Terms);
 
 /// <summary>
 /// One ingredient group as Business has checked it: the group it is, or null for one to be created, the name to
@@ -118,10 +126,12 @@ internal sealed record RecipeSummaryRecord(
 /// <param name="Summary">The summary, or null.</param>
 /// <param name="Status">One of <see cref="RecipeStatuses"/>.</param>
 /// <param name="Version">The concurrency token.</param>
+/// <param name="Facts">Its times, yield and difficulty as stored; there is no total among them (PC-122).</param>
 /// <param name="HeroPicture">The hero picture's projected facts, or null when it has none or Media has not finished it.</param>
 /// <param name="Gallery">The gallery's projected facts, in position order.</param>
 /// <param name="IngredientGroups">Its ingredient groups with their lines, in position order; never empty.</param>
 /// <param name="StepGroups">Its step groups with their steps, in position order; never empty.</param>
+/// <param name="Terms">Its taxonomy terms in every state, by facet and then position.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
 /// <param name="PublishedAt">When it first became public, or null.</param>
@@ -133,10 +143,12 @@ internal sealed record RecipeRecord(
     string? Summary,
     string Status,
     int Version,
+    RecipeFacts Facts,
     PictureRecord? HeroPicture,
     IReadOnlyList<PictureRecord> Gallery,
     IReadOnlyList<RecipeIngredientGroupRecord> IngredientGroups,
     IReadOnlyList<RecipeStepGroupRecord> StepGroups,
+    IReadOnlyList<RecipeTermRecord> Terms,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt);

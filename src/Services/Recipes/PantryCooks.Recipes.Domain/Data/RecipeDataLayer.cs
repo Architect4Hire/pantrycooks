@@ -7,6 +7,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Data;
 
@@ -31,6 +32,10 @@ internal interface IRecipeDataLayer
 
     /// <summary>What Media published each of <paramref name="assetIds"/> as; an unknown id is absent.</summary>
     Task<Dictionary<Guid, string>> PurposesOfAsync(IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken);
+
+    /// <summary>The projected taxonomy terms the (facet, key) pairs name, in any state; one with none is absent.</summary>
+    Task<IReadOnlyList<ProjectedTermRecord>> FindTermsAsync(
+        IReadOnlyCollection<(string Facet, string Key)> keys, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes a new draft recipe with its first slug and its gallery, in one transaction. False when the slug was
@@ -93,6 +98,7 @@ internal enum SaveOutcome
 
 internal sealed class RecipeDataLayer(
     IRecipeRepository recipes,
+    ITaxonomyProjectionRepository taxonomy,
     RecipesDbContext context,
     IOutbox outbox,
     IClock clock,
@@ -128,6 +134,10 @@ internal sealed class RecipeDataLayer(
     public Task<Dictionary<Guid, string>> PurposesOfAsync(
         IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken) =>
         recipes.PurposesOfAsync(assetIds, cancellationToken);
+
+    public Task<IReadOnlyList<ProjectedTermRecord>> FindTermsAsync(
+        IReadOnlyCollection<(string Facet, string Key)> keys, CancellationToken cancellationToken) =>
+        taxonomy.FindAsync(keys, cancellationToken);
 
     public async Task<bool> CreateAsync(
         Guid recipeId, RecipeContent content, string slug, CancellationToken cancellationToken)

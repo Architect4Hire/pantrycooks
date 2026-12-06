@@ -134,6 +134,9 @@ A consumer that starts after the catalogue exists backfills from a new internal 
 then `events-v1.json` is empty and `EventContractTests` holds it so. Identity keeps its own allergen and diet keys
 until it subscribes; the keys are already Catalog's (PC-63).
 
+*Later:* Catalog's first event is not either of these but `Catalog.TaxonomyTermChanged.v1`, which Recipes projects,
+with the internal backfill read this section describes (RP.1.6, `rp-1-6-recipe-taxonomy.md`, PC-127, PC-130).
+
 ## PC-61 An allergen answer always names its source; no answer is "not confirmed"
 
 `IngredientAllergens` holds, per ingredient and major allergen, `contains` or `does-not-contain`, its **source** —

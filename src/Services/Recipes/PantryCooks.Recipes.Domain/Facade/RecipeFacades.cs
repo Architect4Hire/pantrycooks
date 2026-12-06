@@ -1,8 +1,10 @@
 using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Facade;
 
@@ -49,6 +51,26 @@ public interface IRecipePictureFacade
 {
     Task<bool> ApplyReadyPictureAsync(
         MediaReadyV1 picture, DateTimeOffset occurredAt, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The projection of Catalog's managed taxonomy (RP.1.6), called by the consumer of
+/// <c>Catalog.TaxonomyTermChanged.v1</c> and by the Api's startup backfill, and by nothing else.
+/// </summary>
+public interface IRecipeTaxonomyFacade
+{
+    /// <summary>
+    /// Applies one term as Catalog published it: what it did, and why when the term cannot be kept, which the consumer
+    /// turns into a dead-lettered message.
+    /// </summary>
+    Task<(TermApplication Outcome, string? Problem)> ApplyTermAsync(TaxonomyTermChangedV1 term, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads every term from Catalog's internal API and applies each that is newer than the projection's (PC-130).
+    /// Throws when Catalog cannot be reached, for the caller to try again.
+    /// </summary>
+    /// <returns>How many terms changed.</returns>
+    Task<int> BackfillAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -99,6 +121,14 @@ internal sealed class RecipePictureFacade(IRecipePictureProjectionBusiness pictu
     public Task<bool> ApplyReadyPictureAsync(
         MediaReadyV1 picture, DateTimeOffset occurredAt, CancellationToken cancellationToken) =>
         pictures.ApplyAsync(picture, occurredAt, cancellationToken);
+}
+
+internal sealed class RecipeTaxonomyFacade(ITaxonomyProjectionBusiness taxonomy) : IRecipeTaxonomyFacade
+{
+    public Task<(TermApplication Outcome, string? Problem)> ApplyTermAsync(TaxonomyTermChangedV1 term, CancellationToken cancellationToken) =>
+        taxonomy.ApplyAsync(term, cancellationToken);
+
+    public Task<int> BackfillAsync(CancellationToken cancellationToken) => taxonomy.BackfillAsync(cancellationToken);
 }
 
 internal sealed class RecipeErasureFacade(IRecipeDataLayer recipes) : IRecipeErasureFacade

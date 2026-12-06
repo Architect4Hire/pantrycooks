@@ -252,8 +252,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        // None yet: the first one-hop read arrives with the first service that needs another's data.
-        Assert.Empty(allowed);
+        // One: Recipes reads Catalog's taxonomy once when it starts, to backfill its projection (RP.1.6, PC-130).
+        Assert.Equal(["recipes->catalog"], allowed);
         Assert.Equal(allowed, referenced);
     }
 
@@ -341,8 +341,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     public void Every_subscription_is_named_for_its_consumer_and_filtered_to_what_that_consumer_handles()
     {
         // Identity tells the services that hold account data to erase it and completes the deletion on their
-        // answers (PC-53); Recipes reads a finished picture into its own projection (RP.1.2). No topic exists
-        // without a subscriber (PC-18), and no subscription receives an event its consumer does not handle.
+        // answers (PC-53); Recipes reads a finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into its
+        // own projections. No topic exists without a subscriber (PC-18), and no subscription receives an event its
+        // consumer does not handle.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
             .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}")
             .Order(StringComparer.Ordinal)
@@ -350,6 +351,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         Assert.Equal(
             [
+                "catalog-events/recipes",
                 "identity-events/media", "identity-events/recipes",
                 "media-events/identity", "media-events/recipes",
                 "recipes-events/identity",
@@ -367,6 +369,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // Recipes' own subscription on Media's topic, so Media's pictures are not delivered to Identity and
             // Media's erasure answers are not delivered to Recipes.
             ("media-events", "recipes", "Media.MediaReady.v1"),
+
+            // Catalog's first subscriber: Recipes' projection of the managed taxonomy.
+            ("catalog-events", "recipes", "Catalog.TaxonomyTermChanged.v1"),
         })
         {
             var subscription = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
@@ -375,7 +380,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
             Assert.Equal(eventType, rule.CorrelationFilter!.Properties["EventType"].ToString());
 
-            // None is ordered: an account is deleted once, an answer is one fact, and a picture becomes ready once.
+            // None is ordered: an account is deleted once, an answer is one fact, a picture becomes ready once, and a
+            // term carries its own version for the projection to order by.
             Assert.False(subscription.RequiresSession);
         }
     }
@@ -496,12 +502,13 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // given. A recipe's pictures are Media's bytes, named by id.
             "recipes-api", "service-credential-recipes",
 
-            // Three topics, each with its first subscription (PC-18): an account's deletion, which Media and
-            // Recipes both erase for and both answer (PC-53, PC-101), and Recipes' own subscription for a finished
-            // picture (RP.1.2).
+            // Four topics, each with its first subscription (PC-18): an account's deletion, which Media and
+            // Recipes both erase for and both answer (PC-53, PC-101), Recipes' own subscription for a finished
+            // picture (RP.1.2), and Catalog's taxonomy, which Recipes projects (RP.1.6).
             "identity-events", "identity-events-media", "identity-events-recipes",
             "media-events", "media-events-identity", "media-events-recipes",
             "recipes-events", "recipes-events-identity",
+            "catalog-events", "catalog-events-recipes",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

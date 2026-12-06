@@ -42,6 +42,8 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
         builder.Property(recipe => recipe.Title).IsRequired().HasMaxLength(RecipeLengths.Title);
         builder.Property(recipe => recipe.Summary).HasMaxLength(RecipeLengths.Summary);
         builder.Property(recipe => recipe.Status).IsRequired().HasMaxLength(RecipeLengths.Code);
+        builder.Property(recipe => recipe.YieldText).HasMaxLength(RecipeFactLimits.YieldText);
+        builder.Property(recipe => recipe.Difficulty).HasMaxLength(RecipeLengths.Code);
         builder.Property(recipe => recipe.CreatedAt).IsRequired();
         builder.Property(recipe => recipe.UpdatedAt).IsRequired();
         builder.Property(recipe => recipe.Version).IsConcurrencyToken();

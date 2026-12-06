@@ -1,39 +1,123 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Api.Consumers;
 using PantryCooks.Recipes.Domain;
 using PantryCooks.Recipes.Domain.Facade;
+using PantryCooks.Recipes.Domain.Gateways.Catalog;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Tests.Support;
 
 /// <summary>
 /// Recipes' domain on in-memory SQLite (<see cref="ServiceTestHost{TContext}"/>). Everything between the controller
 /// and the database is the code that runs in production: the slug rules, the validation, the transactions and the
-/// projection of Media's pictures.
+/// projections of Media's pictures and Catalog's taxonomy. Catalog itself is the one stand-in: its internal read is
+/// <see cref="Catalog"/>, behind the Gateway the backfill calls.
 /// </summary>
 public sealed class RecipesHost : IAsyncDisposable
 {
-    private RecipesHost(ServiceTestHost<RecipesDbContext> host) => Host = host;
+    private RecipesHost(ServiceTestHost<RecipesDbContext> host, FakeCatalogTaxonomy catalog)
+    {
+        Host = host;
+        Catalog = catalog;
+    }
 
     public ServiceTestHost<RecipesDbContext> Host { get; }
 
-    public static async Task<RecipesHost> CreateAsync() =>
-        new(await ServiceTestHost<RecipesDbContext>.CreateAsync(
-            RecipesDomain.ServiceName,
-            services =>
-            {
-                RecipesDomain.AddRecipes(services);
+    /// <summary>What Catalog's internal taxonomy read answers the backfill.</summary>
+    public FakeCatalogTaxonomy Catalog { get; }
 
-                // The Api's own consumer, so a delivery runs the code that runs in production — the inbox, the
-                // transaction and the handler — rather than a stand-in.
-                services.AddScoped<MediaReadyConsumer>();
-            },
-            messaging => messaging.Subscribe<MediaReadyV1, MediaReadyConsumer>()));
+    public static async Task<RecipesHost> CreateAsync()
+    {
+        var catalog = new FakeCatalogTaxonomy();
+
+        return new(
+            await ServiceTestHost<RecipesDbContext>.CreateAsync(
+                RecipesDomain.ServiceName,
+                services =>
+                {
+                    RecipesDomain.AddRecipes(services);
+                    services.Replace(ServiceDescriptor.Singleton<ICatalogTaxonomyGateway>(catalog));
+
+                    // The Api's own consumers, so a delivery runs the code that runs in production — the inbox, the
+                    // transaction and the handler — rather than a stand-in.
+                    services.AddScoped<MediaReadyConsumer>();
+                    services.AddScoped<TaxonomyTermChangedConsumer>();
+                },
+                messaging => messaging
+                    .Subscribe<MediaReadyV1, MediaReadyConsumer>()
+                    .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()),
+            catalog);
+    }
+
+    /// <summary>Delivers one <c>Catalog.TaxonomyTermChanged.v1</c> through the consumer host, as the broker would.</summary>
+    public Task<DeliveryResult> DeliverTermAsync(
+        TaxonomyTermChangedV1 term, Action<BuildingBlocks.Testing.Envelope>? envelope = null) =>
+        Host.DeliverAsync(term, envelope);
+
+    /// <summary>Applies one term as the consumer's facade call does. Whether the projection changed.</summary>
+    public async Task<bool> ApplyTermAsync(TaxonomyTermChangedV1 term) =>
+        (await Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTaxonomyFacade>()
+            .ApplyTermAsync(term, CancellationToken.None))).Outcome == TermApplication.Applied;
+
+    /// <summary>Runs the startup backfill once, against <see cref="Catalog"/>.</summary>
+    public Task<int> BackfillAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTaxonomyFacade>()
+            .BackfillAsync(CancellationToken.None));
+
+    /// <summary>Projects <see cref="TestTerms.Starter"/>, so a recipe has terms to be given.</summary>
+    public async Task StarterTermsAsync()
+    {
+        foreach (var term in TestTerms.Starter)
+        {
+            Assert.True(await ApplyTermAsync(term));
+        }
+    }
+
+    /// <summary>The projected terms as their rows hold them, by facet and key.</summary>
+    public Task<List<(Guid Id, string Facet, string Key, string State, int Version, string? Name)>> TermRowsAsync() =>
+        Host.QueryAsync(async context => (await context.TaxonomyTerms.AsNoTracking()
+            .Include(term => term.Names)
+            .OrderBy(term => term.Facet).ThenBy(term => term.Key)
+            .ToListAsync().ConfigureAwait(false))
+            .Select(term => (term.Id, term.Facet, term.Key, term.State, term.Version,
+                term.Names.Where(name => name.Locale == TaxonomyLocales.Default).Select(name => name.Name).FirstOrDefault()))
+            .ToList());
+
+    /// <summary>One recipe's term rows, by position.</summary>
+    public Task<List<(Guid TermId, int Position)>> RecipeTermRowsAsync(Guid recipeId) =>
+        Host.QueryAsync(async context => (await context.RecipeTaxonomyTerms.AsNoTracking()
+            .Where(link => link.RecipeId == recipeId)
+            .OrderBy(link => link.Position).ThenBy(link => link.TermId)
+            .ToListAsync().ConfigureAwait(false))
+            .Select(link => (link.TermId, link.Position)).ToList());
+
+    /// <summary>
+    /// The recipe's terms as an editor's screen sends them back: every key it was answered with, retired ones too,
+    /// so a save that means to change something else keeps them (PC-131).
+    /// </summary>
+    public static RecipeTaxonomyViewModel TaxonomyOf(AdminRecipeServiceModel recipe)
+    {
+        static IReadOnlyList<string?> Keys(IReadOnlyList<AdminRecipeTermServiceModel> terms) => [.. terms.Select(term => term.Key)];
+
+        var taxonomy = recipe.Taxonomy;
+        return new RecipeTaxonomyViewModel(
+            Keys(taxonomy.Cuisines),
+            Keys(taxonomy.Courses),
+            Keys(taxonomy.MealTypes),
+            Keys(taxonomy.Occasions),
+            Keys(taxonomy.Seasons),
+            Keys(taxonomy.MainIngredients),
+            Keys(taxonomy.Techniques),
+            Keys(taxonomy.Equipment));
+    }
 
     /// <summary>
     /// Delivers one <c>Media.MediaReady.v1</c> as the broker would, through the consumer host: the inbox, the
@@ -215,8 +299,34 @@ public sealed class RecipesHost : IAsyncDisposable
                 slug,
                 recipe.Summary,
                 recipe.HeroPicture?.AssetId,
-                [.. recipe.Gallery.Select(picture => picture.AssetId)]),
+                [.. recipe.Gallery.Select(picture => picture.AssetId)],
+                Times: TimesOf(recipe),
+                Yield: YieldOf(recipe),
+                Difficulty: recipe.Difficulty,
+                Taxonomy: TaxonomyOf(recipe)),
             CancellationToken.None));
+
+    /// <summary>
+    /// The recipe's times as an editor's screen sends them back: the parts it was answered with and never the
+    /// total, which the server works out and refuses to be told (PC-123).
+    /// </summary>
+    public static RecipeTimesViewModel? TimesOf(AdminRecipeServiceModel recipe) => recipe.Times is { } times
+        ? new RecipeTimesViewModel(times.PrepMinutes, times.CookMinutes, times.RestMinutes)
+        : null;
+
+    /// <summary>The recipe's yield as an editor's screen sends it back.</summary>
+    public static RecipeYieldViewModel? YieldOf(AdminRecipeServiceModel recipe) => recipe.Yield is { } yield
+        ? new RecipeYieldViewModel(yield.Text, yield.Servings)
+        : null;
+
+    /// <summary>The times, yield and difficulty exactly as the row holds them.</summary>
+    public Task<(int? Prep, int? Cook, int? RestTime, string? YieldText, int? Servings, string? Difficulty)> FactsRowAsync(
+        Guid recipeId) =>
+        Host.QueryAsync(async context => await context.Recipes.AsNoTracking()
+            .Where(row => row.Id == recipeId)
+            .Select(row => ValueTuple.Create(
+                row.PrepMinutes, row.CookMinutes, row.RestMinutes, row.YieldText, row.Servings, row.Difficulty))
+            .SingleAsync());
 
     /// <summary>
     /// Saves the recipe with the groups given, keeping everything else it has. What an editor's screen sends when
@@ -237,7 +347,11 @@ public sealed class RecipesHost : IAsyncDisposable
                 recipe.HeroPicture?.AssetId,
                 [.. recipe.Gallery.Select(picture => picture.AssetId)],
                 ingredientGroups,
-                stepGroups),
+                stepGroups,
+                TimesOf(recipe),
+                YieldOf(recipe),
+                recipe.Difficulty,
+                TaxonomyOf(recipe)),
             CancellationToken.None));
 
     /// <summary>

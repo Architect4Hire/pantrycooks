@@ -29,6 +29,12 @@ public sealed class CatalogHost : IAsyncDisposable
     public Task<T> Admin<T>(Func<IIngredientAdminFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IIngredientAdminFacade>()));
 
+    public Task<T> Taxonomy<T>(Func<ITaxonomyFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<ITaxonomyFacade>()));
+
+    public Task<bool> ImportStarterTaxonomyAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IStarterCatalogueFacade>().ImportStarterTaxonomyAsync(CancellationToken.None));
+
     public Task<bool> ImportStarterAsync() =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IStarterCatalogueFacade>().ImportEmbeddedAsync(CancellationToken.None));
 

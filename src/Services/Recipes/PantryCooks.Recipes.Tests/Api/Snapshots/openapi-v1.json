@@ -482,6 +482,10 @@
           "summary",
           "status",
           "version",
+          "times",
+          "yield",
+          "difficulty",
+          "taxonomy",
           "heroPicture",
           "gallery",
           "ingredientGroups",
@@ -525,6 +529,35 @@
               "string"
             ],
             "format": "int32"
+          },
+          "times": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeTimesServiceModel"
+              }
+            ]
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeYieldServiceModel"
+              }
+            ]
+          },
+          "difficulty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxonomy": {
+            "$ref": "#/components/schemas/AdminRecipeTaxonomyServiceModel"
           },
           "heroPicture": {
             "oneOf": [
@@ -636,6 +669,88 @@
           }
         }
       },
+      "AdminRecipeTaxonomyServiceModel": {
+        "required": [
+          "cuisines",
+          "courses",
+          "mealTypes",
+          "occasions",
+          "seasons",
+          "mainIngredients",
+          "techniques",
+          "equipment"
+        ],
+        "type": "object",
+        "properties": {
+          "cuisines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          },
+          "mealTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          },
+          "occasions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          },
+          "mainIngredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          },
+          "techniques": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTermServiceModel"
+            }
+          }
+        }
+      },
+      "AdminRecipeTermServiceModel": {
+        "required": [
+          "key",
+          "name",
+          "retired"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        }
+      },
       "CreateRecipeViewModel": {
         "type": "object",
         "properties": {
@@ -691,6 +806,42 @@
             "items": {
               "$ref": "#/components/schemas/RecipeStepGroupViewModel"
             }
+          },
+          "times": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeTimesViewModel"
+              }
+            ]
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeYieldViewModel"
+              }
+            ]
+          },
+          "difficulty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxonomy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeTaxonomyViewModel"
+              }
+            ]
           }
         }
       },
@@ -943,6 +1094,10 @@
           "redirectedFromSlug",
           "title",
           "summary",
+          "times",
+          "yield",
+          "difficulty",
+          "taxonomy",
           "heroPicture",
           "gallery",
           "ingredientGroups",
@@ -973,6 +1128,35 @@
               "null",
               "string"
             ]
+          },
+          "times": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeTimesServiceModel"
+              }
+            ]
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeYieldServiceModel"
+              }
+            ]
+          },
+          "difficulty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxonomy": {
+            "$ref": "#/components/schemas/RecipeTaxonomyServiceModel"
           },
           "heroPicture": {
             "oneOf": [
@@ -1192,6 +1376,248 @@
           }
         }
       },
+      "RecipeTaxonomyServiceModel": {
+        "required": [
+          "cuisines",
+          "courses",
+          "mealTypes",
+          "occasions",
+          "seasons",
+          "mainIngredients",
+          "techniques",
+          "equipment"
+        ],
+        "type": "object",
+        "properties": {
+          "cuisines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          },
+          "mealTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          },
+          "occasions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          },
+          "mainIngredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          },
+          "techniques": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTermServiceModel"
+            }
+          }
+        }
+      },
+      "RecipeTaxonomyViewModel": {
+        "type": "object",
+        "properties": {
+          "cuisines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "courses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "mealTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "occasions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "seasons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "mainIngredients": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "techniques": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "equipment": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecipeTermServiceModel": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RecipeTimesServiceModel": {
+        "required": [
+          "prepMinutes",
+          "cookMinutes",
+          "restMinutes",
+          "totalMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "prepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cookMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "restMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "RecipeTimesViewModel": {
+        "type": "object",
+        "properties": {
+          "prepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cookMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "restMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "RecipeWarningServiceModel": {
         "required": [
           "path",
@@ -1204,6 +1630,50 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "RecipeYieldServiceModel": {
+        "required": [
+          "text",
+          "servings"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "servings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "RecipeYieldViewModel": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "servings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -1273,6 +1743,42 @@
             "items": {
               "$ref": "#/components/schemas/RecipeStepGroupViewModel"
             }
+          },
+          "times": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeTimesViewModel"
+              }
+            ]
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeYieldViewModel"
+              }
+            ]
+          },
+          "difficulty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxonomy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeTaxonomyViewModel"
+              }
+            ]
           }
         }
       },

@@ -1,14 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
+using PantryCooks.Catalog.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Catalog.Domain;
 
 /// <summary>
 /// The Catalog service's context, in the <c>catalog</c> schema (RP.0.9): canonical ingredients with their names,
 /// synonyms, lookup words, allergen flags, densities and nutrition links; the reference terms they point at (aisles,
-/// allergens, diets, measurement units, nutrition sources); the starter imports; and the outbox, inbox and idempotency
-/// tables every service has.
+/// allergens, diets, measurement units, nutrition sources); the managed taxonomy terms recipes are described by
+/// (RP.1.6); the starter imports; and the outbox, inbox and idempotency tables every service has.
 /// </summary>
 /// <remarks>
 /// Platform reference data: nothing here has an owner key or a query filter, and every table is listed in
@@ -36,6 +37,11 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 
     internal DbSet<StarterImport> StarterImports => Set<StarterImport>();
 
+    /// <summary>The managed taxonomy terms a recipe may be described by (RC-06), with their names per locale.</summary>
+    internal DbSet<TaxonomyTerm> TaxonomyTerms => Set<TaxonomyTerm>();
+
+    internal DbSet<TaxonomyTermName> TaxonomyTermNames => Set<TaxonomyTermName>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -55,6 +61,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         modelBuilder.ApplyConfiguration(new IngredientDensityConfiguration());
         modelBuilder.ApplyConfiguration(new IngredientNutritionReferenceConfiguration());
         modelBuilder.ApplyConfiguration(new StarterImportConfiguration());
+        modelBuilder.ApplyConfiguration(new TaxonomyTermConfiguration());
+        modelBuilder.ApplyConfiguration(new TaxonomyTermNameConfiguration());
     }
 }
 

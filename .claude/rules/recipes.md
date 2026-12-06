@@ -48,10 +48,22 @@ structured, traceable and stable.
   **removes** is dropped and the answer's `warnings` say so; one naming a line the recipe never had is refused. The
   reference table's line-side foreign key cascades, so a reference can never outlive its line (PC-118). A step
   cannot reference a line created in the same request, because that line has no id yet (PC-120).
-- Times: prep, cook and rest are entered; total is computed, never entered.
-- Yield keeps the author's wording, the measured batch and the serving count separately.
+- Times: prep, cook and rest are entered, each a whole number of minutes from 0 to 43,200, where 0 is an answer and
+  null is not; total is computed, never entered. Total is the sum of the parts entered, null when none is, worked
+  out on every read and stored nowhere; a request that sends one is refused (RP.1.5, `rp-1-5-recipe-times.md`,
+  PC-122, PC-123).
+- Yield keeps the author's wording, the measured batch and the serving count separately. Servings are a whole number
+  from 1 to 1,000. The measured batch arrives with RP.1.8's quantity type (PC-124). The bounds are the family
+  schema's, and a test holds them to it (PC-121).
+- Difficulty is `easy`, `medium` or `hard` (PC-125).
 - Taxonomy (cuisine, course, meal type, occasion, season, main ingredient, technique, equipment) comes from managed
-  terms only; no free-text tags.
+  terms only; no free-text tags. The terms are **Catalog's** (RP.4.5's editors change them there); Recipes keeps a
+  projection of them from `Catalog.TaxonomyTermChanged.v1`, backfilled from Catalog's internal read each time it
+  starts, and stores a recipe's terms as Catalog's term ids in its editor's order (RP.1.6,
+  `rp-1-6-recipe-taxonomy.md`, PC-127, PC-129, PC-130). An editor names a term by its key, at most ten to a facet. A
+  save replaces the terms; a retired term the recipe already has may be kept, never added, and a visitor is never
+  shown one (PC-131, PC-132). A main ingredient is a label to browse by, never a canonical ingredient: nothing about
+  allergens or a pantry is decided from it.
 - Slugs are unique and stable; a rename keeps the old slug as a redirect. Every slug a recipe has ever had is a row
   (`RecipeSlugs`), uniqueness is over all of them, and a read by a retired slug answers the recipe with
   `redirectedFromSlug` set, which is what the page turns into a 301 (RP.1.2, `rp-1-2-recipe-core.md`, PC-98, PC-99).

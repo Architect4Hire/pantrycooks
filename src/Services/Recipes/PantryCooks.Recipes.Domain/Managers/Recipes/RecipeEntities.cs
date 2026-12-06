@@ -38,10 +38,10 @@ public static class RecipeStatuses
 }
 
 /// <summary>
-/// One recipe: its title, the slug it is read by, its summary, the pictures and video it shows (RC-01) and the
-/// groups its ingredients and its method are divided into (RC-03). The ingredient lines, steps, times, taxonomy,
-/// author and diet tags are the prompts that follow this one (RP.1.4–RP.1.9); this is the aggregate root they hang
-/// from.
+/// One recipe: its title, the slug it is read by, its summary, the pictures and video it shows (RC-01), the groups
+/// its ingredients and its method are divided into (RC-03) and its times, yield and difficulty (RC-05). The parsed
+/// lines, taxonomy, author and diet tags are the prompts that follow (RP.1.6–RP.1.9); this is the aggregate root
+/// they hang from.
 /// </summary>
 /// <remarks>
 /// Published content rather than account-owned (<c>.claude/rules/tenancy.md</c>, "Data zones"): a published recipe
@@ -79,6 +79,27 @@ public sealed class Recipe
     /// change.
     /// </summary>
     public Guid? VideoAssetId { get; set; }
+
+    /// <summary>
+    /// Hands-on preparation, in minutes, or null when the author did not say (RC-05). Total time has no column: it
+    /// is the sum of the parts, worked out on every read (PC-122).
+    /// </summary>
+    public int? PrepMinutes { get; set; }
+
+    /// <summary>Cooking, in minutes, or null; 0 is a recipe with no cooking.</summary>
+    public int? CookMinutes { get; set; }
+
+    /// <summary>Resting, chilling, rising or marinating, in minutes, or null.</summary>
+    public int? RestMinutes { get; set; }
+
+    /// <summary>The author's own words for what it makes — "About 24 cookies" — or null.</summary>
+    public string? YieldText { get; set; }
+
+    /// <summary>How many it serves, a whole number of at least one, or null.</summary>
+    public int? Servings { get; set; }
+
+    /// <summary>One of <see cref="RecipeDifficulties"/>, or null.</summary>
+    public string? Difficulty { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

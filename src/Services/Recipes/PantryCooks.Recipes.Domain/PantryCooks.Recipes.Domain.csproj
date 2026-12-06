@@ -20,6 +20,12 @@
 
     <!-- Recipes keeps a projection of Media's ready pictures (RP.1.2); only Media's Contracts crosses the boundary. -->
     <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
+
+    <!--
+      And of Catalog's managed taxonomy (RP.1.6): the event's shape, the facet and state vocabulary, and the typed
+      client its Gateway backfills the projection through. Only Catalog's Contracts crosses the boundary.
+    -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
