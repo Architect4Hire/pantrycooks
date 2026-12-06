@@ -21,8 +21,8 @@ public static class RecipesService
 /// pictures off the recipes that showed them, because Media has deleted the bytes.
 /// </para>
 /// <para>
-/// A recipe itself is not erased. Published content stays published; its author arrives in RP.1.7 and that prompt
-/// decides what a deletion does to a recipe's byline.
+/// It also clears the account as the author of every recipe it wrote (RP.1.7, PC-137). The recipes themselves stay,
+/// published or not, and show no byline.
 /// </para>
 /// </remarks>
 /// <param name="AccountId">The account that was erased.</param>

@@ -9,16 +9,22 @@ using PantryCooks.Recipes.Domain.Managers.Recipes;
 namespace PantryCooks.Recipes.Api.Controllers;
 
 /// <summary>
-/// The editors' recipe routes (<c>/api/v1/admin/recipes</c>, RC-01): a signed-in person holding the <c>Editor</c>
-/// platform role, and no one else. Every change names the version it was read at.
+/// The editors' recipe routes (<c>/api/v1/admin/recipes</c>, RC-01). Reading is the <c>Editor</c>'s or the
+/// <c>TestKitchen</c>'s, because a tester has to read a recipe's version before marking it; every write is one role's
+/// alone — creating, saving and publishing the <c>Editor</c>'s, the test-kitchen mark the <c>TestKitchen</c>'s
+/// (RC-10, PC-138). No role implies another. Every change names the version it was read at.
 /// </summary>
+/// <remarks>
+/// The class admits either role and each write narrows it to one, since a role on an action is required as well as
+/// the class's: an action added without one is still staff-only, never open to every signed-in person.
+/// </remarks>
 /// <remarks>
 /// There is no public way to write a recipe yet: community submissions are CM-01's, and the test kitchen's and the
 /// CMS's workflows are Editorial's (ED-01). Until those arrive this is how a recipe comes to exist, which is also
 /// what the slug-redirect behaviour is driven through.
 /// </remarks>
 [ApiController]
-[Authorize(Roles = PlatformRoleNames.Editor)]
+[Authorize(Roles = PlatformRoleNames.Editor + "," + PlatformRoleNames.TestKitchen)]
 [Route("api/v1/admin/recipes")]
 public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : ControllerBase
 {
@@ -55,6 +61,7 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
     /// that line has no id yet (PC-120).
     /// </remarks>
     [HttpPost]
+    [Authorize(Roles = PlatformRoleNames.Editor)]
     [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -89,6 +96,7 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
     /// all is refused with <c>recipes.recipe.invalid</c> under that step's path.
     /// </remarks>
     [HttpPut("{recipeId:guid}")]
+    [Authorize(Roles = PlatformRoleNames.Editor)]
     [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
@@ -102,6 +110,7 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
     /// nothing but its version.
     /// </summary>
     [HttpPost("{recipeId:guid}/publish")]
+    [Authorize(Roles = PlatformRoleNames.Editor)]
     [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
@@ -112,6 +121,26 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
         ArgumentNullException.ThrowIfNull(input);
         return Respond(await recipes.PublishAsync(recipeId, input.Version, cancellationToken));
     }
+
+    /// <summary>
+    /// The test kitchen marks an editorial recipe tested, or takes the mark off, from the version it was read at
+    /// (RC-10). The <c>TestKitchen</c> role's alone: an editor cannot, and no field of a save can (PC-138).
+    /// </summary>
+    /// <remarks>
+    /// Marking a recipe that is already marked, or unmarking one that is not, changes nothing — not its version and
+    /// not the date it was first marked. A recipe that is not editorial is refused with
+    /// <c>recipes.recipe.not_testable.unprocessable</c>. Interim: ED-01's workflow in Editorial takes this over with
+    /// <c>RecipeTested</c> (RP.4.2), and this route goes with it.
+    /// </remarks>
+    [HttpPut("{recipeId:guid}/test-kitchen")]
+    [Authorize(Roles = PlatformRoleNames.TestKitchen)]
+    [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> TestKitchen(
+        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken) =>
+        Respond(await recipes.MarkTestedAsync(recipeId, input, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);

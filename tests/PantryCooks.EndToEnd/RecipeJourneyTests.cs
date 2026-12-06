@@ -145,6 +145,15 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         Assert.Equal(4, read.GetProperty("yield").GetProperty("servings").GetInt32());
         Assert.Equal("easy", read.GetProperty("difficulty").GetString());
 
+        // ---- Where it came from, and the test kitchen's mark (RC-10, RP.1.7) ---------------------------------
+        //
+        // Written by the editors' desk, so editorial; not tested, because no one in the test kitchen has marked it;
+        // and no author on a public page, which carries a byline only once there are profiles (PC-139).
+        Assert.Equal("editorial", read.GetProperty("source").GetString());
+        Assert.False(read.GetProperty("testKitchen").GetProperty("tested").GetBoolean());
+        Assert.False(read.TryGetProperty("authorAccountId", out _));
+        Assert.NotEqual(JsonValueKind.Null, publishedRecipe.GetProperty("authorAccountId").ValueKind);
+
         // ---- Its terms, by key and by Catalog's name for them (RC-06, RP.1.6) ----------------------------------
         //
         // Sent as keys, stored as Catalog's term ids, and read back with the names from Recipes' own projection:

@@ -7,12 +7,20 @@ structured, traceable and stable.
 
 - `Source`: `Community`, `Editorial`, `PantryPress` (syndicated), `CreatorPantry` (published from it), `Imported`
   (private URL import), `AiAdapted` (private variant). Imported and AI-adapted recipes are account-owned and never
-  public, indexed or searchable by others.
+  public, indexed or searchable by others: every public read and every staff read filters them out (RP.1.7,
+  `rp-1-7-recipe-provenance.md`, PC-136). The editors' publish publishes editorial recipes only; community and
+  syndicated recipes become public through moderation, never on an editor's say-so. A recipe's source is set by the route that creates it and never
+  changes; its author is the account of the session that created it, never a request field (PC-134, PC-135).
 - State: `Draft → Submitted → InReview → Published → Hidden | Retired`. Recipes publishes `RecipeSubmitted`; it moves
   the recipe to `Published` or `Hidden` only on Community's `ModerationDecided`, and to `Retired` on an editor's
   command. Every transition is audited and published as an event (`RecipeVersionPublished`, `RecipeHidden`), which
   Search, Household and Community consume.
 - `TestKitchen` status is decided in Editorial's workflow; Recipes stores it on Editorial's `RecipeTested` event.
+  **Not yet true:** until RP.4.2 builds that workflow, the `TestKitchen` platform role alone marks an **editorial**
+  recipe tested on Recipes' interim route `PUT /api/v1/admin/recipes/{id}/test-kitchen`, which RP.4.2 retires
+  (PC-138). Only editorial recipes are ever tested.
+- An author's account deletion keeps every recipe they wrote and clears its author, so it shows no byline
+  (`AccountErasure.Anonymize`, PC-137).
 - A published version is immutable. An edit creates a new version that is reviewed before it replaces the published
   one; the published page stays stable meanwhile (RC-11). **Not yet true:** RC-11's versioning is RP.10.13's, and
   until it lands the editors' route edits a published recipe in place and the page changes at once — the owner's

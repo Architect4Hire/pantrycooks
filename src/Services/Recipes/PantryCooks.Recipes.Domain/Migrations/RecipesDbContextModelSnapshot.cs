@@ -335,6 +335,9 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("CookMinutes")
                         .HasColumnType("int");
 
@@ -365,6 +368,13 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasDefaultValue("editorial");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -373,6 +383,9 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Property<string>("Summary")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("TestedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -394,6 +407,9 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AuthorAccountId")
+                        .HasDatabaseName("IX_Recipes_Author");
 
                     b.HasIndex("Slug")
                         .IsUnique()

@@ -38,6 +38,47 @@ public static class RecipeStatuses
 }
 
 /// <summary>
+/// Where a recipe came from (RC-10, <c>.claude/rules/recipes.md</c>, "Sources and states"). Set by the route that
+/// creates the recipe and never changed, so it is never a field a client sends (RP.1.7, PC-135).
+/// </summary>
+/// <remarks>
+/// All six names are here from the first migration that has the column, so a value the next prompt writes is already
+/// published vocabulary. Only <see cref="Editorial"/> is written today, by the editors' create; community submission
+/// (CM-01), syndication (PF-02, PF-03), URL import and AI adaptation each write theirs.
+/// </remarks>
+public static class RecipeSources
+{
+    /// <summary>Submitted by a member and published through moderation (CM-01).</summary>
+    public const string Community = "community";
+
+    /// <summary>Written by PantryCooks' editors: the only kind the test kitchen tests (ED-01).</summary>
+    public const string Editorial = "editorial";
+
+    /// <summary>Syndicated from a PantryPress creator, keeping the source's canonical URL (PF-02).</summary>
+    public const string PantryPress = "pantrypress";
+
+    /// <summary>Published from CreatorPantry after review (PF-03).</summary>
+    public const string CreatorPantry = "creatorpantry";
+
+    /// <summary>A private copy one account saved from a URL. Never public, never indexed.</summary>
+    public const string Imported = "imported";
+
+    /// <summary>A private variant AI made for one account. Never public, never indexed, never tested.</summary>
+    public const string AiAdapted = "ai-adapted";
+
+    public static IReadOnlyList<string> All { get; } = [Community, Editorial, PantryPress, CreatorPantry, Imported, AiAdapted];
+
+    /// <summary>
+    /// The sources a visitor may ever be shown. <see cref="Imported"/> and <see cref="AiAdapted"/> are account-owned
+    /// copies and are never public, whatever state a row claims (PC-136).
+    /// </summary>
+    public static IReadOnlyList<string> Publishable { get; } = [Community, Editorial, PantryPress, CreatorPantry];
+
+    /// <summary>The one source the test kitchen may mark tested (ED-01; AI never passes for tested).</summary>
+    public const string Testable = Editorial;
+}
+
+/// <summary>
 /// One recipe: its title, the slug it is read by, its summary, the pictures and video it shows (RC-01), the groups
 /// its ingredients and its method are divided into (RC-03) and its times, yield and difficulty (RC-05). The parsed
 /// lines, taxonomy, author and diet tags are the prompts that follow (RP.1.6–RP.1.9); this is the aggregate root
@@ -46,7 +87,8 @@ public static class RecipeStatuses
 /// <remarks>
 /// Published content rather than account-owned (<c>.claude/rules/tenancy.md</c>, "Data zones"): a published recipe
 /// is what an anonymous visitor's page is served, so the row carries no owner key and no query filter hides it. Its
-/// author arrives with RP.1.7 (RC-10).
+/// author is an author key (<see cref="AuthorAccountId"/>) that an account's deletion clears, never an
+/// <c>IAccountOwned</c> filter (PC-88, RP.1.7).
 /// </remarks>
 public sealed class Recipe
 {
@@ -100,6 +142,22 @@ public sealed class Recipe
 
     /// <summary>One of <see cref="RecipeDifficulties"/>, or null.</summary>
     public string? Difficulty { get; set; }
+
+    /// <summary>
+    /// The account that wrote it, from the session that created it and never from a request (RP.1.7, PC-134). Null
+    /// once that account has been deleted — the recipe stays and its byline goes (PC-137) — and for a recipe created
+    /// before anyone recorded who wrote it.
+    /// </summary>
+    public Guid? AuthorAccountId { get; set; }
+
+    /// <summary>One of <see cref="RecipeSources"/>: set when the recipe is created and never changed.</summary>
+    public string Source { get; set; } = RecipeSources.Editorial;
+
+    /// <summary>
+    /// When the test kitchen marked it tested, or null when it is not (RC-10). Only the <c>TestKitchen</c> role sets it
+    /// (PC-138); ED-01's workflow in Editorial takes it over (RP.4.2).
+    /// </summary>
+    public DateTimeOffset? TestedAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

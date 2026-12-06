@@ -18,8 +18,13 @@ internal interface IRecipeAdminBusiness
 
     Task<OperationResult<AdminRecipeServiceModel>> GetAsync(Guid recipeId, CancellationToken cancellationToken);
 
+    /// <summary>A new draft, written by <paramref name="origin"/>'s author and from its source (PC-134, PC-135).</summary>
     Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
-        CreateRecipeViewModel input, CancellationToken cancellationToken);
+        CreateRecipeViewModel input, RecipeOrigin origin, CancellationToken cancellationToken);
+
+    /// <summary>The test kitchen marks a recipe tested, or takes the mark off (RC-10, PC-138).</summary>
+    Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
+        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken);
 
     Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
         Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken);
@@ -84,8 +89,10 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             : NotFound();
 
     public async Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
-        CreateRecipeViewModel input, CancellationToken cancellationToken)
+        CreateRecipeViewModel input, RecipeOrigin origin, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(origin);
+
         var slug = input.Slug is null ? RecipeSlugs.FromTitle(input.Title) : Normalized(input.Slug);
 
         if (slug is null || !RecipeSlugs.IsWellFormed(slug))
@@ -122,7 +129,7 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
 
         var recipeId = Guid.CreateVersion7();
 
-        if (!await recipes.CreateAsync(recipeId, content.Value.Content, slug, cancellationToken).ConfigureAwait(false))
+        if (!await recipes.CreateAsync(recipeId, content.Value.Content, slug, origin, cancellationToken).ConfigureAwait(false))
         {
             // Another editor took the slug between the check and the write.
             return SlugTaken(slug);
@@ -222,11 +229,72 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             return NotPublishable(existing.Status);
         }
 
+        // The editors publish the editorial desk's recipes and nothing else. A community or syndicated recipe becomes
+        // public through moderation, on Community's ModerationDecided (.claude/rules/community.md, PF-02, PF-03), and
+        // an imported or AI-adapted one never does (RC-10, PC-136). No route creates any of them yet; the gate is here
+        // so the prompt that does cannot hand this route a way around moderation or privacy.
+        if (existing.Source != RecipeSources.Editorial)
+        {
+            return OperationError.Of(
+                RecipeErrorCodes.NotPublishable,
+                $"A recipe from '{existing.Source}' is not published from here. A community or syndicated recipe is "
+                + "published through moderation; an imported or AI-adapted one is never published.");
+        }
+
         // Set once: a rename, an edit or a later publication does not move the date the recipe became public, which
         // is what a page shows and what a sitemap will order by.
         var publishedAt = existing.PublishedAt ?? now.UtcNow;
 
         return await recipes.MarkPublishedAsync(recipeId, version, publishedAt, cancellationToken).ConfigureAwait(false)
+            ? await GetAsync(recipeId, cancellationToken).ConfigureAwait(false)
+            : Stale();
+    }
+
+    public async Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
+        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        // Said, never assumed: a body that leaves it out must not take the mark off by defaulting to false.
+        if (input.Tested is not { } tested)
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "Say whether the recipe is tested.",
+                "tested",
+                "Send true to mark it tested, or false to take the mark off.");
+        }
+
+        var existing = await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            return NotFound();
+        }
+
+        // The test kitchen tests what PantryCooks' editors wrote (ED-01). A community recipe, a syndicated one and a
+        // private copy are never marked tested, and an AI-adapted one least of all: AI never passes for tested.
+        if (existing.Source != RecipeSources.Testable)
+        {
+            return OperationError.Of(
+                RecipeErrorCodes.NotTestable,
+                $"A recipe from '{existing.Source}' is not one the test kitchen marks tested. Only editorial recipes are.");
+        }
+
+        // Already as asked: nothing to write, so nothing moves — not the version and not the date it was first
+        // marked. Answered before the version is looked at, as a publish is, so a retry whose first answer was lost
+        // gets the recipe rather than "read it again".
+        if ((existing.TestedAt is not null) == tested)
+        {
+            return RecipeMapping.ToAdminModel(existing);
+        }
+
+        if (existing.Version != input.Version)
+        {
+            return Stale();
+        }
+
+        return await recipes.MarkTestedAsync(
+                recipeId, input.Version, tested ? now.UtcNow : null, cancellationToken).ConfigureAwait(false)
             ? await GetAsync(recipeId, cancellationToken).ConfigureAwait(false)
             : Stale();
     }

@@ -52,7 +52,8 @@ internal interface IRecipeRepository
     Task<Dictionary<Guid, string>> PurposesOfAsync(IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken);
 
     /// <summary>Writes the recipe, its first slug and its gallery as a draft. The caller owns the transaction.</summary>
-    Task AddAsync(Guid recipeId, RecipeContent content, string slug, DateTimeOffset now, CancellationToken cancellationToken);
+    Task AddAsync(
+        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Saves the recipe from the version the editor read. False, having written nothing, when the recipe has gone
@@ -67,6 +68,21 @@ internal interface IRecipeRepository
     /// </summary>
     Task<bool> MarkPublishedAsync(
         Guid recipeId, int version, DateTimeOffset publishedAt, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes the test kitchen's verdict Business decided: the instant it was marked tested, or null to take the mark
+    /// off. False, having written nothing, when the recipe has gone or has moved on.
+    /// </summary>
+    Task<bool> MarkTestedAsync(
+        Guid recipeId, int version, DateTimeOffset? testedAt, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stages the account's erasure from the recipes it wrote (PC-137): a private copy — imported or AI-adapted — is
+    /// the account's own and is deleted; every other recipe stays and loses its author, touched. Not saved: the
+    /// erasure saves it with its answer.
+    /// </summary>
+    /// <returns>How many recipes lost their author or went.</returns>
+    Task<int> StageAuthorErasureAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes Media's facts about one ready picture, renditions and all. Idempotent, and it ignores an event older
@@ -97,6 +113,13 @@ internal interface IRecipeRepository
 
 internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeRepository
 {
+    /// <summary>
+    /// The sources any read here may return, a visitor's or staff's. A private copy — imported or AI-adapted — is
+    /// never answered to a visitor, even if a row ever claimed to be published (PC-136); and it is one account's own,
+    /// which no platform role may read (<c>.claude/rules/auth.md</c>), so the editors' reads leave it out too.
+    /// </summary>
+    private static readonly string[] PublishableSources = [.. RecipeSources.Publishable];
+
     public async Task<SlugOwner?> FindSlugAsync(string slug, CancellationToken cancellationToken) =>
         await context.RecipeSlugs.AsNoTracking()
             .Where(row => row.Slug == slug)
@@ -106,22 +129,26 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     public Task<RecipeRecord?> FindPublishedBySlugAsync(string slug, CancellationToken cancellationToken) =>
         RecipeAsync(
             context.Recipes.AsNoTracking()
-                .Where(recipe => recipe.Slug == slug && recipe.Status == RecipeStatuses.Published),
+                .Where(recipe => recipe.Slug == slug && recipe.Status == RecipeStatuses.Published
+                    && PublishableSources.Contains(recipe.Source)),
             cancellationToken);
 
     public Task<RecipeRecord?> FindPublishedByIdAsync(Guid recipeId, CancellationToken cancellationToken) =>
         RecipeAsync(
             context.Recipes.AsNoTracking()
-                .Where(recipe => recipe.Id == recipeId && recipe.Status == RecipeStatuses.Published),
+                .Where(recipe => recipe.Id == recipeId && recipe.Status == RecipeStatuses.Published
+                    && PublishableSources.Contains(recipe.Source)),
             cancellationToken);
 
     public Task<RecipeRecord?> FindForEditorAsync(Guid recipeId, CancellationToken cancellationToken) =>
-        RecipeAsync(context.Recipes.AsNoTracking().Where(recipe => recipe.Id == recipeId), cancellationToken);
+        RecipeAsync(
+            context.Recipes.AsNoTracking().Where(recipe => recipe.Id == recipeId && PublishableSources.Contains(recipe.Source)),
+            cancellationToken);
 
     public Task<List<RecipeSummaryRecord>> ListForEditorAsync(
         string? status, string? query, string? cursor, int take, CancellationToken cancellationToken)
     {
-        var recipes = context.Recipes.AsNoTracking();
+        var recipes = context.Recipes.AsNoTracking().Where(recipe => PublishableSources.Contains(recipe.Source));
 
         if (status is not null)
         {
@@ -167,7 +194,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     }
 
     public async Task AddAsync(
-        Guid recipeId, RecipeContent content, string slug, DateTimeOffset now, CancellationToken cancellationToken)
+        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var recipe = new Recipe
         {
@@ -179,6 +206,8 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             // A recipe is created as a draft, whoever created it: nothing is public until someone publishes it.
             Status = RecipeStatuses.Draft,
             HeroPictureAssetId = content.HeroPictureAssetId,
+            AuthorAccountId = origin.AuthorAccountId,
+            Source = origin.Source,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -257,6 +286,54 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    public async Task<bool> MarkTestedAsync(
+        Guid recipeId, int version, DateTimeOffset? testedAt, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var recipe = await context.Recipes
+            .SingleOrDefaultAsync(row => row.Id == recipeId, cancellationToken).ConfigureAwait(false);
+
+        if (recipe is null || recipe.Version != version)
+        {
+            return false;
+        }
+
+        recipe.TestedAt = testedAt;
+        Touch(recipe, now);
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task<int> StageAuthorErasureAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var written = await context.Recipes
+            .Where(recipe => recipe.AuthorAccountId == accountId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var recipe in written)
+        {
+            if (!RecipeSources.Publishable.Contains(recipe.Source, StringComparer.Ordinal))
+            {
+                // A private copy is the account's own (.claude/rules/tenancy.md): it goes with the account. Its
+                // step references first, because the step side of that table does not cascade in the database
+                // (PC-118); everything else under the recipe does.
+                await context.RecipeStepIngredientLines
+                    .Where(reference => context.RecipeSteps.Any(step => step.Id == reference.StepId && step.RecipeId == recipe.Id))
+                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+                context.Recipes.Remove(recipe);
+                continue;
+            }
+
+            // The recipe stays, published or not; only who wrote it goes. Touched, so an editor holding the old
+            // version reads again rather than saving a stale copy, and a cache sees that its byline changed.
+            recipe.AuthorAccountId = null;
+            Touch(recipe, now);
+        }
+
+        return written.Count;
     }
 
     public async Task<bool> MarkPublishedAsync(
@@ -882,6 +959,9 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
                     step.TimerSeconds,
                     step.IngredientLineIds))]))],
             terms,
+            recipe.AuthorAccountId,
+            recipe.Source,
+            recipe.TestedAt,
             recipe.CreatedAt,
             recipe.UpdatedAt,
             recipe.PublishedAt);

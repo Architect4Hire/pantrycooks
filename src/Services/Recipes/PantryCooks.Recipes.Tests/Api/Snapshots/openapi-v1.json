@@ -374,6 +374,96 @@
         }
       }
     },
+    "/api/v1/admin/recipes/{recipeId}/test-kitchen": {
+      "put": {
+        "tags": [
+          "RecipesAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "recipeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestKitchenViewModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestKitchenViewModel"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/TestKitchenViewModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/recipes/{slug}": {
       "get": {
         "tags": [
@@ -486,6 +576,9 @@
           "yield",
           "difficulty",
           "taxonomy",
+          "authorAccountId",
+          "source",
+          "testKitchen",
           "heroPicture",
           "gallery",
           "ingredientGroups",
@@ -558,6 +651,19 @@
           },
           "taxonomy": {
             "$ref": "#/components/schemas/AdminRecipeTaxonomyServiceModel"
+          },
+          "authorAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "testKitchen": {
+            "$ref": "#/components/schemas/RecipeTestKitchenServiceModel"
           },
           "heroPicture": {
             "oneOf": [
@@ -1098,6 +1204,8 @@
           "yield",
           "difficulty",
           "taxonomy",
+          "source",
+          "testKitchen",
           "heroPicture",
           "gallery",
           "ingredientGroups",
@@ -1157,6 +1265,12 @@
           },
           "taxonomy": {
             "$ref": "#/components/schemas/RecipeTaxonomyServiceModel"
+          },
+          "source": {
+            "type": "string"
+          },
+          "testKitchen": {
+            "$ref": "#/components/schemas/RecipeTestKitchenServiceModel"
           },
           "heroPicture": {
             "oneOf": [
@@ -1531,6 +1645,25 @@
           }
         }
       },
+      "RecipeTestKitchenServiceModel": {
+        "required": [
+          "tested",
+          "testedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "tested": {
+            "type": "boolean"
+          },
+          "testedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "RecipeTimesServiceModel": {
         "required": [
           "prepMinutes",
@@ -1778,6 +1911,29 @@
               {
                 "$ref": "#/components/schemas/RecipeTaxonomyViewModel"
               }
+            ]
+          }
+        }
+      },
+      "TestKitchenViewModel": {
+        "required": [
+          "version",
+          "tested"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tested": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }

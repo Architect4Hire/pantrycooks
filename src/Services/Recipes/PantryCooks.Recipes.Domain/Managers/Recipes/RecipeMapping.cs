@@ -28,6 +28,8 @@ internal static class RecipeMapping
         Yield(recipe.Facts),
         recipe.Facts.Difficulty,
         PublicTaxonomy(recipe.Terms),
+        recipe.Source,
+        TestKitchen(recipe.TestedAt),
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select((group, index) => new RecipeIngredientGroupServiceModel(
@@ -53,6 +55,9 @@ internal static class RecipeMapping
         Yield(recipe.Facts),
         recipe.Facts.Difficulty,
         AdminTaxonomy(recipe.Terms),
+        recipe.AuthorAccountId,
+        recipe.Source,
+        TestKitchen(recipe.TestedAt),
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select(group => new AdminRecipeIngredientGroupServiceModel(
@@ -90,6 +95,8 @@ internal static class RecipeMapping
         facts.YieldText is null && facts.Servings is null
             ? null
             : new RecipeYieldServiceModel(facts.YieldText, facts.Servings);
+
+    private static RecipeTestKitchenServiceModel TestKitchen(DateTimeOffset? testedAt) => new(testedAt is not null, testedAt);
 
     /// <summary>
     /// The recipe's offered terms by facet, in its editor's order. A retired term is left out: a page does not show a

@@ -44,6 +44,15 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
         builder.Property(recipe => recipe.Status).IsRequired().HasMaxLength(RecipeLengths.Code);
         builder.Property(recipe => recipe.YieldText).HasMaxLength(RecipeFactLimits.YieldText);
         builder.Property(recipe => recipe.Difficulty).HasMaxLength(RecipeLengths.Code);
+
+        // Every recipe has a source. The default is what the migration backfills: until RP.1.7 only the editors'
+        // route created recipes, and an editor's recipe is editorial.
+        builder.Property(recipe => recipe.Source).IsRequired().HasMaxLength(RecipeLengths.Code)
+            .HasDefaultValue(RecipeSources.Editorial);
+
+        // What an account's deletion finds the recipes it wrote by (PC-137). Not an IAccountOwned filter: a published
+        // recipe is every visitor's to read (PC-88).
+        builder.HasIndex(recipe => recipe.AuthorAccountId).HasDatabaseName("IX_Recipes_Author");
         builder.Property(recipe => recipe.CreatedAt).IsRequired();
         builder.Property(recipe => recipe.UpdatedAt).IsRequired();
         builder.Property(recipe => recipe.Version).IsConcurrencyToken();

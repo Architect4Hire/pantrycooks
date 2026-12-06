@@ -184,6 +184,25 @@ public sealed record SaveRecipeViewModel(
 /// <param name="Version">The version the recipe was read at.</param>
 public sealed record PublishRecipeViewModel(int Version);
 
+/// <summary>
+/// The test kitchen's verdict on a recipe (<c>PUT /api/v1/admin/recipes/{recipeId}/test-kitchen</c>, RC-10): the
+/// <c>TestKitchen</c> role's alone (PC-138).
+/// </summary>
+/// <param name="Version">The version the recipe was read at.</param>
+/// <param name="Tested">
+/// True to mark it tested, false to take the mark off. Required: one left out is refused rather than read as false,
+/// which would take the mark off and lose its date.
+/// </param>
+public sealed record TestKitchenViewModel(int Version, bool? Tested);
+
+/// <summary>
+/// Whether the test kitchen has tested a recipe (RC-10): what a page's "Tested" badge (<c>pc-recipe-card</c>) is
+/// drawn from. Never set by a model and never by an editor (PC-138).
+/// </summary>
+/// <param name="Tested">Whether it carries the test kitchen's mark.</param>
+/// <param name="TestedAt">When it was marked, or null when it is not tested.</param>
+public sealed record RecipeTestKitchenServiceModel(bool Tested, DateTimeOffset? TestedAt);
+
 /// <summary>One rendition a page may ask Media for.</summary>
 /// <param name="Id">Its id, which its URL is built from.</param>
 /// <param name="Url">Where to fetch it, relative to whoever served the page.</param>
@@ -326,6 +345,11 @@ public sealed record RecipeYieldServiceModel(string? Text, int? Servings);
 /// <param name="Taxonomy">
 /// Its offered taxonomy terms by facet, each list in its editor's order and empty when it has none; never null.
 /// </param>
+/// <param name="Source">
+/// Where it came from: one of <c>community</c>, <c>editorial</c>, <c>pantrypress</c>, <c>creatorpantry</c> — never
+/// <c>imported</c> or <c>ai-adapted</c>, which are never public (PC-136).
+/// </param>
+/// <param name="TestKitchen">Whether the test kitchen has tested it, and when.</param>
 /// <param name="HeroPicture">The picture at the top of the page, or null.</param>
 /// <param name="Gallery">The rest of its pictures, in order; empty when it has none.</param>
 /// <param name="IngredientGroups">
@@ -350,6 +374,8 @@ public sealed record RecipeServiceModel(
     RecipeYieldServiceModel? Yield,
     string? Difficulty,
     RecipeTaxonomyServiceModel Taxonomy,
+    string Source,
+    RecipeTestKitchenServiceModel TestKitchen,
     RecipePictureServiceModel? HeroPicture,
     IReadOnlyList<RecipePictureServiceModel> Gallery,
     IReadOnlyList<RecipeIngredientGroupServiceModel> IngredientGroups,
@@ -404,6 +430,12 @@ public sealed record RecipeWarningServiceModel(string Path, string Message);
 /// <param name="Yield">What it makes and how many it serves, or null.</param>
 /// <param name="Difficulty">One of <see cref="RecipeDifficulties"/>, or null.</param>
 /// <param name="Taxonomy">Every taxonomy term it has by facet, retired ones marked; never null.</param>
+/// <param name="AuthorAccountId">
+/// The account that wrote it, or null once that account is deleted (PC-137) or for a recipe created before anyone
+/// recorded it. An opaque id for the editors; a page's byline is a profile's, and arrives with RP.4.3 (PC-139).
+/// </param>
+/// <param name="Source">One of <see cref="RecipeSources"/>.</param>
+/// <param name="TestKitchen">Whether the test kitchen has tested it, and when.</param>
 /// <param name="HeroPicture">The hero picture, or null.</param>
 /// <param name="Gallery">The gallery, in order.</param>
 /// <param name="IngredientGroups">Its ingredient groups with their lines, in order; never empty.</param>
@@ -427,6 +459,9 @@ public sealed record AdminRecipeServiceModel(
     RecipeYieldServiceModel? Yield,
     string? Difficulty,
     AdminRecipeTaxonomyServiceModel Taxonomy,
+    Guid? AuthorAccountId,
+    string Source,
+    RecipeTestKitchenServiceModel TestKitchen,
     RecipePictureServiceModel? HeroPicture,
     IReadOnlyList<RecipePictureServiceModel> Gallery,
     IReadOnlyList<AdminRecipeIngredientGroupServiceModel> IngredientGroups,
@@ -496,4 +531,10 @@ public static class RecipeErrorCodes
     /// hidden, or an editor has retired, leaves that state by its own command and not by this route.
     /// </summary>
     public const string NotPublishable = "recipes.recipe.not_publishable.conflict";
+
+    /// <summary>
+    /// The test kitchen tests editorial recipes only (ED-01): a community, syndicated, imported or AI-adapted recipe
+    /// is never marked tested. A recipe's source never changes, so waiting changes nothing; not a conflict.
+    /// </summary>
+    public const string NotTestable = "recipes.recipe.not_testable.unprocessable";
 }

@@ -41,7 +41,7 @@ internal interface IRecipeDataLayer
     /// Writes a new draft recipe with its first slug and its gallery, in one transaction. False when the slug was
     /// taken between the check and the write — two editors choosing one slug at once.
     /// </summary>
-    Task<bool> CreateAsync(Guid recipeId, RecipeContent content, string slug, CancellationToken cancellationToken);
+    Task<bool> CreateAsync(Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, CancellationToken cancellationToken);
 
     /// <summary>
     /// Saves the recipe, renaming it when the slug differs, in one transaction. <see cref="SaveOutcome.SlugTaken"/>
@@ -53,6 +53,10 @@ internal interface IRecipeDataLayer
     Task<bool> MarkPublishedAsync(
         Guid recipeId, int version, DateTimeOffset publishedAt, CancellationToken cancellationToken);
 
+    /// <summary>Writes the test kitchen's verdict Business decided, from the version the tester read.</summary>
+    Task<bool> MarkTestedAsync(
+        Guid recipeId, int version, DateTimeOffset? testedAt, CancellationToken cancellationToken);
+
     /// <summary>
     /// Applies Media's facts about one ready picture to the projection. False, having written nothing, when the
     /// account's pictures have been erased (PC-101).
@@ -61,7 +65,8 @@ internal interface IRecipeDataLayer
 
     /// <summary>
     /// Erases everything Recipes holds about an account — the projected pictures, and their place on the recipes
-    /// that showed them — and publishes Recipes' answer to Identity in the rows' own transaction.
+    /// that showed them, and its name as the author of the recipes it wrote (PC-137) — and publishes Recipes' answer
+    /// to Identity in the rows' own transaction.
     /// </summary>
     /// <returns>How many pictures were erased.</returns>
     Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken);
@@ -140,7 +145,7 @@ internal sealed class RecipeDataLayer(
         taxonomy.FindAsync(keys, cancellationToken);
 
     public async Task<bool> CreateAsync(
-        Guid recipeId, RecipeContent content, string slug, CancellationToken cancellationToken)
+        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, CancellationToken cancellationToken)
     {
         var written = await WithoutSlugCollisionAsync(
             slug,
@@ -156,7 +161,17 @@ internal sealed class RecipeDataLayer(
                     return false;
                 }
 
-                await recipes.AddAsync(recipeId, content, slug, Now(), ct).ConfigureAwait(false);
+                // A session outlives its account by up to the gateway's revalidation interval, so a deleted account
+                // can still be the caller for a few minutes. Its erasure has already run and will not run again, so
+                // the recipe is written with no author rather than naming someone who asked to be forgotten (PC-137).
+                var written = origin;
+                if (origin.AuthorAccountId is { } author
+                    && await recipes.IsAccountErasedAsync(author, ct).ConfigureAwait(false))
+                {
+                    written = origin with { AuthorAccountId = null };
+                }
+
+                await recipes.AddAsync(recipeId, content, slug, written, Now(), ct).ConfigureAwait(false);
                 return true;
             }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
@@ -208,6 +223,11 @@ internal sealed class RecipeDataLayer(
         Guid recipeId, int version, DateTimeOffset publishedAt, CancellationToken cancellationToken) =>
         InTransactionAsync(
             ct => recipes.MarkPublishedAsync(recipeId, version, publishedAt, Now(), ct), cancellationToken);
+
+    public Task<bool> MarkTestedAsync(
+        Guid recipeId, int version, DateTimeOffset? testedAt, CancellationToken cancellationToken) =>
+        InTransactionAsync(
+            ct => recipes.MarkTestedAsync(recipeId, version, testedAt, Now(), ct), cancellationToken);
 
     public async Task<bool> ProjectPictureAsync(PictureUpdate update, CancellationToken cancellationToken)
     {
@@ -262,6 +282,12 @@ internal sealed class RecipeDataLayer(
                     assetIds.Count);
             }
         }
+
+        // Its recipes stay and lose their byline (PC-137). Staged here and saved below with the answer, so Identity is
+        // told Recipes has finished only once the account is no longer named as anyone's author. A recipe created
+        // after the tombstone cannot name the account: an author comes from a live session, and a deleted account
+        // has none for long, and a create checks the tombstone before it writes one (CreateAsync).
+        await recipes.StageAuthorErasureAsync(accountId, Now(), cancellationToken).ConfigureAwait(false);
 
         await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
         await AnalyticsDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);

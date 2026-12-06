@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
@@ -32,11 +33,22 @@ public interface IRecipeAdminFacade
 
     Task<OperationResult<AdminRecipeServiceModel>> GetAsync(Guid recipeId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// A new draft. Its author is the signed-in account that asked, and its source is <c>editorial</c>: neither is
+    /// ever taken from the request (PC-134, PC-135).
+    /// </summary>
     Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
         CreateRecipeViewModel input, CancellationToken cancellationToken);
 
     Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
         Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The test kitchen's verdict on an editorial recipe. The route's policy admits the <c>TestKitchen</c> platform
+    /// role and no other (PC-138); ED-01's workflow in Editorial takes it over in RP.4.2.
+    /// </summary>
+    Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
+        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken);
 
     /// <summary>Makes the recipe public from the version the editor read.</summary>
     Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
@@ -94,7 +106,7 @@ internal sealed class RecipeFacade(IRecipeReadBusiness recipes) : IRecipeFacade
         recipes.GetBySlugAsync(slug, cancellationToken);
 }
 
-internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes) : IRecipeAdminFacade
+internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes, ICurrentCaller caller) : IRecipeAdminFacade
 {
     public Task<OperationResult<AdminRecipePageServiceModel>> ListAsync(
         string? query, string? status, string? cursor, int? limit, CancellationToken cancellationToken) =>
@@ -105,7 +117,17 @@ internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes) : IRecipeA
 
     public Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(
         CreateRecipeViewModel input, CancellationToken cancellationToken) =>
-        recipes.CreateAsync(input, cancellationToken);
+        recipes.CreateAsync(
+            input,
+
+            // The author is whoever the gateway's token says is asking, and nothing in the request can say otherwise
+            // (.claude/rules/tenancy.md, "Resolution"). The editors' route is the editorial desk's.
+            new RecipeOrigin(Guid.TryParse(caller.AccountId, out var author) ? author : null, RecipeSources.Editorial),
+            cancellationToken);
+
+    public Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
+        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken) =>
+        recipes.MarkTestedAsync(recipeId, input, cancellationToken);
 
     public Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
         Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken) =>

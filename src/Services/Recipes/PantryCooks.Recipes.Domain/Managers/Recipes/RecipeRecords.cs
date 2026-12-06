@@ -34,6 +34,14 @@ internal sealed record RecipeContent(
     IReadOnlyList<RecipeTermDraft> Terms);
 
 /// <summary>
+/// Who wrote a new recipe and where it came from: decided by the server when the recipe is created and never again
+/// (PC-134, PC-135). Never from a request.
+/// </summary>
+/// <param name="AuthorAccountId">The account of the session that created it, or null when there was none.</param>
+/// <param name="Source">One of <see cref="RecipeSources"/>, decided by the route that created it.</param>
+internal sealed record RecipeOrigin(Guid? AuthorAccountId, string Source);
+
+/// <summary>
 /// One ingredient group as Business has checked it: the group it is, or null for one to be created, the name to
 /// write, and the lines to put in it. Its position is where it sits in the list that holds it.
 /// </summary>
@@ -132,6 +140,9 @@ internal sealed record RecipeSummaryRecord(
 /// <param name="IngredientGroups">Its ingredient groups with their lines, in position order; never empty.</param>
 /// <param name="StepGroups">Its step groups with their steps, in position order; never empty.</param>
 /// <param name="Terms">Its taxonomy terms in every state, by facet and then position.</param>
+/// <param name="AuthorAccountId">The account that wrote it, or null (PC-134, PC-137).</param>
+/// <param name="Source">One of <see cref="RecipeSources"/>.</param>
+/// <param name="TestedAt">When the test kitchen marked it tested, or null.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
 /// <param name="PublishedAt">When it first became public, or null.</param>
@@ -149,6 +160,9 @@ internal sealed record RecipeRecord(
     IReadOnlyList<RecipeIngredientGroupRecord> IngredientGroups,
     IReadOnlyList<RecipeStepGroupRecord> StepGroups,
     IReadOnlyList<RecipeTermRecord> Terms,
+    Guid? AuthorAccountId,
+    string Source,
+    DateTimeOffset? TestedAt,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt);

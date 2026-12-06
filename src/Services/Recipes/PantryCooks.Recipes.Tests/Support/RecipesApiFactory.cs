@@ -126,6 +126,10 @@ public sealed class RecipesApiFactory : WebApplicationFactory<Program>
     public HttpClient AsUserWithRoles(params string[] roles) =>
         WithToken(Tokens.UserWithRoles(RecipesService.Name, Guid.NewGuid().ToString(), DateTimeOffset.UtcNow, roles));
 
+    /// <summary>The signed-in <paramref name="accountId"/>, holding <paramref name="roles"/>.</summary>
+    public HttpClient AsAccountWithRoles(Guid accountId, params string[] roles) =>
+        WithToken(Tokens.UserWithRoles(RecipesService.Name, accountId.ToString(), DateTimeOffset.UtcNow, roles));
+
     /// <summary>An editor.</summary>
     public HttpClient AsEditor() => AsUserWithRoles(PlatformRoleNames.Editor);
 

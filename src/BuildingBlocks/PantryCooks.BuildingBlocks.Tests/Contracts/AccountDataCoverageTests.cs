@@ -143,6 +143,36 @@ public class AccountDataCoverageTests
     }
 
     [Fact]
+    public void A_row_that_names_an_account_may_be_anonymized_and_still_says_what_the_export_carries()
+    {
+        // Anonymized rows still hold the account's data until the deletion rewrites them, so the export question is
+        // asked of them as of any other account data.
+        Assert.Empty(AccountDataCoverage.Violations<NotesDbContext>(Complete(
+            NotesExported,
+            new("Shares", AccountErasure.Anonymize, "The share stays; whom it was with is cleared.") { NotExportedBecause = "Another account's choice." },
+            ShelvesReference,
+            VisitorsDeleted)));
+
+        Assert.Contains(
+            "Shares holds account data but is neither exported nor says why not",
+            AccountDataCoverage.Violations<NotesDbContext>(Complete(
+                NotesExported, new("Shares", AccountErasure.Anonymize, "Cleared."), ShelvesReference, VisitorsDeleted)));
+    }
+
+    [Fact]
+    public void An_account_owned_table_or_one_with_a_personal_column_cannot_be_anonymized()
+    {
+        var violations = AccountDataCoverage.Violations<NotesDbContext>(Complete(
+            new("Notes", AccountErasure.Anonymize, "Kept without the person.") { NotExportedBecause = "Wrongly." },
+            SharesDeleted,
+            ShelvesReference,
+            new("Visitors", AccountErasure.Anonymize, "Kept without the person.") { NotExportedBecause = "Wrongly." }));
+
+        Assert.Contains(violations, violation => violation.StartsWith("Notes is listed as Anonymize, but Note is IAccountOwned", StringComparison.Ordinal));
+        Assert.Contains("Visitors is listed as Anonymize, but it keeps the personal column ContactEmail", violations);
+    }
+
+    [Fact]
     public void A_tombstone_keyed_by_the_account_alone_may_be_retained() =>
         Assert.Empty(AccountDataCoverage.Violations<NotesDbContext>(Complete(
             NotesExported,

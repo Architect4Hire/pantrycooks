@@ -32,7 +32,9 @@ moderation, not a copy into a public table.
   that list (built in RP.1.1 with Media, `rp-1-1-photo-pipeline.md`, PC-92; joined by Recipes in RP.1.2 for its
   projection of an account's photographs, `rp-1-2-recipe-core.md`, PC-101). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
-  whose query filter would hide that content from every anonymous read (PC-88).
+  whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
+  author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's
+  author (RP.1.7, `rp-1-7-recipe-provenance.md`, PC-137).
 
 ## Resolution
 

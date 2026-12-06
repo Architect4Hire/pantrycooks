@@ -10,8 +10,20 @@ public enum AccountErasure
     /// The rows stay as they are, for the reason given: a tombstone keyed by the opaque account id and holding nothing
     /// personal. Never an <see cref="IAccountOwned"/> table, and never one with a personal column (an address, a name).
     /// </summary>
-    /// <remarks>There is no "anonymize" until a service has a row worth keeping without its person, and code to do it.</remarks>
+    /// <remarks>
+    /// A row the deletion <em>changes</em> to keep without its person is <see cref="Anonymize"/>, not this: this is a row
+    /// left exactly as it was.
+    /// </remarks>
     Retain,
+
+    /// <summary>
+    /// The rows stay, and the deletion rewrites them so they no longer name the account: its key is cleared and
+    /// anything that said who it was goes with it. For a row worth keeping without its person — a published recipe
+    /// whose author has left keeps its words and loses its byline (RP.1.7, PC-137). Never an
+    /// <see cref="IAccountOwned"/> table, whose rows are the account's own and are deleted, and never one with a
+    /// personal column the rewrite would leave behind.
+    /// </summary>
+    Anonymize,
 
     /// <summary>The table holds nothing about any account: reference data, transport, key material.</summary>
     NotAccountData,

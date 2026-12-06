@@ -23,10 +23,12 @@ namespace PantryCooks.Recipes.Tests.Support;
 /// </summary>
 public sealed class RecipesHost : IAsyncDisposable
 {
-    private RecipesHost(ServiceTestHost<RecipesDbContext> host, FakeCatalogTaxonomy catalog)
+    private RecipesHost(ServiceTestHost<RecipesDbContext> host, FakeCatalogTaxonomy catalog, TestCaller caller)
     {
         Host = host;
         Catalog = catalog;
+        Caller = caller;
+        caller.SignedIn(EditorAccountId);
     }
 
     public ServiceTestHost<RecipesDbContext> Host { get; }
@@ -34,9 +36,19 @@ public sealed class RecipesHost : IAsyncDisposable
     /// <summary>What Catalog's internal taxonomy read answers the backfill.</summary>
     public FakeCatalogTaxonomy Catalog { get; }
 
+    /// <summary>
+    /// Who is asking: <see cref="EditorAccountId"/>, signed in, unless a test says otherwise. A recipe's author is
+    /// this account (PC-134).
+    /// </summary>
+    public TestCaller Caller { get; }
+
+    /// <summary>The account the host's requests come from by default.</summary>
+    public Guid EditorAccountId { get; } = Guid.CreateVersion7();
+
     public static async Task<RecipesHost> CreateAsync()
     {
         var catalog = new FakeCatalogTaxonomy();
+        var caller = new TestCaller();
 
         return new(
             await ServiceTestHost<RecipesDbContext>.CreateAsync(
@@ -45,6 +57,7 @@ public sealed class RecipesHost : IAsyncDisposable
                 {
                     RecipesDomain.AddRecipes(services);
                     services.Replace(ServiceDescriptor.Singleton<ICatalogTaxonomyGateway>(catalog));
+                    services.Replace(ServiceDescriptor.Singleton<BuildingBlocks.Auth.ICurrentCaller>(caller));
 
                     // The Api's own consumers, so a delivery runs the code that runs in production — the inbox, the
                     // transaction and the handler — rather than a stand-in.
@@ -54,7 +67,8 @@ public sealed class RecipesHost : IAsyncDisposable
                 messaging => messaging
                     .Subscribe<MediaReadyV1, MediaReadyConsumer>()
                     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()),
-            catalog);
+            catalog,
+            caller);
     }
 
     /// <summary>Delivers one <c>Catalog.TaxonomyTermChanged.v1</c> through the consumer host, as the broker would.</summary>
@@ -369,6 +383,26 @@ public sealed class RecipesHost : IAsyncDisposable
         recipe.Status = status;
         await context.SaveChangesAsync().ConfigureAwait(false);
     });
+
+    /// <summary>
+    /// Gives a recipe a source no route writes yet — a community submission, a URL import, an AI variant — so a test
+    /// can stand where the prompt that writes one will put it.
+    /// </summary>
+    public Task ForceSourceAsync(Guid recipeId, string source, string? status = null) => Host.InScopeAsync(async provider =>
+    {
+        var context = provider.GetRequiredService<RecipesDbContext>();
+        var recipe = await context.Recipes.SingleAsync(row => row.Id == recipeId).ConfigureAwait(false);
+        recipe.Source = source;
+        recipe.Status = status ?? recipe.Status;
+        await context.SaveChangesAsync().ConfigureAwait(false);
+    });
+
+    /// <summary>The author, source and test-kitchen date exactly as the row holds them.</summary>
+    public Task<(Guid? Author, string Source, DateTimeOffset? TestedAt, int Version)> ProvenanceRowAsync(Guid recipeId) =>
+        Host.QueryAsync(async context => await context.Recipes.AsNoTracking()
+            .Where(row => row.Id == recipeId)
+            .Select(row => ValueTuple.Create(row.AuthorAccountId, row.Source, row.TestedAt, row.Version))
+            .SingleAsync());
 
     /// <summary>How many recipes the service holds.</summary>
     public Task<int> RecipeCountAsync() => Host.QueryAsync(context => context.Recipes.CountAsync());

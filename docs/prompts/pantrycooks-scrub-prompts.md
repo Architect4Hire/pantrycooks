@@ -1651,6 +1651,77 @@ BEHAVIOR: Inspect what exists; show the fields and who may set each; wait for ap
 authorization tests; report anything that differs from what was asked.
 ```
 
+- Delivered: a recipe's author, source and test-kitchen status, and the decisions in
+  `docs/architecture-decisions/rp-1-7-recipe-provenance.md` (PC-134..PC-139). The owner approved the fields and who
+  may set each before implementation, and chose on two questions:
+  - how "tested" is set before Editorial exists: an interim route for the `TestKitchen` role (PC-138);
+  - what an author's deletion does: the recipes stay and lose their byline (PC-137).
+
+  The shape:
+
+  ```text
+  Recipes   + AuthorAccountId? (indexed) · Source (default 'editorial') · TestedAt?
+  GET  /api/v1/recipes/{slug}                    + source · testKitchen { tested, testedAt }      no author
+  GET  /api/v1/admin/recipes/{id}                + authorAccountId · source · testKitchen
+  PUT  /api/v1/admin/recipes/{id}/test-kitchen   { version, tested }   TestKitchen role only, editorial only
+  ```
+
+  | Field | Set by | Changed by |
+  | --- | --- | --- |
+  | Author | The server, from the creating session | Never by a route; cleared by the author's deletion |
+  | Source | The server, by the creating route | Never |
+  | Tested | The `TestKitchen` role, on an editorial recipe | The `TestKitchen` role |
+
+  What differs from what was asked:
+  - **Six sources, not four** (PC-135): `.claude/rules/recipes.md` also names `creatorpantry` and `ai-adapted`, and
+    both are vocabulary from the start. Only the editors' create exists, so only `editorial` is written today.
+  - **An interim route for the mark** (PC-138). The rules give "tested" to Editorial's workflow, which does not exist
+    until RP.4.1; RP.4.2 replaces the route with `RecipeTested` and retires it. Reading the editors' routes is now the
+    `TestKitchen` role's as well as the `Editor`'s, because a tester needs a recipe's version; every write is one
+    role's alone.
+  - **Imported and AI-adapted are no one's but their account's** (PC-136). Every public read and the editors' read
+    and list leave them out, so a row forced to `published` is still a 404, and staff cannot see one. The editors'
+    publish now publishes **editorial recipes only**: community and syndicated recipes go public through moderation.
+    No route creates any of these yet.
+  - **A new erasure action in BuildingBlocks** (PC-137). `AccountErasure.Anonymize` keeps a row and clears whom it
+    names; the coverage guard refuses it for an account's own rows and for a personal column. `recipes.Recipes` is now
+    account data, listed as `Anonymize`. The author's private copies are deleted rather than anonymized, and a
+    session that outlives its account creates recipes with no author.
+  - **Not here** (PC-139): an author on a public page (bylines are RP.4.3's, from profiles), an audit trail for the
+    mark (RP.3.1), tester notes (RP.4.2), an event carrying any of it, and `[OperationLimit]`.
+- Review: `@test-gap-analyzer` found ten things. **Five were defects and are fixed**, each with a test:
+  - the editors' publish went round moderation for community and syndicated recipes, and a test asserted it;
+  - staff could read an account's private copy;
+  - an author's deletion anonymized their private copies instead of deleting them;
+  - a session that outlived its account could still name it as author;
+  - a test-kitchen verdict left out of the body read as `false` and took the mark off.
+
+  A stale unmark is now tested too. **Recorded rather than changed**, in the record's "Known gaps": whether a
+  content edit clears the mark (**the owner's question**), a create racing an erasure, no `CHECK` on `Source`, and the
+  backfill having run only on SQLite.
+- Verification:
+  - `dotnet build PantryCooks.slnx` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: **324 Recipes**, up from RP.1.6's 283: 29 in the new `Recipes/ProvenanceTests.cs` and 12 in the new
+    `Api/RecipeRolesApiTests.cs`. **159 BuildingBlocks**, up from 157, for `Anonymize`. 189 platform tests pass
+    unchanged. One BuildingBlocks analytics sweep test timed out once under load and passed on four reruns; its code
+    is unchanged.
+  - The authorization tests:
+    - an editor is refused the mark;
+    - a tester reads the editors' routes, marks a recipe, and is refused create, save and publish;
+    - a moderator and a platform admin are refused both;
+    - a person with no role is refused, and a visitor is unauthorized;
+    - one person holding both roles does both;
+    - a body naming an author, a source or a mark, on a create or a save, changes none of them;
+    - neither an editor nor a tester can read or list an account's private copy.
+  - Three rules were broken on purpose to check the tests catch them: the mark open to editors, the public source
+    filter, and the author's erasure. Each failed a test, and all three were restored.
+  - **The recipe journey was extended but not run**: it needs Docker and `aspire run` stopped, and `aspire run` was
+    live.
+  - `openapi-v1.json` regenerated and the diff read: 156 lines added, none removed. One route, two schemas, `source`
+    and `testKitchen` on both reads, and `authorAccountId` on the editors'. `events-v1.json` is unchanged.
+  - The migration adds three columns to `recipes.Recipes`. Every existing recipe becomes `editorial` with no author,
+    because until now only editors could create one and no one recorded who did.
+
 ## RP.1.8 Ingredient line parser — MVP
 
 ```text

@@ -15,9 +15,11 @@ namespace PantryCooks.Recipes.Domain.Managers.DataRights;
 /// rows, takes the pictures off the recipes that showed them, and publishes <c>Recipes.AccountDataErased</c>.
 /// </para>
 /// <para>
-/// A recipe itself is not account data yet, and that is a fact about RP.1.2 rather than a view about recipes: a
-/// recipe has no author until RP.1.7 (RC-10). <c>AccountDataCoverageTests</c> holds this list to the model, so the
-/// column that names a recipe's author fails it until this file says what a deletion does to a byline.
+/// A recipe names its author (RP.1.7, RC-10), so <c>Recipes</c> is account data too, and a deletion
+/// <em>anonymizes</em> it: the recipe stays, published or not, and its author is cleared, so it shows no byline
+/// (PC-137). A recipe's words are the recipe's, and editorial recipes must not vanish when a staff editor leaves;
+/// whose they were is the person's. Community drafts, which are an account's own until moderation publishes them, are
+/// CM-01's to decide when they exist.
 /// </para>
 /// <para>
 /// Nothing is exported, and that is PC-53's open question rather than a decision taken here, exactly as Media
@@ -33,12 +35,14 @@ public static class RecipesAccountData
 
     public static IReadOnlyList<AccountDataTable> Tables { get; } =
     [
-        new("Recipes", AccountErasure.NotAccountData,
-            "Published content: a title, a slug, a summary, its times, yield and difficulty, and the ids of the "
-            + "pictures it shows. Its author "
-            + "arrives with RP.1.7 (RC-10), and this list says what a deletion does to a byline in that change. A "
-            + "deletion does edit these rows today — a picture of the deleted account is taken off them — but that "
-            + "is the picture's erasure reaching the recipe, not the recipe being an account's."),
+        new("Recipes", AccountErasure.Anonymize,
+            "Published content with an author key (RP.1.7, RC-10): a title, a slug, a summary, its times, yield, "
+            + "difficulty, source and test-kitchen date, the ids of the pictures it shows, and the account that "
+            + "wrote it. The author's deletion clears AuthorAccountId and leaves the recipe, so it shows no byline "
+            + "(PC-137); a picture of the deleted account is taken off it as well (PC-101).")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("RecipeSlugs", AccountErasure.NotAccountData,
             "Every slug a recipe has had, so an old link still leads to it. Part of the recipe, not of a person."),
         new("RecipeGalleryItems", AccountErasure.NotAccountData,
