@@ -51,8 +51,16 @@ structured, traceable and stable.
   nowhere (PC-117). A timer is seconds, one second to twenty-four hours; a longer rest is prose in the step's text.
   A step's photograph is a Media asset id held to the same pipeline as the recipe's hero picture, and an account's
   erasure takes it off the step (PC-119).
-- An ingredient line is a row from RP.1.4, carrying the author's text, its group and its position; RP.1.8 (RC-02)
-  adds the parse columns to that row (PC-115). A step references a line by id. A reference to a line a save
+- An ingredient line is a row from RP.1.4, carrying the author's text, its group and its position, and RP.1.8's parse
+  beside the text (RC-02, `rp-1-8-ingredient-parser.md`): the family schema's ingredient line — an exact rational
+  amount, a range or to taste; Catalog's unit key and the author's unit word; Catalog's ingredient id; the item as
+  named; the preparation; the optional flag — with a confidence, its reasons and the parser's version (PC-142). The
+  parser is deterministic and never guesses (PC-143): an unknown ingredient is unknown, two ingredients joined by
+  "and"/"or" are never chosen between, and describing words set aside to find a match are a closed list with no food
+  in it. A parse at 80 or more is `parsed`; below it, `needs-review`, in the editors' review queue (PC-144). A
+  person's reading is `confirmed` and is kept until the line's text changes; every other line is parsed again on each
+  save that writes it, and an hourly sweep parses again every line not yet settled. A visitor sees a line's structure only when it is parsed or confirmed (PC-145). Matching reads
+  Recipes' projection of Catalog's ingredients, never Catalog itself (PC-141). A step references a line by id. A reference to a line a save
   **removes** is dropped and the answer's `warnings` say so; one naming a line the recipe never had is refused. The
   reference table's line-side foreign key cascades, so a reference can never outlive its line (PC-118). A step
   cannot reference a line created in the same request, because that line has no id yet (PC-120).
@@ -61,8 +69,9 @@ structured, traceable and stable.
   out on every read and stored nowhere; a request that sends one is refused (RP.1.5, `rp-1-5-recipe-times.md`,
   PC-122, PC-123).
 - Yield keeps the author's wording, the measured batch and the serving count separately. Servings are a whole number
-  from 1 to 1,000. The measured batch arrives with RP.1.8's quantity type (PC-124). The bounds are the family
-  schema's, and a test holds them to it (PC-121).
+  from 1 to 1,000. The measured batch is an amount or a range — never to taste — with a Catalog unit key or the
+  author's word for what is counted ("2 loaves"), landed with RP.1.8's quantity type (PC-124, PC-147). The bounds are
+  the family schema's, and a test holds them to it (PC-121).
 - Difficulty is `easy`, `medium` or `hard` (PC-125).
 - Taxonomy (cuisine, course, meal type, occasion, season, main ingredient, technique, equipment) comes from managed
   terms only; no free-text tags. The terms are **Catalog's** (RP.4.5's editors change them there); Recipes keeps a

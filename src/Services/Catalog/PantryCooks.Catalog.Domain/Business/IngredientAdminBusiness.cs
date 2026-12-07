@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Text;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -83,7 +84,7 @@ internal sealed class IngredientAdminBusiness(
         }
 
         var pageSize = limit ?? DefaultPageSize;
-        var rows = await data.ListAsync(statusFilter, TermNormalizer.Normalize(query), afterKey, pageSize + 1,
+        var rows = await data.ListAsync(statusFilter, MatchingForm.Normalize(query), afterKey, pageSize + 1,
             CatalogVocabulary.DefaultLocale, cancellationToken).ConfigureAwait(false);
 
         var page = rows.Take(pageSize).ToList();
@@ -264,8 +265,8 @@ internal sealed class IngredientAdminBusiness(
         var synonyms = target.Synonyms.ToList();
         foreach (var term in source.Names.Concat(source.Synonyms))
         {
-            var singularIsNew = known.Add((term.Locale, TermNormalizer.Normalize(term.Singular)));
-            var plural = term.Plural is { } given && known.Add((term.Locale, TermNormalizer.Normalize(given))) ? given : null;
+            var singularIsNew = known.Add((term.Locale, MatchingForm.Normalize(term.Singular)));
+            var plural = term.Plural is { } given && known.Add((term.Locale, MatchingForm.Normalize(given))) ? given : null;
 
             if (singularIsNew)
             {
@@ -333,12 +334,12 @@ internal sealed class IngredientAdminBusiness(
                     continue;
                 }
 
-                if (TermNormalizer.Normalize(given.Singular) == taken.Normalized)
+                if (MatchingForm.Normalize(given.Singular) == taken.Normalized)
                 {
                     return $"{field}[{index}].singular";
                 }
 
-                if (TermNormalizer.Normalize(given.Plural) == taken.Normalized)
+                if (MatchingForm.Normalize(given.Plural) == taken.Normalized)
                 {
                     return $"{field}[{index}].plural";
                 }

@@ -140,6 +140,26 @@ public sealed class Recipe
     /// <summary>How many it serves, a whole number of at least one, or null.</summary>
     public int? Servings { get; set; }
 
+    /// <summary>
+    /// The measured batch's amount (RP.1.8, PC-124's deferral): <c>amount</c> or <c>range</c>, or null when the author
+    /// gave none. "2 loaves", "22–26 cookies".
+    /// </summary>
+    public string? YieldBatchKind { get; set; }
+
+    public long? YieldBatchLowNumerator { get; set; }
+
+    public long? YieldBatchLowDenominator { get; set; }
+
+    public long? YieldBatchHighNumerator { get; set; }
+
+    public long? YieldBatchHighDenominator { get; set; }
+
+    /// <summary>Catalog's unit key for the batch, or null — a loaf, a cookie, is no unit Catalog has.</summary>
+    public string? YieldBatchUnitKey { get; set; }
+
+    /// <summary>The author's own word for what the batch is counted in: "loaves", "cookies".</summary>
+    public string? YieldBatchUnitText { get; set; }
+
     /// <summary>One of <see cref="RecipeDifficulties"/>, or null.</summary>
     public string? Difficulty { get; set; }
 
@@ -173,7 +193,7 @@ public sealed class Recipe
 
     public ICollection<RecipeSlug> Slugs { get; } = [];
 
-    /// <summary>Its ingredient groups, at least one of them (RC-03). The lines in them arrive with RP.1.8.</summary>
+    /// <summary>Its ingredient groups, at least one of them (RC-03). Each holds its lines (RP.1.4), parsed (RP.1.8).</summary>
     public ICollection<RecipeIngredientGroup> IngredientGroups { get; } = [];
 
     /// <summary>Its step groups, at least one. The steps in them arrive with RP.1.4.</summary>

@@ -136,6 +136,10 @@ until it subscribes; the keys are already Catalog's (PC-63).
 
 *Later:* Catalog's first event is not either of these but `Catalog.TaxonomyTermChanged.v1`, which Recipes projects,
 with the internal backfill read this section describes (RP.1.6, `rp-1-6-recipe-taxonomy.md`, PC-127, PC-130).
+`Catalog.IngredientChanged.v1` follows in RP.1.8 for Recipes' ingredient line parser, narrowed to the ingredient's
+identity, names and words in matching form, with a paged internal read; allergens, density and aisle wait for their
+first consumer, and `IngredientsMerged` stays unbuilt because a merged ingredient's event names its survivor
+(`rp-1-8-ingredient-parser.md`, PC-141). The matching form itself moved to BuildingBlocks (PC-140).
 
 ## PC-61 An allergen answer always names its source; no answer is "not confirmed"
 

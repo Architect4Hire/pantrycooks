@@ -1,5 +1,83 @@
 [
   {
+    "eventType": "Catalog.IngredientChanged.v1",
+    "kind": "event",
+    "destination": "catalog-events",
+    "type": "PantryCooks.Catalog.Contracts.IngredientChangedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "ingredientId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "state",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "mergedIntoId",
+        "type": "Guid",
+        "nullable": true
+      },
+      {
+        "name": "version",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "names",
+        "type": "IReadOnlyList\u003CIngredientNameV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "locale",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "singular",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "plural",
+            "type": "String",
+            "nullable": true
+          }
+        ]
+      },
+      {
+        "name": "words",
+        "type": "IReadOnlyList\u003CIngredientWordV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "locale",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "form",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "kind",
+            "type": "String",
+            "nullable": false
+          }
+        ]
+      }
+    ]
+  },
+  {
     "eventType": "Catalog.TaxonomyTermChanged.v1",
     "kind": "event",
     "destination": "catalog-events",

@@ -54,8 +54,9 @@ public static class RecipesAccountData
         new("RecipeStepGroups", AccountErasure.NotAccountData,
             "The named parts a recipe's method is divided into, and their order. Part of the recipe, as above."),
         new("RecipeIngredientLines", AccountErasure.NotAccountData,
-            "One ingredient of a recipe, as its author typed it, and its place in its group. Published content "
-            + "about the recipe; its author's byline arrives with RP.1.7 (RC-10) and is listed then."),
+            "One ingredient of a recipe, as its author typed it, its place in its group, and its parse (RP.1.8): "
+            + "an amount, a unit, a catalogue ingredient's id and how sure the parser was. Published content about "
+            + "the recipe; the recipe's author is on Recipes, and nothing here records who confirmed a parse."),
         new("RecipeSteps", AccountErasure.NotAccountData,
             "One step of a recipe's method: its words, its place, its timer and the id of the photograph it shows. "
             + "Published content, as the recipe is. A deletion does edit these rows — a photograph of the deleted "
@@ -70,6 +71,12 @@ public static class RecipesAccountData
             "The projection of Catalog's managed taxonomy terms (RP.1.6): platform reference data, nobody's own."),
         new("TaxonomyTermNames", AccountErasure.NotAccountData,
             "A projected taxonomy term's words in one locale: platform reference data, as the term is."),
+        new("Ingredients", AccountErasure.NotAccountData,
+            "The projection of Catalog's canonical ingredients (RP.1.8): platform reference data, nobody's own."),
+        new("IngredientNames", AccountErasure.NotAccountData,
+            "A projected ingredient's name in one locale: platform reference data, as the ingredient is."),
+        new("IngredientWords", AccountErasure.NotAccountData,
+            "The words that mean a projected ingredient, in their matching form: platform reference data."),
         new("RecipePictures", AccountErasure.Delete,
             "The projection of every picture the account uploaded: its size, the uploader's own description and "
             + "the credit they asked for. A recipe page serves all three, so they go with the account.")

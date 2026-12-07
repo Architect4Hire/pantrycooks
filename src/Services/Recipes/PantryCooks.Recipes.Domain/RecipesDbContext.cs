@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
@@ -79,6 +80,13 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
 
     internal DbSet<TaxonomyTermName> TaxonomyTermNames => Set<TaxonomyTermName>();
 
+    /// <summary>Catalog's published canonical ingredients, as a projection (RP.1.8): what a line's words are matched against.</summary>
+    internal DbSet<CatalogIngredient> Ingredients => Set<CatalogIngredient>();
+
+    internal DbSet<CatalogIngredientName> IngredientNames => Set<CatalogIngredientName>();
+
+    internal DbSet<CatalogIngredientWord> IngredientWords => Set<CatalogIngredientWord>();
+
     /// <summary>Which accounts have been erased, so nothing of theirs is projected after the fact (PC-101).</summary>
     internal DbSet<RecipeAccountErasure> RecipeAccountErasures => Set<RecipeAccountErasure>();
 
@@ -100,6 +108,9 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
         modelBuilder.ApplyConfiguration(new TaxonomyTermConfiguration());
         modelBuilder.ApplyConfiguration(new TaxonomyTermNameConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTaxonomyTermConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogIngredientConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogIngredientNameConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogIngredientWordConfiguration());
     }
 }
 

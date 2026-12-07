@@ -100,7 +100,8 @@ internal sealed class TaxonomyTermConfiguration : IEntityTypeConfiguration<Taxon
         builder.Property(term => term.Facet).IsRequired().HasMaxLength(TaxonomyLengths.Facet);
         builder.Property(term => term.Key).IsRequired().HasMaxLength(TaxonomyLengths.Key);
         builder.Property(term => term.State).IsRequired().HasMaxLength(TaxonomyLengths.State);
-        builder.Property(term => term.Version).IsRequired();
+        // As the ingredient projection's (RP.1.8): two deliveries of one term at once cannot let the older one win.
+        builder.Property(term => term.Version).IsRequired().IsConcurrencyToken();
 
         // What an editor's save is checked against: a facet and a key name one term, as they do in Catalog, whose
         // own unique index this mirrors. A key is never changed or reused there, so two ids never share one here.

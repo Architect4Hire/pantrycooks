@@ -1,5 +1,7 @@
+using PantryCooks.BuildingBlocks.Text;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Catalog.Domain.Data;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Reference;
@@ -12,7 +14,7 @@ namespace PantryCooks.Catalog.Domain.Business;
 /// </summary>
 /// <remarks>
 /// <list type="number">
-/// <item>The word is put in its matching form (<see cref="TermNormalizer"/>): case and accents ignored, punctuation
+/// <item>The word is put in its matching form (<see cref="MatchingForm"/>): case and accents ignored, punctuation
 /// spaced.</item>
 /// <item>An active ingredient's name or stored plural, or a synonym or its stored plural, with exactly that form.</item>
 /// <item>Only if nothing knows the word: the fixed English plural rules, and only a result that is exactly a known
@@ -30,6 +32,12 @@ internal interface ICatalogLookupBusiness
     Task<OperationResult<IngredientServiceModel>> GetAsync(string key, string? locale, CancellationToken cancellationToken);
 
     OperationResult<CatalogReferenceServiceModel> Reference(string? locale);
+
+    /// <summary>
+    /// One page of every ingredient in every state, for another service's projection (RP.1.8, PC-141). Platform
+    /// reference data: nothing a calling service may not see.
+    /// </summary>
+    Task<IngredientsPageV1> PageForServicesAsync(string? afterKey, CancellationToken cancellationToken);
 }
 
 internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<CatalogOptions> options) : ICatalogLookupBusiness
@@ -39,6 +47,28 @@ internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<
 
     /// <summary>How many candidate words a suggestion reads before ranking: enough for every ingredient's few words.</summary>
     private const int SuggestionCandidates = 200;
+
+    public async Task<IngredientsPageV1> PageForServicesAsync(string? afterKey, CancellationToken cancellationToken)
+    {
+        var take = CatalogInternalRoutes.MaxIngredientsPage;
+        var rows = await data.ListForServicesAsync(
+            string.IsNullOrWhiteSpace(afterKey) ? null : afterKey.Trim(), take + 1, cancellationToken).ConfigureAwait(false);
+
+        var page = rows.Take(take).Select(row => new IngredientV1(
+            row.Id,
+            row.Key,
+            row.Status,
+            row.Status == IngredientStatuses.Merged ? row.MergedIntoId : null,
+            row.Version,
+            [.. row.Names.Select(name => new IngredientNameV1(name.Locale, name.Singular, name.Plural))],
+
+            // As the event says it (IngredientEvents): a merged ingredient's words went to its survivor.
+            row.Status == IngredientStatuses.Merged
+                ? []
+                : [.. row.Words.Select(word => new IngredientWordV1(word.Locale, word.Normalized, word.Kind))])).ToList();
+
+        return new IngredientsPageV1(page, rows.Count > take ? page[^1].Key : null);
+    }
 
     public async Task<OperationResult<IngredientLookupServiceModel>> LookupAsync(
         string? query, string? locale, CancellationToken cancellationToken)
@@ -58,7 +88,7 @@ internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<
                 exact.Status == IngredientStatuses.Active ? IngredientMapping.ToMatch(exact) : null);
         }
 
-        var candidates = TermNormalizer.SingularCandidates(normalized, resolvedLocale);
+        var candidates = MatchingForm.SingularCandidates(normalized, resolvedLocale);
         var hits = await data.FindWordsAsync(resolvedLocale, candidates, cancellationToken).ConfigureAwait(false);
         var inflected = candidates
             .Select(candidate => hits.FirstOrDefault(hit => hit.Normalized == candidate && hit.Status == IngredientStatuses.Active))
@@ -164,7 +194,7 @@ internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<
             return string.Empty;
         }
 
-        var normalized = TermNormalizer.Normalize(query);
+        var normalized = MatchingForm.Normalize(query);
         if (normalized.Length == 0)
         {
             errors.Add(("q", "Use at least one letter or number."));

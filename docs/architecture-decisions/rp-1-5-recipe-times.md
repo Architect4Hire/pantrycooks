@@ -93,6 +93,10 @@ until RP.1.8 reconciled them. The owner chose to defer it. RP.1.8 adds the batch
 as an optional request and response field, which is a compatible change
 (`.claude/rules/api-contract.md`, "Compatibility").
 
+
+*Later:* the batch landed in RP.1.8 with the quantity type, as `yield.batch { quantity, unit?, unitText? }`
+(`rp-1-8-ingredient-parser.md`, PC-147).
+
 ## PC-125 Difficulty is `easy`, `medium` or `hard`, a closed list
 
 The mockups' recipe page and search cards show "Level: Easy" and "Medium", and SR-03 makes difficulty a search

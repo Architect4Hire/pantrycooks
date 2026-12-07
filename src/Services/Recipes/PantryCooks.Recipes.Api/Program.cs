@@ -19,12 +19,13 @@ using PantryCooks.Recipes.Domain;
 // moderation, Search's index), because a topic is declared with a subscription (PC-18) and an event no one reads is
 // dead code.
 //
-// It consumes three: Media.MediaReady, into the projection a recipe page draws its photographs from;
-// Catalog.TaxonomyTermChanged, into the projection a recipe's terms are checked against and drawn from; and
+// It consumes four: Media.MediaReady, into the projection a recipe page draws its photographs from;
+// Catalog.TaxonomyTermChanged, into the projection a recipe's terms are checked against and drawn from;
+// Catalog.IngredientChanged, into the projection its ingredient line parser matches against (RP.1.8); and
 // Identity's deletion, which erases the pictures' projection.
 //
-// And it makes one synchronous read of another service, the first in PantryCooks: Catalog's list of every taxonomy
-// term, once when it starts, to backfill that projection (PC-130). Never inside a request.
+// And it makes two synchronous reads of another service: Catalog's list of every taxonomy term (PC-130) and of every
+// canonical ingredient (PC-141), once each when it starts, to backfill those projections. Never inside a request.
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,7 @@ builder.AddRecipesDomain();
 builder.AddServiceMessaging(messaging => messaging
     .Subscribe<MediaReadyV1, MediaReadyConsumer>()
     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
+    .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>());
 builder.AddServiceApi(RecipesService.Name);
 
@@ -41,6 +43,8 @@ builder.AddServiceApi(RecipesService.Name);
 builder.AddServiceIdentity(RecipesService.Name);
 builder.Services.AddInternalServiceClient<CatalogInternalClient>(CatalogService.Name, CatalogInternalClient.Resource);
 builder.Services.AddHostedService<TaxonomyBackfill>();
+builder.Services.AddHostedService<IngredientBackfill>();
+builder.Services.AddHostedService<LineParseSweep>();
 
 var app = builder.Build();
 

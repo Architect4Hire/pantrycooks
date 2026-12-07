@@ -5,12 +5,10 @@ namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This row is the author's text and nothing else: the quantity, the unit, the canonical ingredient, the
-/// preparation note, the optional flag and the parse confidence are RP.1.8's columns on this same row (RC-02).
-/// RP.1.4 brings the row forward because a step has to reference something
-/// (<c>docs/architecture-decisions/rp-1-4-recipe-steps.md</c>, PC-115), and the one thing every version of the
-/// line agrees on is the text the author entered — which <c>.claude/rules/recipes.md</c> requires be preserved
-/// whatever a parser later makes of it.
+/// The author's text, and beside it RP.1.8's parse (RC-02, PC-142): the quantity, the unit, the canonical ingredient,
+/// the item as named, the preparation note, the optional flag, and how sure the parser was. The parse only adds: the
+/// text is what the author entered and is never rewritten from it (<c>.claude/rules/recipes.md</c>). A line
+/// written before RP.1.8 has no parse until its recipe is next saved (<see cref="ParseStatus"/> null).
 /// </para>
 /// <para>
 /// Every line is in exactly one <see cref="RecipeIngredientGroup"/>, because every recipe has at least one group
@@ -34,6 +32,57 @@ public sealed class RecipeIngredientLine
     /// it and never replaces it (<c>.claude/rules/recipes.md</c>, "Model principles").
     /// </summary>
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>
+    /// <c>parsed</c>, <c>needs-review</c> or <c>confirmed</c> (<c>ParseStatuses</c>); null for a line no save has
+    /// parsed yet. Only a parsed or confirmed line is used without a person.
+    /// </summary>
+    public string? ParseStatus { get; set; }
+
+    /// <summary>0–100: how sure the parser was. 100 for a person's confirmation.</summary>
+    public int? ParseConfidence { get; set; }
+
+    /// <summary>The reasons the confidence is below 100, as codes separated by spaces; null when there are none.</summary>
+    public string? ParseReasons { get; set; }
+
+    /// <summary>The grammar that made the parse; null for a person's.</summary>
+    public string? ParserVersion { get; set; }
+
+    public DateTimeOffset? ParsedAt { get; set; }
+
+    /// <summary><c>amount</c>, <c>range</c> or <c>to-taste</c>; null when the line gives no amount in structure.</summary>
+    public string? QuantityKind { get; set; }
+
+    /// <summary>The amount, or a range's low, as an exact fraction in lowest terms.</summary>
+    public long? QuantityLowNumerator { get; set; }
+
+    public long? QuantityLowDenominator { get; set; }
+
+    /// <summary>A range's high.</summary>
+    public long? QuantityHighNumerator { get; set; }
+
+    public long? QuantityHighDenominator { get; set; }
+
+    /// <summary>Catalog's unit key, or null for a unit it lacks or none.</summary>
+    public string? UnitKey { get; set; }
+
+    /// <summary>The author's own word for the unit — "Tbsp", "cloves".</summary>
+    public string? UnitText { get; set; }
+
+    /// <summary>
+    /// Catalog's canonical ingredient, or null when none in the catalogue is the item. An opaque id, never a foreign
+    /// key: the projection it is read through is filled by Catalog's messages, which may arrive after the line.
+    /// </summary>
+    public Guid? IngredientId { get; set; }
+
+    /// <summary>The ingredient as the author named it — "boneless, skinless chicken breast".</summary>
+    public string? Item { get; set; }
+
+    /// <summary>The rest of what the author said about it — "cut into thin strips".</summary>
+    public string? Preparation { get; set; }
+
+    /// <summary>Whether the author marked it optional.</summary>
+    public bool IsOptional { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 }

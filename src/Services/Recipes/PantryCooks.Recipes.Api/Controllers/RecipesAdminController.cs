@@ -142,6 +142,38 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
         Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken) =>
         Respond(await recipes.MarkTestedAsync(recipeId, input, cancellationToken));
 
+    /// <summary>
+    /// The ingredient lines waiting for a person (RP.1.8, PC-145): every line the parser was not sure of, oldest first,
+    /// with the recipe it is in and the version to confirm it from, and the parser's reasons. A page at a time;
+    /// <c>cursor</c> is the <c>nextCursor</c> of the page before.
+    /// </summary>
+    [HttpGet("ingredient-lines/needs-review")]
+    [ProducesResponseType<AdminLineReviewPageServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> NeedsReview(
+        [FromQuery] string? cursor, [FromQuery] int? limit, CancellationToken cancellationToken) =>
+        Respond(await recipes.ReviewQueueAsync(cursor, limit, cancellationToken));
+
+    /// <summary>
+    /// A person's reading of one ingredient line, from the version the recipe was read at (RP.1.8, PC-145): the
+    /// amount, unit, ingredient, item, preparation and optional flag as they should be. It replaces the parser's, is
+    /// <c>confirmed</c> from then on, and stays until the line's text changes — a save that keeps the text keeps it.
+    /// </summary>
+    /// <remarks>
+    /// Every field is the whole answer: one left out is cleared, so a line that names no ingredient ("6-inch wooden
+    /// skewers") is confirmed by sending none. An ingredient is named by its key and must be one the catalogue offers.
+    /// The line's text is never changed here.
+    /// </remarks>
+    [HttpPut("{recipeId:guid}/ingredient-lines/{lineId:guid}/parse")]
+    [Authorize(Roles = PlatformRoleNames.Editor)]
+    [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> ConfirmLine(
+        Guid recipeId, Guid lineId, ConfirmIngredientLineViewModel input, CancellationToken cancellationToken) =>
+        Respond(await recipes.ConfirmLineAsync(recipeId, lineId, input, cancellationToken));
+
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);
 }

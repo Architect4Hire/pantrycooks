@@ -1,3 +1,4 @@
+using PantryCooks.Recipes.Domain.Managers.Parsing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -43,6 +44,9 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
         builder.Property(recipe => recipe.Summary).HasMaxLength(RecipeLengths.Summary);
         builder.Property(recipe => recipe.Status).IsRequired().HasMaxLength(RecipeLengths.Code);
         builder.Property(recipe => recipe.YieldText).HasMaxLength(RecipeFactLimits.YieldText);
+        builder.Property(recipe => recipe.YieldBatchKind).HasMaxLength(RecipeParseLengths.QuantityKind);
+        builder.Property(recipe => recipe.YieldBatchUnitKey).HasMaxLength(RecipeParseLengths.UnitKey);
+        builder.Property(recipe => recipe.YieldBatchUnitText).HasMaxLength(RecipeParseLengths.UnitText);
         builder.Property(recipe => recipe.Difficulty).HasMaxLength(RecipeLengths.Code);
 
         // Every recipe has a source. The default is what the migration backfills: until RP.1.7 only the editors'

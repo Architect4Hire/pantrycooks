@@ -34,20 +34,26 @@ public static class RecipesDomain
         services.AddScoped<IRecipePictureFacade, RecipePictureFacade>();
         services.AddScoped<IRecipeErasureFacade, RecipeErasureFacade>();
         services.AddScoped<IRecipeTaxonomyFacade, RecipeTaxonomyFacade>();
+        services.AddScoped<IRecipeIngredientFacade, RecipeIngredientFacade>();
 
         services.AddScoped<IRecipeReadBusiness, RecipeReadBusiness>();
         services.AddScoped<IRecipeAdminBusiness, RecipeAdminBusiness>();
         services.AddScoped<IRecipePictureProjectionBusiness, RecipePictureProjectionBusiness>();
         services.AddScoped<ITaxonomyProjectionBusiness, TaxonomyProjectionBusiness>();
+        services.AddScoped<IIngredientProjectionBusiness, IngredientProjectionBusiness>();
+        services.AddScoped<ILineParseSweepBusiness, LineParseSweepBusiness>();
 
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();
         services.AddScoped<ITaxonomyProjectionDataLayer, TaxonomyProjectionDataLayer>();
         services.AddScoped<ITaxonomyProjectionRepository, TaxonomyProjectionRepository>();
+        services.AddScoped<IIngredientProjectionDataLayer, IngredientProjectionDataLayer>();
+        services.AddScoped<IIngredientProjectionRepository, IngredientProjectionRepository>();
 
         // Over Catalog's typed internal client, which the Api registers with its service token and discovery
         // (AddInternalServiceClient); a test host gives the gateway a stand-in instead.
         services.AddScoped<ICatalogTaxonomyGateway, CatalogTaxonomyGateway>();
+        services.AddScoped<ICatalogIngredientGateway, CatalogIngredientGateway>();
 
         ProblemResults.RegisterCodes(typeof(RecipeErrorCodes).Assembly);
         return services;

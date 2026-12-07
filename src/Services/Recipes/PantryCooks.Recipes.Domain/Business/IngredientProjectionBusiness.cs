@@ -1,0 +1,128 @@
+using Microsoft.Extensions.Logging;
+using PantryCooks.Catalog.Contracts;
+using PantryCooks.Recipes.Domain.Data;
+using PantryCooks.Recipes.Domain.Gateways.Catalog;
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
+
+namespace PantryCooks.Recipes.Domain.Business;
+
+/// <summary>
+/// Keeping the projection of Catalog's canonical ingredients (RP.1.8, PC-141): what the ingredient line parser matches
+/// against. Two ways in, one rule — an ingredient is applied when its version is newer than what the projection holds.
+/// </summary>
+internal interface IIngredientProjectionBusiness
+{
+    /// <summary>Applies one <c>Catalog.IngredientChanged.v1</c>. Idempotent; an older version is ignored.</summary>
+    Task<(IngredientApplication Outcome, string? Problem)> ApplyAsync(IngredientChangedV1 ingredient, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads every ingredient from Catalog, page by page, and applies each by the same rule, so a message the broker
+    /// lost — or an ingredient that existed before this service subscribed — is made good. Throws when Catalog
+    /// cannot be reached; the caller retries.
+    /// </summary>
+    /// <returns>How many ingredients were newer than what the projection held.</returns>
+    Task<int> BackfillAsync(CancellationToken cancellationToken);
+}
+
+internal sealed class IngredientProjectionBusiness(
+    IIngredientProjectionDataLayer ingredients, ILogger<IngredientProjectionBusiness> logger) : IIngredientProjectionBusiness
+{
+    /// <summary>More pages than any catalogue will have: a loop that never ends is a Catalog defect, reported.</summary>
+    private const int MaxPages = 10_000;
+
+    public async Task<(IngredientApplication Outcome, string? Problem)> ApplyAsync(
+        IngredientChangedV1 ingredient, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ingredient);
+
+        var update = IngredientUpdates.From(ingredient);
+
+        if (Problem(update) is { } problem)
+        {
+            logger.LogError("An ingredient arrived that cannot be projected ({Problem}).", problem);
+            return (IngredientApplication.Unprojectable, problem);
+        }
+
+        return await ingredients.ApplyAsync(update, cancellationToken).ConfigureAwait(false)
+            ? (IngredientApplication.Applied, null)
+            : (IngredientApplication.AlreadyCurrent, null);
+    }
+
+    public async Task<int> BackfillAsync(CancellationToken cancellationToken)
+    {
+        var applied = 0;
+        string? after = null;
+
+        for (var page = 0; page < MaxPages; page++)
+        {
+            var (found, next) = await ingredients.ReadCatalogPageAsync(after, cancellationToken).ConfigureAwait(false);
+            var valid = new List<IngredientUpdate>(found.Count);
+
+            foreach (var update in found)
+            {
+                if (Problem(update) is { } problem)
+                {
+                    logger.LogError("Catalog listed an ingredient that cannot be projected ({Problem}); it is skipped.", problem);
+                    continue;
+                }
+
+                valid.Add(update);
+            }
+
+            applied += await ingredients.ApplyPageAsync(valid, cancellationToken).ConfigureAwait(false);
+
+            // A page that does not move the cursor on would be read forever.
+            if (next is null || string.Equals(next, after, StringComparison.Ordinal))
+            {
+                return applied;
+            }
+
+            after = next;
+        }
+
+        logger.LogError("Catalog's ingredient read did not end after {Pages} pages; the backfill stopped there.", MaxPages);
+        return applied;
+    }
+
+    /// <summary>
+    /// What makes an ingredient impossible to project, or null: an id, a key, a state and a positive version within
+    /// the columns that hold them; names and words that fit theirs, each given once. A state this service has not
+    /// been taught is not a problem: it is kept, and matches nothing.
+    /// </summary>
+    internal static string? Problem(IngredientUpdate ingredient)
+    {
+        if (ingredient.Id == Guid.Empty)
+        {
+            return "no ingredient id";
+        }
+
+        if (string.IsNullOrWhiteSpace(ingredient.Key) || ingredient.Key.Length > IngredientProjectionLengths.Key
+            || string.IsNullOrWhiteSpace(ingredient.State) || ingredient.State.Length > IngredientProjectionLengths.State)
+        {
+            return "a key or state that is missing or too long";
+        }
+
+        if (ingredient.Version < 1)
+        {
+            return "no version";
+        }
+
+        if (ingredient.Names.Any(name => string.IsNullOrWhiteSpace(name.Locale) || name.Locale.Length > IngredientProjectionLengths.Locale
+                || string.IsNullOrWhiteSpace(name.Singular) || name.Singular.Length > IngredientProjectionLengths.Word
+                || name.Plural is { Length: > IngredientProjectionLengths.Word })
+            || ingredient.Names.Select(name => name.Locale).Distinct(StringComparer.Ordinal).Count() != ingredient.Names.Count)
+        {
+            return "a name that is missing, too long or given twice";
+        }
+
+        if (ingredient.Words.Any(word => string.IsNullOrWhiteSpace(word.Locale) || word.Locale.Length > IngredientProjectionLengths.Locale
+                || string.IsNullOrWhiteSpace(word.Form) || word.Form.Length > IngredientProjectionLengths.Word
+                || string.IsNullOrWhiteSpace(word.Kind) || word.Kind.Length > IngredientProjectionLengths.Kind)
+            || ingredient.Words.Select(word => (word.Locale, word.Form)).Distinct().Count() != ingredient.Words.Count)
+        {
+            return "a word that is missing, too long or given twice";
+        }
+
+        return null;
+    }
+}

@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
+using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
@@ -75,6 +77,36 @@ internal interface IRecipeRepository
     /// </summary>
     Task<bool> MarkTestedAsync(
         Guid recipeId, int version, DateTimeOffset? testedAt, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes a person's reading of one line (PC-145) from the version they read, and moves the recipe's version on.
+    /// <see cref="LineWrite.UnknownLine"/> when the recipe has no such line, <see cref="LineWrite.Stale"/> when the
+    /// recipe has gone or moved on; nothing is written either way.
+    /// </summary>
+    Task<LineWrite> ConfirmLineAsync(
+        Guid recipeId, int version, Guid lineId, LineParse parse, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lines the parser should read again without waiting for a save (PC-145's sweep): never parsed, waiting for a
+    /// person, or parsed by an older grammar — never a person's confirmation. In id order after
+    /// <paramref name="afterLineId"/>; at most <paramref name="take"/>. Whatever recipe they are in: parsing is no one's
+    /// business but the line's.
+    /// </summary>
+    Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(Guid? afterLineId, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes the sweep's parse onto one line, only if its text is still <paramref name="text"/> and no person has
+    /// confirmed it since it was read — one conditional statement, so a save or a confirmation racing the sweep wins.
+    /// False when the line changed, went, or already held this parse.
+    /// </summary>
+    Task<bool> WriteSweptParseAsync(Guid lineId, string text, LineParse parse, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The review queue (PC-145): lines waiting for a person, oldest parse first and then by id, after
+    /// <paramref name="after"/>, in recipes staff may see. One more than asked for.
+    /// </summary>
+    Task<List<LineReviewRecord>> ListForReviewAsync(
+        (DateTimeOffset ParsedAt, Guid LineId)? after, int take, CancellationToken cancellationToken);
 
     /// <summary>
     /// Stages the account's erasure from the recipes it wrote (PC-137): a private copy — imported or AI-adapted — is
@@ -304,6 +336,122 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    public async Task<LineWrite> ConfirmLineAsync(
+        Guid recipeId, int version, Guid lineId, LineParse parse, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var recipe = await context.Recipes
+            .Where(row => PublishableSources.Contains(row.Source))
+            .SingleOrDefaultAsync(row => row.Id == recipeId, cancellationToken).ConfigureAwait(false);
+
+        if (recipe is null || recipe.Version != version)
+        {
+            return LineWrite.Stale;
+        }
+
+        var line = await context.RecipeIngredientLines
+            .SingleOrDefaultAsync(row => row.Id == lineId && row.RecipeId == recipeId, cancellationToken).ConfigureAwait(false);
+
+        if (line is null)
+        {
+            return LineWrite.UnknownLine;
+        }
+
+        WriteParse(line, parse, now);
+        Touch(recipe, now);
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return LineWrite.Written;
+    }
+
+    public async Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(
+        Guid? afterLineId, int take, CancellationToken cancellationToken)
+    {
+        var lines = context.RecipeIngredientLines.AsNoTracking().Where(line =>
+            line.ParseStatus == null
+            || line.ParseStatus == ParseStatuses.NeedsReview
+            || (line.ParseStatus == ParseStatuses.Parsed && line.ParserVersion != ParseReasons.ParserVersion));
+
+        if (afterLineId is { } after)
+        {
+            lines = lines.Where(line => line.Id.CompareTo(after) > 0);
+        }
+
+        var rows = await lines.OrderBy(line => line.Id).Take(take).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return [.. rows.Select(line => new RecipeIngredientLineRecord(line.Id, line.Text, ReadParse(line, new Dictionary<Guid, IngredientRef>())))];
+    }
+
+    public async Task<bool> WriteSweptParseAsync(
+        Guid lineId, string text, LineParse parse, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var (kind, lowNumerator, lowDenominator, highNumerator, highDenominator) = QuantityColumns.Of(parse.Quantity);
+        var reasons = parse.Reasons.Count == 0 ? null : string.Join(' ', parse.Reasons);
+
+        var written = await context.RecipeIngredientLines
+            .Where(line => line.Id == lineId && line.Text == text
+                && (line.ParseStatus == null || line.ParseStatus != ParseStatuses.Confirmed))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(line => line.ParseStatus, parse.Status)
+                    .SetProperty(line => line.ParseConfidence, parse.Confidence)
+                    .SetProperty(line => line.ParseReasons, reasons)
+                    .SetProperty(line => line.ParserVersion, parse.ParserVersion)
+                    .SetProperty(line => line.ParsedAt, now)
+                    .SetProperty(line => line.QuantityKind, kind)
+                    .SetProperty(line => line.QuantityLowNumerator, lowNumerator)
+                    .SetProperty(line => line.QuantityLowDenominator, lowDenominator)
+                    .SetProperty(line => line.QuantityHighNumerator, highNumerator)
+                    .SetProperty(line => line.QuantityHighDenominator, highDenominator)
+                    .SetProperty(line => line.UnitKey, parse.UnitKey)
+                    .SetProperty(line => line.UnitText, parse.UnitText)
+                    .SetProperty(line => line.IngredientId, parse.IngredientId)
+                    .SetProperty(line => line.Item, parse.Item)
+                    .SetProperty(line => line.Preparation, parse.Preparation)
+                    .SetProperty(line => line.IsOptional, parse.Optional),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return written == 1;
+    }
+
+    public async Task<List<LineReviewRecord>> ListForReviewAsync(
+        (DateTimeOffset ParsedAt, Guid LineId)? after, int take, CancellationToken cancellationToken)
+    {
+        var lines = context.RecipeIngredientLines.AsNoTracking()
+            .Where(line => line.ParseStatus == ParseStatuses.NeedsReview);
+
+        // Oldest parse first: a line's id is no clock — SQL Server orders a uniqueidentifier by its last bytes — so the
+        // time comes first and the id only breaks a tie between lines one save parsed together.
+        if (after is { } cursor)
+        {
+            lines = lines.Where(line => line.ParsedAt > cursor.ParsedAt
+                || (line.ParsedAt == cursor.ParsedAt && line.Id.CompareTo(cursor.LineId) > 0));
+        }
+
+        var rows = await (
+                from line in lines
+                join recipe in context.Recipes.AsNoTracking() on line.RecipeId equals recipe.Id
+
+                // Staff never see an account's private copy (PC-136), so neither does its line.
+                where PublishableSources.Contains(recipe.Source)
+                orderby line.ParsedAt, line.Id
+                select new { Line = line, recipe.Slug, recipe.Title, recipe.Version })
+            .Take(take)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var ingredients = await IngredientDescriptions.DescribeAsync(
+            context,
+            [.. rows.Select(row => row.Line.IngredientId).OfType<Guid>().Distinct()],
+            IngredientLineGrammar.Locale,
+            cancellationToken).ConfigureAwait(false);
+
+        return
+        [
+            .. rows.Select(row => new LineReviewRecord(
+                row.Line.RecipeId, row.Slug, row.Title, row.Version, row.Line.Id, row.Line.Text, ReadParse(row.Line, ingredients)!)),
+        ];
     }
 
     public async Task<int> StageAuthorErasureAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -620,6 +768,14 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
                 line.IngredientGroupId = group.Id;
                 line.Position = linePosition++;
                 line.Text = lineDraft.Text;
+
+                // A person's confirmation of a line whose text this save leaves alone is kept (PC-145), and a parse
+                // that comes out as it was is not rewritten, so the line keeps its place in the review queue.
+                if (lineDraft.Parse is { } parse && (lineDraft.Id is null || !SameParse(line, parse)))
+                {
+                    WriteParse(line, parse, now);
+                }
+
                 keptLines.Add(line.Id);
             }
         }
@@ -767,7 +923,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
             foreach (var line in draft.Lines)
             {
-                context.RecipeIngredientLines.Add(new RecipeIngredientLine
+                var row = new RecipeIngredientLine
                 {
                     Id = Guid.CreateVersion7(now),
                     RecipeId = recipeId,
@@ -775,7 +931,14 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
                     Position = linePosition++,
                     Text = line.Text,
                     CreatedAt = now,
-                });
+                };
+
+                if (line.Parse is { } parse)
+                {
+                    WriteParse(row, parse, now);
+                }
+
+                context.RecipeIngredientLines.Add(row);
             }
         }
     }
@@ -879,7 +1042,22 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         recipe.YieldText = facts.YieldText;
         recipe.Servings = facts.Servings;
         recipe.Difficulty = facts.Difficulty;
+        (recipe.YieldBatchKind, recipe.YieldBatchLowNumerator, recipe.YieldBatchLowDenominator, recipe.YieldBatchHighNumerator, recipe.YieldBatchHighDenominator) =
+            QuantityColumns.Of(facts.Batch?.Quantity);
+        recipe.YieldBatchUnitKey = facts.Batch?.UnitKey;
+        recipe.YieldBatchUnitText = facts.Batch?.UnitText;
     }
+
+    /// <summary>The batch a recipe's columns hold, or null.</summary>
+    private static YieldBatch? ReadBatch(Recipe recipe) =>
+        QuantityColumns.Read(
+                recipe.YieldBatchKind,
+                recipe.YieldBatchLowNumerator,
+                recipe.YieldBatchLowDenominator,
+                recipe.YieldBatchHighNumerator,
+                recipe.YieldBatchHighDenominator) is { } quantity
+            ? new YieldBatch(quantity, recipe.YieldBatchUnitKey, recipe.YieldBatchUnitText)
+            : null;
 
     /// <summary>
     /// One recipe with its slugs, its gallery and the projected facts of every picture it shows. The <c>where</c>
@@ -940,7 +1118,8 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
                 recipe.RestMinutes,
                 recipe.YieldText,
                 recipe.Servings,
-                recipe.Difficulty),
+                recipe.Difficulty,
+                ReadBatch(recipe)),
             recipe.HeroPictureAssetId is { } id && pictures.TryGetValue(id, out var heroPicture) ? heroPicture : null,
 
             // A picture the projection has not caught up with yet is left out rather than returned half-drawn: the
@@ -997,20 +1176,108 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         return [.. rows.Select(row => new RecipeTermRecord(row.Id, row.Facet, row.Key, row.Name ?? row.Key, row.State, row.Position))];
     }
 
-    /// <summary>One recipe's ingredient groups with the lines in each, both in position order.</summary>
+    /// <summary>
+    /// One recipe's ingredient groups with the lines in each, both in position order, each line with its parse and
+    /// the ingredient it names described from the projection in one more query.
+    /// </summary>
     private async Task<List<RecipeIngredientGroupRecord>> IngredientGroupsAsync(
-        Guid recipeId, CancellationToken cancellationToken) =>
-        await context.RecipeIngredientGroups.AsNoTracking()
+        Guid recipeId, CancellationToken cancellationToken)
+    {
+        var groups = await context.RecipeIngredientGroups.AsNoTracking()
             .Where(group => group.RecipeId == recipeId)
             .OrderBy(group => group.Position)
-            .Select(group => new RecipeIngredientGroupRecord(
+            .Select(group => new { group.Id, group.Name })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var lines = await context.RecipeIngredientLines.AsNoTracking()
+            .Where(line => line.RecipeId == recipeId)
+            .OrderBy(line => line.Position)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var ingredients = await IngredientDescriptions.DescribeAsync(
+            context,
+            [.. lines.Select(line => line.IngredientId).OfType<Guid>().Distinct()],
+            IngredientLineGrammar.Locale,
+            cancellationToken).ConfigureAwait(false);
+
+        var byGroup = lines.ToLookup(line => line.IngredientGroupId);
+
+        return
+        [
+            .. groups.Select(group => new RecipeIngredientGroupRecord(
                 group.Id,
                 group.Name,
-                group.Lines
-                    .OrderBy(line => line.Position)
-                    .Select(line => new RecipeIngredientLineRecord(line.Id, line.Text))
-                    .ToList()))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+                [.. byGroup[group.Id].Select(line => new RecipeIngredientLineRecord(line.Id, line.Text, ReadParse(line, ingredients)))])),
+        ];
+    }
+
+    /// <summary>The parse a line's columns hold, or null for a line no save has parsed yet.</summary>
+    internal static LineParseRecord? ReadParse(RecipeIngredientLine line, IReadOnlyDictionary<Guid, IngredientRef> ingredients)
+    {
+        if (line.ParseStatus is null)
+        {
+            return null;
+        }
+
+        var parse = new LineParse(
+            line.ParseStatus,
+            line.ParseConfidence ?? 0,
+            line.ParseReasons is { Length: > 0 } reasons ? reasons.Split(' ', StringSplitOptions.RemoveEmptyEntries) : [],
+            QuantityColumns.Read(
+                line.QuantityKind, line.QuantityLowNumerator, line.QuantityLowDenominator, line.QuantityHighNumerator, line.QuantityHighDenominator),
+            line.UnitKey,
+            line.UnitText,
+            line.IngredientId,
+            line.Item,
+            line.Preparation,
+            line.IsOptional,
+            line.ParserVersion);
+
+        return new LineParseRecord(
+            parse,
+            line.IngredientId is { } id && ingredients.TryGetValue(id, out var ingredient) ? ingredient : null,
+            line.ParsedAt);
+    }
+
+    /// <summary>Whether the line's columns already hold <paramref name="parse"/>, whenever it was made.</summary>
+    internal static bool SameParse(RecipeIngredientLine line, LineParse parse)
+    {
+        var (kind, lowNumerator, lowDenominator, highNumerator, highDenominator) = QuantityColumns.Of(parse.Quantity);
+
+        return line.ParseStatus == parse.Status
+            && line.ParseConfidence == parse.Confidence
+            && line.ParseReasons == (parse.Reasons.Count == 0 ? null : string.Join(' ', parse.Reasons))
+            && line.ParserVersion == parse.ParserVersion
+            && line.QuantityKind == kind
+            && line.QuantityLowNumerator == lowNumerator
+            && line.QuantityLowDenominator == lowDenominator
+            && line.QuantityHighNumerator == highNumerator
+            && line.QuantityHighDenominator == highDenominator
+            && line.UnitKey == parse.UnitKey
+            && line.UnitText == parse.UnitText
+            && line.IngredientId == parse.IngredientId
+            && line.Item == parse.Item
+            && line.Preparation == parse.Preparation
+            && line.IsOptional == parse.Optional;
+    }
+
+    /// <summary>Writes a parse onto a line's columns: the parser's or a person's, replacing whatever was there.</summary>
+    internal static void WriteParse(RecipeIngredientLine line, LineParse parse, DateTimeOffset now)
+    {
+        line.ParseStatus = parse.Status;
+        line.ParseConfidence = parse.Confidence;
+        line.ParseReasons = parse.Reasons.Count == 0 ? null : string.Join(' ', parse.Reasons);
+        line.ParserVersion = parse.ParserVersion;
+        line.ParsedAt = now;
+        (line.QuantityKind, line.QuantityLowNumerator, line.QuantityLowDenominator, line.QuantityHighNumerator, line.QuantityHighDenominator) =
+            QuantityColumns.Of(parse.Quantity);
+        line.UnitKey = parse.UnitKey;
+        line.UnitText = parse.UnitText;
+        line.IngredientId = parse.IngredientId;
+        line.Item = parse.Item;
+        line.Preparation = parse.Preparation;
+        line.IsOptional = parse.Optional;
+    }
 
     /// <summary>
     /// One recipe's step groups with the steps in each, both in position order, and each step's references in the
@@ -1078,4 +1345,17 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         return pictures.ToDictionary(picture => picture.AssetId);
     }
+}
+
+/// <summary>How a write to one ingredient line ended.</summary>
+internal enum LineWrite
+{
+    /// <summary>Written, and the recipe's version moved on.</summary>
+    Written,
+
+    /// <summary>The recipe has gone or moved on since it was read. Nothing was written.</summary>
+    Stale,
+
+    /// <summary>The recipe has no line with that id. Nothing was written.</summary>
+    UnknownLine,
 }

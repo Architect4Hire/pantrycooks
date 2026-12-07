@@ -5,6 +5,44 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/internal/v1/catalog/ingredients": {
+      "get": {
+        "tags": [
+          "InternalIngredients"
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientsPageV1"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientsPageV1"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientsPageV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/catalog/taxonomy-terms": {
       "get": {
         "tags": [
@@ -1488,6 +1526,28 @@
           }
         }
       },
+      "IngredientNameV1": {
+        "required": [
+          "locale",
+          "singular",
+          "plural"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "singular": {
+            "type": "string"
+          },
+          "plural": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "IngredientServiceModel": {
         "required": [
           "id",
@@ -1573,6 +1633,27 @@
           }
         }
       },
+      "IngredientsPageV1": {
+        "required": [
+          "ingredients",
+          "nextAfter"
+        ],
+        "type": "object",
+        "properties": {
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientV1"
+            }
+          },
+          "nextAfter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "IngredientStateViewModel": {
         "required": [
           "version"
@@ -1637,6 +1718,76 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "IngredientV1": {
+        "required": [
+          "ingredientId",
+          "key",
+          "state",
+          "mergedIntoId",
+          "version",
+          "names",
+          "words"
+        ],
+        "type": "object",
+        "properties": {
+          "ingredientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "mergedIntoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientNameV1"
+            }
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientWordV1"
+            }
+          }
+        }
+      },
+      "IngredientWordV1": {
+        "required": [
+          "locale",
+          "form",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
           }
         }
       },
@@ -2100,6 +2251,9 @@
     }
   },
   "tags": [
+    {
+      "name": "InternalIngredients"
+    },
     {
       "name": "InternalTaxonomy"
     },

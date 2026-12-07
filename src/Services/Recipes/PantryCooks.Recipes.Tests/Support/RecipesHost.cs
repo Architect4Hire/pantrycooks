@@ -10,6 +10,7 @@ using PantryCooks.Recipes.Api.Consumers;
 using PantryCooks.Recipes.Domain;
 using PantryCooks.Recipes.Domain.Facade;
 using PantryCooks.Recipes.Domain.Gateways.Catalog;
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
@@ -23,13 +24,18 @@ namespace PantryCooks.Recipes.Tests.Support;
 /// </summary>
 public sealed class RecipesHost : IAsyncDisposable
 {
-    private RecipesHost(ServiceTestHost<RecipesDbContext> host, FakeCatalogTaxonomy catalog, TestCaller caller)
+    private RecipesHost(
+        ServiceTestHost<RecipesDbContext> host, FakeCatalogTaxonomy catalog, FakeCatalogIngredients ingredients, TestCaller caller)
     {
         Host = host;
         Catalog = catalog;
+        CatalogIngredients = ingredients;
         Caller = caller;
         caller.SignedIn(EditorAccountId);
     }
+
+    /// <summary>What Catalog's internal ingredient read answers the backfill (RP.1.8).</summary>
+    public FakeCatalogIngredients CatalogIngredients { get; }
 
     public ServiceTestHost<RecipesDbContext> Host { get; }
 
@@ -48,6 +54,7 @@ public sealed class RecipesHost : IAsyncDisposable
     public static async Task<RecipesHost> CreateAsync()
     {
         var catalog = new FakeCatalogTaxonomy();
+        var ingredients = new FakeCatalogIngredients();
         var caller = new TestCaller();
 
         return new(
@@ -57,17 +64,21 @@ public sealed class RecipesHost : IAsyncDisposable
                 {
                     RecipesDomain.AddRecipes(services);
                     services.Replace(ServiceDescriptor.Singleton<ICatalogTaxonomyGateway>(catalog));
+                    services.Replace(ServiceDescriptor.Singleton<ICatalogIngredientGateway>(ingredients));
                     services.Replace(ServiceDescriptor.Singleton<BuildingBlocks.Auth.ICurrentCaller>(caller));
 
                     // The Api's own consumers, so a delivery runs the code that runs in production — the inbox, the
                     // transaction and the handler — rather than a stand-in.
                     services.AddScoped<MediaReadyConsumer>();
                     services.AddScoped<TaxonomyTermChangedConsumer>();
+                    services.AddScoped<IngredientChangedConsumer>();
                 },
                 messaging => messaging
                     .Subscribe<MediaReadyV1, MediaReadyConsumer>()
-                    .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()),
+                    .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
+                    .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()),
             catalog,
+            ingredients,
             caller);
     }
 
@@ -85,6 +96,76 @@ public sealed class RecipesHost : IAsyncDisposable
     public Task<int> BackfillAsync() =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTaxonomyFacade>()
             .BackfillAsync(CancellationToken.None));
+
+    /// <summary>Delivers one <c>Catalog.IngredientChanged.v1</c> through the consumer host, as the broker would.</summary>
+    public Task<DeliveryResult> DeliverIngredientAsync(IngredientChangedV1 ingredient) => Host.DeliverAsync(ingredient);
+
+    /// <summary>Applies one ingredient as the consumer's facade call does. What it did.</summary>
+    public async Task<IngredientApplication> ApplyIngredientAsync(IngredientChangedV1 ingredient) =>
+        (await Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeIngredientFacade>()
+            .ApplyIngredientAsync(ingredient, CancellationToken.None))).Outcome;
+
+    /// <summary>Runs the ingredient backfill once, against <see cref="CatalogIngredients"/>.</summary>
+    public Task<int> BackfillIngredientsAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeIngredientFacade>()
+            .BackfillAsync(CancellationToken.None));
+
+    /// <summary>Projects <see cref="TestIngredients.Starter"/>, so a recipe's lines have ingredients to match.</summary>
+    public async Task StarterIngredientsAsync()
+    {
+        foreach (var ingredient in TestIngredients.Starter)
+        {
+            Assert.Equal(IngredientApplication.Applied, await ApplyIngredientAsync(ingredient));
+        }
+    }
+
+    /// <summary>Runs one pass of the line parse sweep (PC-145).</summary>
+    public Task<int> SweepLinesAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeIngredientFacade>().SweepLinesAsync(CancellationToken.None));
+
+    /// <summary>Changes one line's row directly, as a line written before RP.1.8, or by an older grammar, would be.</summary>
+    public Task ForceLineAsync(Guid lineId, Action<RecipeIngredientLine> change) => Host.InScopeAsync(async provider =>
+    {
+        var context = provider.GetRequiredService<RecipesDbContext>();
+        var line = await context.RecipeIngredientLines.SingleAsync(row => row.Id == lineId).ConfigureAwait(false);
+        change(line);
+        await context.SaveChangesAsync().ConfigureAwait(false);
+    });
+
+    /// <summary>One line's parse columns exactly as the row holds them.</summary>
+    public Task<RecipeIngredientLine> LineRowAsync(Guid lineId) =>
+        Host.QueryAsync(context => context.RecipeIngredientLines.AsNoTracking().SingleAsync(line => line.Id == lineId));
+
+    /// <summary>The ingredient projection's rows, by key, with their word forms.</summary>
+    public Task<List<(Guid Id, string Key, string State, Guid? MergedIntoId, int Version, List<string> Forms)>> IngredientRowsAsync() =>
+        Host.QueryAsync(async context => (await context.Ingredients.AsNoTracking()
+            .Include(ingredient => ingredient.Words)
+            .OrderBy(ingredient => ingredient.Key)
+            .ToListAsync().ConfigureAwait(false))
+            .Select(ingredient => (ingredient.Id, ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version,
+                ingredient.Words.Select(word => word.Form).Order(StringComparer.Ordinal).ToList()))
+            .ToList());
+
+    /// <summary>A draft recipe with one unnamed ingredient group holding <paramref name="lines"/>.</summary>
+    public async Task<AdminRecipeServiceModel> WithLinesAsync(string slug, params string[] lines)
+    {
+        var created = await Editor(recipes => recipes.CreateAsync(
+            new CreateRecipeViewModel(
+                Title: $"Recipe {slug}",
+                Slug: slug,
+                IngredientGroups: [new RecipeIngredientGroupViewModel(Lines: [.. lines.Select(text => new RecipeIngredientLineViewModel(Text: text))])]),
+            CancellationToken.None));
+        Assert.True(created.Succeeded, created.Error?.Code);
+        return created.Value!;
+    }
+
+    /// <summary>Saves the recipe with its lines replaced by <paramref name="lines"/> — an id keeps that line, a null adds one.</summary>
+    public Task<OperationResult<AdminRecipeServiceModel>> SaveLinesAsync(
+        AdminRecipeServiceModel recipe, params (Guid? Id, string Text)[] lines) =>
+        SaveGroupsAsync(
+            recipe,
+            [new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, recipe.IngredientGroups[0].Name,
+                [.. lines.Select(line => new RecipeIngredientLineViewModel(line.Id, line.Text))])]);
 
     /// <summary>Projects <see cref="TestTerms.Starter"/>, so a recipe has terms to be given.</summary>
     public async Task StarterTermsAsync()
@@ -328,10 +409,22 @@ public sealed class RecipesHost : IAsyncDisposable
         ? new RecipeTimesViewModel(times.PrepMinutes, times.CookMinutes, times.RestMinutes)
         : null;
 
-    /// <summary>The recipe's yield as an editor's screen sends it back.</summary>
+    /// <summary>The recipe's yield as an editor's screen sends it back, batch and all.</summary>
     public static RecipeYieldViewModel? YieldOf(AdminRecipeServiceModel recipe) => recipe.Yield is { } yield
-        ? new RecipeYieldViewModel(yield.Text, yield.Servings)
+        ? new RecipeYieldViewModel(
+            yield.Text,
+            yield.Servings,
+            yield.Batch is { } batch ? new RecipeYieldBatchViewModel(QuantityOf(batch.Quantity), batch.Unit, batch.UnitText) : null)
         : null;
+
+    /// <summary>An amount as the server answered it, as a request sends it back.</summary>
+    public static RecipeQuantityViewModel QuantityOf(RecipeQuantityServiceModel quantity)
+    {
+        static RecipeRationalViewModel? Of(RecipeRationalServiceModel? value) =>
+            value is null ? null : new RecipeRationalViewModel(value.Numerator, value.Denominator);
+
+        return new RecipeQuantityViewModel(quantity.Kind, Of(quantity.Value), Of(quantity.Low), Of(quantity.High));
+    }
 
     /// <summary>The times, yield and difficulty exactly as the row holds them.</summary>
     public Task<(int? Prep, int? Cook, int? RestTime, string? YieldText, int? Servings, string? Difficulty)> FactsRowAsync(

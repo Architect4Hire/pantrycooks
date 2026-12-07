@@ -1738,6 +1738,76 @@ with a fixture of at least 300 real lines, reporting the share parsed without he
 from what was asked.
 ```
 
+- Delivered: a deterministic ingredient line parser, a projection of Catalog's ingredients for it to match against, a
+  person's confirmation and a review queue, and the measured batch PC-124 deferred. The decisions are in
+  `docs/architecture-decisions/rp-1-8-ingredient-parser.md` (PC-140..PC-148). The owner approved the grammar, the
+  confidence rule, the storage and routes and the cross-service contract before implementation, and chose on four
+  questions:
+  - the fixture's lines come from a US Government public-domain source (PC-146);
+  - the measured batch lands here (PC-147);
+  - a recipe with lines awaiting review may be published (PC-145);
+  - the change touches Catalog as well as Recipes (PC-141).
+
+  The shape:
+
+  ```text
+  Catalog   Catalog.IngredientChanged.v1 { ingredientId, key, state, mergedIntoId?, version, names[], words[] }
+            GET /internal/v1/catalog/ingredients?after={key}           service tokens; 500 a page
+  Recipes   Ingredients · IngredientNames · IngredientWords            projection, filled by event and backfill
+            RecipeIngredientLines + the parse: status · confidence · reasons · parser version · quantity (rational)
+                                    · unit key and word · ingredient id · item · preparation · optional
+            Recipes + yield batch (amount or range, unit key or word)
+            GET  /api/v1/admin/recipes/{id}                            lines[].parse
+            GET  /api/v1/recipes/{slug}                                lines[].structure, parsed or confirmed only
+            PUT  /api/v1/admin/recipes/{id}/ingredient-lines/{lineId}/parse      Editor
+            GET  /api/v1/admin/recipes/ingredient-lines/needs-review             the queue
+  ```
+
+  What differs from what was asked:
+  - **Two services, not one** (PC-141). The parser matches against Catalog's ingredients, so Catalog publishes
+    `IngredientChanged` (PC-60's design, narrowed to names and words), adds a paged internal read, and Recipes
+    projects both. The matching form moved to BuildingBlocks so both read words by one rule (PC-140).
+  - **The fixture's source changed** (PC-146). The owner approved USDA MyPlate Kitchen, which did not resolve from
+    the development machine; the 508 lines are every ingredient line of NHLBI's Heart-Healthy Eating collection,
+    likewise public domain and copied verbatim.
+  - **The measured batch is here** (PC-147), closing PC-124.
+  - **Two reasons beyond the design**: `alternative-noted`, for a second ingredient offered after "or", and
+    `another-ingredient`, for a different ingredient after the item's comma (PC-144). Either may carry an allergen the
+    matched ingredient does not.
+  - **A sweep parses lines without a save** (PC-145): every line written before this prompt, every line waiting for a
+    person, and any parsed by an older grammar, hourly. It never touches a confirmation or a recipe's version.
+  - **The taxonomy projection's version is now a concurrency token**, fixing a flaw RP.1.6 shipped (PC-141).
+  - **No new error code** and **no `[OperationLimit]`**, as every prompt since RP.0.8 has recorded.
+- Review: `@test-gap-analyzer` found twelve things. **Two were defects and are fixed**, each with tests:
+  - "1 Tbsp butter (or margarine)" parsed confidently, so the alternative never reached a person;
+  - two concurrent deliveries of one ingredient could put the projection back a version.
+
+  **Five gaps are closed**: a second ingredient after the comma, amounts and ranges in words, lines no save had
+  parsed, a re-save moving a waiting line to the back of the queue, and a test that "whole wheat flour" never becomes
+  another flour. **Five are recorded** in the record's "Known gaps": no route to sample confident lines, the queue
+  cursor not run on SQL Server, a size with no count, an omitted batch clearing the batch, and staff seeing a
+  community draft's lines in the queue.
+- Verification:
+  - `dotnet build PantryCooks.slnx` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - **The fixture: 508 real lines, 389 parsed without help (76.6%), and none of the confident ones wrong.** Of the 119
+    sent to a person, 77 have no ingredient in the starter catalogue (lemon juice ×14, white pepper, "olive or canola
+    oil"), 21 were right but unsure, 21 have a catalogue answer the parser did not find, and 2 were guessed
+    differently, and flagged. The grammar was written with these lines in view, so the share is optimistic; the test
+    fails on any confident wrong line and below 75%.
+  - Tests: **528 Recipes**, up from RP.1.7's 324: the parser's grammar, fixture, fraction and family-schema tests, the
+    save path, confirmation, queue, projection, sweep and batch, and the routes over HTTP. **269 Catalog** (282 less
+    the 22 matching-form tests that moved, plus the event and the internal read). **181 BuildingBlocks**, up from 159
+    with those tests. 189 platform, 162 Identity and 141 Media pass unchanged but for the platform's subscription
+    test, which now reads both of Catalog's event types.
+  - **The recipe journey was extended but not run**: it needs Docker and `aspire run` stopped, and `aspire run` was
+    live. It now parses the traybake's lines against the real starter catalogue, finds "2 peppers" in the queue,
+    confirms it as bell peppers and reads it back.
+  - `openapi-v1.json` regenerated for both services and the diffs read: additions only, with no route or schema
+    removed. The editors' line schema is a superset of the old one; the public line gains `structure`; requests gain
+    only optional fields. Catalog's `events-v1.json` gains `IngredientChanged`.
+  - One Recipes migration: 22 nullable columns (15 on the lines, 7 on the recipe's yield) and `IsOptional` (default
+    false), and three empty tables, which the backfill fills. It backfills no line; the sweep parses them.
+
 ## RP.1.9 Diet and allergen tags — MVP
 
 ```text

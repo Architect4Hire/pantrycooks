@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace PantryCooks.Catalog.Domain.Managers.Ingredients;
+namespace PantryCooks.BuildingBlocks.Text;
 
 /// <summary>
 /// The matching form of an ingredient word (RP.0.9's lookup rules): what an editor's names and synonyms are stored
@@ -9,6 +9,12 @@ namespace PantryCooks.Catalog.Domain.Managers.Ingredients;
 /// always the editor's own.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Here rather than in Catalog because two services compare words by it: Catalog stores every word in this form and
+/// publishes it so (<c>Catalog.IngredientChanged.v1</c>), and Recipes' ingredient line parser puts a line's words in
+/// the same form before it looks them up (RP.1.8, PC-140). Two copies of one rule would drift, and a drift would be
+/// an ingredient the parser silently stopped recognising.
+/// </para>
 /// <list type="number">
 /// <item>Unicode compatibility decomposition (NFKD), then every combining mark dropped, so <c>jalapeño</c> and
 /// <c>jalapeno</c>, <c>crème fraîche</c> and <c>creme fraiche</c> are the same word.</item>
@@ -18,7 +24,7 @@ namespace PantryCooks.Catalog.Domain.Managers.Ingredients;
 /// <item>Spaces collapsed to one, and trimmed.</item>
 /// </list>
 /// </remarks>
-public static class TermNormalizer
+public static class MatchingForm
 {
     public static string Normalize(string? text)
     {

@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Text;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using PantryCooks.Catalog.Domain.Managers.Reference;
@@ -140,7 +141,7 @@ internal static partial class IngredientRules
             return null;
         }
 
-        if (TermNormalizer.Normalize(word).Length == 0)
+        if (MatchingForm.Normalize(word).Length == 0)
         {
             errors.Add((field, "Use at least one letter or number."));
             return null;

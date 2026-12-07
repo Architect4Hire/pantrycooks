@@ -21,6 +21,12 @@ public interface ICatalogFacade
 
     Task<OperationResult<IngredientServiceModel>> GetIngredientAsync(string key, string? locale, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// One page of every ingredient in every state, after <paramref name="afterKey"/> in key order: the internal read
+    /// another service's projection is filled from (RP.1.8, PC-141).
+    /// </summary>
+    Task<IngredientsPageV1> IngredientsForServicesAsync(string? afterKey, CancellationToken cancellationToken);
+
     OperationResult<CatalogReferenceServiceModel> Reference(string? locale);
 }
 
@@ -100,6 +106,9 @@ internal sealed class CatalogFacade(ICatalogLookupBusiness business, IAnalyticsL
         business.GetAsync(key, locale, cancellationToken);
 
     public OperationResult<CatalogReferenceServiceModel> Reference(string? locale) => business.Reference(locale);
+
+    public Task<IngredientsPageV1> IngredientsForServicesAsync(string? afterKey, CancellationToken cancellationToken) =>
+        business.PageForServicesAsync(afterKey, cancellationToken);
 }
 
 internal sealed class IngredientAdminFacade(IIngredientAdminBusiness business) : IIngredientAdminFacade

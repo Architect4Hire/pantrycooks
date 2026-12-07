@@ -123,6 +123,16 @@ public static class CatalogInternalRoutes
     /// synchronous read, made by a service for itself and never inside a user's request.
     /// </summary>
     public const string TaxonomyTerms = "internal/v1/catalog/taxonomy-terms";
+
+    /// <summary>
+    /// Every canonical ingredient in every state, a page of <see cref="MaxIngredientsPage"/> at a time in key order
+    /// (RP.1.8, PC-141): what a consumer of <see cref="IngredientChangedV1"/> fills its projection from when it
+    /// starts. <c>?after={key}</c> asks for the page after that key.
+    /// </summary>
+    public const string Ingredients = "internal/v1/catalog/ingredients";
+
+    /// <summary>How many ingredients one page of <see cref="Ingredients"/> holds.</summary>
+    public const int MaxIngredientsPage = 500;
 }
 
 /// <summary>
@@ -145,5 +155,18 @@ public sealed class CatalogInternalClient(HttpClient http)
             .ConfigureAwait(false);
 
         return terms ?? throw new HttpRequestException("Catalog answered the taxonomy read with no body.");
+    }
+
+    /// <summary>One page of every ingredient Catalog holds, after <paramref name="afterKey"/> in key order.</summary>
+    /// <exception cref="HttpRequestException">Catalog answered with anything but success.</exception>
+    public async Task<IngredientsPageV1> GetIngredientsAsync(string? afterKey, CancellationToken cancellationToken)
+    {
+        var route = afterKey is null
+            ? CatalogInternalRoutes.Ingredients
+            : $"{CatalogInternalRoutes.Ingredients}?after={Uri.EscapeDataString(afterKey)}";
+
+        var page = await http.GetFromJsonAsync<IngredientsPageV1>(route, cancellationToken).ConfigureAwait(false);
+
+        return page ?? throw new HttpRequestException("Catalog answered the ingredient read with no body.");
     }
 }

@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Text;
 namespace PantryCooks.Catalog.Domain.Managers.Ingredients;
 
 // Domain records: what Business and the DataLayer pass between them. Never EF entities, never HTTP shapes.
@@ -37,7 +38,7 @@ internal sealed record IngredientDraft(
 
         void Add(string locale, string? text, string kind)
         {
-            if (!string.IsNullOrWhiteSpace(text) && TermNormalizer.Normalize(text) is { Length: > 0 } normalized)
+            if (!string.IsNullOrWhiteSpace(text) && MatchingForm.Normalize(text) is { Length: > 0 } normalized)
             {
                 candidates.Add(new LookupKeyRecord(locale, normalized, kind, text));
             }
@@ -92,6 +93,13 @@ internal sealed record IngredientRecord(
 /// <summary>A word the lookup found, with its ingredient's name in the locale asked for.</summary>
 internal sealed record LookupHitRecord(
     Guid IngredientId, string Key, string Status, string Kind, string Text, string Normalized, string Name, string? Plural);
+
+/// <summary>
+/// An ingredient as another service is told about it (RP.1.8, PC-141): its identity and every word that means it, in
+/// the shape <c>Catalog.IngredientChanged.v1</c> carries.
+/// </summary>
+internal sealed record IngredientForServicesRecord(
+    Guid Id, string Key, string Status, Guid? MergedIntoId, int Version, IReadOnlyList<TermRecord> Names, IReadOnlyList<LookupKeyRecord> Words);
 
 /// <summary>A row of the editors' list.</summary>
 internal sealed record IngredientSummaryRecord(Guid Id, string Key, string Name, string Status, string? AisleKey, DateTimeOffset UpdatedAt);

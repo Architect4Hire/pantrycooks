@@ -212,7 +212,7 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
                 heroPictureAssetId = assetId,
 
                 // The group it already had, by id, and a new one beside it. Naming the first by id is what keeps
-                // it — and what will keep the lines in it once RP.1.8 puts any there.
+                // it, and the lines in it, which RP.1.8 parses.
                 ingredientGroups = new object[]
                 {
                     new
@@ -263,6 +263,81 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
         Assert.Equal(ingredientGroupId, groups[0].GetProperty("id").GetGuid());
         Assert.Equal(["6 chicken thighs", "2 peppers"], [.. groups[0].GetProperty("lines").EnumerateArray()
             .Select(line => line.GetProperty("text").GetString())]);
+
+        // ---- The lines, parsed against Catalog's starter catalogue (RP.1.8, RC-02) ------------------------------
+        // Recipes' projection of Catalog's ingredients is filled by Catalog.IngredientChanged and by the backfill
+        // when Recipes starts (PC-141); until it holds chicken thighs, the line is "no ingredient". A save parses
+        // every line again, so the journey saves the same lines until the projection has caught up.
+        withLines = await EventuallyAsync<JsonElement>(async () =>
+        {
+            var current = await editor.GetAsync<JsonElement>($"/api/v1/admin/recipes/{recipeId}");
+            var thighs = current.GetProperty("ingredientGroups")[0].GetProperty("lines")[0].GetProperty("parse");
+            if (thighs.GetProperty("status").GetString() == "parsed")
+            {
+                return current;
+            }
+
+            using var again = await editor.SendAsync(
+                HttpMethod.Put,
+                $"/api/v1/admin/recipes/{recipeId}",
+                new
+                {
+                    title = current.GetProperty("title").GetString(),
+                    summary = current.GetProperty("summary").GetString(),
+                    heroPictureAssetId = assetId,
+                    ingredientGroups = current.GetProperty("ingredientGroups").EnumerateArray().Select(group => new
+                    {
+                        id = group.GetProperty("id").GetGuid(),
+                        name = group.GetProperty("name").GetString(),
+                        lines = group.GetProperty("lines").EnumerateArray()
+                            .Select(line => new { id = line.GetProperty("id").GetGuid(), text = line.GetProperty("text").GetString() })
+                            .ToArray(),
+                    }).ToArray(),
+                    version = current.GetProperty("version").GetInt32(),
+                });
+            Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+            return null;
+        });
+
+        var parsedLines = withLines.GetProperty("ingredientGroups").EnumerateArray()
+            .SelectMany(group => group.GetProperty("lines").EnumerateArray())
+            .ToDictionary(line => line.GetProperty("text").GetString()!, line => line.GetProperty("parse"));
+
+        var thighParse = parsedLines["6 chicken thighs"];
+        Assert.Equal("chicken-thigh", thighParse.GetProperty("structure").GetProperty("ingredient").GetProperty("key").GetString());
+        Assert.Equal("6", thighParse.GetProperty("structure").GetProperty("quantity").GetProperty("display").GetString());
+        Assert.Equal("lemon", parsedLines["1 lemon"].GetProperty("structure").GetProperty("ingredient").GetProperty("key").GetString());
+
+        // "Peppers" is no ingredient the starter catalogue has: it waits for a person, in the queue.
+        var peppers = parsedLines["2 peppers"];
+        Assert.Equal("needs-review", peppers.GetProperty("status").GetString());
+        var peppersId = withLines.GetProperty("ingredientGroups")[0].GetProperty("lines")[1].GetProperty("id").GetGuid();
+
+        var queue = await editor.GetAsync<JsonElement>("/api/v1/admin/recipes/ingredient-lines/needs-review?limit=200");
+        Assert.Contains(queue.GetProperty("items").EnumerateArray(), item => item.GetProperty("lineId").GetGuid() == peppersId);
+
+        // A visitor sees the trusted lines' structure and the waiting line's text alone.
+        var parsedPage = await visitor.GetAsync<JsonElement>("/api/v1/recipes/sheet-pan-chicken-traybake");
+        var pageLines = parsedPage.GetProperty("ingredientGroups")[0].GetProperty("lines");
+        Assert.Equal("chicken-thigh", pageLines[0].GetProperty("structure").GetProperty("ingredient").GetProperty("key").GetString());
+        Assert.Equal(JsonValueKind.Null, pageLines[1].GetProperty("structure").ValueKind);
+
+        // An editor confirms it as bell peppers, and it leaves the queue: a person's reading, on real SQL Server.
+        using var confirmed = await editor.SendAsync(
+            HttpMethod.Put,
+            $"/api/v1/admin/recipes/{recipeId}/ingredient-lines/{peppersId}/parse",
+            new
+            {
+                version = withLines.GetProperty("version").GetInt32(),
+                quantity = new { kind = "amount", value = new { numerator = 2, denominator = 1 } },
+                ingredient = "bell-pepper",
+                item = "peppers",
+            });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        withLines = await confirmed.Content.ReadFromJsonAsync<JsonElement>(Journeys.Json, Cancel);
+        Assert.Equal(
+            "confirmed",
+            withLines.GetProperty("ingredientGroups")[0].GetProperty("lines")[1].GetProperty("parse").GetProperty("status").GetString());
 
         // ---- The method, with a timer, a photograph and the lines each step uses (RC-04) ---------------------
         var lineIds = groups.SelectMany(group => group.GetProperty("lines").EnumerateArray())

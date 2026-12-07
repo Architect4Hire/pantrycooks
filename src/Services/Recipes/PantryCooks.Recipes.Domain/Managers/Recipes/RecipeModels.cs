@@ -83,16 +83,16 @@ public sealed record RecipeTimesViewModel(
     int? PrepMinutes = null, int? CookMinutes = null, int? RestMinutes = null, int? TotalMinutes = null);
 
 /// <summary>
-/// What a recipe makes, as an editor enters it (RC-05): the author's own wording and the serving count, kept apart.
-/// The measured batch — "2 loaves", "22–26 cookies" as an amount and a unit — arrives with RP.1.8's quantity type
-/// (PC-124).
+/// What a recipe makes, as an editor enters it (RC-05): the author's own wording, the measured batch and the serving
+/// count, kept apart (<c>.claude/rules/recipes.md</c>). The batch arrived with RP.1.8's quantity type (PC-124).
 /// </summary>
 /// <param name="Text">The author's wording, as written: "About 24 cookies". Blank is none.</param>
 /// <param name="Servings">
 /// How many it serves: a whole number from <see cref="RecipeFactLimits.MinServings"/> to
 /// <see cref="RecipeFactLimits.MaxServings"/>, or null. What scaling (CK-01) will scale from.
 /// </param>
-public sealed record RecipeYieldViewModel(string? Text = null, int? Servings = null);
+/// <param name="Batch">The measured batch — "2 loaves", "22–26 cookies" — or null. Replaced like every fact (PC-126).</param>
+public sealed record RecipeYieldViewModel(string? Text = null, int? Servings = null, RecipeYieldBatchViewModel? Batch = null);
 
 /// <summary>
 /// A new recipe, as an editor sends it (<c>POST /api/v1/admin/recipes</c>). A recipe is created as a draft: nothing
@@ -253,10 +253,13 @@ public sealed record RecipePictureServiceModel(
 /// The line. What a step's <c>ingredientLineIds</c> names, so a page can highlight the lines a step uses.
 /// </param>
 /// <param name="Text">
-/// The line as its author wrote it. The only text there is today; RP.1.8 (RC-02) adds the parsed quantity, unit
-/// and canonical ingredient beside it, and never in place of it.
+/// The line as its author wrote it: what a page shows, always. The parse is beside it and never in place of it.
 /// </param>
-public sealed record RecipeIngredientLineServiceModel(Guid Id, string Text);
+/// <param name="Structure">
+/// The line in structure — amount, unit, ingredient (RP.1.8, RC-02) — when its parse is one used without a person
+/// (<c>parsed</c> or <c>confirmed</c>); null while it waits for one, and for a line no save has parsed yet.
+/// </param>
+public sealed record RecipeIngredientLineServiceModel(Guid Id, string Text, RecipeLineStructureServiceModel? Structure);
 
 /// <summary>
 /// One step of a recipe's method, as a page draws it (RC-04), and as its editors see it.
@@ -320,12 +323,13 @@ public sealed record RecipeStepGroupServiceModel(
 public sealed record RecipeTimesServiceModel(int? PrepMinutes, int? CookMinutes, int? RestMinutes, int TotalMinutes);
 
 /// <summary>
-/// What a recipe makes (RC-05): the author's wording and the serving count, kept apart. Present only when the author
-/// gave at least one.
+/// What a recipe makes (RC-05): the author's wording, the measured batch and the serving count, kept apart. Present
+/// only when the author gave at least one.
 /// </summary>
 /// <param name="Text">The author's wording, as written: "About 24 cookies". Null when they gave only a count.</param>
 /// <param name="Servings">How many it serves, a whole number of at least one, or null.</param>
-public sealed record RecipeYieldServiceModel(string? Text, int? Servings);
+/// <param name="Batch">The measured batch (RP.1.8), or null.</param>
+public sealed record RecipeYieldServiceModel(string? Text, int? Servings, RecipeYieldBatchServiceModel? Batch = null);
 
 /// <summary>
 /// A recipe as a public page is served it (<c>GET /api/v1/recipes/{slug}</c>). Only a published recipe is ever
@@ -388,9 +392,11 @@ public sealed record RecipeServiceModel(
 /// </summary>
 /// <param name="Id">The group, to name on the next save to keep it and everything in it.</param>
 /// <param name="Name">The name an editor typed, or null for an unnamed group.</param>
-/// <param name="Lines">The lines in it, in order; each to name by its id on the next save to keep it.</param>
+/// <param name="Lines">
+/// The lines in it, in order, each with its parse; each to name by its id on the next save to keep it.
+/// </param>
 public sealed record AdminRecipeIngredientGroupServiceModel(
-    Guid Id, string? Name, IReadOnlyList<RecipeIngredientLineServiceModel> Lines);
+    Guid Id, string? Name, IReadOnlyList<AdminRecipeIngredientLineServiceModel> Lines);
 
 /// <summary>One step group as its editors see it, with the steps in it.</summary>
 /// <param name="Id">The group, to name on the next save to keep it.</param>

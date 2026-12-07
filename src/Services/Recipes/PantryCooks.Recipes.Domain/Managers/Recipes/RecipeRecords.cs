@@ -1,3 +1,5 @@
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
+using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
@@ -60,7 +62,11 @@ internal sealed record RecipeStepGroupDraft(Guid? Id, string? Name, IReadOnlyLis
 /// <summary>One ingredient line as Business has checked it.</summary>
 /// <param name="Id">The line this keeps, or null to add one.</param>
 /// <param name="Text">The line as its author typed it, trimmed.</param>
-internal sealed record RecipeIngredientLineDraft(Guid? Id, string Text);
+/// <param name="Parse">
+/// The parse to write (RP.1.8), or null to leave the line's own alone — a person's confirmation of a line whose text
+/// this save does not change (PC-145).
+/// </param>
+internal sealed record RecipeIngredientLineDraft(Guid? Id, string Text, LineParse? Parse = null);
 
 /// <summary>
 /// One step as Business has checked it: every reference here names a line this same save keeps, because a
@@ -94,7 +100,21 @@ internal sealed record RecipeStepGroupRecord(Guid Id, string? Name, IReadOnlyLis
 /// <summary>One ingredient line as a repository reads it.</summary>
 /// <param name="Id">The line, stable for its life; what a step's reference names.</param>
 /// <param name="Text">The line as its author typed it.</param>
-internal sealed record RecipeIngredientLineRecord(Guid Id, string Text);
+/// <param name="Parse">Its parse, or null for a line no save has parsed yet.</param>
+internal sealed record RecipeIngredientLineRecord(Guid Id, string Text, LineParseRecord? Parse);
+
+/// <summary>A stored parse, with the ingredient it names as a page shows it and when it was made.</summary>
+/// <param name="Parse">The parse.</param>
+/// <param name="Ingredient">
+/// The ingredient, described from the projection; null when the line names none, or one the projection has not heard
+/// of yet.
+/// </param>
+/// <param name="ParsedAt">When it was made.</param>
+internal sealed record LineParseRecord(LineParse Parse, IngredientRef? Ingredient, DateTimeOffset? ParsedAt);
+
+/// <summary>One line waiting in the review queue, with the recipe it is in.</summary>
+internal sealed record LineReviewRecord(
+    Guid RecipeId, string RecipeSlug, string RecipeTitle, int RecipeVersion, Guid LineId, string Text, LineParseRecord Parse);
 
 /// <summary>One step as a repository reads it.</summary>
 /// <param name="Id">The step, stable for its life.</param>

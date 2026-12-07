@@ -49,8 +49,8 @@ public class EventContractTests
     [Fact]
     public void Every_event_it_publishes_has_a_topic_with_a_subscriber()
     {
-        // The emulator refuses a topic with no subscription (PC-18), so an event and its first subscriber move
-        // together: Catalog's first is Recipes' projection of the taxonomy.
+        // The emulator refuses a topic with no subscription (PC-18), so an event and its subscriber move together:
+        // Catalog's are Recipes' projections of the taxonomy (RP.1.6) and of the ingredients (RP.1.8, PC-141).
         var declared = JsonSerializer.Deserialize<JsonElement>(
             File.ReadAllText(EventContract.SnapshotPath(SourcePath(), "events-v1.json")));
 
@@ -59,7 +59,7 @@ public class EventContractTests
             .Select(message => message.GetProperty("eventType").GetString())
             .ToList();
 
-        Assert.Equal(["Catalog.TaxonomyTermChanged.v1"], events);
+        Assert.Equal(["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"], events.Order(StringComparer.Ordinal));
 
         var appHost = string.Join(
             '\n',
@@ -67,10 +67,14 @@ public class EventContractTests
                 .Split('\n')
                 .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
 
-        Assert.Contains(
-            "AddEventTopic(\"catalog\", firstSubscriber: \"recipes\", ordered: false, \"Catalog.TaxonomyTermChanged.v1\")",
-            appHost,
-            StringComparison.Ordinal);
+        // The one statement that declares Catalog's topic, whitespace aside, names every event it publishes.
+        var compact = string.Concat(appHost.Where(character => !char.IsWhiteSpace(character)));
+        const string Opening = "AddEventTopic(\"catalog\",firstSubscriber:\"recipes\",ordered:false,";
+        var start = compact.IndexOf(Opening, StringComparison.Ordinal);
+        Assert.True(start >= 0, "Catalog's topic is declared with Recipes as its first subscriber.");
+        var declaration = compact[start..compact.IndexOf(");", start, StringComparison.Ordinal)];
+
+        Assert.All(events, eventType => Assert.Contains($"\"{eventType}\"", declaration, StringComparison.Ordinal));
     }
 
     private static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;

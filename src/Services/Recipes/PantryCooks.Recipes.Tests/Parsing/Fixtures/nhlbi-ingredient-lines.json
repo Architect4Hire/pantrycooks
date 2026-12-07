@@ -1,0 +1,4580 @@
+{
+ "source": "US National Heart, Lung, and Blood Institute (NHLBI), Heart-Healthy Eating recipes, https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods/healthy-eating-recipes/{slug}",
+ "licence": "A work of the United States Government, in the public domain (17 U.S.C. §105). Copied verbatim; nothing reworded.",
+ "retrieved": "2026-12-07",
+ "expectations": "What a person choosing from the starter catalogue (2026.12) would record for each line: the amount as a cook reads it, Catalog's unit key and the author's unit word, the canonical ingredient's key or null when none in the catalogue is the item, and whether the line is optional. Where the catalogue's own words decide a reading a cook might question ('diced tomatoes' is its canned entry, 'thyme' its fresh herb, 'dill weed' its fresh dill), the catalogue's reading is expected: the parser applies the catalogue and does not second-guess it.",
+ "lines": [
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "12 oz boneless, skinless chicken breast, cut into thin strips",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "chicken-breast",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "1 C canned whole peeled tomatoes, chopped",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "diced-tomatoes",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "1 C chili sauce (look for lowest sodium version)",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "1½ C green bell pepper, rinsed and chopped",
+   "quantity": "1 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "1½ C celery, rinsed and chopped",
+   "quantity": "1 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "¼ C onion, chopped",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "1 Tbsp garlic, minced (about 2–3 cloves)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "1 Tbsp fresh basil, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "basil",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "1 Tbsp fresh parsley, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parsley",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "¼ tsp crushed red pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "red-pepper-flakes",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "20-minute-chicken-creole",
+   "text": "Cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "alaska-salmon-salad",
+   "text": "1 fillet (14 oz) salmon",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "fillet",
+   "ingredient": "salmon",
+   "optional": false
+  },
+  {
+   "slug": "alaska-salmon-salad",
+   "text": "⅓ C chopped green onion",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "alaska-salmon-salad",
+   "text": "⅓ C chopped celery",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "alaska-salmon-salad",
+   "text": "⅓ C nonfat plain yogurt",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "plain-yogurt",
+   "optional": false
+  },
+  {
+   "slug": "alaska-salmon-salad",
+   "text": "1 Tbsp lemon juice",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "alaska-salmon-salad",
+   "text": "Ground black pepper, to taste",
+   "quantity": "to taste",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "5 C tart apples, cored, peeled, and chopped",
+   "quantity": "5",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "apple",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "1 C sugar",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "sugar",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "1 C dark raisins",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "raisins",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "½ C pecans, chopped",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "pecans",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "¼ C vegetable oil",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "vegetable-oil",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "2 tsp vanilla",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "vanilla-extract",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "1 egg, beaten",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "egg",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "2½ C sifted all-purpose flour",
+   "quantity": "2 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "all-purpose-flour",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "1½ tsp baking soda",
+   "quantity": "1 1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "baking-soda",
+   "optional": false
+  },
+  {
+   "slug": "apple-coffee-cake",
+   "text": "2 tsp ground cinnamon",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ground-cinnamon",
+   "optional": false
+  },
+  {
+   "slug": "asian-style-steamed-salmon",
+   "text": "1 C low-sodium chicken broth",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-broth",
+   "optional": false
+  },
+  {
+   "slug": "asian-style-steamed-salmon",
+   "text": "½ C shiitake mushroom caps, rinsed and sliced (or substitute dried shiitake mushrooms)",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "shiitake-mushroom",
+   "optional": false
+  },
+  {
+   "slug": "asian-style-steamed-salmon",
+   "text": "2 Tbsp fresh ginger, minced (or 2 tsp ground)",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "ginger",
+   "optional": false
+  },
+  {
+   "slug": "asian-style-steamed-salmon",
+   "text": "¼ C scallions (green onions), rinsed and chopped",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "asian-style-steamed-salmon",
+   "text": "1 Tbsp lite soy sauce",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "soy-sauce",
+   "optional": false
+  },
+  {
+   "slug": "asian-style-steamed-salmon",
+   "text": "1 Tbsp sesame oil (optional)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "sesame-oil",
+   "optional": true
+  },
+  {
+   "slug": "asian-style-steamed-salmon",
+   "text": "12 oz salmon fillet, cut into 4 portions (3 oz each)",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "salmon",
+   "optional": false
+  },
+  {
+   "slug": "asparagus-lemon-sauce",
+   "text": "20 medium asparagus spears, rinsed and trimmed",
+   "quantity": "20",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "asparagus",
+   "optional": false
+  },
+  {
+   "slug": "asparagus-lemon-sauce",
+   "text": "1 fresh lemon, rinsed (for peel and juice)",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "lemon",
+   "optional": false
+  },
+  {
+   "slug": "asparagus-lemon-sauce",
+   "text": "2 Tbsp reduced-fat mayonnaise",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "mayonnaise",
+   "optional": false
+  },
+  {
+   "slug": "asparagus-lemon-sauce",
+   "text": "1 Tbsp dried parsley",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "dried-parsley",
+   "optional": false
+  },
+  {
+   "slug": "asparagus-lemon-sauce",
+   "text": "⅛ tsp ground black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "asparagus-lemon-sauce",
+   "text": "1/16 tsp salt",
+   "quantity": "1/16",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "autumn-salad",
+   "text": "1 Granny Smith apple, rinsed and sliced thinly (with skin)",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "apple",
+   "optional": false
+  },
+  {
+   "slug": "autumn-salad",
+   "text": "2 Tbsp lemon juice",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "autumn-salad",
+   "text": "1 bag mixed lettuce greens (or your favorite lettuce) (about 5 C), rinsed",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "bag",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "autumn-salad",
+   "text": "½ C dried cranberries",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "dried-cranberries",
+   "optional": false
+  },
+  {
+   "slug": "autumn-salad",
+   "text": "¼ C walnuts, chopped",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "walnuts",
+   "optional": false
+  },
+  {
+   "slug": "autumn-salad",
+   "text": "¼ C unsalted sunflower seeds",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "sunflower-seeds",
+   "optional": false
+  },
+  {
+   "slug": "autumn-salad",
+   "text": "⅓ C low-fat raspberry vinaigrette dressing",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baby-spinach-golden-raisins-and",
+   "text": "4 Tbsp pine nuts",
+   "quantity": "4",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "pine-nuts",
+   "optional": false
+  },
+  {
+   "slug": "baby-spinach-golden-raisins-and",
+   "text": "2 bags (10 oz each) leaf spinach, rinsed",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "bags",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baby-spinach-golden-raisins-and",
+   "text": "⅔ C golden seedless raisins",
+   "quantity": "2/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "raisins",
+   "optional": false
+  },
+  {
+   "slug": "baby-spinach-golden-raisins-and",
+   "text": "⅛ tsp ground nutmeg",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ground-nutmeg",
+   "optional": false
+  },
+  {
+   "slug": "baby-spinach-golden-raisins-and",
+   "text": "⅛ tsp salt",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "2 lb fish fillets",
+   "quantity": "2",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "1 Tbsp lemon juice",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "¼ C fat-free or 1 percent buttermilk",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "2 drops hot sauce",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "drops",
+   "ingredient": "hot-sauce",
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "1 tsp fresh garlic, minced",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "¼ tsp ground white pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "¼ tsp onion powder",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "onion-powder",
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "½ C cornflakes, crumbled, or regular bread crumbs",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "1 Tbsp vegetable oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "vegetable-oil",
+   "optional": false
+  },
+  {
+   "slug": "baked-fish",
+   "text": "1 fresh lemon, cut in wedges",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "lemon",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "4 large potatoes (2 lbs)",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "potato",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "8 C ice water",
+   "quantity": "8",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "1 tsp garlic powder",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "garlic-powder",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "1 tsp onion powder",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "onion-powder",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "1 tsp white pepper",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "¼ tsp allspice",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "allspice",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "1 tsp hot pepper flakes",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "red-pepper-flakes",
+   "optional": false
+  },
+  {
+   "slug": "baked-french-fries",
+   "text": "1 Tbsp vegetable oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "vegetable-oil",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "1 C fat-free sour cream",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "sour-cream",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "2 tsp dried dill",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-dill",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "3 Tbsp scallions (green onions), rinsed and finely chopped",
+   "quantity": "3",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "2 Tbsp Dijon mustard",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "dijon-mustard",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "2 Tbsp lemon juice",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "1½ lb salmon fillet, cut into 6 portions (4 oz each)",
+   "quantity": "1 1/2",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": "salmon",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "½ tsp garlic powder",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "garlic-powder",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "½ tsp ground black pepper",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "baked-salmon-dijon",
+   "text": "Cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "Cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "4 tilapia fillets",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tilapia",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "4 medium tomatoes, peeled and chopped",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tomato",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "2 Tbsp olive oil",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "1½ tsp thyme",
+   "quantity": "1 1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "thyme",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "¼ C pitted black olives, diced",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "black-olives",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "¼ tsp red pepper flakes",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "red-pepper-flakes",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "2 cloves garlic, minced",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "½ C red onion, diced",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "red-onion",
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "1 Tbsp lime juice",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "baked-tilapia-tomatoes",
+   "text": "Parsley and lemon wedges for garnish",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "1 Tbsp butter",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "butter",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "2 C leeks, split lengthwise, sliced thin, and rinsed well",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "leek",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "3 medium carrots, rinsed, peeled, and cut into thin sticks",
+   "quantity": "3",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "4 new (red) potatoes, rinsed and sliced into ½-inch thick circles",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "red-potato",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "2 C low-sodium chicken broth",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-broth",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "2 Tbsp fresh parsley, rinsed, dried, and chopped (or 2 tsp dried)",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parsley",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "12 oz cod fillets, cut into 4 portions (3 oz each)",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "cod",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "½ tsp salt",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "braised-cod-leeks",
+   "text": "¼ tsp ground black pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "caribbean-pink-beans",
+   "text": "1 lb dried pink beans",
+   "quantity": "1",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "caribbean-pink-beans",
+   "text": "2 medium plantains, finely chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "plantain",
+   "optional": false
+  },
+  {
+   "slug": "caribbean-pink-beans",
+   "text": "1 large tomato, rinsed and finely chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tomato",
+   "optional": false
+  },
+  {
+   "slug": "caribbean-pink-beans",
+   "text": "1 small red bell pepper, rinsed and finely chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "red-bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "caribbean-pink-beans",
+   "text": "1 medium white onion, finely chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "caribbean-pink-beans",
+   "text": "1½ Tbsp garlic, minced (about 3 cloves)",
+   "quantity": "1 1/2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "caribbean-pink-beans",
+   "text": "1½ tsp salt",
+   "quantity": "1 1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 carton (10 oz) white button mushrooms, rinsed and quartered",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "carton",
+   "ingredient": "mushroom",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 C leeks, split into quarters, then sliced into small squares and rinsed well",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "leek",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 C potatoes, peeled and diced",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "potato",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 C celery, rinsed and diced",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 C pearl onions, raw or frozen",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "3 C low-sodium chicken broth",
+   "quantity": "3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-broth",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 lb skinless chicken legs or thighs (4 whole legs, split, or 8 thighs)",
+   "quantity": "1",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "2 Tbsp each fresh herbs (such as parsley and chives), rinsed, dried, and minced (or 2 tsp dried)",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 Tbsp lemon juice",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "1 Tbsp cornstarch",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "cornstarch",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "2 Tbsp fat-free sour cream",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "sour-cream",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "½ tsp salt",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "chicken-and-mushroom-fricassee",
+   "text": "¼ tsp ground black pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "chicken-chile-stew",
+   "text": "Nonstick cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "chicken-chile-stew",
+   "text": "3 lb boneless, skinless chicken (breast or leg), cubed",
+   "quantity": "3",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-chile-stew",
+   "text": "3 stalks celery, chopped",
+   "quantity": "3",
+   "unit": null,
+   "unitText": "stalks",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "chicken-chile-stew",
+   "text": "1 medium tomato, diced",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tomato",
+   "optional": false
+  },
+  {
+   "slug": "chicken-chile-stew",
+   "text": "7 green chilies, roasted, peeled, seeded, and chopped",
+   "quantity": "7",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-chile-stew",
+   "text": "4 cloves garlic, peeled and crushed",
+   "quantity": "4",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "chicken-chile-stew",
+   "text": "Ground black pepper to taste",
+   "quantity": "to taste",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "2 tsp olive oil",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "1 large yellow onion, finely chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "1 medium green bell pepper, rinsed and finely chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "1 medium red bell pepper, rinsed and finely chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "red-bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "1½ Tbsp garlic, mashed (about 3 cloves)",
+   "quantity": "1 1/2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "12 oz boneless, skinless chicken breast, cut into thin strips",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "chicken-breast",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "⅓ C no-salt-added tomato sauce",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "tomato-sauce",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "⅓ C low-sodium chicken broth",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-broth",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "⅓ C lemon juice",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "¼ tsp ground cumin",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "cumin",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "2 bay leaves",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "bay-leaf",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "⅓ C water",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "¼ C golden seedless raisins",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "raisins",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "For garnish:1 Tbsp fresh cilantro, rinsed, dried, and chopped (or substitute 1 tsp dried coriander)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "cilantro",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "1 Tbsp capers, drained",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "capers",
+   "optional": false
+  },
+  {
+   "slug": "chicken-picadillo",
+   "text": "2 Tbsp green olives, chopped",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-salad",
+   "text": "3¼ C boneless, skinless chicken breast",
+   "quantity": "3 1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-breast",
+   "optional": false
+  },
+  {
+   "slug": "chicken-salad",
+   "text": "¼ C chopped celery",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "chicken-salad",
+   "text": "1 Tbsp lemon juice",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "chicken-salad",
+   "text": "½ tsp onion powder",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "onion-powder",
+   "optional": false
+  },
+  {
+   "slug": "chicken-salad",
+   "text": "⅛ tsp salt",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "chicken-salad",
+   "text": "3 Tbsp reduced-fat mayonnaise",
+   "quantity": "3",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "mayonnaise",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "8 oz whole-wheat fusilli (spiral) pasta",
+   "quantity": "8",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "2 C cherry tomatoes, rinsed and halved",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cherry-tomato",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "1 large green bell pepper, rinsed and sliced in pieces ¼ inch wide by 2 inches long",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "½ C red onion, thinly sliced",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "red-onion",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "1 medium zucchini, rinsed and shredded finely or sliced into small chunks (about 1 C)",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "zucchini",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "1 can (15½ oz) low-sodium chickpeas (or garbanzo beans), drained and rinsed",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "chickpeas",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "1 Tbsp fresh basil, rinsed, dried, and cut into thin strips (or 1 tsp dried)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "basil",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "⅛ tsp ground black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "1 Tbsp extra virgin olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "2 Tbsp balsamic vinegar",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "balsamic-vinegar",
+   "optional": false
+  },
+  {
+   "slug": "cold-fusilli-pasta-summer",
+   "text": "½ C shredded parmesan cheese",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "parmesan",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "1 C couscous (try whole-wheat couscous)",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "couscous",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "1 tsp olive oil",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "2 Tbsp walnuts, coarsely chopped",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "walnuts",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "⅛ tsp black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "½ tsp pumpkin pie spice or cinnamon",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "1⅓ C water",
+   "quantity": "1 1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "2 Tbsp raisins",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "raisins",
+   "optional": false
+  },
+  {
+   "slug": "couscous-carrots-walnuts-and",
+   "text": "½ C carrots, rinsed, peeled, and shredded or thinly sliced; cut in half",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "creamy-squash-soup-shredded-apples",
+   "text": "2 boxes (16 oz each) frozen pureed winter (butternut) squash",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "boxes",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "creamy-squash-soup-shredded-apples",
+   "text": "2 medium apples (try Golden Delicious or Gala)",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "apple",
+   "optional": false
+  },
+  {
+   "slug": "creamy-squash-soup-shredded-apples",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "creamy-squash-soup-shredded-apples",
+   "text": "½ tsp pumpkin pie spice",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "creamy-squash-soup-shredded-apples",
+   "text": "2 cans (12 oz each) fat-free evaporated milk",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cans",
+   "ingredient": "evaporated-milk",
+   "optional": false
+  },
+  {
+   "slug": "creamy-squash-soup-shredded-apples",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "creamy-squash-soup-shredded-apples",
+   "text": "⅛ tsp ground black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "2 lb fresh green beans",
+   "quantity": "2",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": "green-beans",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "½ C cold water",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "Nonstick cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "⅓ C chopped onions",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "4 cloves garlic, chopped",
+   "quantity": "4",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "½ tsp ground black pepper",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "½ tsp dried basil",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-basil",
+   "optional": false
+  },
+  {
+   "slug": "flavorful-green-beans",
+   "text": "½ tsp dried oregano",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-oregano",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "½ C ground chicken breast or lean pork",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "½ C shrimp, peeled and deveined",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "shrimp",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "2 cloves garlic, chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "½ C cabbage, julienned",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cabbage",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "½ C green beans, julienned",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "green-beans",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "½ C carrots, julienned",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "¼ C celery, julienned",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "¼ C jicama, julienned",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "jicama",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "½ C low-sodium chicken broth",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-broth",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "¼ tsp black pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "1 C broth from preparing the filling",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "1 Tbsp lite soy sauce",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "soy-sauce",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "1 Tbsp brown sugar",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "brown-sugar",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "3 cloves garlic, minced",
+   "quantity": "3",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "1 tsp cornstarch",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "cornstarch",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "2 Tbsp cold water",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "8 Vietnamese spring-roll wrappers or lumpia wrappers",
+   "quantity": "8",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "8 pieces red leaf lettuce",
+   "quantity": "8",
+   "unit": null,
+   "unitText": "pieces",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "fresh-lumpia-lumpiang-sariwa",
+   "text": "⅓ C dry roasted peanuts, chopped",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "peanuts",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "3 lb potatoes (about 6 large), boiled in jackets, peeled and cut into ½-inch cubes",
+   "quantity": "3",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": "potato",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "1 C chopped celery",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "½ C sliced green onion",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "2 Tbsp chopped parsley",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parsley",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "1 C low-fat (1 percent) cottage cheese",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cottage-cheese",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "¾ C low-fat (1 percent) milk",
+   "quantity": "3/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "milk",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "3 Tbsp lemon juice",
+   "quantity": "3",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "2 Tbsp cider vinegar",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "apple-cider-vinegar",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "½ tsp celery seed",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "½ tsp dill weed",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dill",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "½ tsp dry mustard",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "mustard-seed",
+   "optional": false
+  },
+  {
+   "slug": "garden-potato-salad",
+   "text": "½ tsp white pepper",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "grapesicles",
+   "text": "48 green seedless grapes, rinsed",
+   "quantity": "48",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "grape",
+   "optional": false
+  },
+  {
+   "slug": "grapesicles",
+   "text": "48 red seedless grapes, rinsed",
+   "quantity": "48",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "grape",
+   "optional": false
+  },
+  {
+   "slug": "grapesicles",
+   "text": "6-inch wooden skewers",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "1 Tbsp olive or canola oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "1 Tbsp garlic, minced (about 2–3 cloves)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "2 Tbsp lemon juice",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "1 Tbsp oregano, minced (or 1 tsp dried)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "12 oz tuna steak, cut into 4 portions (3 oz each)",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "tuna-steak",
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "For salad:½ can (15½ oz) low-sodium chickpeas (or garbanzo beans), drained and rinsed",
+   "quantity": "1/2",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "chickpeas",
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "½ bag (10 oz) leaf spinach, rinsed and dried",
+   "quantity": "1/2",
+   "unit": null,
+   "unitText": "bag",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "1 Tbsp lemon juice",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "1 medium tomato, rinsed and cut into wedges",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tomato",
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "⅛ tsp salt",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "grilled-tuna-chickpea-and-spinach",
+   "text": "⅛ tsp ground black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "12 oz boneless, skinless chicken breast, cut into 1-inch cubes (24 cubes) (about 2 large breasts)",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "chicken-breast",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "1 C fresh pineapple, diced (24 pieces) (or canned pineapple chunks in juice)",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "pineapple",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "8 6-inch wooden skewers",
+   "quantity": "8",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "For sauce:2 Tbsp ketchup",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "ketchup",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "2 Tbsp lite soy sauce",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "soy-sauce",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "2 Tbsp honey",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "honey",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "2 tsp orange juice",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "orange-juice",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "1 tsp garlic, minced (about 1 clove)",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "hawaiian-huli-huli-chicken",
+   "text": "1 tsp ginger, minced",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ginger",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "1 C onion, finely chopped",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "1 Tbsp garlic, minced or pressed (about 2–3 cloves)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "4 C broccoli florets, rinsed (about 1 lb)",
+   "quantity": "4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "broccoli",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "8 oz very thinly sliced chicken breast, cut in ½-inch strips",
+   "quantity": "8",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "chicken-breast",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "1 jar (26 oz) no-salt-added pasta sauce",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "jar",
+   "ingredient": "marinara-sauce",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "¼ tsp ground cayenne pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "cayenne",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "½ tsp salt",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "8 oz whole-wheat angel hair pasta",
+   "quantity": "8",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "heavenly-chicken-angel-hair-pasta",
+   "text": "Cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "1 turkey carcass—it should have some meat (at least 2 C) remaining",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "2 medium onions",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "3 stalks of celery",
+   "quantity": "3",
+   "unit": null,
+   "unitText": "stalks",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "1 tsp dried thyme",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-thyme",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "½ tsp dried rosemary",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-rosemary",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "½ tsp dried sage",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "1 tsp dried basil",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-basil",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "½ tsp dried marjoram",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "½ tsp dried tarragon",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "½ tsp salt",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "Ground black pepper, to taste",
+   "quantity": "to taste",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "homemade-turkey-soup",
+   "text": "½ lb Italian pastina or other small pasta",
+   "quantity": "1/2",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "2 Tbsp olive oil",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "2 medium carrots, diced",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "2 medium stalks celery, chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "medium stalks",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "1 small yellow onion, chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "2 cloves garlic, minced",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "1 tsp dried oregano",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-oregano",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "1 tsp dried basil",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-basil",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "½ tsp ground black pepper",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "2 C dry lentils",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "lentils",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "1 can (14½ oz) crushed tomatoes",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "crushed-tomatoes",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "2 C vegetable broth",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "vegetable-broth",
+   "optional": false
+  },
+  {
+   "slug": "lentil-soup",
+   "text": "6½ C water",
+   "quantity": "6 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "mango-shake",
+   "text": "2 C low-fat (1 percent) milk",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "milk",
+   "optional": false
+  },
+  {
+   "slug": "mango-shake",
+   "text": "4 Tbsp frozen mango juice (or 1 fresh pitted mango)",
+   "quantity": "4",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "mango-shake",
+   "text": "1 small banana",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "banana",
+   "optional": false
+  },
+  {
+   "slug": "mango-shake",
+   "text": "2 ice cubes",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "ice",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "1 tsp olive oil",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "2 cloves fresh garlic, crushed",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "2 medium onions, chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "1 lb boneless, skinless chicken breasts",
+   "quantity": "1",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": "chicken-breast",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "2 Tbsp lite soy sauce",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "soy-sauce",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "¼ C vinegar",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "1 tsp paprika",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "paprika",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "2 Tbsp ground black pepper",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "1 bay leaf, broken in half",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "bay-leaf",
+   "optional": false
+  },
+  {
+   "slug": "marinated-chicken-adobong-manok",
+   "text": "1 medium red tomato (optional)",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tomato",
+   "optional": true
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "¼ C olive oil",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1 clove garlic, minced, or ⅛ tsp garlic powder",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "clove",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1⅓ C coarsely chopped onion",
+   "quantity": "1 1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1½ C coarsely chopped celery and leaves",
+   "quantity": "1 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1 can (6 oz) no-salt-added tomato paste",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "tomato-paste",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1 Tbsp chopped fresh parsley",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parsley",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1 C sliced carrots, fresh or frozen",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "4¾ C shredded cabbage",
+   "quantity": "4 3/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cabbage",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1 can (1 lb) no-salt-added tomatoes, cut up",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "diced-tomatoes",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1 can (15½ oz) low-sodium red kidney beans, drained and rinsed",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "kidney-beans",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1½ C frozen peas",
+   "quantity": "1 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "frozen-peas",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "1½ C fresh green beans",
+   "quantity": "1 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "green-beans",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "Dash hot sauce",
+   "quantity": null,
+   "unit": null,
+   "unitText": "Dash",
+   "ingredient": "hot-sauce",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "11 C water",
+   "quantity": "11",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "minestrone-soup",
+   "text": "2 C spaghetti, finely broken, uncooked",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "spaghetti",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "8 oz whole-wheat penne pasta",
+   "quantity": "8",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "penne",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "2 Tbsp olive oil",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "8 oz white mushrooms, rinsed and sliced",
+   "quantity": "8",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "mushroom",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "½ C onion, thinly sliced",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "1 Tbsp garlic, minced or pressed (about 2–3 cloves)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "6 Tbsp dry red wine",
+   "quantity": "6",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "dry-red-wine",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "1 C low-sodium chicken broth",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-broth",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "¼ tsp ground black pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "1 tsp dried thyme",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-thyme",
+   "optional": false
+  },
+  {
+   "slug": "mushroom-penne",
+   "text": "4 Tbsp shredded parmesan cheese",
+   "quantity": "4",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parmesan",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "1 lb dry red beans",
+   "quantity": "1",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "8 C (2 quarts) water",
+   "quantity": "8",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "1½ C chopped onion",
+   "quantity": "1 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "1 C chopped celery",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "4 bay leaves",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "bay-leaf",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "1 C chopped green pepper",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "3 Tbsp chopped garlic",
+   "quantity": "3",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "3 Tbsp chopped parsley",
+   "quantity": "3",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parsley",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "2 tsp dried thyme, crushed",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-thyme",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "1 tsp salt",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "new-orleans-red-beans",
+   "text": "1 tsp ground black pepper",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "oven-fried-yucca",
+   "text": "1 pound fresh yucca (cassava), cut into 3-inch sections and peeled (or 1 pound peeled frozen yucca)",
+   "quantity": "1",
+   "unit": "lb",
+   "unitText": "pound",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "oven-fried-yucca",
+   "text": "Nonstick cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "3 C dried pinto beans, cooked",
+   "quantity": "3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "pinto-beans",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "Nonstick cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "½ C chopped celery",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "½ C chopped onion",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "1 large green bell pepper, chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "2 medium tomatoes, chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tomato",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "1 C water",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "2 garlic cloves, chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "pinto-beans",
+   "text": "⅛ tsp ground black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "pita-pizzas",
+   "text": "1 C chunky tomato sauce",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "tomato-sauce",
+   "optional": false
+  },
+  {
+   "slug": "pita-pizzas",
+   "text": "1 C grilled boneless, skinless chicken breast, diced (about 2 small breasts)",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "chicken-breast",
+   "optional": false
+  },
+  {
+   "slug": "pita-pizzas",
+   "text": "1 C broccoli, rinsed, chopped, and cooked",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "broccoli",
+   "optional": false
+  },
+  {
+   "slug": "pita-pizzas",
+   "text": "2 Tbsp grated parmesan cheese",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parmesan",
+   "optional": false
+  },
+  {
+   "slug": "pita-pizzas",
+   "text": "1 Tbsp fresh basil, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "basil",
+   "optional": false
+  },
+  {
+   "slug": "pita-pizzas",
+   "text": "4 (6½-inch) whole-wheat pitas",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "For salad:1 large mango, peeled and diced",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "mango",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "2 C fresh blueberries",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "blueberry",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "2 bananas, sliced",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "banana",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "2 C fresh strawberries, halved",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "strawberry",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "2 C seedless grapes",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "grape",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "2 nectarines, peeled and sliced",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nectarine",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "1 kiwi fruit, peeled and sliced",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "kiwi",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "For honey orange sauce:⅓ C unsweetened orange juice",
+   "quantity": "1/3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "orange-juice",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "2 Tbsp lemon juice",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "1½ Tbsp honey",
+   "quantity": "1 1/2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "honey",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "¼ tsp ground ginger",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ground-ginger",
+   "optional": false
+  },
+  {
+   "slug": "rainbow-fruit-salad",
+   "text": "Dash nutmeg",
+   "quantity": null,
+   "unit": null,
+   "unitText": "Dash",
+   "ingredient": "ground-nutmeg",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "1 C onion, cut into ½-inch pieces",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "1 C green bell pepper, rinsed and diced",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "1 Tbsp garlic, minced or pressed (about 2–3 cloves)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "1½ tsp ground cumin",
+   "quantity": "1 1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "cumin",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "1½ tsp dried oregano",
+   "quantity": "1 1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-oregano",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "1 can (14½ oz) low-sodium chicken broth or vegetable broth",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "½ C instant brown rice, uncooked",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "brown-rice",
+   "optional": false
+  },
+  {
+   "slug": "red-beans-and-rice",
+   "text": "2 cans (15 oz each) low-sodium red kidney beans, drained and rinsed",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cans",
+   "ingredient": "kidney-beans",
+   "optional": false
+  },
+  {
+   "slug": "roasted-beets-orange-sauce",
+   "text": "1½ lb small beets, leaves trimmed, each peeled and cut into four chunks",
+   "quantity": "1 1/2",
+   "unit": "lb",
+   "unitText": "lb",
+   "ingredient": "beet",
+   "optional": false
+  },
+  {
+   "slug": "roasted-beets-orange-sauce",
+   "text": "1 tsp olive oil",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "roasted-beets-orange-sauce",
+   "text": "1 orange, rinsed (for peel and juice)",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "orange",
+   "optional": false
+  },
+  {
+   "slug": "roasted-beets-orange-sauce",
+   "text": "½ tsp anise seeds (optional)",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": true
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "6 medium potatoes (about 2 lb)",
+   "quantity": "6",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "potato",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "2 stalks celery, finely chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "stalks",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "2 scallions, finely chopped",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "¼ C red bell pepper, coarsely chopped",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "red-bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "¼ C green bell pepper, coarsely chopped",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "bell-pepper",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "1 Tbsp onion, finely chopped",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "1 egg, hard boiled, chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "egg",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "6 Tbsp reduced-fat mayonnaise",
+   "quantity": "6",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "mayonnaise",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "1 tsp mustard",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "yellow-mustard",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "½ tsp salt",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "¼ tsp ground black pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "savory-potato-salad",
+   "text": "¼ tsp dried dill weed",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-dill",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "5 Tbsp tomato paste",
+   "quantity": "5",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "tomato-paste",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "1 tsp ketchup",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ketchup",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "2 tsp honey",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "honey",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "1 tsp molasses",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "molasses",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "1 tsp Worcestershire sauce",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "worcestershire-sauce",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "4 tsp white vinegar",
+   "quantity": "4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "white-vinegar",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "¾ tsp cayenne pepper",
+   "quantity": "3/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "cayenne",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "⅛ tsp ground black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "¼ tsp onion powder",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "onion-powder",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "⅛ tsp grated ginger",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ginger",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "2 cloves garlic, minced",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "spicy-southern-barbecued-chicken",
+   "text": "8 pieces skinless chicken (4 breasts, 4 drumsticks)",
+   "quantity": "8",
+   "unit": null,
+   "unitText": "pieces",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "strawberry-banana-yogurt-parfait",
+   "text": "4 C fat-free, no-sugar-added vanilla yogurt",
+   "quantity": "4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "strawberry-banana-yogurt-parfait",
+   "text": "2 large bananas, sliced (about 2 C)",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "banana",
+   "optional": false
+  },
+  {
+   "slug": "strawberry-banana-yogurt-parfait",
+   "text": "2 C fresh strawberries, sliced (or use thawed frozen fruit)",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "strawberry",
+   "optional": false
+  },
+  {
+   "slug": "strawberry-banana-yogurt-parfait",
+   "text": "2 C crumbled graham crackers",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "strawberry-banana-yogurt-parfait",
+   "text": "½ C fat-free whipped topping (optional)",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": true
+  },
+  {
+   "slug": "strawberry-banana-yogurt-parfait",
+   "text": "4 8-oz wine or parfait glasses",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "summer-breeze-smoothie",
+   "text": "1 C nonfat plain yogurt",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "plain-yogurt",
+   "optional": false
+  },
+  {
+   "slug": "summer-breeze-smoothie",
+   "text": "6 medium strawberries",
+   "quantity": "6",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "strawberry",
+   "optional": false
+  },
+  {
+   "slug": "summer-breeze-smoothie",
+   "text": "1 C pineapple, crushed, canned in juice",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "pineapple",
+   "optional": false
+  },
+  {
+   "slug": "summer-breeze-smoothie",
+   "text": "1 medium banana",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "banana",
+   "optional": false
+  },
+  {
+   "slug": "summer-breeze-smoothie",
+   "text": "1 tsp vanilla extract",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "vanilla-extract",
+   "optional": false
+  },
+  {
+   "slug": "summer-breeze-smoothie",
+   "text": "4 ice cubes",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "ice",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "Nonstick cooking spray",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "nonstick-spray",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "1 C mashed cooked sweet potato",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "sweet-potato",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "½ C mashed banana (about 2 small)",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "banana",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "1 C evaporated skim milk",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "evaporated-milk",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "2 Tbsp packed brown sugar",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "brown-sugar",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "2 beaten egg yolks (or ⅓ C egg substitute; if using egg substitite, cholesterol will be lower)",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "egg-yolk",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "½ tsp salt",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "¼ C raisins",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "raisins",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "1 Tbsp sugar",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "sugar",
+   "optional": false
+  },
+  {
+   "slug": "sweet-potato-custard",
+   "text": "1 tsp ground cinnamon",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ground-cinnamon",
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "¾ C water",
+   "quantity": "3/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "½ C sugar",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "sugar",
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "2 tsp fresh lemon juice",
+   "quantity": "2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "1 piece lemon peel",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "piece",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "½ tsp rum or vanilla extract (optional)",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": true
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "1 pineapple, cored and peeled, cut into 8 slices",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "pineapple",
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "2 mangos, peeled and pitted, cut into 8 pieces",
+   "quantity": "2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "mango",
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "3 bananas, peeled, cut into 8 diagonal pieces",
+   "quantity": "3",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "banana",
+   "optional": false
+  },
+  {
+   "slug": "tropical-fruit-compote",
+   "text": "Fresh mint leaves (optional)",
+   "quantity": null,
+   "unit": null,
+   "unitText": null,
+   "ingredient": "mint",
+   "optional": true
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "8 oz dry whole-wheat spaghetti",
+   "quantity": "8",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "spaghetti",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "2 C chunky tomato sauce",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "tomato-sauce",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "1 Tbsp fresh basil, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "basil",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "4 tsp grated parmesan cheese",
+   "quantity": "4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "parmesan",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "For turkey meatballs:6 oz 99 percent lean ground turkey",
+   "quantity": "6",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "ground-turkey",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "¼ C whole-wheat breadcrumbs",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "breadcrumbs",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "2 Tbsp fat-free evaporated milk",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "evaporated-milk",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "1 Tbsp grated parmesan cheese",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parmesan",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "½ Tbsp fresh chives, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1/2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "chives",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "½ Tbsp fresh parsley, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1/2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parsley",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "For beef meatballs:6 oz 93 percent lean ground beef",
+   "quantity": "6",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "ground-beef",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "¼ C whole-wheat breadcrumbs",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "breadcrumbs",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "2 Tbsp fat-free evaporated milk",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "evaporated-milk",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "1 Tbsp grated parmesan cheese",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parmesan",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "½ Tbsp fresh chives, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1/2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "chives",
+   "optional": false
+  },
+  {
+   "slug": "turkey-and-beef-meatballs-whole",
+   "text": "½ Tbsp fresh parsley, rinsed, dried, and chopped (or 1 tsp dried)",
+   "quantity": "1/2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "parsley",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "1½ C dry red wine (optional)",
+   "quantity": "1 1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "dry-red-wine",
+   "optional": true
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "½ oz dried porcini mushrooms (optional)",
+   "quantity": "1/2",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": null,
+   "optional": true
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "1 C onion, chopped",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "½ C celery, rinsed and chopped",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "celery",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "1 C carrots, rinsed and thinly sliced or shredded",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "1 Tbsp garlic, pressed or finely chopped (about 2–3 cloves)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "12 oz 99 percent lean ground turkey",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "ground-turkey",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "1 tsp anise seed",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "¼ tsp salt",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "salt",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "8 oz medium shell pasta",
+   "quantity": "8",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "4 Tbsp no-salt-added tomato paste",
+   "quantity": "4",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "tomato-paste",
+   "optional": false
+  },
+  {
+   "slug": "turkey-bolognese-shell-pasta",
+   "text": "½ C shredded parmesan cheese",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "parmesan",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "12 oz 99 percent fat-free ground turkey",
+   "quantity": "12",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "ground-turkey",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "½ C scallions (green onions), rinsed and sliced",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "¼ tsp ground black pepper",
+   "quantity": "1/4",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "1 large egg",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "egg",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "2 Tbsp light mayonnaise",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "mayonnaise",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "1 Tbsp Dijon mustard",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "dijon-mustard",
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "4 oz spinach or arugula, rinsed and dried",
+   "quantity": "4",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "4 oz portabella mushroom, rinsed, grilled or broiled, and sliced (optional)",
+   "quantity": "4",
+   "unit": "oz",
+   "unitText": "oz",
+   "ingredient": "portobello-mushroom",
+   "optional": true
+  },
+  {
+   "slug": "turkey-club-burger",
+   "text": "4 whole-wheat hamburger buns",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "hamburger-bun",
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "1 can (15½ oz) low-sodium chickpeas (or garbanzo beans), drained and rinsed",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "chickpeas",
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "2 C cherry tomatoes, rinsed and halved",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cherry-tomato",
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "1 Tbsp olive oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "olive-oil",
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "1 tsp balsamic vinegar",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "balsamic-vinegar",
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "2 Tbsp fresh oregano, minced (or 1 teaspoon dried)",
+   "quantity": "2",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "⅛ tsp ground black pepper",
+   "quantity": "1/8",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "black-pepper",
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "½ tsp salt-free seasoning blend",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "tuscan-beans-tomatoes-and-oregano",
+   "text": "4 whole inner leaves of romaine lettuce, rinsed and dried",
+   "quantity": "4",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "romaine-lettuce",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "3 C water",
+   "quantity": "3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "water",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "1 cube (1 tsp) low-sodium vegetable bouillon",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "cube",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "2 C white potatoes, cut into 2-inch strips",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "potato",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "2 C carrots, sliced",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "4 C summer squash, cut into 1-inch squares",
+   "quantity": "4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "yellow-squash",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "1 C summer squash, cut into 4 large chunks",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "yellow-squash",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "1 can (15 oz) sweet corn, rinsed and drained (or 2 ears fresh corn, 1½ C)",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "can",
+   "ingredient": "corn",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "1 tsp dried thyme",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-thyme",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "2 cloves garlic, minced",
+   "quantity": "2",
+   "unit": null,
+   "unitText": "cloves",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "1 stalk scallion (green onion), chopped",
+   "quantity": "1",
+   "unit": null,
+   "unitText": "stalk",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "½ small hot pepper, chopped",
+   "quantity": "1/2",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "1 C coarsely chopped onion",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "vegetable-stew",
+   "text": "1 C diced tomatoes",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "diced-tomatoes",
+   "optional": false
+  },
+  {
+   "slug": "vietnamese-fresh-spring-rolls-goi",
+   "text": "1 C carrots, cut into long, thin strips",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "carrot",
+   "optional": false
+  },
+  {
+   "slug": "vietnamese-fresh-spring-rolls-goi",
+   "text": "2 C bean sprouts",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "bean-sprouts",
+   "optional": false
+  },
+  {
+   "slug": "vietnamese-fresh-spring-rolls-goi",
+   "text": "2 C cucumber, seeded and cut into long, thin strips",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cucumber",
+   "optional": false
+  },
+  {
+   "slug": "vietnamese-fresh-spring-rolls-goi",
+   "text": "1 C minced scallions",
+   "quantity": "1",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "vietnamese-fresh-spring-rolls-goi",
+   "text": "½ C chopped fresh cilantro",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cilantro",
+   "optional": false
+  },
+  {
+   "slug": "vietnamese-fresh-spring-rolls-goi",
+   "text": "¼ C chopped fresh mint",
+   "quantity": "1/4",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "mint",
+   "optional": false
+  },
+  {
+   "slug": "vietnamese-fresh-spring-rolls-goi",
+   "text": "8 rice paper wrappers",
+   "quantity": "8",
+   "unit": null,
+   "unitText": null,
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "1 Tbsp fresh garlic, minced (about 3 cloves) (or 1 tsp dried)",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "garlic",
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "1 tsp fresh ginger, minced (or ¼ tsp dried)",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "ginger",
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "1 Tbsp scallions (green onions), rinsed and minced",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "green-onion",
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "1 Tbsp olive or canola oil",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "½ C canned sliced water chestnuts, drained",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": null,
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "2 C cooked mixed vegetables (or ½ bag frozen stir-fry vegetable mix) (Leftover Friendly)",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "frozen-mixed-vegetables",
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "2 C cooked brown rice (Leftover Friendly)",
+   "quantity": "2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "brown-rice",
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "1 Tbsp lite soy sauce",
+   "quantity": "1",
+   "unit": "tbsp",
+   "unitText": "Tbsp",
+   "ingredient": "soy-sauce",
+   "optional": false
+  },
+  {
+   "slug": "wiki-fast-rice",
+   "text": "1 tsp sesame oil",
+   "quantity": "1",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "sesame-oil",
+   "optional": false
+  },
+  {
+   "slug": "zucchini-medley",
+   "text": "3 C zucchini chunks",
+   "quantity": "3",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "zucchini",
+   "optional": false
+  },
+  {
+   "slug": "zucchini-medley",
+   "text": "1 small yellow onion, sliced",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "onion",
+   "optional": false
+  },
+  {
+   "slug": "zucchini-medley",
+   "text": "1 medium tomato, diced",
+   "quantity": "1",
+   "unit": null,
+   "unitText": null,
+   "ingredient": "tomato",
+   "optional": false
+  },
+  {
+   "slug": "zucchini-medley",
+   "text": "½ C chopped mushroom",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "mushroom",
+   "optional": false
+  },
+  {
+   "slug": "zucchini-medley",
+   "text": "½ tsp dried basil",
+   "quantity": "1/2",
+   "unit": "tsp",
+   "unitText": "tsp",
+   "ingredient": "dried-basil",
+   "optional": false
+  },
+  {
+   "slug": "zucchini-medley",
+   "text": "½ C (2 oz) low-fat cheddar cheese, shredded",
+   "quantity": "1/2",
+   "unit": "cup",
+   "unitText": "C",
+   "ingredient": "cheddar",
+   "optional": false
+  }
+ ]
+}

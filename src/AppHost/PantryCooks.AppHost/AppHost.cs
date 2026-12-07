@@ -267,17 +267,19 @@ mediaEvents.AddSubscriber("recipes", ordered: false, "Media.MediaReady.v1");
 // And Recipes answers the deletion, which is what gives `recipes-events` its first subscriber.
 messaging.AddEventTopic("recipes", firstSubscriber: "identity", ordered: false, "Recipes.AccountDataErased.v1");
 
-// Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber.
-// Unordered: each message is the whole term with its version, so the projection's guard orders them (PC-127).
-messaging.AddEventTopic("catalog", firstSubscriber: "recipes", ordered: false, "Catalog.TaxonomyTermChanged.v1");
+// Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
+// and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).
+// Unordered: each message is the whole term or ingredient with its version, so the projection's guard orders them.
+messaging.AddEventTopic(
+    "catalog", firstSubscriber: "recipes", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. The gateway's own calls to Identity's internal
 // session routes are not one of these: the gateway mints its own token for them, in process.
 (PantryService Caller, PantryService Callee)[] internalCalls =
 [
-    // Recipes reads every taxonomy term from Catalog when it starts, to backfill its projection (RP.1.6, PC-130).
-    // Never inside a request, and never a second hop.
+    // Recipes reads every taxonomy term (RP.1.6, PC-130) and every canonical ingredient (RP.1.8, PC-141) from Catalog
+    // when it starts, to backfill its projections. Never inside a request, and never a second hop.
     (recipes, catalog),
 ];
 

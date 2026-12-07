@@ -1,7 +1,9 @@
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Data;
+using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
@@ -31,6 +33,14 @@ internal interface IRecipeAdminBusiness
 
     Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
         Guid recipeId, int version, CancellationToken cancellationToken);
+
+    /// <summary>A person's reading of one ingredient line, replacing the parser's until the line's text changes (PC-145).</summary>
+    Task<OperationResult<AdminRecipeServiceModel>> ConfirmLineAsync(
+        Guid recipeId, Guid lineId, ConfirmIngredientLineViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>The lines waiting for a person, oldest first, a page at a time (PC-145).</summary>
+    Task<OperationResult<AdminLineReviewPageServiceModel>> ReviewQueueAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) : IRecipeAdminBusiness
@@ -383,6 +393,12 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             return Invalid(errors);
         }
 
+        // Every line the save writes is parsed now, against the projection of Catalog's ingredients, except one a
+        // person has confirmed whose text this save leaves alone (RC-02, PC-145). Deterministic, and in one lookup.
+        checkedIngredientGroups = checkedIngredientGroups is null
+            ? null
+            : await ParseLinesAsync(checkedIngredientGroups, existing, cancellationToken).ConfigureAwait(false);
+
         var gallery = galleryAssetIds ?? [];
 
         if (gallery.Distinct().Count() != gallery.Count)
@@ -458,6 +474,150 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
     }
 
     /// <summary>
+    /// The lines with their parses (RP.1.8): each read by the grammar, every form any of them may match looked up in
+    /// one query, and each completed and scored. A confirmed line whose text is unchanged carries no parse, which
+    /// leaves the person's on the row.
+    /// </summary>
+    private async Task<IReadOnlyList<RecipeIngredientGroupDraft>> ParseLinesAsync(
+        IReadOnlyList<RecipeIngredientGroupDraft> groups, RecipeRecord? existing, CancellationToken cancellationToken)
+    {
+        var confirmed = (existing?.IngredientGroups ?? [])
+            .SelectMany(group => group.Lines)
+            .Where(line => line.Parse?.Parse.Status == ParseStatuses.Confirmed)
+            .ToDictionary(line => line.Id, line => line.Text);
+
+        var readings = new Dictionary<RecipeIngredientLineDraft, LineReading>(ReferenceEqualityComparer.Instance);
+
+        foreach (var line in groups.SelectMany(group => group.Lines))
+        {
+            var kept = line.Id is { } id && confirmed.TryGetValue(id, out var text) && string.Equals(text, line.Text, StringComparison.Ordinal);
+            if (!kept)
+            {
+                readings[line] = IngredientLineGrammar.Read(line.Text);
+            }
+        }
+
+        var hits = await recipes.FindIngredientWordsAsync(
+            IngredientLineParser.FormsOf(readings.Values), cancellationToken).ConfigureAwait(false);
+
+        return
+        [
+            .. groups.Select(group => group with
+            {
+                Lines =
+                [
+                    .. group.Lines.Select(line => readings.TryGetValue(line, out var reading)
+                        ? line with { Parse = IngredientLineParser.Complete(reading, hits) }
+                        : line),
+                ],
+            }),
+        ];
+    }
+
+    public async Task<OperationResult<AdminRecipeServiceModel>> ConfirmLineAsync(
+        Guid recipeId, Guid lineId, ConfirmIngredientLineViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        var existing = await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            return NotFound();
+        }
+
+        if (existing.Version != input.Version)
+        {
+            return Stale();
+        }
+
+        if (!existing.IngredientGroups.SelectMany(group => group.Lines).Any(line => line.Id == lineId))
+        {
+            return LineNotFound();
+        }
+
+        var errors = new List<(string Field, string Message)>();
+
+        var quantity = QuantityRules.Check(input.Quantity, "quantity", allowToTaste: true, errors);
+        var unit = QuantityRules.Unit(input.Unit, "unit", errors);
+        var unitText = QuantityRules.Words(input.UnitText, RecipeParseLengths.UnitText, "unitText", errors);
+        var item = QuantityRules.Words(input.Item, RecipeParseLengths.Item, "item", errors);
+        var preparation = QuantityRules.Words(input.Preparation, RecipeParseLengths.Preparation, "preparation", errors);
+
+        Guid? ingredientId = null;
+        if (!string.IsNullOrWhiteSpace(input.Ingredient))
+        {
+            var key = input.Ingredient.Trim();
+
+            // Only an ingredient the catalogue offers: a retired one is no one's answer now, and one the projection
+            // has not heard of may be on its way (the backfill) or may not exist — either way, not confirmable yet.
+            if (await recipes.FindIngredientByKeyAsync(key, cancellationToken).ConfigureAwait(false) is { } found
+                && found.State == IngredientStates.Active)
+            {
+                ingredientId = found.Id;
+            }
+            else
+            {
+                errors.Add(("ingredient", $"'{(key.Length > 60 ? key[..60] : key)}' is not an ingredient the catalogue offers."));
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            return Invalid(errors);
+        }
+
+        var parse = new LineParse(
+            ParseStatuses.Confirmed,
+            Confidence: 100,
+            Reasons: [],
+            quantity,
+            unit,
+            unitText,
+            ingredientId,
+            item,
+            preparation,
+            input.Optional ?? false,
+            ParserVersion: null);
+
+        return await recipes.ConfirmLineAsync(recipeId, input.Version, lineId, parse, cancellationToken).ConfigureAwait(false) switch
+        {
+            LineWrite.Written => await GetAsync(recipeId, cancellationToken).ConfigureAwait(false),
+            LineWrite.UnknownLine => LineNotFound(),
+            _ => Stale(),
+        };
+    }
+
+    public async Task<OperationResult<AdminLineReviewPageServiceModel>> ReviewQueueAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken)
+    {
+        if (limit is < 1 or > MaxPageSize)
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid, "That is not a page size.", "limit", $"Ask for between 1 and {MaxPageSize}.");
+        }
+
+        (DateTimeOffset, Guid)? after = null;
+        if (!string.IsNullOrWhiteSpace(cursor))
+        {
+            if (ReviewCursor.Read(cursor) is not { } parsed)
+            {
+                return OperationError.ForField(
+                    RecipeErrorCodes.RecipeInvalid, "That is not a cursor.", "cursor", "Send the nextCursor of the page before.");
+            }
+
+            after = parsed;
+        }
+
+        var take = limit ?? DefaultPageSize;
+        var found = await recipes.ListForReviewAsync(after, take + 1, cancellationToken).ConfigureAwait(false);
+        var page = found.Take(take).ToList();
+
+        return new AdminLineReviewPageServiceModel(
+            [.. page.Select(RecipeMapping.ToReviewModel)],
+            found.Count > take ? ReviewCursor.Write(page[^1].Parse.ParsedAt!.Value, page[^1].LineId) : null);
+    }
+
+    /// <summary>
     /// A recipe as it will be written, and what writing it costs the caller anyway — today, the step references it
     /// drops because the lines they named are going (PC-118).
     /// </summary>
@@ -484,6 +644,9 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
 
     private static OperationError NotFound() =>
         OperationError.Of(RecipeErrorCodes.RecipeNotFound, "There is no such recipe.");
+
+    private static OperationError LineNotFound() =>
+        OperationError.Of(RecipeErrorCodes.RecipeNotFound, "That recipe has no such ingredient line.");
 
     private static OperationError NotPublishable(string status) =>
         OperationError.Of(
@@ -521,4 +684,26 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             $"The {field} is longer than PantryCooks keeps.",
             field,
             $"Use at most {limit} characters.");
+}
+
+/// <summary>
+/// The review queue's cursor: the last line's parse time and id, opaque to the caller. Ticks rather than a formatted
+/// time, so it reads back to exactly the instant it was written from.
+/// </summary>
+internal static class ReviewCursor
+{
+    public static string Write(DateTimeOffset parsedAt, Guid lineId) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{parsedAt.UtcTicks}.{lineId:N}");
+
+    public static (DateTimeOffset ParsedAt, Guid LineId)? Read(string cursor)
+    {
+        var parts = cursor.Split('.');
+
+        return parts.Length == 2
+            && long.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var ticks)
+            && ticks >= DateTimeOffset.MinValue.UtcTicks && ticks <= DateTimeOffset.MaxValue.UtcTicks
+            && Guid.TryParseExact(parts[1], "N", out var lineId)
+                ? (new DateTimeOffset(ticks, TimeSpan.Zero), lineId)
+                : null;
+    }
 }

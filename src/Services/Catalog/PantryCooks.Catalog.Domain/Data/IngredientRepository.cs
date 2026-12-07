@@ -25,6 +25,12 @@ internal interface IIngredientRepository
     Task<IReadOnlyList<IngredientSummaryRecord>> ListAsync(
         string? status, string? normalizedQuery, string? afterKey, int take, string locale, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// One page of every ingredient in every state, in key order after <paramref name="afterKey"/>, with its names and
+    /// words: what another service's projection is filled from (PC-141). One row more than asked shows there is more.
+    /// </summary>
+    Task<IReadOnlyList<IngredientForServicesRecord>> ListForServicesAsync(string? afterKey, int take, CancellationToken cancellationToken);
+
     /// <summary>The ingredient's words that are other ingredients', naming whose.</summary>
     Task<IReadOnlyList<TakenTermRecord>> TakenTermsAsync(
         IReadOnlyList<LookupKeyRecord> keys, IReadOnlyCollection<Guid> owners, CancellationToken cancellationToken);
@@ -45,7 +51,7 @@ internal interface IIngredientRepository
         string version, IReadOnlyList<(Guid Id, string Key, IngredientDraft Draft)> entries, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
-internal sealed class IngredientRepository(CatalogDbContext context) : IIngredientRepository
+internal sealed class IngredientRepository(CatalogDbContext context, IIngredientEvents events) : IIngredientRepository
 {
     private const string DefaultLocale = CatalogVocabulary.DefaultLocale;
 
@@ -169,6 +175,49 @@ internal sealed class IngredientRepository(CatalogDbContext context) : IIngredie
             .. from key in keys
                join row in rows on (key.Locale, key.Normalized) equals (row.Locale, row.Normalized)
                select new TakenTermRecord(key.Locale, key.Normalized, key.Text, row.Key, row.Name),
+        ];
+    }
+
+    public async Task<IReadOnlyList<IngredientForServicesRecord>> ListForServicesAsync(
+        string? afterKey, int take, CancellationToken cancellationToken)
+    {
+        var query = context.Ingredients.AsNoTracking();
+        if (afterKey is not null)
+        {
+            query = query.Where(ingredient => string.Compare(ingredient.Key, afterKey) > 0);
+        }
+
+        var ingredients = await query
+            .OrderBy(ingredient => ingredient.Key)
+            .Take(take)
+            .Select(ingredient => new { ingredient.Id, ingredient.Key, ingredient.Status, ingredient.MergedIntoId, ingredient.Version })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var ids = ingredients.Select(ingredient => ingredient.Id).ToList();
+
+        var names = (await context.IngredientNames.AsNoTracking()
+                .Where(name => ids.Contains(name.IngredientId))
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToLookup(name => name.IngredientId);
+
+        var words = (await context.IngredientLookupKeys.AsNoTracking()
+                .Where(key => ids.Contains(key.IngredientId))
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToLookup(key => key.IngredientId);
+
+        return
+        [
+            .. ingredients.Select(ingredient => new IngredientForServicesRecord(
+                ingredient.Id,
+                ingredient.Key,
+                ingredient.Status,
+                ingredient.MergedIntoId,
+                ingredient.Version,
+                [.. names[ingredient.Id].OrderBy(name => name.Locale, StringComparer.Ordinal)
+                    .Select(name => new TermRecord(name.Locale, name.Singular, name.Plural))],
+                [.. words[ingredient.Id].OrderBy(word => word.Locale, StringComparer.Ordinal)
+                    .ThenBy(word => word.Normalized, StringComparer.Ordinal)
+                    .Select(word => new LookupKeyRecord(word.Locale, word.Normalized, word.Kind, word.Text))])),
         ];
     }
 
@@ -360,6 +409,8 @@ internal sealed class IngredientRepository(CatalogDbContext context) : IIngredie
 
         try
         {
+            // Each ingredient is born with its event, in this one save (PC-141), as each taxonomy term is (PC-128).
+            await events.StageAsync(cancellationToken).ConfigureAwait(false);
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return new StarterImportResult(AlreadyApplied: false, added, skipped);
         }
@@ -601,6 +652,8 @@ internal sealed class IngredientRepository(CatalogDbContext context) : IIngredie
     {
         try
         {
+            // Every ingredient this save changes, with its event, in the same transaction (PC-141).
+            await events.StageAsync(cancellationToken).ConfigureAwait(false);
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return new IngredientWriteResult(IngredientWriteStatus.Saved, ToRecord(entity));
         }

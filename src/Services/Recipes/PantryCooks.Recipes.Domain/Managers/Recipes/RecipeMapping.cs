@@ -1,6 +1,7 @@
 using System.Globalization;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
@@ -61,7 +62,7 @@ internal static class RecipeMapping
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select(group => new AdminRecipeIngredientGroupServiceModel(
-            group.Id, group.Name, Lines(group.Lines)))],
+            group.Id, group.Name, [.. group.Lines.Select(line => new AdminRecipeIngredientLineServiceModel(line.Id, line.Text, ParseModel(line.Parse)))]))],
         [.. Numbered(recipe.StepGroups).Select(numbered => new AdminRecipeStepGroupServiceModel(
             numbered.Group.Id, numbered.Group.Name, numbered.Steps))],
         recipe.CreatedAt,
@@ -92,9 +93,57 @@ internal static class RecipeMapping
 
     /// <summary>What the recipe makes, or null when its author gave neither its wording nor a serving count.</summary>
     private static RecipeYieldServiceModel? Yield(RecipeFacts facts) =>
-        facts.YieldText is null && facts.Servings is null
+        facts.YieldText is null && facts.Servings is null && facts.Batch is null
             ? null
-            : new RecipeYieldServiceModel(facts.YieldText, facts.Servings);
+            : new RecipeYieldServiceModel(
+                facts.YieldText,
+                facts.Servings,
+                facts.Batch is { } batch ? new RecipeYieldBatchServiceModel(ToQuantity(batch.Quantity), batch.UnitKey, batch.UnitText) : null);
+
+    /// <summary>One line waiting for a person, as the review queue answers it.</summary>
+    public static AdminLineReviewServiceModel ToReviewModel(LineReviewRecord line) => new(
+        line.RecipeId, line.RecipeSlug, line.RecipeTitle, line.RecipeVersion, line.LineId, line.Text, ParseModel(line.Parse));
+
+    /// <summary>
+    /// A line's parse as its editors see it, in any state. A line no save has parsed yet is <c>unparsed</c>, with
+    /// nothing in structure.
+    /// </summary>
+    public static RecipeLineParseServiceModel ParseModel(LineParseRecord? parse) => parse is null
+        ? new RecipeLineParseServiceModel(ParseStatuses.Unparsed, null, [], null, null, null)
+        : new RecipeLineParseServiceModel(
+            parse.Parse.Status,
+            parse.Parse.Confidence,
+            parse.Parse.Reasons,
+            parse.Parse.ParserVersion,
+            parse.ParsedAt,
+            Structure(parse));
+
+    /// <summary>
+    /// The line in structure for a visitor: only when its parse may be used without a person (PC-145). A line still
+    /// waiting for one is its text alone, which is all a page needs to show it.
+    /// </summary>
+    private static RecipeLineStructureServiceModel? PublicStructure(LineParseRecord? parse) =>
+        parse is not null && ParseStatuses.IsTrusted(parse.Parse.Status) ? Structure(parse) : null;
+
+    private static RecipeLineStructureServiceModel Structure(LineParseRecord parse) => new(
+        parse.Parse.Quantity is { } quantity ? ToQuantity(quantity) : null,
+        parse.Parse.UnitKey,
+        parse.Parse.UnitText,
+        parse.Ingredient is { } ingredient ? new RecipeIngredientRefServiceModel(ingredient.Key, ingredient.Name) : null,
+        parse.Parse.Item,
+        parse.Parse.Preparation,
+        parse.Parse.Optional);
+
+    /// <summary>An amount as the server answers it, with the words a cook reads written here (PC-142).</summary>
+    public static RecipeQuantityServiceModel ToQuantity(LineQuantity quantity)
+    {
+        RecipeRationalServiceModel? Of(Rational? value) =>
+            value is { } rational ? new RecipeRationalServiceModel(rational.Numerator, rational.Denominator) : null;
+
+        return quantity.Kind == QuantityKinds.Amount
+            ? new RecipeQuantityServiceModel(quantity.Kind, Of(quantity.Low), null, null, quantity.ToDisplay())
+            : new RecipeQuantityServiceModel(quantity.Kind, null, Of(quantity.Low), Of(quantity.High), quantity.ToDisplay());
+    }
 
     private static RecipeTestKitchenServiceModel TestKitchen(DateTimeOffset? testedAt) => new(testedAt is not null, testedAt);
 
@@ -148,7 +197,7 @@ internal static class RecipeMapping
 
     private static IReadOnlyList<RecipeIngredientLineServiceModel> Lines(
         IReadOnlyList<RecipeIngredientLineRecord> lines) =>
-        [.. lines.Select(line => new RecipeIngredientLineServiceModel(line.Id, line.Text))];
+        [.. lines.Select(line => new RecipeIngredientLineServiceModel(line.Id, line.Text, PublicStructure(line.Parse)))];
 
     /// <summary>
     /// Every step group's steps with the number a cook reads: 1 to n across the whole method, running on through

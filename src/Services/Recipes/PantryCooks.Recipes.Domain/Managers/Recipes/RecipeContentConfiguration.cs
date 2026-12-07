@@ -1,3 +1,4 @@
+using PantryCooks.Recipes.Domain.Managers.Parsing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -32,6 +33,25 @@ internal sealed class RecipeIngredientLineConfiguration : IEntityTypeConfigurati
         builder.Property(line => line.Text).IsRequired().HasMaxLength(RecipeLengths.IngredientLineText);
         builder.Property(line => line.Position).IsRequired();
         builder.Property(line => line.CreatedAt).IsRequired();
+
+        // RP.1.8's parse (PC-142), bounded by the family schema's own limits (PF-04).
+        builder.Property(line => line.ParseStatus).HasMaxLength(RecipeParseLengths.Status);
+        builder.Property(line => line.ParseReasons).HasMaxLength(RecipeParseLengths.Reasons);
+        builder.Property(line => line.ParserVersion).HasMaxLength(RecipeParseLengths.ParserVersion);
+        builder.Property(line => line.QuantityKind).HasMaxLength(RecipeParseLengths.QuantityKind);
+        builder.Property(line => line.UnitKey).HasMaxLength(RecipeParseLengths.UnitKey);
+        builder.Property(line => line.UnitText).HasMaxLength(RecipeParseLengths.UnitText);
+        builder.Property(line => line.Item).HasMaxLength(RecipeParseLengths.Item);
+        builder.Property(line => line.Preparation).HasMaxLength(RecipeParseLengths.Preparation);
+        builder.Property(line => line.IsOptional).IsRequired();
+
+        // The editors' review queue (PC-145): every line a person has still to look at, oldest first.
+        builder.HasIndex(line => new { line.ParseStatus, line.Id }).HasDatabaseName("IX_RecipeIngredientLines_ParseStatus");
+
+        // Every line that names one ingredient: what a merge's rewrite and pantry match will read by.
+        builder.HasIndex(line => line.IngredientId)
+            .HasFilter("[IngredientId] IS NOT NULL")
+            .HasDatabaseName("IX_RecipeIngredientLines_Ingredient");
 
         // The lines of one group, in order, read with the recipe.
         builder.HasIndex(line => new { line.IngredientGroupId, line.Position })

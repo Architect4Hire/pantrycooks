@@ -5,6 +5,7 @@ using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Recipes.Contracts;
+using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
@@ -36,6 +37,29 @@ internal interface IRecipeDataLayer
     /// <summary>The projected taxonomy terms the (facet, key) pairs name, in any state; one with none is absent.</summary>
     Task<IReadOnlyList<ProjectedTermRecord>> FindTermsAsync(
         IReadOnlyCollection<(string Facet, string Key)> keys, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every projected ingredient each word form means, in the parser's locale, with its state (RP.1.8): what one save's
+    /// lines are matched against, in one query.
+    /// </summary>
+    Task<Dictionary<string, IReadOnlyList<WordHit>>> FindIngredientWordsAsync(
+        IReadOnlyCollection<string> forms, CancellationToken cancellationToken);
+
+    /// <summary>The projected ingredient a key names, in any state, or null.</summary>
+    Task<(Guid Id, string State)?> FindIngredientByKeyAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Writes a person's reading of one line Business checked, from the version they read (PC-145).</summary>
+    Task<LineWrite> ConfirmLineAsync(Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken);
+
+    /// <summary>Lines the sweep should parse again, in id order after a line (PC-145).</summary>
+    Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(Guid? afterLineId, int take, CancellationToken cancellationToken);
+
+    /// <summary>Writes one swept parse, only onto the text it was made from and never over a confirmation.</summary>
+    Task<bool> WriteSweptParseAsync(Guid lineId, string text, LineParse parse, CancellationToken cancellationToken);
+
+    /// <summary>The review queue, oldest parse first, after a cursor; one more than asked for (PC-145).</summary>
+    Task<List<LineReviewRecord>> ListForReviewAsync(
+        (DateTimeOffset ParsedAt, Guid LineId)? after, int take, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes a new draft recipe with its first slug and its gallery, in one transaction. False when the slug was
@@ -104,6 +128,7 @@ internal enum SaveOutcome
 internal sealed class RecipeDataLayer(
     IRecipeRepository recipes,
     ITaxonomyProjectionRepository taxonomy,
+    IIngredientProjectionRepository ingredients,
     RecipesDbContext context,
     IOutbox outbox,
     IClock clock,
@@ -143,6 +168,27 @@ internal sealed class RecipeDataLayer(
     public Task<IReadOnlyList<ProjectedTermRecord>> FindTermsAsync(
         IReadOnlyCollection<(string Facet, string Key)> keys, CancellationToken cancellationToken) =>
         taxonomy.FindAsync(keys, cancellationToken);
+
+    public Task<Dictionary<string, IReadOnlyList<WordHit>>> FindIngredientWordsAsync(
+        IReadOnlyCollection<string> forms, CancellationToken cancellationToken) =>
+        ingredients.FindWordsAsync(IngredientLineGrammar.Locale, forms, cancellationToken);
+
+    public Task<(Guid Id, string State)?> FindIngredientByKeyAsync(string key, CancellationToken cancellationToken) =>
+        ingredients.FindByKeyAsync(key, cancellationToken);
+
+    public Task<LineWrite> ConfirmLineAsync(
+        Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken) =>
+        recipes.ConfirmLineAsync(recipeId, version, lineId, parse, Now(), cancellationToken);
+
+    public Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(Guid? afterLineId, int take, CancellationToken cancellationToken) =>
+        recipes.ListLinesToParseAsync(afterLineId, take, cancellationToken);
+
+    public Task<bool> WriteSweptParseAsync(Guid lineId, string text, LineParse parse, CancellationToken cancellationToken) =>
+        recipes.WriteSweptParseAsync(lineId, text, parse, Now(), cancellationToken);
+
+    public Task<List<LineReviewRecord>> ListForReviewAsync(
+        (DateTimeOffset ParsedAt, Guid LineId)? after, int take, CancellationToken cancellationToken) =>
+        recipes.ListForReviewAsync(after, take, cancellationToken);
 
     public async Task<bool> CreateAsync(
         Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, CancellationToken cancellationToken)

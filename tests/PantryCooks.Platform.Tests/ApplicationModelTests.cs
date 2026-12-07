@@ -358,30 +358,34 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ],
             subscriptions);
 
-        foreach (var (topic, consumer, eventType) in new[]
+        foreach (var (topic, consumer, eventTypes) in new (string Topic, string Consumer, string[] EventTypes)[]
         {
             // Both services that hold an account's data are told to erase it, and both answer (PC-53, PC-101).
-            ("identity-events", "media", "Identity.AccountDeletionRequested.v1"),
-            ("identity-events", "recipes", "Identity.AccountDeletionRequested.v1"),
-            ("media-events", "identity", "Media.AccountDataErased.v1"),
-            ("recipes-events", "identity", "Recipes.AccountDataErased.v1"),
+            ("identity-events", "media", ["Identity.AccountDeletionRequested.v1"]),
+            ("identity-events", "recipes", ["Identity.AccountDeletionRequested.v1"]),
+            ("media-events", "identity", ["Media.AccountDataErased.v1"]),
+            ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
 
             // Recipes' own subscription on Media's topic, so Media's pictures are not delivered to Identity and
             // Media's erasure answers are not delivered to Recipes.
-            ("media-events", "recipes", "Media.MediaReady.v1"),
+            ("media-events", "recipes", ["Media.MediaReady.v1"]),
 
-            // Catalog's first subscriber: Recipes' projection of the managed taxonomy.
-            ("catalog-events", "recipes", "Catalog.TaxonomyTermChanged.v1"),
+            // Catalog's first subscriber: Recipes' projections of the managed taxonomy (RP.1.6) and of the canonical
+            // ingredients its parser matches against (RP.1.8, PC-141). One correlation rule per type, ORed.
+            ("catalog-events", "recipes", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
         })
         {
             var subscription = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
                 .Single(candidate => candidate.Parent.TopicName == topic && candidate.SubscriptionName == consumer);
-            var rule = Assert.Single(subscription.Rules);
 
-            Assert.Equal(eventType, rule.CorrelationFilter!.Properties["EventType"].ToString());
+            Assert.Equal(
+                eventTypes,
+                subscription.Rules
+                    .Select(rule => rule.CorrelationFilter!.Properties["EventType"].ToString()!)
+                    .Order(StringComparer.Ordinal));
 
             // None is ordered: an account is deleted once, an answer is one fact, a picture becomes ready once, and a
-            // term carries its own version for the projection to order by.
+            // term or an ingredient carries its own version for the projection to order by.
             Assert.False(subscription.RequiresSession);
         }
     }

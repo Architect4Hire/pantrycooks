@@ -4,6 +4,7 @@ using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Data;
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
@@ -53,6 +54,17 @@ public interface IRecipeAdminFacade
     /// <summary>Makes the recipe public from the version the editor read.</summary>
     Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
         Guid recipeId, int version, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A person's reading of one ingredient line (RP.1.8, PC-145): kept in place of the parser's until the line's text
+    /// changes. The <c>Editor</c> role's, as every content write is.
+    /// </summary>
+    Task<OperationResult<AdminRecipeServiceModel>> ConfirmLineAsync(
+        Guid recipeId, Guid lineId, ConfirmIngredientLineViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>The ingredient lines waiting for a person, oldest first (PC-145).</summary>
+    Task<OperationResult<AdminLineReviewPageServiceModel>> ReviewQueueAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -83,6 +95,30 @@ public interface IRecipeTaxonomyFacade
     /// </summary>
     /// <returns>How many terms changed.</returns>
     Task<int> BackfillAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The projection of Catalog's canonical ingredients (RP.1.8), called by the consumer of
+/// <c>Catalog.IngredientChanged.v1</c> and by the Api's startup backfill, and by nothing else.
+/// </summary>
+public interface IRecipeIngredientFacade
+{
+    /// <summary>Applies one ingredient as Catalog published it: what it did, and why when it cannot be kept.</summary>
+    Task<(IngredientApplication Outcome, string? Problem)> ApplyIngredientAsync(IngredientChangedV1 ingredient, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads every ingredient from Catalog's internal API, page by page, and applies each that is newer than the
+    /// projection's (PC-141). Throws when Catalog cannot be reached, for the caller to try again.
+    /// </summary>
+    /// <returns>How many ingredients changed.</returns>
+    Task<int> BackfillAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Parses again every line that is not settled — unparsed, waiting for a person, or parsed by an older grammar —
+    /// so the projection's new words reach them without an editor's save (PC-145). Never a confirmed line.
+    /// </summary>
+    /// <returns>How many lines' parses changed.</returns>
+    Task<int> SweepLinesAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -136,6 +172,14 @@ internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes, ICurrentCa
     public Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
         Guid recipeId, int version, CancellationToken cancellationToken) =>
         recipes.PublishAsync(recipeId, version, cancellationToken);
+
+    public Task<OperationResult<AdminRecipeServiceModel>> ConfirmLineAsync(
+        Guid recipeId, Guid lineId, ConfirmIngredientLineViewModel input, CancellationToken cancellationToken) =>
+        recipes.ConfirmLineAsync(recipeId, lineId, input, cancellationToken);
+
+    public Task<OperationResult<AdminLineReviewPageServiceModel>> ReviewQueueAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken) =>
+        recipes.ReviewQueueAsync(cursor, limit, cancellationToken);
 }
 
 internal sealed class RecipePictureFacade(IRecipePictureProjectionBusiness pictures) : IRecipePictureFacade
@@ -151,6 +195,18 @@ internal sealed class RecipeTaxonomyFacade(ITaxonomyProjectionBusiness taxonomy)
         taxonomy.ApplyAsync(term, cancellationToken);
 
     public Task<int> BackfillAsync(CancellationToken cancellationToken) => taxonomy.BackfillAsync(cancellationToken);
+}
+
+internal sealed class RecipeIngredientFacade(IIngredientProjectionBusiness ingredients, ILineParseSweepBusiness sweep)
+    : IRecipeIngredientFacade
+{
+    public Task<int> SweepLinesAsync(CancellationToken cancellationToken) => sweep.SweepAsync(cancellationToken);
+
+    public Task<(IngredientApplication Outcome, string? Problem)> ApplyIngredientAsync(
+        IngredientChangedV1 ingredient, CancellationToken cancellationToken) =>
+        ingredients.ApplyAsync(ingredient, cancellationToken);
+
+    public Task<int> BackfillAsync(CancellationToken cancellationToken) => ingredients.BackfillAsync(cancellationToken);
 }
 
 internal sealed class RecipeErasureFacade(IRecipeDataLayer recipes) : IRecipeErasureFacade

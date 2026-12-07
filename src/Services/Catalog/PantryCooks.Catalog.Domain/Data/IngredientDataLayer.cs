@@ -4,9 +4,8 @@ namespace PantryCooks.Catalog.Domain.Data;
 
 /// <summary>
 /// The catalogue's persistence operations. Each write is one repository call and one <c>SaveChanges</c>, so it is its
-/// own transaction, version check included. Nothing is published yet: <c>IngredientChanged</c> and
-/// <c>IngredientsMerged</c> go into the outbox in the same transaction once the first service subscribes
-/// (rp-0-9-ingredient-catalogue.md, PC-60).
+/// own transaction, version check included, and every ingredient it creates or changes is published as
+/// <c>Catalog.IngredientChanged.v1</c> in that same save (<see cref="IIngredientEvents"/>, RP.1.8, PC-141).
 /// </summary>
 internal interface IIngredientDataLayer
 {
@@ -17,6 +16,8 @@ internal interface IIngredientDataLayer
     Task<IReadOnlyList<LookupHitRecord>> FindWordsAsync(string locale, IReadOnlyList<string> normalized, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<LookupHitRecord>> SuggestAsync(string locale, string prefix, int take, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<IngredientForServicesRecord>> ListForServicesAsync(string? afterKey, int take, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<IngredientSummaryRecord>> ListAsync(
         string? status, string? normalizedQuery, string? afterKey, int take, string locale, CancellationToken cancellationToken);
@@ -48,6 +49,9 @@ internal sealed class IngredientDataLayer(IIngredientRepository ingredients) : I
 
     public Task<IReadOnlyList<LookupHitRecord>> SuggestAsync(string locale, string prefix, int take, CancellationToken cancellationToken) =>
         ingredients.SuggestAsync(locale, prefix, take, cancellationToken);
+
+    public Task<IReadOnlyList<IngredientForServicesRecord>> ListForServicesAsync(string? afterKey, int take, CancellationToken cancellationToken) =>
+        ingredients.ListForServicesAsync(afterKey, take, cancellationToken);
 
     public Task<IReadOnlyList<IngredientSummaryRecord>> ListAsync(
         string? status, string? normalizedQuery, string? afterKey, int take, string locale, CancellationToken cancellationToken) =>

@@ -233,6 +233,86 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("OutboxMessages", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Ingredients_Key");
+
+                    b.ToTable("Ingredients", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientName", b =>
+                {
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Plural")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Singular")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("IngredientId", "Locale");
+
+                    b.ToTable("IngredientNames", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientWord", b =>
+                {
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("IngredientId", "Locale", "Form");
+
+                    b.HasIndex("Locale", "Form")
+                        .HasDatabaseName("IX_IngredientWords_Locale_Form");
+
+                    b.ToTable("IngredientWords", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Pictures.RecipeAccountErasure", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -402,6 +482,30 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Property<Guid?>("VideoAssetId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<long?>("YieldBatchHighDenominator")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("YieldBatchHighNumerator")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("YieldBatchKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<long?>("YieldBatchLowDenominator")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("YieldBatchLowNumerator")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("YieldBatchUnitKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("YieldBatchUnitText")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("YieldText")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -488,8 +592,56 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Property<Guid>("IngredientGroupId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsOptional")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Item")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ParseConfidence")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ParseReasons")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("ParseStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset?>("ParsedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ParserVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int>("Position")
                         .HasColumnType("int");
+
+                    b.Property<string>("Preparation")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long?>("QuantityHighDenominator")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("QuantityHighNumerator")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("QuantityKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<long?>("QuantityLowDenominator")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("QuantityLowNumerator")
+                        .HasColumnType("bigint");
 
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uniqueidentifier");
@@ -499,13 +651,28 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("UnitKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("UnitText")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("IngredientId")
+                        .HasDatabaseName("IX_RecipeIngredientLines_Ingredient")
+                        .HasFilter("[IngredientId] IS NOT NULL");
 
                     b.HasIndex("RecipeId")
                         .HasDatabaseName("IX_RecipeIngredientLines_Recipe");
 
                     b.HasIndex("IngredientGroupId", "Position")
                         .HasDatabaseName("IX_RecipeIngredientLines_Group_Position");
+
+                    b.HasIndex("ParseStatus", "Id")
+                        .HasDatabaseName("IX_RecipeIngredientLines_ParseStatus");
 
                     b.ToTable("RecipeIngredientLines", "recipes");
                 });
@@ -668,6 +835,7 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -696,6 +864,24 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.HasKey("TermId", "Locale");
 
                     b.ToTable("TaxonomyTermNames", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientName", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", null)
+                        .WithMany("Names")
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientWord", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", null)
+                        .WithMany("Words")
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Pictures.RecipePictureRendition", b =>
@@ -798,6 +984,13 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasForeignKey("TermId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", b =>
+                {
+                    b.Navigation("Names");
+
+                    b.Navigation("Words");
                 });
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Pictures.RecipePicture", b =>

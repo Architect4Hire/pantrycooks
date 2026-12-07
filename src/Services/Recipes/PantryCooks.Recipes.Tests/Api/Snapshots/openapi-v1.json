@@ -464,6 +464,165 @@
         }
       }
     },
+    "/api/v1/admin/recipes/ingredient-lines/needs-review": {
+      "get": {
+        "tags": [
+          "RecipesAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLineReviewPageServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLineReviewPageServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLineReviewPageServiceModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/recipes/{recipeId}/ingredient-lines/{lineId}/parse": {
+      "put": {
+        "tags": [
+          "RecipesAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "recipeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIngredientLineViewModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIngredientLineViewModel"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIngredientLineViewModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/recipes/{slug}": {
       "get": {
         "tags": [
@@ -516,6 +675,69 @@
   },
   "components": {
     "schemas": {
+      "AdminLineReviewPageServiceModel": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLineReviewServiceModel"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AdminLineReviewServiceModel": {
+        "required": [
+          "recipeId",
+          "recipeSlug",
+          "recipeTitle",
+          "recipeVersion",
+          "lineId",
+          "text",
+          "parse"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipeSlug": {
+            "type": "string"
+          },
+          "recipeTitle": {
+            "type": "string"
+          },
+          "recipeVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "parse": {
+            "$ref": "#/components/schemas/RecipeLineParseServiceModel"
+          }
+        }
+      },
       "AdminRecipeIngredientGroupServiceModel": {
         "required": [
           "id",
@@ -537,8 +759,28 @@
           "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RecipeIngredientLineServiceModel"
+              "$ref": "#/components/schemas/AdminRecipeIngredientLineServiceModel"
             }
+          }
+        }
+      },
+      "AdminRecipeIngredientLineServiceModel": {
+        "required": [
+          "id",
+          "text",
+          "parse"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "parse": {
+            "$ref": "#/components/schemas/RecipeLineParseServiceModel"
           }
         }
       },
@@ -857,6 +1099,68 @@
           }
         }
       },
+      "ConfirmIngredientLineViewModel": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeQuantityViewModel"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ingredient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "item": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preparation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "optional": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "CreateRecipeViewModel": {
         "type": "object",
         "properties": {
@@ -1061,7 +1365,8 @@
       "RecipeIngredientLineServiceModel": {
         "required": [
           "id",
-          "text"
+          "text",
+          "structure"
         ],
         "type": "object",
         "properties": {
@@ -1071,6 +1376,16 @@
           },
           "text": {
             "type": "string"
+          },
+          "structure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeLineStructureServiceModel"
+              }
+            ]
           }
         }
       },
@@ -1089,6 +1404,136 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecipeIngredientRefServiceModel": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RecipeLineParseServiceModel": {
+        "required": [
+          "status",
+          "confidence",
+          "reasons",
+          "parserVersion",
+          "parsedAt",
+          "structure"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "confidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "parserVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parsedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "structure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeLineStructureServiceModel"
+              }
+            ]
+          }
+        }
+      },
+      "RecipeLineStructureServiceModel": {
+        "required": [
+          "quantity",
+          "unit",
+          "unitText",
+          "ingredient",
+          "item",
+          "preparation",
+          "optional"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeQuantityServiceModel"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ingredient": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeIngredientRefServiceModel"
+              }
+            ]
+          },
+          "item": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preparation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "optional": {
+            "type": "boolean"
           }
         }
       },
@@ -1147,6 +1592,143 @@
             "items": {
               "$ref": "#/components/schemas/RecipeSourceServiceModel"
             }
+          }
+        }
+      },
+      "RecipeQuantityServiceModel": {
+        "required": [
+          "kind",
+          "value",
+          "low",
+          "high",
+          "display"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeRationalServiceModel"
+              }
+            ]
+          },
+          "low": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeRationalServiceModel"
+              }
+            ]
+          },
+          "high": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeRationalServiceModel"
+              }
+            ]
+          },
+          "display": {
+            "type": "string"
+          }
+        }
+      },
+      "RecipeQuantityViewModel": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeRationalViewModel"
+              }
+            ]
+          },
+          "low": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeRationalViewModel"
+              }
+            ]
+          },
+          "high": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeRationalViewModel"
+              }
+            ]
+          }
+        }
+      },
+      "RecipeRationalServiceModel": {
+        "required": [
+          "numerator",
+          "denominator"
+        ],
+        "type": "object",
+        "properties": {
+          "numerator": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "denominator": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "RecipeRationalViewModel": {
+        "type": "object",
+        "properties": {
+          "numerator": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "denominator": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -1766,6 +2348,58 @@
           }
         }
       },
+      "RecipeYieldBatchServiceModel": {
+        "required": [
+          "quantity",
+          "unit",
+          "unitText"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "$ref": "#/components/schemas/RecipeQuantityServiceModel"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecipeYieldBatchViewModel": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeQuantityViewModel"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RecipeYieldServiceModel": {
         "required": [
           "text",
@@ -1787,6 +2421,16 @@
               "string"
             ],
             "format": "int32"
+          },
+          "batch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeYieldBatchServiceModel"
+              }
+            ]
           }
         }
       },
@@ -1807,6 +2451,16 @@
               "string"
             ],
             "format": "int32"
+          },
+          "batch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeYieldBatchViewModel"
+              }
+            ]
           }
         }
       },

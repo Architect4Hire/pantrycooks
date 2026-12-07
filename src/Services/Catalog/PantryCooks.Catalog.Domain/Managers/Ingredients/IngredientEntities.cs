@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Text;
 namespace PantryCooks.Catalog.Domain.Managers.Ingredients;
 
 // EF entities: persistence only. They never cross the HTTP boundary; Business works with the records in
@@ -72,7 +73,7 @@ internal sealed class IngredientSynonym
 }
 
 /// <summary>
-/// One word the lookup recognises, in its matching form (<see cref="TermNormalizer"/>), and the ingredient it means.
+/// One word the lookup recognises, in its matching form (<see cref="MatchingForm"/>), and the ingredient it means.
 /// Derived from the names and synonyms on every save. Its key is the locale and the matching form, so a word means
 /// one ingredient at most and a lookup is never ambiguous; a retired ingredient keeps its words reserved, and a merged
 /// one's move to the ingredient it was merged into.

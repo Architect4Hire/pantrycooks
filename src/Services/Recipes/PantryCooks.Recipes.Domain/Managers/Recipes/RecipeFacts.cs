@@ -1,3 +1,5 @@
+using PantryCooks.Recipes.Domain.Managers.Parsing;
+
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 
 /// <summary>
@@ -51,6 +53,7 @@ public static class RecipeFactLimits
 /// <param name="YieldText">The author's own words for what it makes, or null.</param>
 /// <param name="Servings">How many it serves, a whole number of at least one, or null.</param>
 /// <param name="Difficulty">One of <see cref="RecipeDifficulties"/>, or null.</param>
+/// <param name="Batch">The measured batch (RP.1.8, PC-124), or null.</param>
 /// <remarks>
 /// There is no total. Total time is computed from the three parts every time a recipe is read
 /// (<see cref="RecipeFactRules.TotalMinutes"/>), never entered and never stored (PC-122), so it cannot disagree with
@@ -62,11 +65,18 @@ internal sealed record RecipeFacts(
     int? RestMinutes,
     string? YieldText,
     int? Servings,
-    string? Difficulty)
+    string? Difficulty,
+    YieldBatch? Batch = null)
 {
     /// <summary>A recipe whose author has said none of it.</summary>
     public static RecipeFacts None { get; } = new(null, null, null, null, null, null);
 }
+
+/// <summary>The measured batch a recipe makes: an amount or a range, and what it is counted in.</summary>
+/// <param name="Quantity">An amount or a range, never to taste.</param>
+/// <param name="UnitKey">Catalog's unit key, or null for a count of things.</param>
+/// <param name="UnitText">The author's word for what is counted, or null.</param>
+internal sealed record YieldBatch(LineQuantity Quantity, string? UnitKey, string? UnitText);
 
 /// <summary>
 /// The rules for a recipe's times, yield and difficulty (RC-05), and the one computation they have: total time.
@@ -116,7 +126,31 @@ internal static class RecipeFactRules
             errors.Add(("difficulty", $"Choose one of: {string.Join(", ", RecipeDifficulties.All)}."));
         }
 
-        return new RecipeFacts(prep, cook, rest, yieldText, servings, level);
+        return new RecipeFacts(prep, cook, rest, yieldText, servings, level, Batch(yield?.Batch, errors));
+    }
+
+    /// <summary>
+    /// The measured batch, or null. A batch is an amount and what it is counted in: an amount is required, and to
+    /// taste is not one (PC-124).
+    /// </summary>
+    private static YieldBatch? Batch(RecipeYieldBatchViewModel? batch, List<(string Field, string Message)> errors)
+    {
+        if (batch is null)
+        {
+            return null;
+        }
+
+        if (batch.Quantity is null)
+        {
+            errors.Add(("yield.batch.quantity", "Give the batch's amount, or leave the batch out."));
+            return null;
+        }
+
+        var quantity = QuantityRules.Check(batch.Quantity, "yield.batch.quantity", allowToTaste: false, errors);
+        var unit = QuantityRules.Unit(batch.Unit, "yield.batch.unit", errors);
+        var unitText = QuantityRules.Words(batch.UnitText, RecipeParseLengths.UnitText, "yield.batch.unitText", errors);
+
+        return quantity is null ? null : new YieldBatch(quantity, unit, unitText);
     }
 
     /// <summary>
