@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+
+/* The page's one frame: the public section width and gutter (DESIGN-SYSTEM.md, "The public page"). It is a container
+   so the columns below follow the room the page has, not the window. */
+.recipe {
+  container-type: inline-size;
+  max-inline-size: var(--pc-public-width);
+  margin-inline: auto;
+  padding-inline: var(--pc-public-gutter);
+  padding-block: var(--pc-space-6) var(--pc-public-section-space);
+}
+
+.again {
+  margin-block: var(--pc-space-4) 0;
+}
+
+.layout,
+.main,
+.rail,
+.lists {
+  display: grid;
+  gap: var(--pc-space-6);
+  align-content: start;
+}
+
+.main {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+/* The rail beside the recipe once there is room for both; below the recipe before then. */
+@container (min-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}
+
+/* The ingredients beside the method, as a cook reads them, once each column can hold a line of text. */
+@container (min-width: 44rem) {
+  .lists {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+/* A group's heading inside a list or a topic: the author's words, a step below the card's own heading. */
+.group {
+  margin-block: var(--pc-space-4) var(--pc-space-1);
+  font: 600 var(--pc-font-size-md) / var(--pc-leading-tight) var(--pc-font-display);
+  color: var(--pc-text);
+}
+
+.group:first-child {
+  margin-block-start: 0;
+}
+
+.step-text {
+  margin: 0;
+}
+
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+  margin: var(--pc-space-1) 0 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+.step-picture,
+.gallery-picture {
+  margin: var(--pc-space-2) 0 0;
+}
+
+.step-picture {
+  max-inline-size: var(--pc-measure-field);
+}
+
+figcaption {
+  margin-block-start: var(--pc-space-1);
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}

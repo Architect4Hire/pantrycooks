@@ -1,0 +1,8 @@
+<pc-topic-card [heading]="heading()">
+  <p>{{ signedInNow() ? signedIn() : signedOut() }}</p>
+  @if (!signedInNow()) {
+    <a pcTopicCardActions pcButton variant="secondary" [href]="signInHref"
+      >Sign in<span class="pc-sr-only"> {{ purpose() }}</span></a
+    >
+  }
+</pc-topic-card>

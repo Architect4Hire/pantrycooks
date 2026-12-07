@@ -1,0 +1,734 @@
+import { DOCUMENT } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { PLATFORM_ID, REQUEST_CONTEXT, RESPONSE_INIT, TransferState, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+  ActivatedRouteSnapshot,
+  RedirectCommand,
+  Router,
+  RouterStateSnapshot,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { NO_ANSWER, Outcome } from '../../models/account.models';
+import { Recipe, decodeRecipe } from '../../models/recipe.models';
+import { BROWSER_READ_TIMEOUT_MS, RecipesApiService, SERVER_READ_TIMEOUT_MS } from '../../services/recipes-api.service';
+import { SessionService, SessionState } from '../../services/session.service';
+import { STRUCTURED_DATA_ID } from './recipe-head';
+import { RecipePage, recipePageKey, recipePageResolver } from './recipe-page.resolver';
+import { RecipePageComponent } from './recipe-page.component';
+import { recipeStructuredData, serializeStructuredData } from './recipe-structured-data';
+import { minutesWords, tagRows, timerWords, ALLERGEN_STATE_WORDS } from './recipe-words';
+
+/** A picture as Recipes answers one: three formats, two widths each, narrowest first. */
+const picture = (id: string, alt: string | null = 'A tray of chicken and peppers') => ({
+  assetId: id,
+  width: 1600,
+  height: 1200,
+  altText: alt,
+  rightsHolder: 'Sam Lee',
+  attribution: 'Sam Lee',
+  sources: ['avif', 'webp', 'jpeg'].map((format) => ({
+    format,
+    mediaType: `image/${format}`,
+    srcset: `/api/v1/media/renditions/${id}-${format}-400 400w, /api/v1/media/renditions/${id}-${format}-800 800w`,
+    renditions: [400, 800].map((width) => ({
+      id: `${id}-${format}-${width}`,
+      url: `/api/v1/media/renditions/${id}-${format}-${width}`,
+      width,
+      height: (width * 3) / 4,
+      byteSize: 1000,
+    })),
+  })),
+});
+
+const term = (key: string, name: string) => ({ key, name });
+
+/** The public read's answer for a recipe, as the wire carries it (`openapi-v1.json`). */
+function wire(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: '0193a6c0-0000-7000-8000-00000000aaaa',
+    slug: 'weeknight-chicken-traybake',
+    redirectedFromSlug: null,
+    title: 'Weeknight Chicken Traybake',
+    summary: 'One tray, one hour, no washing up.',
+    times: { prepMinutes: 15, cookMinutes: 45, restMinutes: null, totalMinutes: 60 },
+    yield: { text: 'One large tray', servings: 4, batch: null },
+    difficulty: 'easy',
+    taxonomy: {
+      cuisines: [term('american', 'American')],
+      courses: [term('main-dish', 'Main dish')],
+      mealTypes: [term('dinner', 'Dinner')],
+      occasions: [term('weeknight', 'Weeknight')],
+      seasons: [],
+      mainIngredients: [term('chicken', 'Chicken')],
+      techniques: [term('roasting', 'Roasting')],
+      equipment: [term('sheet-pan', 'Sheet pan')],
+    },
+    source: 'editorial',
+    testKitchen: { tested: true, testedAt: '2026-12-01T00:00:00Z' },
+    heroPicture: picture('hero'),
+    gallery: [],
+    ingredientGroups: [
+      {
+        id: 'g1',
+        heading: 'For the tray',
+        lines: [
+          { id: 'l1', text: '8 chicken thighs', structure: null },
+          { id: 'l2', text: '2 peppers', structure: null },
+        ],
+      },
+      { id: 'g2', heading: 'For the sauce', lines: [{ id: 'l3', text: '2 tbsp olive oil', structure: null }] },
+    ],
+    stepGroups: [
+      {
+        id: 's1',
+        heading: 'Roast',
+        steps: [
+          { id: 'st1', number: 1, text: 'Heat the oven.', picture: null, timerSeconds: null, ingredientLineIds: [] },
+          {
+            id: 'st2',
+            number: 2,
+            text: 'Roast everything.',
+            picture: picture('step'),
+            timerSeconds: 2700,
+            ingredientLineIds: ['l1', 'l2'],
+          },
+        ],
+      },
+      {
+        id: 's2',
+        heading: 'Finish',
+        steps: [
+          { id: 'st3', number: 3, text: 'Rest, then serve.', picture: null, timerSeconds: 300, ingredientLineIds: [] },
+        ],
+      },
+    ],
+    publishedAt: '2026-11-30T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    tags: {
+      diets: [
+        { key: 'vegan', name: 'Vegan', state: 'not-suitable', basis: 'computed' },
+        { key: 'gluten-free', name: 'Gluten-free', state: 'suitable', basis: 'computed' },
+        { key: 'low-carb', name: 'Low-carb', state: 'not-confirmed', basis: 'computed' },
+      ],
+      allergens: [
+        { key: 'milk', name: 'Milk', state: 'does-not-contain', basis: 'computed' },
+        { key: 'wheat', name: 'Wheat', state: 'not-confirmed', basis: 'computed' },
+        { key: 'soy', name: 'Soy', state: 'contains', basis: 'override' },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+const recipe = (overrides: Record<string, unknown> = {}): Recipe => {
+  const decoded = decodeRecipe(wire(overrides));
+  if (!decoded) throw new Error('The fixture no longer decodes.');
+  return decoded;
+};
+
+const ORIGIN = 'https://pantrycooks.example';
+
+describe('decodeRecipe', () => {
+  it('decodes the public read as its contract writes it', () => {
+    const decoded = recipe();
+
+    expect(decoded.title).toBe('Weeknight Chicken Traybake');
+    expect(decoded.tested).toBeTrue();
+    expect(decoded.stepGroups.flatMap((g) => g.steps.map((s) => s.number))).toEqual([1, 2, 3]);
+    expect(decoded.heroPicture?.sources.map((s) => s.format)).toEqual(['avif', 'webp', 'jpeg']);
+    expect(decoded.allergens.map((a) => a.state)).toEqual(['does-not-contain', 'not-confirmed', 'contains']);
+  });
+
+  it('writes the measured batch in the server’s words, adding nothing', () => {
+    const decoded = recipe({
+      yield: {
+        text: null,
+        servings: null,
+        batch: {
+          quantity: {
+            kind: 'range',
+            value: null,
+            low: { numerator: 22, denominator: 1 },
+            high: null,
+            display: '22–26',
+          },
+          unit: null,
+          unitText: 'cookies',
+        },
+      },
+    });
+    expect(decoded.yield?.batch).toBe('22–26 cookies');
+  });
+
+  it('reads a field an older answer leaves out as absent rather than refusing the recipe', () => {
+    const body = wire();
+    delete body['gallery'];
+    (body['taxonomy'] as Record<string, unknown>)['equipment'] = undefined;
+    const decoded = decodeRecipe(JSON.parse(JSON.stringify(body)));
+
+    expect(decoded?.gallery).toEqual([]);
+    expect(decoded?.taxonomy.equipment).toEqual([]);
+  });
+
+  it('refuses an answer it cannot trust rather than drawing part of it', () => {
+    expect(decodeRecipe(wire({ title: 42 }))).toBeNull();
+    expect(decodeRecipe(wire({ difficulty: 'impossible' }))).toBeNull();
+    expect(decodeRecipe(wire({ source: 'imported' }))).toBeNull();
+    expect(decodeRecipe(wire({ source: 'ai-adapted' }))).toBeNull();
+    expect(decodeRecipe(wire({ heroPicture: { assetId: 'x' } }))).toBeNull();
+    expect(
+      decodeRecipe(wire({ tags: { diets: [], allergens: [{ key: 'milk', name: 'Milk', state: 'free-of' }] } })),
+    ).toBeNull();
+    expect(decodeRecipe(null)).toBeNull();
+  });
+});
+
+describe('recipe words', () => {
+  it('writes the server’s minutes and seconds as a cook reads them, and nothing else', () => {
+    expect(minutesWords(0)).toBe('0 min');
+    expect(minutesWords(45)).toBe('45 min');
+    expect(minutesWords(60)).toBe('1 hr');
+    expect(minutesWords(75)).toBe('1 hr 15 min');
+    expect(timerWords(45)).toBe('45 sec');
+    expect(timerWords(900)).toBe('15 min');
+    expect(timerWords(90)).toBe('1 min 30 sec');
+    expect(timerWords(5400)).toBe('1 hr 30 min');
+  });
+
+  it('never says an allergen is absent: the strongest word is what the ingredients are', () => {
+    const words = Object.values(ALLERGEN_STATE_WORDS).join(' ').toLowerCase();
+    expect(words).not.toContain('free');
+    expect(words).not.toContain('safe');
+    expect(
+      tagRows(recipe().allergens, ['contains', 'not-confirmed', 'does-not-contain'], ALLERGEN_STATE_WORDS),
+    ).toEqual([
+      { label: 'Contains', names: 'Soy' },
+      { label: 'Not confirmed', names: 'Wheat' },
+      { label: 'Not in the listed ingredients', names: 'Milk' },
+    ]);
+  });
+});
+
+describe('recipeStructuredData', () => {
+  it('is a schema.org Recipe of what the public read answered, with absolute URLs', () => {
+    const data = recipeStructuredData(recipe(), ORIGIN);
+    const canonical = `${ORIGIN}/recipes/weeknight-chicken-traybake`;
+
+    expect(data['@context']).toBe('https://schema.org');
+    expect(data['@type']).toBe('Recipe');
+    expect(data['name']).toBe('Weeknight Chicken Traybake');
+    expect(data['url']).toBe(canonical);
+    expect(data['description']).toBe('One tray, one hour, no washing up.');
+    // The JPEG renditions, widest first, on the page's own origin.
+    expect(data['image']).toEqual([
+      `${ORIGIN}/api/v1/media/renditions/hero-jpeg-800`,
+      `${ORIGIN}/api/v1/media/renditions/hero-jpeg-400`,
+    ]);
+    expect(data['datePublished']).toBe('2026-11-30T10:00:00Z');
+    expect(data['dateModified']).toBe('2026-12-01T10:00:00Z');
+    expect(data['prepTime']).toBe('PT15M');
+    expect(data['cookTime']).toBe('PT45M');
+    expect(data['totalTime']).toBe('PT60M');
+    expect(data['recipeYield']).toEqual(['4', 'One large tray']);
+    expect(data['recipeCategory']).toEqual(['Main dish']);
+    expect(data['recipeCuisine']).toEqual(['American']);
+    expect(data['keywords']).toBe('Dinner, Weeknight, Chicken, Roasting');
+    expect(data['recipeIngredient']).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+    expect(data['author']).toEqual({ '@type': 'Organization', name: 'PantryCooks', url: `${ORIGIN}/` });
+  });
+
+  it('writes a method with headings as sections, numbered by the server across them, each step anchored', () => {
+    const sections = recipeStructuredData(recipe(), ORIGIN)['recipeInstructions'] as Record<string, unknown>[];
+
+    expect(sections.map((s) => [s['@type'], s['name']])).toEqual([
+      ['HowToSection', 'Roast'],
+      ['HowToSection', 'Finish'],
+    ]);
+    const steps = sections.flatMap((s) => s['itemListElement'] as Record<string, unknown>[]);
+    expect(steps.map((s) => s['position'])).toEqual([1, 2, 3]);
+    expect(steps[2]['url']).toBe(`${ORIGIN}/recipes/weeknight-chicken-traybake#step-3`);
+    expect(steps[1]['image']).toBe(`${ORIGIN}/api/v1/media/renditions/step-jpeg-800`);
+  });
+
+  it('writes a method with no headings as plain steps', () => {
+    const data = recipeStructuredData(
+      recipe({
+        stepGroups: [
+          {
+            id: 's1',
+            heading: null,
+            steps: [{ id: 'a', number: 1, text: 'Stir.', picture: null, timerSeconds: null, ingredientLineIds: [] }],
+          },
+        ],
+      }),
+      ORIGIN,
+    );
+    expect(data['recipeInstructions']).toEqual([
+      { '@type': 'HowToStep', position: 1, text: 'Stir.', url: `${ORIGIN}/recipes/weeknight-chicken-traybake#step-1` },
+    ]);
+  });
+
+  it('claims no diet, rating, nutrition or author it does not have', () => {
+    const data = recipeStructuredData(recipe({ source: 'community' }), ORIGIN);
+
+    // PC-160: a diet label leaves the page without its caveat, so none is exported.
+    expect('suitableForDiet' in data).toBeFalse();
+    expect('aggregateRating' in data).toBeFalse();
+    expect('nutrition' in data).toBeFalse();
+    expect('video' in data).toBeFalse();
+    // A community recipe has no byline until profiles exist.
+    expect('author' in data).toBeFalse();
+  });
+
+  it('leaves out what the recipe does not have rather than writing it empty', () => {
+    const data = recipeStructuredData(
+      recipe({
+        summary: null,
+        heroPicture: null,
+        times: null,
+        yield: null,
+        publishedAt: null,
+        ingredientGroups: [{ id: 'g', heading: null, lines: [] }],
+        stepGroups: [{ id: 's', heading: null, steps: [] }],
+      }),
+      ORIGIN,
+    );
+    for (const field of [
+      'description',
+      'image',
+      'prepTime',
+      'cookTime',
+      'totalTime',
+      'recipeYield',
+      'datePublished',
+      'recipeIngredient',
+      'recipeInstructions',
+    ]) {
+      expect(field in data)
+        .withContext(field)
+        .toBeFalse();
+    }
+  });
+
+  it('serializes so no text in a recipe can close its script element, and parses back to the same data', () => {
+    const lineSeparator = String.fromCharCode(0x2028);
+    const data = recipeStructuredData(
+      recipe({ title: `Pie </script><script>alert(1)</script> & <!-- more ${lineSeparator}` }),
+      ORIGIN,
+    );
+    const json = serializeStructuredData(data);
+
+    expect(json).not.toContain('<');
+    expect(json).not.toContain('>');
+    expect(json).not.toContain('&');
+    expect(json).not.toContain(lineSeparator);
+    expect(JSON.parse(json)).toEqual(data);
+  });
+});
+
+describe('RecipesApiService', () => {
+  function setUp(platform: 'browser' | 'server', origin: string | null) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: platform },
+        { provide: REQUEST_CONTEXT, useValue: { cspNonce: 'n', recipesApiOrigin: origin } },
+      ],
+    });
+    return { api: TestBed.inject(RecipesApiService), http: TestBed.inject(HttpTestingController) };
+  }
+
+  it('reads through the gateway in the browser', async () => {
+    const { api, http } = setUp('browser', null);
+    const answer = api.getRecipe('chicken & rice');
+
+    const request = http.expectOne('/api/v1/recipes/chicken%20%26%20rice');
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    request.flush(wire());
+    expect((await answer).ok).toBeTrue();
+    http.verify();
+  });
+
+  it('reads Recipes directly on the server, at the origin service discovery gave, with no token', async () => {
+    const { api, http } = setUp('server', 'http://recipes-api:5341');
+    const answer = api.getRecipe('weeknight-chicken-traybake');
+
+    const request = http.expectOne('http://recipes-api:5341/api/v1/recipes/weeknight-chicken-traybake');
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    request.flush(wire());
+    const outcome = await answer;
+    expect(outcome.ok && outcome.value.slug).toBe('weeknight-chicken-traybake');
+    http.verify();
+  });
+
+  it('gives up in the browser after its own, longer timeout, as no answer', async () => {
+    jasmine.clock().install();
+    try {
+      const { api, http } = setUp('browser', null);
+      const answer = api.getRecipe('slow');
+      http.expectOne('/api/v1/recipes/slow');
+      jasmine.clock().tick(BROWSER_READ_TIMEOUT_MS + 1);
+      const outcome = await answer;
+      expect(!outcome.ok && outcome.problem.status).toBe(0);
+      expect(BROWSER_READ_TIMEOUT_MS).toBeGreaterThan(SERVER_READ_TIMEOUT_MS);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('calls nowhere else on the server when it was given no origin', async () => {
+    const { api, http } = setUp('server', null);
+    const outcome = await api.getRecipe('anything');
+
+    expect(outcome).toEqual({ ok: false, problem: NO_ANSWER });
+    http.verify();
+  });
+
+  it('gives up on the server after its timeout, as no answer', async () => {
+    jasmine.clock().install();
+    try {
+      const { api, http } = setUp('server', 'http://recipes-api:5341');
+      const answer = api.getRecipe('slow');
+      http.expectOne('http://recipes-api:5341/api/v1/recipes/slow');
+      jasmine.clock().tick(SERVER_READ_TIMEOUT_MS + 1);
+      const outcome = await answer;
+      expect(outcome.ok).toBeFalse();
+      expect(!outcome.ok && outcome.problem.status).toBe(0);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+});
+
+describe('recipePageResolver', () => {
+  let calls: string[];
+  let answers: Record<string, Outcome<Recipe>>;
+  let response: ResponseInit;
+
+  const problem = (status: number): Outcome<Recipe> => ({ ok: false, problem: { ...NO_ANSWER, status } });
+
+  function setUp(platform: 'browser' | 'server') {
+    calls = [];
+    response = { status: 200, headers: new Headers() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: platform },
+        { provide: RESPONSE_INIT, useValue: platform === 'server' ? response : null },
+        {
+          provide: RecipesApiService,
+          useValue: {
+            getRecipe: (slug: string) => {
+              calls.push(slug);
+              return Promise.resolve(answers[slug] ?? problem(404));
+            },
+          },
+        },
+      ],
+    });
+  }
+
+  const resolve = (slug: string) =>
+    TestBed.runInInjectionContext(() =>
+      recipePageResolver(
+        { paramMap: convertToParamMap({ slug }) } as unknown as ActivatedRouteSnapshot,
+        {} as RouterStateSnapshot,
+      ),
+    ) as Promise<RecipePage | RedirectCommand>;
+
+  beforeEach(() => {
+    answers = { 'weeknight-chicken-traybake': { ok: true, value: recipe() } };
+  });
+
+  it('serves a published recipe with 200 and hands it to the browser', async () => {
+    setUp('server');
+    const page = await resolve('weeknight-chicken-traybake');
+
+    expect((page as RecipePage).kind).toBe('ready');
+    expect(response.status).toBe(200);
+    expect(TestBed.inject(TransferState).get(recipePageKey('weeknight-chicken-traybake'), null)?.kind).toBe('ready');
+  });
+
+  it('answers a recipe that is not public with 404, and says no more than Recipes did', async () => {
+    setUp('server');
+    const page = await resolve('a-draft');
+
+    expect(page).toEqual({ kind: 'not-found' });
+    expect(response.status).toBe(404);
+  });
+
+  it('answers a Recipes that did not answer with 503 and asks a crawler to come back', async () => {
+    answers['slow'] = problem(0);
+    answers['broken'] = problem(500);
+    setUp('server');
+
+    expect(await resolve('slow')).toEqual({ kind: 'unavailable' });
+    expect(response.status).toBe(503);
+    expect((response.headers as Headers).get('Retry-After')).toBe('120');
+    expect(await resolve('broken')).toEqual({ kind: 'unavailable' });
+  });
+
+  it('answers a retired slug with a 301 to the canonical one, read once, and keeps the 301', async () => {
+    answers['old-traybake'] = { ok: true, value: recipe({ redirectedFromSlug: 'old-traybake' }) };
+    setUp('server');
+
+    const redirect = await resolve('old-traybake');
+    expect(redirect).toBeInstanceOf(RedirectCommand);
+    expect(TestBed.inject(Router).serializeUrl((redirect as RedirectCommand).redirectTo as never)).toBe(
+      '/recipes/weeknight-chicken-traybake',
+    );
+    expect(response.status).toBe(301);
+
+    // The router's navigation to the canonical slug runs the resolver again: it reads nothing and keeps the 301.
+    const page = await resolve('weeknight-chicken-traybake');
+    expect((page as RecipePage).kind).toBe('ready');
+    expect(calls).toEqual(['old-traybake']);
+    expect(response.status).toBe(301);
+  });
+
+  it('reads the server’s outcome once in the browser and then reads afresh', async () => {
+    setUp('browser');
+    const transfer = TestBed.inject(TransferState);
+    transfer.set(recipePageKey('weeknight-chicken-traybake'), { kind: 'not-found' });
+
+    expect(await resolve('weeknight-chicken-traybake')).toEqual({ kind: 'not-found' });
+    expect(calls).toEqual([]);
+    expect(transfer.hasKey(recipePageKey('weeknight-chicken-traybake'))).toBeFalse();
+
+    expect(((await resolve('weeknight-chicken-traybake')) as RecipePage).kind).toBe('ready');
+    expect(calls).toEqual(['weeknight-chicken-traybake']);
+  });
+});
+
+describe('RecipePageComponent', () => {
+  let page: RecipePage;
+  let session: ReturnType<typeof signal<SessionState>>;
+  let harness: RouterTestingHarness;
+  let doc: Document;
+
+  async function open(at = '/recipes/weeknight-chicken-traybake'): Promise<HTMLElement> {
+    session = signal<SessionState>({ status: 'signed-out' });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'recipes/:slug', component: RecipePageComponent, resolve: { page: () => page } }]),
+        { provide: SessionService, useValue: { session, ensureChecked: () => Promise.resolve() } },
+      ],
+    });
+    doc = TestBed.inject(DOCUMENT);
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(at);
+    harness.fixture.detectChanges();
+    return harness.routeNativeElement!;
+  }
+
+  const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  /** A fact as a person reads it: its term, then its value. */
+  const fact = (el: Element) => `${text(el.querySelector('dt'))} ${text(el.querySelector('dd'))}`;
+  const structuredData = () => doc.getElementById(STRUCTURED_DATA_ID);
+
+  afterEach(() => {
+    // The page clears its head when it goes; leave none behind for the next spec.
+    harness?.fixture.destroy();
+  });
+
+  describe('with a recipe', () => {
+    beforeEach(() => (page = { kind: 'ready', recipe: recipe() }));
+
+    it('opens with one page head: the title, the summary, the Tested badge alone and the picture', async () => {
+      const el = await open();
+
+      expect(el.querySelectorAll('h1').length).toBe(1);
+      expect(text(el.querySelector('h1'))).toBe('Weeknight Chicken Traybake');
+      expect(text(el.querySelector('pc-page-head .lede'))).toBe('One tray, one hour, no washing up.');
+      expect(Array.from(el.querySelectorAll('pc-page-head pc-badge')).map(text)).toEqual(['Tested']);
+      const hero = el.querySelector<HTMLImageElement>('pc-page-head img')!;
+      expect(hero.getAttribute('fetchpriority')).toBe('high');
+      expect(hero.getAttribute('loading')).toBeNull();
+      expect(hero.getAttribute('width')).toBe('1600');
+      expect(hero.getAttribute('alt')).toBe('A tray of chicken and peppers');
+    });
+
+    it('shows the facts the server gave, in words and with nothing added', async () => {
+      const el = await open();
+      const facts = Array.from(el.querySelectorAll('dl[layout="across"] [pcFact]')).map(fact);
+
+      expect(facts).toEqual([
+        'Prep 15 min',
+        'Cook 45 min',
+        'Total 1 hr',
+        'Serves 4',
+        'Makes One large tray',
+        'Level Easy',
+      ]);
+    });
+
+    it('lists the ingredients by group, the author’s text verbatim, under the server’s headings', async () => {
+      const el = await open();
+      const card = el.querySelectorAll('pc-topic-card')[1];
+
+      expect(text(card.querySelector('h2'))).toBe('Ingredients');
+      expect(Array.from(card.querySelectorAll('h3')).map(text)).toEqual(['For the tray', 'For the sauce']);
+      expect(Array.from(card.querySelectorAll('ul[pcRuledList] > li')).map(text)).toEqual([
+        '8 chicken thighs',
+        '2 peppers',
+        '2 tbsp olive oil',
+      ]);
+    });
+
+    it('numbers the method as the server does, on through every heading, each step anchored, with its timer in words', async () => {
+      const el = await open();
+      const lists = Array.from(el.querySelectorAll<HTMLOListElement>('ol[pcRuledList]'));
+      const steps = lists.flatMap((list) => Array.from(list.querySelectorAll<HTMLLIElement>(':scope > li')));
+
+      expect(lists.map((list) => list.start)).toEqual([1, 3]);
+      expect(steps.map((step) => step.value)).toEqual([1, 2, 3]);
+      expect(steps.map((step) => step.id)).toEqual(['step-1', 'step-2', 'step-3']);
+      expect(text(steps[1].querySelector('.timer'))).toBe('Timer: 45 min');
+      expect(text(steps[2].querySelector('.timer'))).toBe('Timer: 5 min');
+      // No timer button until RP.2.4 builds the timer.
+      expect(el.querySelector('pc-timer-button')).toBeNull();
+      expect(steps[1].querySelector('img')!.getAttribute('loading')).toBe('lazy');
+    });
+
+    it('labels diets and allergens with their caveat, and never calls a recipe free of anything', async () => {
+      const el = await open();
+      const card = Array.from(el.querySelectorAll('pc-topic-card')).find(
+        (c) => text(c.querySelector('h2')) === 'Diet and allergens',
+      )!;
+
+      expect(text(card)).toContain('not a guarantee');
+      expect(Array.from(card.querySelectorAll('[pcFact]')).map(fact)).toEqual([
+        'Contains Soy',
+        'Not confirmed Wheat',
+        'Not in the listed ingredients Milk',
+        'Suits Gluten-free',
+        'Not confirmed Low-carb',
+        'Does not suit Vegan',
+      ]);
+      expect(text(card).toLowerCase()).not.toMatch(/\bfree of\b|\bsafe\b|\bhealthy\b/);
+    });
+
+    it('says what the recipe is and where it came from', async () => {
+      const el = await open();
+      const card = Array.from(el.querySelectorAll('pc-topic-card')).find(
+        (c) => text(c.querySelector('h2')) === 'About this recipe',
+      )!;
+
+      expect(Array.from(card.querySelectorAll('[pcFact]')).map(fact)).toEqual([
+        'Cuisine American',
+        'Course Main dish',
+        'Meal Dinner',
+        'Occasion Weeknight',
+        'Main ingredient Chicken',
+        'Technique Roasting',
+        'Equipment Sheet pan',
+        'From The PantryCooks kitchen',
+        'Published November 30, 2026',
+        'Picture Photo: Sam Lee · © Sam Lee',
+      ]);
+    });
+
+    it('asks a visitor who is not signed in to sign in for the pantry, the plan and the list', async () => {
+      const el = await open();
+      const panels = Array.from(el.querySelectorAll('pc-kitchen-panel'));
+
+      expect(panels.map((p) => text(p.querySelector('h2')))).toEqual([
+        'From your pantry',
+        'This week’s plan',
+        'Shopping list',
+      ]);
+      for (const panel of panels) {
+        expect(panel.querySelector('a')!.getAttribute('href')).toBe('/app/account/sign-in');
+      }
+      // Three links, three names: each says what signing in there is for.
+      expect(panels.map((p) => text(p.querySelector('a')))).toEqual([
+        'Sign in to see your pantry',
+        'Sign in to plan this recipe',
+        'Sign in to add to your shopping list',
+      ]);
+      // Nothing personal is drawn: no pantry match, no plan day, no list line.
+      expect(el.querySelector('pc-pantry-match, pc-plan-day, pc-check-row, pc-pantry-status')).toBeNull();
+    });
+
+    it('never asks a signed-in cook to sign in', async () => {
+      const el = await open();
+      session.set({ status: 'signed-in', displayName: 'Sam' });
+      harness.fixture.detectChanges();
+
+      const panels = Array.from(el.querySelectorAll('pc-kitchen-panel'));
+      expect(panels.every((p) => p.querySelector('a') === null)).toBeTrue();
+      expect(text(panels[0])).toContain('isn’t open yet');
+    });
+
+    it('writes its title, canonical link, Open Graph tags and structured data into the head', async () => {
+      await open();
+      const canonical = `${doc.location.origin}/recipes/weeknight-chicken-traybake`;
+
+      expect(doc.title).toBe('Weeknight Chicken Traybake · PantryCooks');
+      expect(doc.head.querySelector('link[rel="canonical"]')!.getAttribute('href')).toBe(canonical);
+      expect(doc.head.querySelector('meta[property="og:url"]')!.getAttribute('content')).toBe(canonical);
+      expect(doc.head.querySelector('meta[property="og:image"]')!.getAttribute('content')).toBe(
+        `${doc.location.origin}/api/v1/media/renditions/hero-jpeg-800`,
+      );
+      expect(doc.head.querySelector('meta[name="twitter:card"]')!.getAttribute('content')).toBe('summary_large_image');
+      expect(doc.head.querySelector('meta[name="robots"]')).toBeNull();
+      const script = structuredData()!;
+      expect(script.getAttribute('type')).toBe('application/ld+json');
+      expect(JSON.parse(script.textContent!)['@type']).toBe('Recipe');
+      expect(doc.head.querySelectorAll(`#${STRUCTURED_DATA_ID}`).length).toBe(1);
+    });
+
+    it('takes its head away when the page goes', async () => {
+      await open();
+      harness.fixture.destroy();
+
+      expect(structuredData()).toBeNull();
+      expect(doc.head.querySelector('link[rel="canonical"]')).toBeNull();
+      expect(doc.head.querySelector('meta[property^="og:"]')).toBeNull();
+    });
+
+    it('says so, rather than drawing an empty list, when a recipe has no ingredients or method yet', async () => {
+      page = {
+        kind: 'ready',
+        recipe: recipe({
+          ingredientGroups: [{ id: 'g', heading: null, lines: [] }],
+          stepGroups: [{ id: 's', heading: null, steps: [] }],
+        }),
+      };
+      const el = await open();
+
+      expect(text(el)).toContain('No ingredients are listed for this recipe yet.');
+      expect(text(el)).toContain('No method is written for this recipe yet.');
+      expect(el.querySelector('ol[pcRuledList], ul[pcRuledList]')).toBeNull();
+    });
+  });
+
+  it('says a recipe that is not public cannot be found, and keeps it out of the index', async () => {
+    page = { kind: 'not-found' };
+    const el = await open('/recipes/a-draft');
+
+    expect(el.querySelectorAll('h1').length).toBe(1);
+    expect(text(el.querySelector('h1'))).toBe('We can’t find that recipe');
+    expect(el.querySelector('.layout')).toBeNull();
+    expect(doc.head.querySelector('meta[name="robots"]')!.getAttribute('content')).toBe('noindex');
+    expect(structuredData()).toBeNull();
+    expect(doc.head.querySelector('link[rel="canonical"]')).toBeNull();
+  });
+
+  it('says a recipe it could not load could not be loaded, with a way to try again', async () => {
+    page = { kind: 'unavailable' };
+    const el = await open('/recipes/weeknight-chicken-traybake');
+
+    expect(text(el.querySelector('h1'))).toBe('This recipe can’t be shown right now');
+    // Server-rendered and there from the start: the heading says it, and no live region announces it again.
+    expect(el.querySelector('pc-notice')!.getAttribute('role')).toBeNull();
+    expect(el.querySelector('a[pcButton]')!.getAttribute('href')).toBe('/recipes/weeknight-chicken-traybake');
+    expect(doc.head.querySelector('meta[name="robots"]')!.getAttribute('content')).toBe('noindex');
+  });
+});

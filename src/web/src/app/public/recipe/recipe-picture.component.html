@@ -1,0 +1,16 @@
+<picture>
+  @for (source of sources(); track source.format) {
+    <source [attr.type]="source.mediaType" [attr.srcset]="source.srcset" [attr.sizes]="sizes()" />
+  }
+  <img
+    [attr.src]="src()"
+    [attr.srcset]="fallback()?.srcset ?? null"
+    [attr.sizes]="sizes()"
+    [attr.width]="picture().width"
+    [attr.height]="picture().height"
+    [attr.alt]="picture().altText ?? ''"
+    [attr.loading]="priority() ? null : 'lazy'"
+    [attr.fetchpriority]="priority() ? 'high' : null"
+    decoding="async"
+  />
+</picture>

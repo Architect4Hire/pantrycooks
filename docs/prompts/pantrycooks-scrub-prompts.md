@@ -1919,6 +1919,84 @@ with specs, and Google's Rich Results test passing on the seed recipes; report a
 was asked.
 ```
 
+- Delivered: the public recipe page at `/recipes/{slug}`, server-rendered from Recipes' public read, with its 301, 404
+  and 503, schema.org `Recipe` JSON-LD, a canonical link and Open Graph tags; a ruled list that numbers a method
+  across its groups; and a development script that publishes three seed recipes. The decisions are in
+  `docs/architecture-decisions/rp-1-10-recipe-page.md` (PC-157..PC-163). The owner approved the component tree and
+  the JSON-LD before implementation, and chose on two questions:
+  - the seed recipes come from a development script that publishes them through the gateway, pictures included
+    (PC-163);
+  - the JSON-LD carries no `suitableForDiet` (PC-160).
+
+  The shape:
+
+  ```text
+  AppHost   ssr.WithReference(recipes.Api)                    no credential, no WaitFor
+  SSR host  server.ts → PageRequestContext.recipesApiOrigin   services__recipes-api__http__0
+  Web       /recipes/:slug   resolver → ready | not-found | unavailable; 200 · 301 · 404 · 503 (Retry-After)
+            RecipePageComponent · RecipePictureComponent · KitchenPanelComponent · RecipeHead (title, canonical,
+            og:*, twitter:card, robots, JSON-LD with the nonce)
+  Library   ol[pcRuledList] > li[value] shows its own number
+  Tools     tools/recipe-seed/seed.mjs, recipes.mjs           development only
+  ```
+
+  What differs from what was asked:
+  - **Recipes is unchanged.** Its public read already answered everything the page draws. The change is the SSR host,
+    the AppHost's reference and the web workspace.
+  - **The SSR host reads Recipes directly** by service discovery, and hands its outcome to the browser in
+    `TransferState` (PC-157). Angular's HTTP transfer cache could not key the server's and the browser's URLs alike,
+    and cannot carry a 404.
+  - **Much of `index.html` waits for its own prompt** (PC-159):
+    - timer buttons (RP.2.4); a step shows its timer in words;
+    - check-off (RP.2.5), the servings stepper (RP.2.1), US/metric (RP.2.2), cook mode (RP.2.3);
+    - save (RP.1.19), reviews and ratings (RP.3.7), bylines (RP.4.3), ads (RP.4.7);
+    - hub links (RP.1.18); taxonomy terms show as text.
+  - **The pantry, plan and list panels are signed-out prompts.** A signed-in cook gets "not open yet" instead of a
+    sign-in link (PC-161).
+  - **The head shows no diet badge**, only Tested, after the review (PC-159). Diets are in the Diet and allergens card,
+    beside their caveat.
+  - **A library change** (PC-162): `ol[pcRuledList]` restarted its count in every list, so a second step group read
+    "1" where the server says "3". An `<li value>` now shows its own number.
+  - **The seed is a Node script**, like `tools/catalog-starter`. It needs an account holding the Editor role, which
+    there is no route to grant yet; its README gives the one SQL statement the recipe journey uses.
+  - **No new error code** and **no `[OperationLimit]`**, as every prompt since RP.0.8 has recorded.
+- Review: `@design-review` found no blockers and raised eleven items. **Eight are fixed**, with spec updates where
+  they apply:
+  - the head's diet badges;
+  - "Not in the ingredients", now "Not in the listed ingredients";
+  - "Try again" built from the router's URL mid-navigation;
+  - no browser timeout;
+  - three Sign in links with one name;
+  - live roles on server-rendered notices;
+  - the rail's label;
+  - a ruled-list comment claiming what a screen reader says.
+
+  **The rest are recorded** in the record's "Known gaps":
+  - a signed-in cook sees the prompt until the session check answers;
+  - no return to the recipe after sign-in;
+  - a syndicated recipe's canonical URL and credit;
+  - no public loading bar;
+  - whether the landing page's one-body-size rule applies here.
+- Verification:
+  - Web: `npm run build` (library, signed-in bundle, SSR) is clean. `npm test` passes: the page contract (2 public
+    pages, 0 exemptions), **605 library** specs (up 1, the row's own number) and **120 app** specs (up from 85).
+    Prettier passes on every file this prompt touched except the showcase, which it flagged before this prompt.
+  - **The built SSR host, rendering against a stand-in Recipes:**
+    - 200 for a recipe, 301 with `Location` for a retired slug, 404, and 503 with `Retry-After: 120`;
+    - Recipes read once per request, a redirect included (the first run read it twice and answered 200; fixed);
+    - every request reached Recipes with no `Authorization` header;
+    - a title of `</script><script>alert(1)</script>` came out escaped in the title, the meta tags, the `h1`, the
+      JSON-LD and the transfer state.
+  - **playwright at 1440px and 390px**, and 640px for 200% zoom: no sideways scroll, no hydration error, and the
+    ingredients and method in the server HTML, so the page reads with JavaScript off.
+  - .NET: **190 platform** tests pass, up from 189, with one new test that the SSR host references Recipes and
+    nothing else, holds no credential and does not wait for it. `dotnet format --verify-no-changes` is clean on the two
+    projects touched.
+  - **Not run: the seed against a live stack, and Google's Rich Results test.** PantryCooks' AppHost was not running,
+    and the test takes a public URL or pasted code. The JSON-LD is held to Google's fields by specs; the README says
+    how to run the seed and paste each page into the test. **This prompt is not marked done until that passes.**
+  - **No Lighthouse figures**, for the same reason (the record's "Known gaps").
+
 ## RP.1.11 Print view and save as PDF — MVP
 
 ```text

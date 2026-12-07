@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+/* The <picture> is a wrapper the browser needs and the layout does not: the <img> is what is sized, so a container
+   that frames it (the page head's 4:3 media slot) frames the image itself. */
+picture {
+  display: contents;
+}
+
+img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--pc-radius-md);
+}

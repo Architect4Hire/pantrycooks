@@ -145,6 +145,26 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.Empty(offenders);
     }
 
+    [Fact]
+    public void The_ssr_host_reads_recipes_directly_and_does_not_wait_for_it()
+    {
+        // The recipe page (RP.1.10) renders from Recipes' anonymous public read, found by service discovery and
+        // called directly, not back through the gateway (.claude/rules/seo-ssr.md). A reference only: no service
+        // credential, so the host never mints or holds a token, and no wait, because a page whose service is down
+        // is a 503 rather than a host that will not start (.claude/rules/services.md, "Operation"). A page that
+        // renders another service's read adds that service here in its own prompt.
+        var parameters = model.NamesOf<ParameterResource>();
+        Assert.Equal(
+            ["recipes-api"],
+            model.ReferencesOf("ssr").Except(parameters, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(
+            model.ReferencesOf("ssr"),
+            name => name.StartsWith("service-credential-", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            "recipes-api",
+            model.Resource("ssr").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name));
+    }
+
     /// <summary>Every service Api the AppHost declares, by the <c>-api</c> suffix every one carries.</summary>
     private IReadOnlyList<string> ServiceApis => model.Model.Resources
         .Select(resource => resource.Name)

@@ -6,6 +6,12 @@ import { BEFORE_APP_SERIALIZED } from '@angular/platform-server';
 export interface PageRequestContext {
   /** This response's CSP nonce: the gateway's, or the SSR host's own when it is reached directly. */
   readonly cspNonce: string;
+  /**
+   * Where the SSR host reaches Recipes' public read, by service discovery (`services__recipes-api__http__0`, which
+   * the AppHost's reference sets), or null when it was given none. The server calls the owning service directly,
+   * not back through the gateway (`.claude/rules/seo-ssr.md`); the browser calls the gateway (RP.1.10).
+   */
+  readonly recipesApiOrigin?: string | null;
 }
 
 /**

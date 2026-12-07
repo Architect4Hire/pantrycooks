@@ -69,6 +69,24 @@ app.use(
  * styles and its event-replay script run and nothing else inline does.
  */
 const NONCE_HEADER = 'x-pantrycooks-csp-nonce';
+
+/**
+ * The public read APIs this host renders from, by service discovery (RP.1.10). The AppHost's reference to a service
+ * sets `services__<resource>__http__0`; the plain-HTTP endpoint, because this is a call inside the application's own
+ * network and Node does not trust the development certificate. A service with no reference is null, and the page
+ * that needs it says it could not load rather than calling anywhere else.
+ */
+function serviceOrigin(resource: string): string | null {
+  const address = process.env[`services__${resource}__http__0`];
+  if (!address) return null;
+  try {
+    return new URL(address).origin;
+  } catch {
+    return null;
+  }
+}
+
+const recipesApiOrigin = serviceOrigin('recipes-api');
 const WELL_FORMED_NONCE = /^[A-Za-z0-9+/]{22}==$/;
 
 /**
@@ -78,7 +96,7 @@ const WELL_FORMED_NONCE = /^[A-Za-z0-9+/]{22}==$/;
 app.use((req, res, next) => {
   const sent = req.headers[NONCE_HEADER];
   const cspNonce = typeof sent === 'string' && WELL_FORMED_NONCE.test(sent) ? sent : randomBytes(16).toString('base64');
-  const context: PageRequestContext = { cspNonce };
+  const context: PageRequestContext = { cspNonce, recipesApiOrigin };
   angularApp
     .handle(req, context)
     .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))

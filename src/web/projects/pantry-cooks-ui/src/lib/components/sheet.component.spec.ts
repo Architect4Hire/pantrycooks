@@ -146,6 +146,17 @@ describe('PcSheetComponent', () => {
       expect(getComputedStyle(items('ul')[0], '::before').content).not.toContain('counter');
     });
 
+    it('shows a row’s own number when it carries one, for a numbering that runs on across lists', () => {
+      const row = items('ol')[1];
+      row.setAttribute('value', '7');
+
+      // The row's `value` is what is drawn, and the ordinal HTML gives it; a row without one keeps the count.
+      // Unlike a counter, `attr()` is resolved in the computed style, so this reads the number actually drawn.
+      expect(getComputedStyle(row, '::before').content).toBe('"7"');
+      expect((row as HTMLLIElement).value).toBe(7);
+      expect(getComputedStyle(items('ol')[0], '::before').content).toBe('counter(pc-ruled)');
+    });
+
     it('lets a long row wrap with its rule under the last line', () => {
       const row = items('ul')[0];
       row.textContent = 'word '.repeat(80);

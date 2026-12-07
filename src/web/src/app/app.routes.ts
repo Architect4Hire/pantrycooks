@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
 
+import { recipePageResolver } from './public/recipe/recipe-page.resolver';
+
 /**
- * The public, server-rendered half: home, recipe, article, hub, search, profile and collection
+ * The public, server-rendered half: home, recipe (RP.1.10), article, hub, search, profile and collection
  * (`.claude/rules/seo-ssr.md`). Served at `/` by `PantryCooks.Ssr`, which the gateway routes every public path
  * to. Each page arrives with its own prompt.
  *
@@ -13,6 +15,14 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     loadComponent: () => import('./public/home/home.component').then((m) => m.HomeComponent),
+  },
+  {
+    // A recipe (RP.1.10): read before the page renders, which also sets the response's 301, 404 or 503. A new slug
+    // reads again; the same slug with a different fragment (a step's anchor) does not.
+    path: 'recipes/:slug',
+    resolve: { page: recipePageResolver },
+    runGuardsAndResolvers: 'paramsChange',
+    loadComponent: () => import('./public/recipe/recipe-page.component').then((m) => m.RecipePageComponent),
   },
   {
     // The design-system showcase (RP.0.4): every part of @pantry-cooks/ui, server-rendered so each is proven safe

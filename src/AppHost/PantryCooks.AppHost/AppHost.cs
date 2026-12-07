@@ -145,7 +145,8 @@ var webBuild = builder.AddJavaScriptApp("web-build", "../../web", "build")
 
 // The SSR host gets no database, cache, Service Bus, object-storage, signing-key or session reference, and it
 // never acts as a user (.claude/rules/aspire.md, auth.md). It reads public data from the owning services'
-// anonymous APIs, and a reference to one is added by the prompt for the page that needs it.
+// anonymous APIs, and a reference to one is added by the prompt for the page that needs it — Recipes' by RP.1.10,
+// below, once Recipes is declared.
 var ssr = builder.AddNodeApp("ssr", "../../web", "dist/pantry-cooks/server/server.mjs")
     // No installer of its own: `web-build` installs the workspace and ssr waits for it. Two installers in one
     // node_modules race, and the loser fails the run with ENOTEMPTY (seen in RP.0.3's first `aspire start`).
@@ -237,6 +238,12 @@ mediaWorker
 // because Identity's deletion workflow subscribes to its answer (PC-101).
 var recipes = builder.AddPantryService(
     platform, "recipes", "../../Services/Recipes/PantryCooks.Recipes.Api/PantryCooks.Recipes.Api.csproj");
+
+// The recipe page (RP.1.10) is rendered from Recipes' anonymous public read, called directly by service discovery
+// rather than back through the gateway (.claude/rules/seo-ssr.md). A reference and nothing else: no credential, so
+// the SSR host never holds a token, and no WaitFor, because a page whose service is down renders as unavailable
+// (a 503) rather than the host refusing to start (.claude/rules/services.md, "Operation").
+ssr.WithReference(recipes.Api);
 
 PantryService[] services = [identity, catalog, media, recipes];
 

@@ -1,0 +1,201 @@
+<article class="recipe">
+  <pc-page-head [heading]="heading()" [lede]="lede()">
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">Home</a>
+    <!-- One block per slot, each the slot's only root: content projection looks through one control-flow block, not
+         a block inside another. -->
+    <!-- The head carries the Tested mark only. A diet badge here would read as a guarantee without the caveat
+         the Diet and allergens card gives it (PC-160). -->
+    @if (tested()) {
+      <pc-badge pcPageHeadBadges tone="basil"><pc-icon name="check" />Tested</pc-badge>
+    }
+    @if (recipe()?.heroPicture; as hero) {
+      <pc-recipe-picture pcPageHeadMedia [picture]="hero" priority sizes="(min-width: 40rem) 12rem, 100vw" />
+    }
+  </pc-page-head>
+
+  @switch (page().kind) {
+    @case ('not-found') {
+      <pc-notice>
+        It may have been renamed or taken down, or the address may have a typo.
+        <a routerLink="/">Go to the home page</a>.
+      </pc-notice>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error">
+        PantryCooks couldn’t load this recipe just now. Nothing is wrong with the recipe; try again in a moment.
+      </pc-notice>
+      <p class="again"><a pcButton variant="secondary" [href]="here">Try again</a></p>
+    }
+  }
+
+  @if (recipe(); as recipe) {
+    <div class="layout">
+      <div class="main">
+        @if (recipe.times || recipe.yield || recipe.difficulty) {
+          <dl pcFacts layout="across" aria-label="At a glance">
+            @if (recipe.times; as times) {
+              @if (times.prepMinutes !== null) {
+                <div pcFact label="Prep">{{ minutesWords(times.prepMinutes) }}</div>
+              }
+              @if (times.cookMinutes !== null) {
+                <div pcFact label="Cook">{{ minutesWords(times.cookMinutes) }}</div>
+              }
+              @if (times.restMinutes !== null) {
+                <div pcFact label="Rest">{{ minutesWords(times.restMinutes) }}</div>
+              }
+              <div pcFact label="Total">{{ minutesWords(times.totalMinutes) }}</div>
+            }
+            @if (recipe.yield; as made) {
+              @if (made.servings !== null) {
+                <div pcFact label="Serves">{{ made.servings }}</div>
+              }
+              @if (made.text ?? made.batch; as makes) {
+                <div pcFact label="Makes">{{ makes }}</div>
+              }
+            }
+            @if (recipe.difficulty; as difficulty) {
+              <div pcFact label="Level">{{ difficultyWords[difficulty] }}</div>
+            }
+          </dl>
+        }
+
+        <pc-kitchen-panel
+          heading="From your pantry"
+          purpose="to see your pantry"
+          signedOut="Sign in to see which of these ingredients you already have."
+          signedIn="Your pantry isn’t open yet. When it is, you’ll see here which of these ingredients you already have."
+        />
+
+        <div class="lists">
+          <pc-topic-card heading="Ingredients" wide>
+            <pc-sheet>
+              @if (hasIngredients()) {
+                @for (group of recipe.ingredientGroups; track group.id) {
+                  @if (group.lines.length > 0) {
+                    @if (group.heading) {
+                      <h3 class="group">{{ group.heading }}</h3>
+                    }
+                    <ul pcRuledList>
+                      @for (line of group.lines; track line.id) {
+                        <li>{{ line.text }}</li>
+                      }
+                    </ul>
+                  }
+                }
+              } @else {
+                <p>No ingredients are listed for this recipe yet.</p>
+              }
+            </pc-sheet>
+          </pc-topic-card>
+
+          <pc-topic-card heading="Method" wide>
+            <pc-sheet>
+              @if (hasSteps()) {
+                @for (group of recipe.stepGroups; track group.id) {
+                  @if (group.steps.length > 0) {
+                    @if (group.heading) {
+                      <h3 class="group">{{ group.heading }}</h3>
+                    }
+                    <ol pcRuledList [attr.start]="group.steps[0].number">
+                      @for (step of group.steps; track step.id) {
+                        <li [attr.value]="step.number" [id]="'step-' + step.number">
+                          <p class="step-text">{{ step.text }}</p>
+                          @if (step.timerSeconds !== null) {
+                            <p class="timer">
+                              <pc-icon name="timer" /><span class="pc-sr-only">Timer: </span
+                              >{{ timerWords(step.timerSeconds) }}
+                            </p>
+                          }
+                          @if (step.picture; as picture) {
+                            <figure class="step-picture">
+                              <pc-recipe-picture [picture]="picture" sizes="(min-width: 48rem) 24rem, 100vw" />
+                              @if (creditWords(picture); as credit) {
+                                <figcaption>{{ credit }}</figcaption>
+                              }
+                            </figure>
+                          }
+                        </li>
+                      }
+                    </ol>
+                  }
+                }
+              } @else {
+                <p>No method is written for this recipe yet.</p>
+              }
+            </pc-sheet>
+          </pc-topic-card>
+        </div>
+
+        <pc-topic-card heading="Diet and allergens">
+          <p>
+            Worked out from this recipe’s ingredients. These are labels, not a guarantee: cross-contact isn’t checked,
+            and “not confirmed” means we can’t say either way. If anyone you cook for has an allergy, check every label.
+          </p>
+          @if (allergenRows().length > 0) {
+            <h3 class="group">Allergens</h3>
+            <dl pcFacts>
+              @for (row of allergenRows(); track row.label) {
+                <div pcFact [label]="row.label">{{ row.names }}</div>
+              }
+            </dl>
+          }
+          @if (dietRows().length > 0) {
+            <h3 class="group">Diets</h3>
+            <dl pcFacts>
+              @for (row of dietRows(); track row.label) {
+                <div pcFact [label]="row.label">{{ row.names }}</div>
+              }
+            </dl>
+          }
+        </pc-topic-card>
+
+        <pc-topic-card heading="About this recipe">
+          <dl pcFacts>
+            @for (row of taxonomyRows(); track row.label) {
+              <div pcFact [label]="row.label">{{ row.names }}</div>
+            }
+            <div pcFact label="From">{{ sourceWords[recipe.source] }}</div>
+            @if (recipe.publishedAt; as publishedAt) {
+              <div pcFact label="Published">{{ publishedAt | date: 'longDate' : 'UTC' : 'en-US' }}</div>
+            }
+            @if (heroCredit(); as credit) {
+              <div pcFact label="Picture">{{ credit }}</div>
+            }
+          </dl>
+        </pc-topic-card>
+
+        @if (recipe.gallery.length > 0) {
+          <pc-topic-card heading="More pictures" wide>
+            <ul pcCardGrid>
+              @for (picture of recipe.gallery; track picture.assetId) {
+                <li>
+                  <figure class="gallery-picture">
+                    <pc-recipe-picture [picture]="picture" sizes="(min-width: 48rem) 20rem, 100vw" />
+                    @if (creditWords(picture); as credit) {
+                      <figcaption>{{ credit }}</figcaption>
+                    }
+                  </figure>
+                </li>
+              }
+            </ul>
+          </pc-topic-card>
+        }
+      </div>
+
+      <aside class="rail" aria-label="Plan and shopping list">
+        <pc-kitchen-panel
+          heading="This week’s plan"
+          purpose="to plan this recipe"
+          signedOut="Sign in to plan this recipe into your week."
+          signedIn="Meal plans aren’t open yet. When they are, you’ll add this recipe to your week from here."
+        />
+        <pc-kitchen-panel
+          heading="Shopping list"
+          purpose="to add to your shopping list"
+          signedOut="Sign in to put what you need for this recipe on a shared shopping list."
+          signedIn="Shopping lists aren’t open yet. When they are, you’ll add this recipe’s ingredients from here."
+        />
+      </aside>
+    </div>
+  }
+</article>

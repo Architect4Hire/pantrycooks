@@ -54,3 +54,10 @@
   font: 600 var(--pc-font-size-sm) / 1 var(--pc-font-display);
   font-variant-numeric: tabular-nums;
 }
+
+/* A row that says its own number — `<li value="7">`, the server's, for a method whose numbering runs on through
+   every group heading — shows that number rather than the list's own count. `value` is the row's ordinal in HTML
+   too, so the number drawn and the list item's own agree, as the counter and the item's place did before. */
+:host(ol) ::ng-deep > li[value]::before {
+  content: attr(value);
+}
