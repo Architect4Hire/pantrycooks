@@ -77,6 +77,22 @@ public static class RecipesAccountData
             "A projected ingredient's name in one locale: platform reference data, as the ingredient is."),
         new("IngredientWords", AccountErasure.NotAccountData,
             "The words that mean a projected ingredient, in their matching form: platform reference data."),
+        new("IngredientAllergens", AccountErasure.NotAccountData,
+            "A projected ingredient's answer about one allergen (RP.1.9): a fact about a food, nobody's own."),
+        new("IngredientDiets", AccountErasure.NotAccountData,
+            "A projected ingredient's answer about one diet (RP.1.9): a fact about a food, nobody's own."),
+        new("RecipeTagOverrides", AccountErasure.Anonymize,
+            "A moderator's override of one of a recipe's diet or allergen tags (RP.1.9): the state, the reason, when, "
+            + "and the moderator's account. The override is the recipe's and stays; the deletion clears who set it.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("RecipeTagAuditEntries", AccountErasure.Anonymize,
+            "The append-only record of every tag override set or cleared (RP.1.9): the tag, the states, the reason, "
+            + "when, and the moderator's account. The record stays, as an audit does; the deletion clears who acted.")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("RecipePictures", AccountErasure.Delete,
             "The projection of every picture the account uploaded: its size, the uploader's own description and "
             + "the credit they asked for. A recipe page serves all three, so they go with the account.")

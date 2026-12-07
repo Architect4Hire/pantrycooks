@@ -8,6 +8,7 @@ using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Data;
@@ -50,6 +51,13 @@ internal interface IRecipeDataLayer
 
     /// <summary>Writes a person's reading of one line Business checked, from the version they read (PC-145).</summary>
     Task<LineWrite> ConfirmLineAsync(Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken);
+
+    /// <summary>Sets or clears one tag's override with its audit entry, from the version read (RP.1.9).</summary>
+    Task<bool> SetTagOverrideAsync(
+        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, CancellationToken cancellationToken);
+
+    /// <summary>The recipe's tag audit, newest first.</summary>
+    Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken);
 
     /// <summary>Lines the sweep should parse again, in id order after a line (PC-145).</summary>
     Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(Guid? afterLineId, int take, CancellationToken cancellationToken);
@@ -179,6 +187,13 @@ internal sealed class RecipeDataLayer(
     public Task<LineWrite> ConfirmLineAsync(
         Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken) =>
         recipes.ConfirmLineAsync(recipeId, version, lineId, parse, Now(), cancellationToken);
+
+    public Task<bool> SetTagOverrideAsync(
+        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, CancellationToken cancellationToken) =>
+        InTransactionAsync(ct => recipes.SetTagOverrideAsync(recipeId, version, wanted, entry, Now(), ct), cancellationToken);
+
+    public Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        recipes.ListTagAuditAsync(recipeId, cancellationToken);
 
     public Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(Guid? afterLineId, int take, CancellationToken cancellationToken) =>
         recipes.ListLinesToParseAsync(afterLineId, take, cancellationToken);
@@ -334,6 +349,9 @@ internal sealed class RecipeDataLayer(
         // after the tombstone cannot name the account: an author comes from a live session, and a deleted account
         // has none for long, and a create checks the tombstone before it writes one (CreateAsync).
         await recipes.StageAuthorErasureAsync(accountId, Now(), cancellationToken).ConfigureAwait(false);
+
+        // And whom the tag overrides and their log name (RP.1.9): the rows are the recipes', the name is the person's.
+        await recipes.StageModeratorErasureAsync(accountId, cancellationToken).ConfigureAwait(false);
 
         await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
         await AnalyticsDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);

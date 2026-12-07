@@ -35,7 +35,16 @@ internal static class IngredientMapping
                         : new AllergenStatusServiceModel(allergen.Key, allergen.LabelFor(locale).Name, AllergenStatuses.NotConfirmed, null, null)),
             ],
             [.. record.Nutrition.Select(link => new NutritionLinkServiceModel(link.Source, link.ExternalId))],
-            redirectedFromKey);
+            redirectedFromKey,
+            [
+                .. DietStatuses.Answerable.Select(diet =>
+                {
+                    var name = CatalogVocabulary.Diets.Single(term => term.Key == diet).LabelFor(locale).Name;
+                    return record.DietAnswers.FirstOrDefault(answer => answer.DietKey == diet) is { } answer
+                        ? new DietStatusServiceModel(diet, name, answer.Status, answer.Source, answer.Citation)
+                        : new DietStatusServiceModel(diet, name, DietStatuses.NotConfirmed, null, null);
+                }),
+            ]);
     }
 
     /// <summary>The editors' view: every locale, the stored flags only, and the version to save against.</summary>
@@ -54,7 +63,8 @@ internal static class IngredientMapping
         [.. record.Allergens.Select(flag => new AllergenFlagServiceModel(flag.AllergenKey, flag.Status, flag.Source, flag.Citation))],
         [.. record.Nutrition.Select(link => new NutritionLinkServiceModel(link.Source, link.ExternalId))],
         record.CreatedAt,
-        record.UpdatedAt);
+        record.UpdatedAt,
+        [.. record.DietAnswers.Select(answer => new DietAnswerServiceModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))]);
 
     public static IngredientMatchServiceModel ToMatch(LookupHitRecord hit, string? matchedBy = null) =>
         new(hit.IngredientId, hit.Key, hit.Name, hit.Plural, matchedBy ?? hit.Kind, hit.Text);

@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Problems;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
@@ -368,6 +369,10 @@ public sealed record RecipeYieldServiceModel(string? Text, int? Servings, Recipe
 /// </remarks>
 /// <param name="PublishedAt">When it first became public.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
+/// <param name="Tags">
+/// Its diet tags and allergen flags (RP.1.9): every one, in its state, worked out from its ingredients on this read or
+/// set by a moderator. Labels, never claims: "not confirmed" is never "free of".
+/// </param>
 public sealed record RecipeServiceModel(
     Guid Id,
     string Slug,
@@ -385,7 +390,8 @@ public sealed record RecipeServiceModel(
     IReadOnlyList<RecipeIngredientGroupServiceModel> IngredientGroups,
     IReadOnlyList<RecipeStepGroupServiceModel> StepGroups,
     DateTimeOffset? PublishedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    RecipeTagsServiceModel Tags);
 
 /// <summary>
 /// One ingredient group as its editors see it: the name as it was typed, whether or not a page would draw it.
@@ -475,7 +481,8 @@ public sealed record AdminRecipeServiceModel(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt,
-    IReadOnlyList<RecipeWarningServiceModel> Warnings);
+    IReadOnlyList<RecipeWarningServiceModel> Warnings,
+    AdminRecipeTagsServiceModel Tags);
 
 /// <summary>One recipe in the editors' list.</summary>
 /// <param name="Id">The recipe.</param>

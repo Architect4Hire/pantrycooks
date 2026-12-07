@@ -3,7 +3,7 @@
     [heading]="heading()"
     [lede]="
       creating()
-        ? 'A canonical ingredient: its name, the other words cooks use for it, where it is shelved, how heavy a cup of it is, and what is known about its allergens.'
+        ? 'A canonical ingredient: its name, the other words cooks use for it, where it is shelved, how heavy a cup of it is, and what is known about its allergens and the diets it suits.'
         : ''
     "
   >
@@ -318,6 +318,52 @@
                         [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
                         [value]="allergenOf(allergen.key).citation"
                         (input)="setAllergen(allergen.key, { citation: $any($event.target).value })"
+                      />
+                    </pc-field>
+                  }
+                </fieldset>
+              }
+            </pc-form-section>
+
+            <pc-form-section
+              heading="Diets"
+              intro="Whether it suits each diet, from an editor's review of what it is made from. Not confirmed means nobody has said, and is never read as suitable. Dairy-free is the milk allergen's answer."
+              [problem]="fieldError('diets')"
+            >
+              @for (diet of answerableDiets(); track diet.key) {
+                <fieldset class="allergen">
+                  <legend>{{ diet.name }}</legend>
+                  <pc-field
+                    label="Answer"
+                    [forId]="'ingredient-diet-' + diet.key"
+                    [error]="dietError(diet.key, 'status') || dietError(diet.key, 'diet')"
+                  >
+                    <select
+                      [id]="'ingredient-diet-' + diet.key"
+                      (change)="setDiet(diet.key, { status: $any($event.target).value })"
+                    >
+                      @for (choice of dietChoices; track choice) {
+                        <option [value]="choice" [selected]="dietOf(diet.key).status === choice">
+                          {{ dietStatusWords[choice] }}
+                        </option>
+                      }
+                    </select>
+                  </pc-field>
+                  @if (dietOf(diet.key).status !== 'not-confirmed') {
+                    <pc-field
+                      label="What it rests on"
+                      [forId]="'ingredient-diet-citation-' + diet.key"
+                      hint="The review this answer comes from: what the food is made from."
+                      [required]="true"
+                      [error]="dietError(diet.key, 'citation')"
+                    >
+                      <input
+                        type="text"
+                        autocomplete="off"
+                        [id]="'ingredient-diet-citation-' + diet.key"
+                        [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
+                        [value]="dietOf(diet.key).citation"
+                        (input)="setDiet(diet.key, { citation: $any($event.target).value })"
                       />
                     </pc-field>
                   }

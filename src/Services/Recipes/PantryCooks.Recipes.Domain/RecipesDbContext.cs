@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain;
@@ -87,6 +88,16 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
 
     internal DbSet<CatalogIngredientWord> IngredientWords => Set<CatalogIngredientWord>();
 
+    internal DbSet<CatalogIngredientAllergen> IngredientAllergens => Set<CatalogIngredientAllergen>();
+
+    internal DbSet<CatalogIngredientDiet> IngredientDiets => Set<CatalogIngredientDiet>();
+
+    /// <summary>Moderators' overrides of a recipe's diet and allergen tags (RP.1.9).</summary>
+    internal DbSet<RecipeTagOverride> RecipeTagOverrides => Set<RecipeTagOverride>();
+
+    /// <summary>Every moderator action on a recipe's tags, append-only (RP.1.9).</summary>
+    internal DbSet<RecipeTagAuditEntry> RecipeTagAuditEntries => Set<RecipeTagAuditEntry>();
+
     /// <summary>Which accounts have been erased, so nothing of theirs is projected after the fact (PC-101).</summary>
     internal DbSet<RecipeAccountErasure> RecipeAccountErasures => Set<RecipeAccountErasure>();
 
@@ -111,6 +122,10 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
         modelBuilder.ApplyConfiguration(new CatalogIngredientConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogIngredientNameConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogIngredientWordConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogIngredientAllergenConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogIngredientDietConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeTagOverrideConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeTagAuditEntryConfiguration());
     }
 }
 

@@ -38,7 +38,9 @@ internal static class IngredientUpdates
         ingredient.MergedIntoId,
         ingredient.Version,
         [.. (ingredient.Names ?? []).Select(name => new IngredientNameUpdate(name?.Locale ?? string.Empty, name?.Singular ?? string.Empty, name?.Plural))],
-        [.. (ingredient.Words ?? []).Select(word => new IngredientWordUpdate(word?.Locale ?? string.Empty, word?.Form ?? string.Empty, word?.Kind ?? string.Empty))]);
+        [.. (ingredient.Words ?? []).Select(word => new IngredientWordUpdate(word?.Locale ?? string.Empty, word?.Form ?? string.Empty, word?.Kind ?? string.Empty))],
+        ingredient.Allergens is null ? null : [.. ingredient.Allergens.Select(flag => (flag?.Allergen ?? string.Empty, flag?.Status ?? string.Empty))],
+        ingredient.Diets is null ? null : [.. ingredient.Diets.Select(answer => (answer?.Diet ?? string.Empty, answer?.Status ?? string.Empty))]);
 
     public static IngredientUpdate From(IngredientChangedV1 ingredient) => From(new IngredientV1(
         ingredient.IngredientId,
@@ -47,5 +49,7 @@ internal static class IngredientUpdates
         ingredient.MergedIntoId,
         ingredient.Version,
         ingredient.Names,
-        ingredient.Words));
+        ingredient.Words,
+        ingredient.Allergens,
+        ingredient.Diets));
 }

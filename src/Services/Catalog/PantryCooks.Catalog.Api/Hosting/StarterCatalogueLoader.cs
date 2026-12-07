@@ -26,6 +26,9 @@ internal sealed partial class StarterCatalogueLoader(
                 var starter = scope.ServiceProvider.GetRequiredService<IStarterCatalogueFacade>();
                 await starter.ImportEmbeddedAsync(stoppingToken).ConfigureAwait(false);
 
+                // The diet review answers the starter ingredients, so it follows them (RP.1.9).
+                await starter.ImportStarterDietsAsync(stoppingToken).ConfigureAwait(false);
+
                 // Each is loaded once per version and finds itself loaded on a retry, so a failure in the second
                 // retries both without doing the first twice.
                 await starter.ImportStarterTaxonomyAsync(stoppingToken).ConfigureAwait(false);

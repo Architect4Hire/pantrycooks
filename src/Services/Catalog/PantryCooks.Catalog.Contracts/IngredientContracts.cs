@@ -31,6 +31,46 @@ public static class IngredientWordKinds
     public const string SynonymPlural = "synonym-plural";
 }
 
+/// <summary>
+/// What a canonical ingredient is known to be (RP.1.9): the nine major food allergens and the diets an ingredient is
+/// answered for. Published vocabulary, carried by <see cref="IngredientChangedV1"/>. A key a consumer does not know is
+/// kept and read as nothing known — never as "free of" or "suitable" (<c>.claude/rules/messaging.md</c>).
+/// </summary>
+public static class IngredientFacts
+{
+    /// <summary>The nine major food allergens of FD&amp;C Act §201(qq), Catalog's keys.</summary>
+    public static IReadOnlyList<string> Allergens { get; } =
+        ["milk", "eggs", "fish", "crustacean-shellfish", "tree-nuts", "peanuts", "wheat", "soybeans", "sesame"];
+
+    /// <summary>
+    /// The diets an ingredient is answered for. Dairy-free is not among them: it is the milk allergen's answer, so
+    /// the two cannot disagree. Low-carb, keto and the rest depend on amounts, not on what an ingredient is.
+    /// </summary>
+    public static IReadOnlyList<string> Diets { get; } = ["vegetarian", "vegan", "gluten-free"];
+
+    /// <summary>The ingredient is, or is made from, the allergen.</summary>
+    public const string Contains = "contains";
+
+    /// <summary>A person reviewed it and it is not made from the allergen. Cross-contact is not assessed.</summary>
+    public const string DoesNotContain = "does-not-contain";
+
+    /// <summary>A person reviewed it and it suits the diet.</summary>
+    public const string Suitable = "suitable";
+
+    /// <summary>A person reviewed it, or the law says, and it does not suit the diet.</summary>
+    public const string NotSuitable = "not-suitable";
+}
+
+/// <summary>An answer about one allergen. An allergen with no answer is not listed, and is not confirmed.</summary>
+/// <param name="Allergen">One of <see cref="IngredientFacts.Allergens"/>.</param>
+/// <param name="Status"><see cref="IngredientFacts.Contains"/> or <see cref="IngredientFacts.DoesNotContain"/>.</param>
+public sealed record IngredientAllergenV1(string Allergen, string Status);
+
+/// <summary>An answer about one diet. A diet with no answer is not listed, and is not confirmed.</summary>
+/// <param name="Diet">One of <see cref="IngredientFacts.Diets"/>.</param>
+/// <param name="Status"><see cref="IngredientFacts.Suitable"/> or <see cref="IngredientFacts.NotSuitable"/>.</param>
+public sealed record IngredientDietV1(string Diet, string Status);
+
 /// <summary>An ingredient's name in one locale, as an editor wrote it.</summary>
 /// <param name="Locale">A BCP 47 tag the catalogue serves: <c>en-US</c>.</param>
 /// <param name="Singular">"red onion".</param>
@@ -63,8 +103,9 @@ public sealed record IngredientWordV1(string Locale, string Form, string Kind);
 /// (<see cref="CatalogInternalRoutes.Ingredients"/>) is applied by the same rule, since it carries the version too.
 /// </para>
 /// <para>
-/// <b>Not carried yet</b>: allergens, density, aisle and nutrition links. Their first consumer (RP.1.9's diet and
-/// allergen tags, RP.2.2's conversion) adds them as optional fields, which is a compatible change.
+/// <paramref name="Allergens"/> and <paramref name="Diets"/> arrived with RP.1.9 as optional fields: a message without
+/// them (null) says nothing about them, which a consumer reads as nothing known. Density, aisle and nutrition links
+/// are not carried yet; RP.2.2's conversion adds what it needs the same way.
 /// </para>
 /// <para>
 /// One word means one ingredient at most in Catalog at any instant, but a consumer applying two ingredients'
@@ -83,6 +124,8 @@ public sealed record IngredientWordV1(string Locale, string Form, string Kind);
 /// Every word that means it, each once, in its matching form. Empty for a merged ingredient, whose words went to the
 /// survivor.
 /// </param>
+/// <param name="Allergens">Every allergen answered for it (RP.1.9); one not listed is not confirmed. Null from an older producer.</param>
+/// <param name="Diets">Every diet answered for it (RP.1.9); one not listed is not confirmed. Null from an older producer.</param>
 [IntegrationEvent("Catalog.IngredientChanged", 1)]
 public sealed record IngredientChangedV1(
     Guid IngredientId,
@@ -91,7 +134,9 @@ public sealed record IngredientChangedV1(
     Guid? MergedIntoId,
     int Version,
     IReadOnlyList<IngredientNameV1> Names,
-    IReadOnlyList<IngredientWordV1> Words) : IIntegrationEvent;
+    IReadOnlyList<IngredientWordV1> Words,
+    IReadOnlyList<IngredientAllergenV1>? Allergens = null,
+    IReadOnlyList<IngredientDietV1>? Diets = null) : IIntegrationEvent;
 
 /// <summary>One ingredient as the internal read answers it: the same facts <see cref="IngredientChangedV1"/> carries.</summary>
 public sealed record IngredientV1(
@@ -101,7 +146,9 @@ public sealed record IngredientV1(
     Guid? MergedIntoId,
     int Version,
     IReadOnlyList<IngredientNameV1> Names,
-    IReadOnlyList<IngredientWordV1> Words);
+    IReadOnlyList<IngredientWordV1> Words,
+    IReadOnlyList<IngredientAllergenV1>? Allergens = null,
+    IReadOnlyList<IngredientDietV1>? Diets = null);
 
 /// <summary>One page of every ingredient Catalog holds, in key order.</summary>
 /// <param name="Ingredients">The ingredients on this page, in every state.</param>

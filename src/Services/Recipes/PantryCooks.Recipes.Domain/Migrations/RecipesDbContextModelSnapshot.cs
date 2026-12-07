@@ -238,6 +238,9 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("HasFacts")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -262,6 +265,44 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasDatabaseName("UX_Ingredients_Key");
 
                     b.ToTable("Ingredients", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientAllergen", b =>
+                {
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Allergen")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("IngredientId", "Allergen");
+
+                    b.ToTable("IngredientAllergens", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientDiet", b =>
+                {
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Diet")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("IngredientId", "Diet");
+
+                    b.ToTable("IngredientDiets", "recipes");
                 });
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientName", b =>
@@ -795,6 +836,95 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("RecipeStepIngredientLines", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Tags.RecipeTagAuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("ActorAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("FromState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ToState")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorAccountId")
+                        .HasDatabaseName("IX_RecipeTagAuditEntries_Actor")
+                        .HasFilter("[ActorAccountId] IS NOT NULL");
+
+                    b.HasIndex("RecipeId", "At")
+                        .HasDatabaseName("IX_RecipeTagAuditEntries_Recipe");
+
+                    b.ToTable("RecipeTagAuditEntries", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Tags.RecipeTagOverride", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Tag")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("LinesFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid?>("ModeratorAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("SetAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("RecipeId", "Tag");
+
+                    b.HasIndex("ModeratorAccountId")
+                        .HasDatabaseName("IX_RecipeTagOverrides_Moderator")
+                        .HasFilter("[ModeratorAccountId] IS NOT NULL");
+
+                    b.ToTable("RecipeTagOverrides", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.RecipeTaxonomyTerm", b =>
                 {
                     b.Property<Guid>("RecipeId")
@@ -864,6 +994,24 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.HasKey("TermId", "Locale");
 
                     b.ToTable("TaxonomyTermNames", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientAllergen", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", null)
+                        .WithMany("Allergens")
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientDiet", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", null)
+                        .WithMany("Diets")
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientName", b =>
@@ -962,6 +1110,15 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Tags.RecipeTagOverride", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.RecipeTaxonomyTerm", b =>
                 {
                     b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.Recipe", null)
@@ -988,6 +1145,10 @@ namespace PantryCooks.Recipes.Domain.Migrations
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", b =>
                 {
+                    b.Navigation("Allergens");
+
+                    b.Navigation("Diets");
+
                     b.Navigation("Names");
 
                     b.Navigation("Words");

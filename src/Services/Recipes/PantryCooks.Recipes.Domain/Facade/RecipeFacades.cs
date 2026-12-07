@@ -6,6 +6,7 @@ using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Facade;
@@ -65,6 +66,18 @@ public interface IRecipeAdminFacade
     /// <summary>The ingredient lines waiting for a person, oldest first (PC-145).</summary>
     Task<OperationResult<AdminLineReviewPageServiceModel>> ReviewQueueAsync(
         string? cursor, int? limit, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A moderator's overrides of a recipe's diet tags and allergen flags (RP.1.9, RC-07). The <c>Moderator</c> role's;
+/// the moderator is whoever the session says, never a request field.
+/// </summary>
+public interface IRecipeTagFacade
+{
+    Task<OperationResult<AdminRecipeServiceModel>> SetAsync(
+        Guid recipeId, string tag, SetRecipeTagViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(Guid recipeId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -180,6 +193,16 @@ internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes, ICurrentCa
     public Task<OperationResult<AdminLineReviewPageServiceModel>> ReviewQueueAsync(
         string? cursor, int? limit, CancellationToken cancellationToken) =>
         recipes.ReviewQueueAsync(cursor, limit, cancellationToken);
+}
+
+internal sealed class RecipeTagFacade(IRecipeTagBusiness tags, ICurrentCaller caller) : IRecipeTagFacade
+{
+    public Task<OperationResult<AdminRecipeServiceModel>> SetAsync(
+        Guid recipeId, string tag, SetRecipeTagViewModel input, CancellationToken cancellationToken) =>
+        tags.SetAsync(recipeId, tag, input, Guid.TryParse(caller.AccountId, out var moderator) ? moderator : null, cancellationToken);
+
+    public Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        tags.AuditAsync(recipeId, cancellationToken);
 }
 
 internal sealed class RecipePictureFacade(IRecipePictureProjectionBusiness pictures) : IRecipePictureFacade

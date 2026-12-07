@@ -177,12 +177,12 @@ public sealed class RecipesApiTests(RecipesApiFactory api) : IClassFixture<Recip
     {
         using var visitor = api.Anonymous();
         using var cook = api.AsUser();
-        using var moderator = api.AsUserWithRoles(PlatformRoleNames.Moderator, PlatformRoleNames.PlatformAdmin);
+        using var admin = api.AsUserWithRoles(PlatformRoleNames.PlatformAdmin);
         using var service = api.AsService("search");
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(Admin, Cancel)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await cook.GetAsync(Admin, Cancel)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await moderator.GetAsync(Admin, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Admin, Cancel)).StatusCode);
 
         // Internal product routes accept only a user token: a service never acts as an editor
         // (.claude/rules/auth.md, "Gateway-to-service trust").

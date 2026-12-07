@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 
 namespace PantryCooks.Recipes.Domain.Data;
 
@@ -79,10 +80,15 @@ internal sealed class IngredientProjectionRepository(RecipesDbContext context) :
         var existing = await context.Ingredients
             .Include(ingredient => ingredient.Names)
             .Include(ingredient => ingredient.Words)
+            .Include(ingredient => ingredient.Allergens)
+            .Include(ingredient => ingredient.Diets)
             .AsSplitQuery()
             .SingleOrDefaultAsync(ingredient => ingredient.Id == update.Id, cancellationToken).ConfigureAwait(false);
 
-        if (!ProjectionGuard.IsNewer(existing?.Version, update.Version))
+        // Newer, or the same version now with Catalog's answers when the row was written without them (RP.1.9): a
+        // message from before the answers, or a row this service held before it learned to keep them.
+        var catchesUpOnFacts = existing is { HasFacts: false } && existing.Version == update.Version && update.HasFacts;
+        if (!ProjectionGuard.IsNewer(existing?.Version, update.Version) && !catchesUpOnFacts)
         {
             return false;
         }
@@ -97,6 +103,46 @@ internal sealed class IngredientProjectionRepository(RecipesDbContext context) :
         existing.State = update.State;
         existing.MergedIntoId = update.MergedIntoId;
         existing.Version = update.Version;
+
+        // A message that does not carry the answers leaves none: nothing known is not confirmed, which is safe, where
+        // keeping an older version's answers could be wrong.
+        existing.HasFacts = update.HasFacts;
+
+        var allergens = (update.Allergens ?? []).ToDictionary(flag => flag.Allergen, flag => flag.Status, StringComparer.Ordinal);
+        foreach (var allergen in existing.Allergens.ToList())
+        {
+            if (allergens.Remove(allergen.Allergen, out var status))
+            {
+                allergen.Status = status;
+            }
+            else
+            {
+                existing.Allergens.Remove(allergen);
+            }
+        }
+
+        foreach (var (allergen, status) in allergens)
+        {
+            existing.Allergens.Add(new CatalogIngredientAllergen { IngredientId = update.Id, Allergen = allergen, Status = status });
+        }
+
+        var diets = (update.Diets ?? []).ToDictionary(answer => answer.Diet, answer => answer.Status, StringComparer.Ordinal);
+        foreach (var diet in existing.Diets.ToList())
+        {
+            if (diets.Remove(diet.Diet, out var status))
+            {
+                diet.Status = status;
+            }
+            else
+            {
+                existing.Diets.Remove(diet);
+            }
+        }
+
+        foreach (var (diet, status) in diets)
+        {
+            existing.Diets.Add(new CatalogIngredientDiet { IngredientId = update.Id, Diet = diet, Status = status });
+        }
 
         var names = update.Names.ToDictionary(name => name.Locale, StringComparer.Ordinal);
         foreach (var name in existing.Names.ToList())
@@ -195,5 +241,46 @@ internal static class IngredientDescriptions
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// What the projection knows about each of <paramref name="ids"/> (RP.1.9): a merged ingredient's facts are its
+    /// survivor's, which took them over. An id the projection has not heard of is absent — nothing known.
+    /// </summary>
+    public static async Task<Dictionary<Guid, IngredientFactsRecord>> FactsAsync(
+        RecipesDbContext context, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var wanted = ids.ToList();
+        var survivors = await context.Ingredients.AsNoTracking()
+            .Where(ingredient => wanted.Contains(ingredient.Id))
+            .Select(ingredient => new { ingredient.Id, ShownId = ingredient.MergedIntoId ?? ingredient.Id })
+            .ToDictionaryAsync(row => row.Id, row => row.ShownId, cancellationToken).ConfigureAwait(false);
+
+        var shownIds = survivors.Values.Distinct().ToList();
+        var rows = await context.Ingredients.AsNoTracking()
+            .Where(ingredient => shownIds.Contains(ingredient.Id))
+            .Include(ingredient => ingredient.Allergens)
+            .Include(ingredient => ingredient.Diets)
+            .AsSplitQuery()
+            .ToDictionaryAsync(ingredient => ingredient.Id, cancellationToken).ConfigureAwait(false);
+
+        var facts = new Dictionary<Guid, IngredientFactsRecord>();
+        foreach (var (id, shownId) in survivors)
+        {
+            if (rows.TryGetValue(shownId, out var row))
+            {
+                facts[id] = new IngredientFactsRecord(
+                    row.HasFacts,
+                    row.Allergens.ToDictionary(flag => flag.Allergen, flag => flag.Status, StringComparer.Ordinal),
+                    row.Diets.ToDictionary(answer => answer.Diet, answer => answer.Status, StringComparer.Ordinal));
+            }
+        }
+
+        return facts;
     }
 }

@@ -65,7 +65,9 @@ internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<
             // As the event says it (IngredientEvents): a merged ingredient's words went to its survivor.
             row.Status == IngredientStatuses.Merged
                 ? []
-                : [.. row.Words.Select(word => new IngredientWordV1(word.Locale, word.Normalized, word.Kind))])).ToList();
+                : [.. row.Words.Select(word => new IngredientWordV1(word.Locale, word.Normalized, word.Kind))],
+            row.Status == IngredientStatuses.Merged ? [] : [.. row.Allergens.Select(flag => new IngredientAllergenV1(flag.Allergen, flag.Status))],
+            row.Status == IngredientStatuses.Merged ? [] : [.. row.Diets.Select(answer => new IngredientDietV1(answer.Diet, answer.Status))])).ToList();
 
         return new IngredientsPageV1(page, rows.Count > take ? page[^1].Key : null);
     }

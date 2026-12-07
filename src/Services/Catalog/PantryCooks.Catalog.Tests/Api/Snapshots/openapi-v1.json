@@ -992,7 +992,8 @@
           "allergens",
           "nutrition",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "diets"
         ],
         "type": "object",
         "properties": {
@@ -1071,6 +1072,12 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "diets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietAnswerServiceModel"
+            }
           }
         }
       },
@@ -1379,6 +1386,15 @@
             "items": {
               "$ref": "#/components/schemas/NutritionLinkViewModel"
             }
+          },
+          "diets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DietAnswerViewModel"
+            }
           }
         }
       },
@@ -1462,6 +1478,127 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DietAnswerServiceModel": {
+        "required": [
+          "diet",
+          "status",
+          "source",
+          "citation"
+        ],
+        "type": "object",
+        "properties": {
+          "diet": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "citation": {
+            "type": "string"
+          }
+        }
+      },
+      "DietAnswerViewModel": {
+        "required": [
+          "diet",
+          "status",
+          "source",
+          "citation"
+        ],
+        "type": "object",
+        "properties": {
+          "diet": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "citation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DietStatusServiceModel": {
+        "required": [
+          "diet",
+          "name",
+          "status",
+          "source",
+          "citation"
+        ],
+        "type": "object",
+        "properties": {
+          "diet": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "citation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "IngredientAllergenV1": {
+        "required": [
+          "allergen",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "allergen": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "IngredientDietV1": {
+        "required": [
+          "diet",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "diet": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
           }
         }
       },
@@ -1561,7 +1698,8 @@
           "density",
           "allergens",
           "nutrition",
-          "redirectedFromKey"
+          "redirectedFromKey",
+          "diets"
         ],
         "type": "object",
         "properties": {
@@ -1630,6 +1768,12 @@
               "null",
               "string"
             ]
+          },
+          "diets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietStatusServiceModel"
+            }
           }
         }
       },
@@ -1768,6 +1912,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/IngredientWordV1"
+            }
+          },
+          "allergens": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/IngredientAllergenV1"
+            }
+          },
+          "diets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/IngredientDietV1"
             }
           }
         }
@@ -2013,6 +2175,15 @@
             ],
             "items": {
               "$ref": "#/components/schemas/NutritionLinkViewModel"
+            }
+          },
+          "diets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DietAnswerViewModel"
             }
           }
         }

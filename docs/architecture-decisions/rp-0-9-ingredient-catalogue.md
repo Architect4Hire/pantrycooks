@@ -156,6 +156,11 @@ mixed food, and any food the review was unsure of (oats, pine nuts, coconut, mol
 it certainly contains and leaves the rest not confirmed. Soy sauce, for one, is "contains soybeans" and nothing else:
 wheat depends on the brand.
 
+
+*Later:* an ingredient is answered for vegetarian, vegan and gluten-free the same way — suitable or not, from an
+editor's review, with a citation; no answer is not confirmed — and an answer that says less than the allergens is
+refused (RP.1.9, `rp-1-9-diet-allergen-tags.md`, PC-153).
+
 ## PC-62 No record of who edited until the admin audit log
 
 AD-09's append-only admin audit log is RP.3.1. Recording here who made each catalogue change would put an account id

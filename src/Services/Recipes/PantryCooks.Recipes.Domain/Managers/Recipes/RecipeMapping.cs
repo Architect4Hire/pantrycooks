@@ -3,6 +3,7 @@ using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
@@ -38,7 +39,8 @@ internal static class RecipeMapping
         [.. Numbered(recipe.StepGroups).Select(numbered => new RecipeStepGroupServiceModel(
             numbered.Group.Id, Heading(numbered.Group.Name, recipe.StepGroups.Count), numbered.Steps))],
         recipe.PublishedAt,
-        recipe.UpdatedAt);
+        recipe.UpdatedAt,
+        PublicTags(recipe));
 
     public static AdminRecipeSummaryServiceModel ToSummaryModel(RecipeSummaryRecord recipe) => new(
         recipe.Id, recipe.Slug, recipe.Title, recipe.Status, recipe.HasHeroPicture, recipe.UpdatedAt);
@@ -68,7 +70,95 @@ internal static class RecipeMapping
         recipe.CreatedAt,
         recipe.UpdatedAt,
         recipe.PublishedAt,
-        warnings ?? []);
+        warnings ?? [],
+        AdminTags(recipe));
+
+    /// <summary>
+    /// Every tag as editors and moderators see it (RP.1.9): the computed state with the lines behind it, the override
+    /// if any, and what is in effect.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The allergens are settled first, because two diets read them. An override is in effect unless it is
+    /// <b>lapsed</b>, which only a permissive one — free of, suitable — can be (PC-151): when the recipe's lines or what
+    /// Catalog says about their ingredients have changed since it was set; when the ingredients now show the tag is
+    /// <c>contains</c> or <c>not-suitable</c>; or, for a diet, when an allergen in effect contradicts it (vegan and milk).
+    /// </para>
+    /// <para>
+    /// Dairy-free is never overridden: it is the milk allergen's state in effect, computed or overridden, so the two
+    /// can never disagree (PC-153).
+    /// </para>
+    /// </remarks>
+    public static AdminRecipeTagsServiceModel AdminTags(RecipeRecord recipe)
+    {
+        var lines = recipe.Lines;
+        var facts = recipe.IngredientFacts ?? new Dictionary<Guid, IngredientFactsRecord>();
+        var fingerprint = RecipeTagRules.Fingerprint(lines, facts);
+        var overrides = (recipe.TagOverrides ?? []).ToDictionary(tag => tag.Tag, StringComparer.Ordinal);
+        var computed = RecipeTagRules.Compute(lines, facts).ToDictionary(tag => tag.Tag.Key, StringComparer.Ordinal);
+
+        AdminRecipeTagServiceModel Of(ComputedTag tag, Func<string, bool>? contradicted = null)
+        {
+            AdminTagOverrideServiceModel? shown = null;
+            var (state, basis) = (tag.State, RecipeTagBases.Computed);
+
+            if (overrides.TryGetValue(tag.Tag.Key, out var given))
+            {
+                var lapsed = RecipeTagStates.IsPermissive(given.State)
+                    && (given.LinesFingerprint != fingerprint
+                        || RecipeTagStates.IsKnownAgainst(tag.State)
+                        || contradicted?.Invoke(given.State) == true);
+
+                shown = new AdminTagOverrideServiceModel(given.State, given.Reason, given.ModeratorAccountId, given.SetAt, lapsed);
+                if (!lapsed)
+                {
+                    (state, basis) = (given.State, RecipeTagBases.Override);
+                }
+            }
+
+            return new AdminRecipeTagServiceModel(
+                tag.Tag.Key, tag.Tag.Name, state, basis, tag.State, tag.LineIds, tag.Tag.NeedsNutrition, shown);
+        }
+
+        var allergens = RecipeTagRules.Allergens.Select(tag => Of(computed[tag.Key])).ToList();
+        var inEffect = allergens.ToDictionary(tag => tag.Key, tag => tag.State, StringComparer.Ordinal);
+
+        var diets = new List<AdminRecipeTagServiceModel>();
+        foreach (var tag in RecipeTagRules.Diets)
+        {
+            var diet = computed[tag.Key];
+            if (tag.Key == RecipeTagRules.DairyFree)
+            {
+                // Milk's state in effect, whatever made it so.
+                var milk = allergens.Single(allergen => allergen.Key == "milk");
+                diets.Add(new AdminRecipeTagServiceModel(
+                    tag.Key,
+                    tag.Name,
+                    RecipeTagRules.DairyFreeFor(milk.State),
+                    milk.Basis,
+                    diet.State,
+                    diet.LineIds,
+                    NeedsNutrition: false,
+                    Override: null));
+                continue;
+            }
+
+            diets.Add(Of(diet, state => RecipeTagRules.Contradicts(tag.Key, state, inEffect)));
+        }
+
+        return new AdminRecipeTagsServiceModel(diets, allergens);
+    }
+
+    /// <summary>The tags a visitor sees: each one's state in effect and where it came from, nothing about who or why.</summary>
+    private static RecipeTagsServiceModel PublicTags(RecipeRecord recipe)
+    {
+        var tags = AdminTags(recipe);
+        static RecipeTagServiceModel Of(AdminRecipeTagServiceModel tag) => new(tag.Key, tag.Name, tag.State, tag.Basis);
+        return new RecipeTagsServiceModel([.. tags.Diets.Select(Of)], [.. tags.Allergens.Select(Of)]);
+    }
+
+    public static RecipeTagAuditServiceModel ToAudit(TagAuditRecord entry) => new(
+        entry.Id, entry.Tag, entry.Action, entry.FromState, entry.ToState, entry.Reason, entry.ActorAccountId, entry.At);
 
     /// <summary>
     /// The heading a page draws for one group, with the rule applied once, here, on the server (RC-03,

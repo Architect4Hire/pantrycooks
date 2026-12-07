@@ -1823,6 +1823,86 @@ implement; verify with tests per tag, an unknown ingredient and an override; rep
 what was asked.
 ```
 
+- Delivered: diet tags and allergen flags on every recipe, computed from its canonical ingredients on every read and
+  stored nowhere, and a moderator's override of one tag, with a reason, on an append-only record. The decisions are in
+  `docs/architecture-decisions/rp-1-9-diet-allergen-tags.md` (PC-149..PC-156). The owner approved the rule per tag,
+  the unknown-status handling and the override before implementation, and chose on three questions:
+  - Catalog answers each ingredient for vegetarian, vegan and gluten-free, from a conservative starter review (PC-153,
+    PC-154);
+  - low-carb and high-protein stay not confirmed until nutrition exists, settable only by a moderator (PC-150);
+  - "audited" is an append-only record in Recipes until RP.3.1 (PC-152).
+
+  A fourth question, whether the ingredient editor page gains the diet answers, had no answer; the page gained them.
+
+  The shape:
+
+  ```text
+  Catalog   IngredientDiets · suitable | not-suitable · editor-review · citation      admin save, read, merge
+            Catalog.IngredientChanged.v1 + allergens[] + diets[]   (optional)          starter-diets.json, loaded once
+  Recipes   Ingredients + HasFacts · IngredientAllergens · IngredientDiets             the projection's facts
+            RecipeTagOverrides · RecipeTagAuditEntries
+            GET  /api/v1/recipes/{slug}                  + tags { diets[], allergens[] }: key, name, state, basis
+            GET  /api/v1/admin/recipes/{id}              + tags: + computedState, lineIds, needsNutrition, override
+            PUT  /api/v1/admin/recipes/{id}/tags/{tag}   Moderator
+            GET  /api/v1/admin/recipes/{id}/tags/audit   staff
+  ```
+
+  What differs from what was asked:
+  - **Two services and a page, not one service.** No ingredient said what diet it suited, so Catalog gained per-diet
+    answers, its event and internal read carry every answer, and Recipes' projection holds them (PC-153, PC-155).
+    The ingredient editor page gained a Diets section.
+  - **The event guard gained a reviewed exception** rather than the fields being renamed (PC-155). Its "allergen" and
+    "diet" word-match keeps a member's diets inside Identity and Household; an ingredient's facts are platform reference
+    data. Catalog's own test names the two fields; every other such field is still refused. `.claude/rules/tenancy.md`
+    says so.
+  - **High-protein is Recipes' own key**; Catalog has no such diet. Pescatarian, keto and paleo are not computed.
+  - **Dairy-free is the milk allergen**, never answered or overridden on its own, so the two cannot disagree.
+  - **A moderator can now read the editors' routes**, because an override names the version read. Every write there
+    stays the editors' (and is tested refused to a moderator).
+  - **The override record is interim**, until RP.3.1's admin audit log takes the rows over. An account's deletion
+    anonymizes it.
+  - **The starter review answers 341 of 351 ingredients**, leaving 10 with none; it answers only where the food itself
+    settles the question (PC-154).
+  - **No tag event**: Search's facets need one, designed with its first subscriber (PC-156).
+  - **No new error code beyond Catalog's merge conflict** (`catalog.ingredient.merge_diets.conflict`), and **no
+    `[OperationLimit]`**, as every prompt since RP.0.8 has recorded.
+- Review: `@test-gap-analyzer` ranked thirteen items. **Six were defects and are fixed**, each with a test that fails
+  without the fix:
+  - a "free of" override survived a Catalog correction (the fingerprint now covers the ingredients' answers);
+  - a moderator could override a known `contains` to "free of" (refused);
+  - dairy-free and an overridden milk could disagree (dairy-free follows milk in effect);
+  - a diet override could contradict an allergen, such as vegan with milk (refused);
+  - one bad answer in a newer Catalog message kept the older answers in force (the bad answer is dropped);
+  - an override could be recorded with no actor (it throws).
+
+  **Three gaps are closed** with tests: a moderator's reads and refused writes, no reason or actor on a public read of
+  an override, and a moderator reading the record. **Four are recorded** in the record's "Known gaps": no tag event,
+  gluten-free unchecked against barley and rye, a low-carb or high-protein override resting on judgement, and no
+  merge-lag test. The reviewer asked whether an override over `not-confirmed` is allowed; it is, by the approved design
+  (wooden skewers), and it lapses when the lines or their answers change.
+- Verification:
+  - `dotnet build PantryCooks.slnx` (Release, warnings as errors) and `dotnet format --verify-no-changes` are clean.
+  - Tests: **581 Recipes**, up from 528: each of the fifteen tags, unknown and untrusted lines, a recipe with no
+    lines, Catalog changing an answer, a merge, overrides (set, clear, refused, lapsed), the record and its erasure,
+    and the routes and roles over HTTP. **291 Catalog**, up from 269: the diet answers, their contradictions, merge,
+    the starter review and the event. 181 BuildingBlocks, 189 platform, 162 Identity and 141 Media pass. Web: `npm
+    run build` is clean, and `npm test` (689) passes. Prettier passes on every web file this prompt touched; the 16
+    files it flags were already flagged before this prompt.
+  - **Mutation checks**, each made by hand and reverted:
+    - reading an unknown line as "free of" fails 9 tests;
+    - removing the lapse fails 1;
+    - a recipe with no lines read as free of everything fails 2;
+    - allowing an override over a known fact fails 1;
+    - leaving the answers out of the fingerprint fails 1.
+  - `openapi-v1.json` regenerated for both services and the diffs read: additions only. `diets` is on Catalog's
+    ingredient reads and an optional request field; `tags` is on the recipe reads; the tag routes are new. Catalog's
+    `events-v1.json` gains the two optional fields.
+  - Two migrations. Catalog: one empty table, `IngredientDiets`, which the starter review fills. Recipes:
+    `HasFacts` (default false) and four empty tables. The backfill fills the facts at the ingredients' current
+    version.
+  - **The recipe journey was extended but not run**: it needs Docker and `aspire run` stopped. It now reads the
+    traybake's diet tags against the real starter catalogue.
+
 ## RP.1.10 Recipe page with structured data — MVP
 
 ```text

@@ -44,7 +44,14 @@ public class EventContractTests
 {
     [Fact]
     public void The_published_events_match_the_reviewed_snapshot() =>
-        Assert.Empty(EventContract.Differences(typeof(CatalogService).Assembly, CatalogDomain.ServiceName));
+        Assert.Empty(EventContract.Differences(
+            typeof(CatalogService).Assembly,
+            CatalogDomain.ServiceName,
+
+            // What an ingredient is made from and which diets it suits: platform reference data about a food, with no
+            // account, household or person in it — not a member's diets and allergens, which never leave Identity and
+            // Household (RP.1.9, rp-1-9-diet-allergen-tags.md).
+            reviewedReferenceFields: ["Catalog.IngredientChanged.v1.Allergens", "Catalog.IngredientChanged.v1.Diets"]));
 
     [Fact]
     public void Every_event_it_publishes_has_a_topic_with_a_subscriber()
@@ -96,8 +103,8 @@ public class ProblemCatalogTests
 {
     /// <summary>
     /// Conflicts no retry cures, reviewed one by one: a key or a word another ingredient already has, an ingredient
-    /// that has been merged away, and two ingredients that disagree about an allergen. Each needs an editor to change
-    /// something, not a second attempt.
+    /// that has been merged away, and two ingredients that disagree about an allergen or a diet (RP.1.9). Each needs an
+    /// editor to change something, not a second attempt.
     /// </summary>
     public static readonly string[] ReviewedStateConflicts =
     [
@@ -105,6 +112,7 @@ public class ProblemCatalogTests
         CatalogErrorCodes.TermTaken,
         CatalogErrorCodes.Merged,
         CatalogErrorCodes.MergeAllergenConflict,
+        CatalogErrorCodes.MergeDietConflict,
     ];
 
     [Fact]

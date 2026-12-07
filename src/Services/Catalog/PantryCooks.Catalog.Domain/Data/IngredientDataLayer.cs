@@ -13,6 +13,16 @@ internal interface IIngredientDataLayer
 
     Task<IngredientRecord?> FindByKeyAsync(string key, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<IngredientRecord>> FindByKeysAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Loads one version of the starter diet review: each ingredient gets its answers only if it still has none and is
+    /// still at the version they were checked against, with its event, and the version is recorded — all in one save.
+    /// </summary>
+    Task<StarterImportResult> ImportStarterDietsAsync(
+        string version, IReadOnlyList<(Guid Id, int Version, IReadOnlyList<DietAnswerRecord> Diets)> answers, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<LookupHitRecord>> FindWordsAsync(string locale, IReadOnlyList<string> normalized, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<LookupHitRecord>> SuggestAsync(string locale, string prefix, int take, CancellationToken cancellationToken);
@@ -43,6 +53,14 @@ internal sealed class IngredientDataLayer(IIngredientRepository ingredients) : I
 
     public Task<IngredientRecord?> FindByKeyAsync(string key, CancellationToken cancellationToken) =>
         ingredients.FindByKeyAsync(key, cancellationToken);
+
+    public Task<IReadOnlyList<IngredientRecord>> FindByKeysAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken) =>
+        ingredients.FindByKeysAsync(keys, cancellationToken);
+
+    public Task<StarterImportResult> ImportStarterDietsAsync(
+        string version, IReadOnlyList<(Guid Id, int Version, IReadOnlyList<DietAnswerRecord> Diets)> answers, DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        ingredients.ImportStarterDietsAsync(version, answers, now, cancellationToken);
 
     public Task<IReadOnlyList<LookupHitRecord>> FindWordsAsync(string locale, IReadOnlyList<string> normalized, CancellationToken cancellationToken) =>
         ingredients.FindWordsAsync(locale, normalized, cancellationToken);

@@ -671,6 +671,163 @@
           }
         }
       }
+    },
+    "/api/v1/admin/recipes/{recipeId}/tags/{tag}": {
+      "put": {
+        "tags": [
+          "RecipeTagsAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "recipeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRecipeTagViewModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRecipeTagViewModel"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRecipeTagViewModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecipeServiceModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/recipes/{recipeId}/tags/audit": {
+      "get": {
+        "tags": [
+          "RecipeTagsAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "recipeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeTagAuditServiceModel"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeTagAuditServiceModel"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeTagAuditServiceModel"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -828,7 +985,8 @@
           "createdAt",
           "updatedAt",
           "publishedAt",
-          "warnings"
+          "warnings",
+          "tags"
         ],
         "type": "object",
         "properties": {
@@ -955,6 +1113,9 @@
             "items": {
               "$ref": "#/components/schemas/RecipeWarningServiceModel"
             }
+          },
+          "tags": {
+            "$ref": "#/components/schemas/AdminRecipeTagsServiceModel"
           }
         }
       },
@@ -1014,6 +1175,77 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AdminRecipeTagServiceModel": {
+        "required": [
+          "key",
+          "name",
+          "state",
+          "basis",
+          "computedState",
+          "lineIds",
+          "needsNutrition",
+          "override"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "computedState": {
+            "type": "string"
+          },
+          "lineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "needsNutrition": {
+            "type": "boolean"
+          },
+          "override": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AdminTagOverrideServiceModel"
+              }
+            ]
+          }
+        }
+      },
+      "AdminRecipeTagsServiceModel": {
+        "required": [
+          "diets",
+          "allergens"
+        ],
+        "type": "object",
+        "properties": {
+          "diets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTagServiceModel"
+            }
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecipeTagServiceModel"
+            }
           }
         }
       },
@@ -1095,6 +1327,38 @@
             "type": "string"
           },
           "retired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdminTagOverrideServiceModel": {
+        "required": [
+          "state",
+          "reason",
+          "moderatorAccountId",
+          "setAt",
+          "lapsed"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "moderatorAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "setAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lapsed": {
             "type": "boolean"
           }
         }
@@ -1793,7 +2057,8 @@
           "ingredientGroups",
           "stepGroups",
           "publishedAt",
-          "updatedAt"
+          "updatedAt",
+          "tags"
         ],
         "type": "object",
         "properties": {
@@ -1892,6 +2157,9 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/RecipeTagsServiceModel"
           }
         }
       },
@@ -2068,6 +2336,98 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        }
+      },
+      "RecipeTagAuditServiceModel": {
+        "required": [
+          "id",
+          "tag",
+          "action",
+          "fromState",
+          "toState",
+          "reason",
+          "actorAccountId",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "fromState": {
+            "type": "string"
+          },
+          "toState": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actorAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RecipeTagServiceModel": {
+        "required": [
+          "key",
+          "name",
+          "state",
+          "basis"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          }
+        }
+      },
+      "RecipeTagsServiceModel": {
+        "required": [
+          "diets",
+          "allergens"
+        ],
+        "type": "object",
+        "properties": {
+          "diets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTagServiceModel"
+            }
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeTagServiceModel"
             }
           }
         }
@@ -2569,6 +2929,34 @@
           }
         }
       },
+      "SetRecipeTagViewModel": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TestKitchenViewModel": {
         "required": [
           "version",
@@ -2647,6 +3035,9 @@
     },
     {
       "name": "Recipes"
+    },
+    {
+      "name": "RecipeTagsAdmin"
     }
   ]
 }

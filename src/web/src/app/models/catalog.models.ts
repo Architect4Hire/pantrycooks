@@ -8,6 +8,13 @@ export type IngredientStatus = 'active' | 'retired' | 'merged';
 export type IngredientStatusFilter = IngredientStatus | 'all';
 export type AllergenStatus = 'contains' | 'does-not-contain';
 export type AllergenSource = 'regulatory-list' | 'editor-review';
+export type DietStatus = 'suitable' | 'not-suitable';
+
+/**
+ * The diets an ingredient is answered for (RP.1.9). Dairy-free is the milk allergen's answer, and low-carb, keto and
+ * the rest depend on amounts rather than on what an ingredient is, so none of them is answered here.
+ */
+export const ANSWERABLE_DIETS: readonly string[] = ['vegetarian', 'vegan', 'gluten-free'];
 
 export interface CatalogTerm {
   readonly key: string;
@@ -94,6 +101,14 @@ export interface AllergenFlag {
   readonly citation: string;
 }
 
+/** Whether the ingredient suits one diet, from an editor's review. A diet with no answer is not confirmed — never "suitable". */
+export interface DietAnswer {
+  readonly diet: string;
+  readonly status: DietStatus;
+  readonly source: 'editor-review';
+  readonly citation: string;
+}
+
 export interface NutritionLink {
   readonly source: string;
   readonly externalId: string;
@@ -111,6 +126,7 @@ export interface AdminIngredient {
   readonly aisle: string | null;
   readonly density: Density | null;
   readonly allergens: readonly AllergenFlag[];
+  readonly diets: readonly DietAnswer[];
   readonly nutrition: readonly NutritionLink[];
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -128,6 +144,7 @@ export interface IngredientFields {
     readonly citation: string;
   } | null;
   readonly allergens: readonly AllergenFlag[];
+  readonly diets: readonly DietAnswer[];
   readonly nutrition: readonly NutritionLink[];
 }
 
@@ -276,6 +293,19 @@ function allergenFlag(value: unknown): AllergenFlag | null {
     : null;
 }
 
+function dietAnswer(value: unknown): DietAnswer | null {
+  const body = record(value);
+  if (!body) return null;
+  const { diet, citation } = body;
+  const answer = body['status'];
+  return text(diet) &&
+    (answer === 'suitable' || answer === 'not-suitable') &&
+    body['source'] === 'editor-review' &&
+    text(citation)
+    ? { diet, status: answer, source: 'editor-review', citation }
+    : null;
+}
+
 function nutritionLink(value: unknown): NutritionLink | null {
   const body = record(value);
   return body && text(body['source']) && text(body['externalId'])
@@ -290,6 +320,7 @@ export function decodeAdminIngredient(value: unknown): AdminIngredient | null {
   const names = list(body['names'], localized);
   const synonyms = list(body['synonyms'], localized);
   const allergens = list(body['allergens'], allergenFlag);
+  const diets = list(body['diets'], dietAnswer);
   const nutrition = list(body['nutrition'], nutritionLink);
 
   const mergedBody = body['mergedInto'];
@@ -312,6 +343,7 @@ export function decodeAdminIngredient(value: unknown): AdminIngredient | null {
     synonyms &&
     textOrNull(aisle) &&
     allergens &&
+    diets &&
     nutrition &&
     text(createdAt) &&
     text(updatedAt)
@@ -326,6 +358,7 @@ export function decodeAdminIngredient(value: unknown): AdminIngredient | null {
         aisle,
         density: decodedDensity,
         allergens,
+        diets,
         nutrition,
         createdAt,
         updatedAt,

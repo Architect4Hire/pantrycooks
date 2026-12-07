@@ -7,6 +7,9 @@ internal sealed record TermRecord(string Locale, string Singular, string? Plural
 
 internal sealed record AllergenFlagRecord(string AllergenKey, string Status, string Source, string Citation);
 
+/// <summary>An answer about one diet: suitable or not, and what it rests on (RP.1.9).</summary>
+internal sealed record DietAnswerRecord(string DietKey, string Status, string Source, string Citation);
+
 internal sealed record DensityRecord(decimal Grams, decimal Amount, string UnitKey, decimal GramsPerMillilitre, string Citation);
 
 internal sealed record NutritionLinkRecord(string Source, string ExternalId);
@@ -24,9 +27,13 @@ internal sealed record IngredientDraft(
     IReadOnlyList<TermRecord> Synonyms,
     IReadOnlyList<AllergenFlagRecord> Allergens,
     DensityRecord? Density,
-    IReadOnlyList<NutritionLinkRecord> Nutrition)
+    IReadOnlyList<NutritionLinkRecord> Nutrition,
+    IReadOnlyList<DietAnswerRecord>? Diets = null)
 {
     public IReadOnlyList<LookupKeyRecord> LookupKeys { get; } = LookupKeysFor(Names, Synonyms);
+
+    /// <summary>The diet answers (RP.1.9); none when the draft names none.</summary>
+    public IReadOnlyList<DietAnswerRecord> DietAnswers => Diets ?? [];
 
     /// <summary>
     /// One key per locale and matching form. Where two of the ingredient's own words share a form ("zucchini" and its
@@ -79,9 +86,23 @@ internal sealed record IngredientRecord(
     DensityRecord? Density,
     IReadOnlyList<NutritionLinkRecord> Nutrition,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<DietAnswerRecord>? Diets = null)
 {
-    public IngredientDraft ToDraft() => new(AisleKey, Names, Synonyms, Allergens, Density, Nutrition);
+    /// <summary>The diet answers (RP.1.9).</summary>
+    public IReadOnlyList<DietAnswerRecord> DietAnswers => Diets ?? [];
+
+    public IngredientDraft ToDraft() => new(AisleKey, Names, Synonyms, Allergens, Density, Nutrition, DietAnswers);
+
+    /// <summary>The ingredient as an editor's request would send it back, to be held to the rules again.</summary>
+    public IngredientInput ToInput() => new(
+        [.. Names.Select(name => new IngredientTermViewModel(name.Locale, name.Singular, name.Plural))],
+        [.. Synonyms.Select(synonym => new IngredientTermViewModel(synonym.Locale, synonym.Singular, synonym.Plural))],
+        AisleKey,
+        Density is { } density ? new DensityViewModel(density.Grams, density.Amount, density.UnitKey, density.Citation) : null,
+        [.. Allergens.Select(flag => new AllergenFlagViewModel(flag.AllergenKey, flag.Status, flag.Source, flag.Citation))],
+        [.. Nutrition.Select(link => new NutritionLinkViewModel(link.Source, link.ExternalId))],
+        [.. DietAnswers.Select(answer => new DietAnswerViewModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))]);
 
     /// <summary>The name in <paramref name="locale"/>, or in the default locale when it has none there.</summary>
     public TermRecord NameIn(string locale) =>
@@ -99,7 +120,15 @@ internal sealed record LookupHitRecord(
 /// the shape <c>Catalog.IngredientChanged.v1</c> carries.
 /// </summary>
 internal sealed record IngredientForServicesRecord(
-    Guid Id, string Key, string Status, Guid? MergedIntoId, int Version, IReadOnlyList<TermRecord> Names, IReadOnlyList<LookupKeyRecord> Words);
+    Guid Id,
+    string Key,
+    string Status,
+    Guid? MergedIntoId,
+    int Version,
+    IReadOnlyList<TermRecord> Names,
+    IReadOnlyList<LookupKeyRecord> Words,
+    IReadOnlyList<(string Allergen, string Status)> Allergens,
+    IReadOnlyList<(string Diet, string Status)> Diets);
 
 /// <summary>A row of the editors' list.</summary>
 internal sealed record IngredientSummaryRecord(Guid Id, string Key, string Name, string Status, string? AisleKey, DateTimeOffset UpdatedAt);

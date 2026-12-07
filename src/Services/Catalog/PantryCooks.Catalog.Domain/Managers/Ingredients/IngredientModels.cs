@@ -15,6 +15,12 @@ public sealed record IngredientTermViewModel(string? Locale, string? Singular, s
 /// </summary>
 public sealed record AllergenFlagViewModel(string? Allergen, string? Status, string? Source, string? Citation);
 
+/// <summary>
+/// Whether the ingredient suits one diet (RP.1.9): <c>vegetarian</c>, <c>vegan</c> or <c>gluten-free</c>; <c>suitable</c> or
+/// <c>not-suitable</c>; its source (<c>editor-review</c>) and what it rests on. A diet not listed is not confirmed.
+/// </summary>
+public sealed record DietAnswerViewModel(string? Diet, string? Status, string? Source, string? Citation);
+
 /// <summary>So many grams for an amount of a volume unit ("120 g per 1 cup"), and where the figure comes from.</summary>
 public sealed record DensityViewModel(decimal? Grams, decimal? Amount, string? Unit, string? Citation);
 
@@ -29,9 +35,14 @@ public sealed record CreateIngredientViewModel(
     string? Aisle,
     DensityViewModel? Density,
     IReadOnlyList<AllergenFlagViewModel?>? Allergens,
-    IReadOnlyList<NutritionLinkViewModel?>? Nutrition);
+    IReadOnlyList<NutritionLinkViewModel?>? Nutrition,
+    IReadOnlyList<DietAnswerViewModel?>? Diets = null);
 
-/// <summary>The whole ingredient, as the editor screen sends it, with the <see cref="Version"/> it was read at.</summary>
+/// <summary>
+/// The whole ingredient, as the editor screen sends it, with the <see cref="Version"/> it was read at. Every list is
+/// sent, even empty — except <see cref="Diets"/>, which arrived later (RP.1.9): left out, the ingredient's diet answers
+/// are kept, so a client that predates them cannot clear them; an empty list clears them.
+/// </summary>
 public sealed record SaveIngredientViewModel(
     int? Version,
     IReadOnlyList<IngredientTermViewModel?>? Names,
@@ -39,7 +50,8 @@ public sealed record SaveIngredientViewModel(
     string? Aisle,
     DensityViewModel? Density,
     IReadOnlyList<AllergenFlagViewModel?>? Allergens,
-    IReadOnlyList<NutritionLinkViewModel?>? Nutrition);
+    IReadOnlyList<NutritionLinkViewModel?>? Nutrition,
+    IReadOnlyList<DietAnswerViewModel?>? Diets = null);
 
 /// <summary>
 /// Merges this ingredient into <see cref="IntoIngredientId"/>, each named at the version it was read at. This one then
@@ -105,6 +117,15 @@ public sealed record AllergenStatusServiceModel(string Allergen, string Name, st
 public sealed record NutritionLinkServiceModel(string Source, string ExternalId);
 
 /// <summary>
+/// One diet and what is known about the ingredient for it (RP.1.9): <c>suitable</c>, <c>not-suitable</c>, or
+/// <c>not-confirmed</c> — which is never "suitable" — with the source when there is one.
+/// </summary>
+public sealed record DietStatusServiceModel(string Diet, string Name, string Status, string? Source, string? Citation);
+
+/// <summary>A diet answer as stored: always with its source.</summary>
+public sealed record DietAnswerServiceModel(string Diet, string Status, string Source, string Citation);
+
+/// <summary>
 /// A canonical ingredient as anyone may read it, in one locale. A merged ingredient's key answers with the ingredient
 /// it was merged into, saying so in <see cref="RedirectedFromKey"/>.
 /// </summary>
@@ -120,7 +141,8 @@ public sealed record IngredientServiceModel(
     DensityServiceModel? Density,
     IReadOnlyList<AllergenStatusServiceModel> Allergens,
     IReadOnlyList<NutritionLinkServiceModel> Nutrition,
-    string? RedirectedFromKey);
+    string? RedirectedFromKey,
+    IReadOnlyList<DietStatusServiceModel> Diets);
 
 /// <summary>One row of the editors' list.</summary>
 public sealed record AdminIngredientSummaryServiceModel(Guid Id, string Key, string Name, string Status, string? Aisle, DateTimeOffset UpdatedAt);
@@ -151,7 +173,8 @@ public sealed record AdminIngredientServiceModel(
     IReadOnlyList<AllergenFlagServiceModel> Allergens,
     IReadOnlyList<NutritionLinkServiceModel> Nutrition,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<DietAnswerServiceModel> Diets);
 
 public static class CatalogErrorCodes
 {
@@ -190,6 +213,12 @@ public static class CatalogErrorCodes
     /// Nothing was merged: an editor settles which is right first.
     /// </summary>
     public const string MergeAllergenConflict = "catalog.ingredient.merge_allergens.conflict";
+
+    /// <summary>
+    /// The two ingredients disagree about a diet, or together their answers would contradict one another (vegan and
+    /// made from milk). Nothing was merged: an editor settles which is right first (RP.1.9).
+    /// </summary>
+    public const string MergeDietConflict = "catalog.ingredient.merge_diets.conflict";
 
     /// <summary>The merge names itself, an unknown ingredient, or one that is retired or merged.</summary>
     public const string MergeInvalid = "catalog.ingredient.merge.invalid";

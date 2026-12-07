@@ -344,6 +344,37 @@ namespace PantryCooks.Catalog.Domain.Migrations
                     b.ToTable("IngredientDensities", "catalog");
                 });
 
+            modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Ingredients.IngredientDiet", b =>
+                {
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DietKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Citation")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("IngredientId", "DietKey");
+
+                    b.HasIndex("DietKey");
+
+                    b.ToTable("IngredientDiets", "catalog");
+                });
+
             modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Ingredients.IngredientLookupKey", b =>
                 {
                     b.Property<string>("Locale")
@@ -931,6 +962,21 @@ namespace PantryCooks.Catalog.Domain.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Ingredients.IngredientDiet", b =>
+                {
+                    b.HasOne("PantryCooks.Catalog.Domain.Managers.Ingredients.ReferenceDiet", null)
+                        .WithMany()
+                        .HasForeignKey("DietKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Catalog.Domain.Managers.Ingredients.Ingredient", null)
+                        .WithMany("Diets")
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PantryCooks.Catalog.Domain.Managers.Ingredients.IngredientLookupKey", b =>
                 {
                     b.HasOne("PantryCooks.Catalog.Domain.Managers.Ingredients.Ingredient", null)
@@ -987,6 +1033,8 @@ namespace PantryCooks.Catalog.Domain.Migrations
                     b.Navigation("Allergens");
 
                     b.Navigation("Density");
+
+                    b.Navigation("Diets");
 
                     b.Navigation("Names");
 

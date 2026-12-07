@@ -1,6 +1,7 @@
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Managers.Recipes;
@@ -185,4 +186,18 @@ internal sealed record RecipeRecord(
     DateTimeOffset? TestedAt,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt,
+    IReadOnlyDictionary<Guid, IngredientFactsRecord>? IngredientFacts = null,
+    IReadOnlyList<TagOverrideRecord>? TagOverrides = null)
+{
+    /// <summary>Every line, every group, in the order a cook reads them.</summary>
+    public IReadOnlyList<RecipeIngredientLineRecord> Lines => [.. IngredientGroups.SelectMany(group => group.Lines)];
+}
+
+/// <summary>A moderator's override of one tag, as stored (RP.1.9).</summary>
+internal sealed record TagOverrideRecord(
+    string Tag, string State, string Reason, string LinesFingerprint, Guid? ModeratorAccountId, DateTimeOffset SetAt);
+
+/// <summary>One moderator action on a recipe's tags, as the append-only log holds it (RP.1.9).</summary>
+internal sealed record TagAuditRecord(
+    Guid Id, string Tag, string Action, string FromState, string? ToState, string Reason, Guid? ActorAccountId, DateTimeOffset At);

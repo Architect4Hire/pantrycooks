@@ -27,6 +27,7 @@ public static class CatalogAccountData
         new("IngredientSynonyms", AccountErasure.NotAccountData, Reference),
         new("IngredientLookupKeys", AccountErasure.NotAccountData, Reference),
         new("IngredientAllergens", AccountErasure.NotAccountData, Reference),
+        new("IngredientDiets", AccountErasure.NotAccountData, Reference),
         new("IngredientDensities", AccountErasure.NotAccountData, Reference),
         new("IngredientNutritionReferences", AccountErasure.NotAccountData, Reference),
         new("StarterImports", AccountErasure.NotAccountData,

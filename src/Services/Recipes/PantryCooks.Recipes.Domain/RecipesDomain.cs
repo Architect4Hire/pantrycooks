@@ -35,6 +35,7 @@ public static class RecipesDomain
         services.AddScoped<IRecipeErasureFacade, RecipeErasureFacade>();
         services.AddScoped<IRecipeTaxonomyFacade, RecipeTaxonomyFacade>();
         services.AddScoped<IRecipeIngredientFacade, RecipeIngredientFacade>();
+        services.AddScoped<IRecipeTagFacade, RecipeTagFacade>();
 
         services.AddScoped<IRecipeReadBusiness, RecipeReadBusiness>();
         services.AddScoped<IRecipeAdminBusiness, RecipeAdminBusiness>();
@@ -42,6 +43,7 @@ public static class RecipesDomain
         services.AddScoped<ITaxonomyProjectionBusiness, TaxonomyProjectionBusiness>();
         services.AddScoped<IIngredientProjectionBusiness, IngredientProjectionBusiness>();
         services.AddScoped<ILineParseSweepBusiness, LineParseSweepBusiness>();
+        services.AddScoped<IRecipeTagBusiness, RecipeTagBusiness>();
 
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();

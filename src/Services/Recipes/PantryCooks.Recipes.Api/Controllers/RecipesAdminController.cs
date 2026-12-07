@@ -9,10 +9,12 @@ using PantryCooks.Recipes.Domain.Managers.Recipes;
 namespace PantryCooks.Recipes.Api.Controllers;
 
 /// <summary>
-/// The editors' recipe routes (<c>/api/v1/admin/recipes</c>, RC-01). Reading is the <c>Editor</c>'s or the
-/// <c>TestKitchen</c>'s, because a tester has to read a recipe's version before marking it; every write is one role's
-/// alone — creating, saving and publishing the <c>Editor</c>'s, the test-kitchen mark the <c>TestKitchen</c>'s
-/// (RC-10, PC-138). No role implies another. Every change names the version it was read at.
+/// The editors' recipe routes (<c>/api/v1/admin/recipes</c>, RC-01). Reading is the <c>Editor</c>'s, the
+/// <c>TestKitchen</c>'s or the <c>Moderator</c>'s, because a tester and a moderator have to read a recipe's version
+/// before marking it tested or overriding a tag (RP.1.9); every write is one role's alone — creating, saving and
+/// publishing the <c>Editor</c>'s, the test-kitchen mark the <c>TestKitchen</c>'s (RC-10, PC-138), a tag override the
+/// <c>Moderator</c>'s (<c>RecipeTagsAdminController</c>). No role implies another. Every change names the version it
+/// was read at.
 /// </summary>
 /// <remarks>
 /// The class admits either role and each write narrows it to one, since a role on an action is required as well as
@@ -24,7 +26,7 @@ namespace PantryCooks.Recipes.Api.Controllers;
 /// what the slug-redirect behaviour is driven through.
 /// </remarks>
 [ApiController]
-[Authorize(Roles = PlatformRoleNames.Editor + "," + PlatformRoleNames.TestKitchen)]
+[Authorize(Roles = PlatformRoleNames.Editor + "," + PlatformRoleNames.TestKitchen + "," + PlatformRoleNames.Moderator)]
 [Route("api/v1/admin/recipes")]
 public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : ControllerBase
 {

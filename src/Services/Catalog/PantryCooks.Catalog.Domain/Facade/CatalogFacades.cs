@@ -76,6 +76,12 @@ public interface IStarterCatalogueFacade
 
     /// <summary>The starter taxonomy (RP.1.6): true when this call loaded it; false when it was already loaded.</summary>
     Task<bool> ImportStarterTaxonomyAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The starter diet review (RP.1.9), after the starter catalogue: true when this call loaded it; false when it was
+    /// already loaded.
+    /// </summary>
+    Task<bool> ImportStarterDietsAsync(CancellationToken cancellationToken);
 }
 
 internal sealed class CatalogFacade(ICatalogLookupBusiness business, IAnalyticsLog analytics) : ICatalogFacade
@@ -148,6 +154,9 @@ internal sealed class StarterCatalogueFacade(IStarterCatalogueBusiness business,
 {
     public async Task<bool> ImportEmbeddedAsync(CancellationToken cancellationToken) =>
         !(await business.ImportAsync(StarterCatalogue.Load(), cancellationToken).ConfigureAwait(false)).AlreadyApplied;
+
+    public async Task<bool> ImportStarterDietsAsync(CancellationToken cancellationToken) =>
+        !(await business.ImportDietsAsync(StarterDiets.Load(), cancellationToken).ConfigureAwait(false)).AlreadyApplied;
 
     public async Task<bool> ImportStarterTaxonomyAsync(CancellationToken cancellationToken) =>
         !(await taxonomy.ImportStarterAsync(StarterTaxonomy.Version, StarterTaxonomy.Terms, cancellationToken).ConfigureAwait(false)).AlreadyApplied;

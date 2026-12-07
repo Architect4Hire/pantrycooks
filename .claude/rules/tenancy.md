@@ -24,7 +24,9 @@ moderation, not a copy into a public table.
   authorize against it; they never call Household to ask "is this a member?" on every request.
 - **Identity** owns accounts and preferences. A member's diets and allergens may be held only by **Identity** (the
   account's own), **Household** (shared with consent) and, per call, **AI** (never stored). Any other service that
-  receives them is a defect.
+  receives them is a defect. What a *food* is made from and which diets it suits is not a member's data: Catalog
+  publishes an ingredient's allergen and diet answers as platform reference data (RP.1.9, PC-155), named field by field
+  in its event guard's reviewed exceptions, and Recipes computes a recipe's tags from them.
 - Account deletion is a choreographed workflow: Identity publishes `AccountDeletionRequested`, every service that holds
   account or household data erases it and publishes `AccountDataErased`, and Identity completes the deletion when all
   have answered — every service on `AccountDeletionParticipants.All`, which is in code, not configuration. A new

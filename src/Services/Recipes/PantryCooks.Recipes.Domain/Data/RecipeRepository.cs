@@ -6,6 +6,7 @@ using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 namespace PantryCooks.Recipes.Domain.Data;
@@ -115,6 +116,20 @@ internal interface IRecipeRepository
     /// </summary>
     /// <returns>How many recipes lost their author or went.</returns>
     Task<int> StageAuthorErasureAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Stages clearing the account from every tag override and tag audit entry it made (RP.1.9). Not saved.</summary>
+    Task StageModeratorErasureAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets (or, with <paramref name="wanted"/> null, clears) one tag's override and appends its audit entry, from the
+    /// version the moderator read, moving the recipe's version on — one save. False, having written nothing, when the
+    /// recipe has gone or moved on, or is an account's private copy.
+    /// </summary>
+    Task<bool> SetTagOverrideAsync(
+        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>The recipe's tag audit, newest first.</summary>
+    Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes Media's facts about one ready picture, renditions and all. Idempotent, and it ignores an event older
@@ -453,6 +468,72 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
                 row.Line.RecipeId, row.Slug, row.Title, row.Version, row.Line.Id, row.Line.Text, ReadParse(row.Line, ingredients)!)),
         ];
     }
+
+    public async Task StageModeratorErasureAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        // The overrides and the log stay — they are the recipes' — and lose whom they name (PC-152).
+        foreach (var tag in await context.RecipeTagOverrides.Where(tag => tag.ModeratorAccountId == accountId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            tag.ModeratorAccountId = null;
+        }
+
+        foreach (var entry in await context.RecipeTagAuditEntries.Where(entry => entry.ActorAccountId == accountId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            entry.ActorAccountId = null;
+        }
+    }
+
+    public async Task<bool> SetTagOverrideAsync(
+        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var recipe = await context.Recipes
+            .Where(row => PublishableSources.Contains(row.Source))
+            .SingleOrDefaultAsync(row => row.Id == recipeId, cancellationToken).ConfigureAwait(false);
+
+        if (recipe is null || recipe.Version != version)
+        {
+            return false;
+        }
+
+        var existing = await context.RecipeTagOverrides
+            .SingleOrDefaultAsync(tag => tag.RecipeId == recipeId && tag.Tag == entry.Tag, cancellationToken).ConfigureAwait(false);
+
+        if (wanted is null)
+        {
+            if (existing is not null)
+            {
+                context.RecipeTagOverrides.Remove(existing);
+            }
+        }
+        else if (existing is null)
+        {
+            context.RecipeTagOverrides.Add(wanted);
+        }
+        else
+        {
+            existing.State = wanted.State;
+            existing.Reason = wanted.Reason;
+            existing.LinesFingerprint = wanted.LinesFingerprint;
+            existing.ModeratorAccountId = wanted.ModeratorAccountId;
+            existing.SetAt = wanted.SetAt;
+        }
+
+        context.RecipeTagAuditEntries.Add(entry);
+        Touch(recipe, now);
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        await context.RecipeTagAuditEntries.AsNoTracking()
+            .Where(entry => entry.RecipeId == recipeId)
+            .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id)
+            .Select(entry => new TagAuditRecord(
+                entry.Id, entry.Tag, entry.Action, entry.FromState, entry.ToState, entry.Reason, entry.ActorAccountId, entry.At))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task<int> StageAuthorErasureAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -1143,7 +1224,15 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             recipe.TestedAt,
             recipe.CreatedAt,
             recipe.UpdatedAt,
-            recipe.PublishedAt);
+            recipe.PublishedAt,
+            await IngredientDescriptions.FactsAsync(
+                context,
+                [.. ingredientGroups.SelectMany(group => group.Lines).Select(line => line.Parse?.Parse.IngredientId).OfType<Guid>().Distinct()],
+                cancellationToken).ConfigureAwait(false),
+            await context.RecipeTagOverrides.AsNoTracking()
+                .Where(tag => tag.RecipeId == recipe.Id)
+                .Select(tag => new TagOverrideRecord(tag.Tag, tag.State, tag.Reason, tag.LinesFingerprint, tag.ModeratorAccountId, tag.SetAt))
+                .ToListAsync(cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>

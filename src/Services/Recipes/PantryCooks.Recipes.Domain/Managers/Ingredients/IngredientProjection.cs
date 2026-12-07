@@ -36,9 +36,42 @@ public sealed class CatalogIngredient
     /// <summary>Catalog's version when this row was written: an older message is ignored.</summary>
     public int Version { get; set; }
 
+    /// <summary>
+    /// Whether the row holds Catalog's answers about the ingredient's allergens and diets (RP.1.9). False for a row a
+    /// message from before those answers wrote: nothing is known, which is not confirmed — and a later copy of the same
+    /// version that carries them is applied, so the answers arrive without waiting for the ingredient's next change.
+    /// </summary>
+    public bool HasFacts { get; set; }
+
     public ICollection<CatalogIngredientName> Names { get; } = [];
 
     public ICollection<CatalogIngredientWord> Words { get; } = [];
+
+    /// <summary>Catalog's answer about each allergen it has answered; one with no row is not confirmed.</summary>
+    public ICollection<CatalogIngredientAllergen> Allergens { get; } = [];
+
+    /// <summary>Catalog's answer about each diet it has answered; one with no row is not confirmed.</summary>
+    public ICollection<CatalogIngredientDiet> Diets { get; } = [];
+}
+
+/// <summary>A projected ingredient's answer about one allergen: <c>contains</c> or <c>does-not-contain</c>.</summary>
+public sealed class CatalogIngredientAllergen
+{
+    public Guid IngredientId { get; set; }
+
+    public string Allergen { get; set; } = string.Empty;
+
+    public string Status { get; set; } = string.Empty;
+}
+
+/// <summary>A projected ingredient's answer about one diet: <c>suitable</c> or <c>not-suitable</c>.</summary>
+public sealed class CatalogIngredientDiet
+{
+    public Guid IngredientId { get; set; }
+
+    public string Diet { get; set; } = string.Empty;
+
+    public string Status { get; set; } = string.Empty;
 }
 
 /// <summary>A projected ingredient's name in one locale.</summary>
@@ -85,6 +118,9 @@ internal static class IngredientProjectionLengths
     public const int Word = 80;
 
     public const int Kind = 20;
+
+    /// <summary>An allergen's or a diet's key: Catalog's vocabulary keys are at most 40 characters.</summary>
+    public const int FactKey = 40;
 }
 
 internal sealed class CatalogIngredientConfiguration : IEntityTypeConfiguration<CatalogIngredient>
@@ -112,6 +148,38 @@ internal sealed class CatalogIngredientConfiguration : IEntityTypeConfiguration<
         builder.HasMany(ingredient => ingredient.Words).WithOne()
             .HasForeignKey(word => word.IngredientId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(ingredient => ingredient.HasFacts).IsRequired();
+
+        builder.HasMany(ingredient => ingredient.Allergens).WithOne()
+            .HasForeignKey(allergen => allergen.IngredientId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(ingredient => ingredient.Diets).WithOne()
+            .HasForeignKey(diet => diet.IngredientId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class CatalogIngredientAllergenConfiguration : IEntityTypeConfiguration<CatalogIngredientAllergen>
+{
+    public void Configure(EntityTypeBuilder<CatalogIngredientAllergen> builder)
+    {
+        builder.ToTable("IngredientAllergens");
+        builder.HasKey(allergen => new { allergen.IngredientId, allergen.Allergen });
+        builder.Property(allergen => allergen.Allergen).HasMaxLength(IngredientProjectionLengths.FactKey);
+        builder.Property(allergen => allergen.Status).IsRequired().HasMaxLength(IngredientProjectionLengths.State);
+    }
+}
+
+internal sealed class CatalogIngredientDietConfiguration : IEntityTypeConfiguration<CatalogIngredientDiet>
+{
+    public void Configure(EntityTypeBuilder<CatalogIngredientDiet> builder)
+    {
+        builder.ToTable("IngredientDiets");
+        builder.HasKey(diet => new { diet.IngredientId, diet.Diet });
+        builder.Property(diet => diet.Diet).HasMaxLength(IngredientProjectionLengths.FactKey);
+        builder.Property(diet => diet.Status).IsRequired().HasMaxLength(IngredientProjectionLengths.State);
     }
 }
 
@@ -143,6 +211,10 @@ internal sealed class CatalogIngredientWordConfiguration : IEntityTypeConfigurat
 }
 
 /// <summary>An ingredient as an event or the backfill describes it, ready for the projection.</summary>
+/// <remarks>
+/// <see cref="Allergens"/> and <see cref="Diets"/> are null when the message did not carry them — one from before
+/// RP.1.9 — which says nothing is known, never that there is nothing to know.
+/// </remarks>
 internal sealed record IngredientUpdate(
     Guid Id,
     string Key,
@@ -150,7 +222,13 @@ internal sealed record IngredientUpdate(
     Guid? MergedIntoId,
     int Version,
     IReadOnlyList<IngredientNameUpdate> Names,
-    IReadOnlyList<IngredientWordUpdate> Words);
+    IReadOnlyList<IngredientWordUpdate> Words,
+    IReadOnlyList<(string Allergen, string Status)>? Allergens = null,
+    IReadOnlyList<(string Diet, string Status)>? Diets = null)
+{
+    /// <summary>Whether the message carried Catalog's answers at all.</summary>
+    public bool HasFacts => Allergens is not null && Diets is not null;
+}
 
 internal sealed record IngredientNameUpdate(string Locale, string Singular, string? Plural);
 

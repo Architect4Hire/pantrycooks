@@ -37,6 +37,8 @@ internal sealed class Ingredient
 
     public List<IngredientAllergen> Allergens { get; set; } = [];
 
+    public List<IngredientDiet> Diets { get; set; } = [];
+
     public IngredientDensity? Density { get; set; }
 
     public List<IngredientNutritionReference> NutritionReferences { get; set; } = [];
@@ -111,6 +113,26 @@ internal sealed class IngredientAllergen
     public string Source { get; set; } = string.Empty;
 
     /// <summary>What the flag rests on, in words a reviewer can check.</summary>
+    public string Citation { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Whether the ingredient suits one diet — vegetarian, vegan or gluten-free (RP.1.9) — and what that rests on. There is
+/// no row for a diet nobody has answered: the ingredient is <i>not confirmed</i> for it, never "suitable".
+/// </summary>
+internal sealed class IngredientDiet
+{
+    public Guid IngredientId { get; set; }
+
+    public string DietKey { get; set; } = string.Empty;
+
+    /// <summary><see cref="DietStatuses"/>.</summary>
+    public string Status { get; set; } = string.Empty;
+
+    /// <summary><see cref="DietSources"/>.</summary>
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>What the answer rests on, in words a reviewer can check.</summary>
     public string Citation { get; set; } = string.Empty;
 }
 
@@ -194,6 +216,31 @@ public static class AllergenStatuses
     public const string NotConfirmed = "not-confirmed";
 
     public static readonly IReadOnlyList<string> Stored = [Contains, DoesNotContain];
+}
+
+public static class DietStatuses
+{
+    public const string Suitable = "suitable";
+    public const string NotSuitable = "not-suitable";
+
+    /// <summary>Never stored: what a diet with no row is.</summary>
+    public const string NotConfirmed = "not-confirmed";
+
+    public static readonly IReadOnlyList<string> Stored = [Suitable, NotSuitable];
+
+    /// <summary>
+    /// The diets an ingredient is answered for (RP.1.9). Dairy-free is the milk allergen's answer; low-carb, keto and
+    /// paleo depend on amounts, not on what an ingredient is; pescatarian is not answered yet.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Answerable = ["vegetarian", "vegan", "gluten-free"];
+}
+
+public static class DietSources
+{
+    /// <summary>An editor reviewed it and says what the review rests on. The only source a diet answer has.</summary>
+    public const string EditorReview = "editor-review";
+
+    public static readonly IReadOnlyList<string> All = [EditorReview];
 }
 
 public static class AllergenSources

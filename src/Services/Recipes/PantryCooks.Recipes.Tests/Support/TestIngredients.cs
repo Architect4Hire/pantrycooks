@@ -66,7 +66,9 @@ public static class TestIngredients
         string state = IngredientStates.Active,
         int version = 1,
         Guid? id = null,
-        Guid? mergedInto = null) =>
+        Guid? mergedInto = null,
+        IReadOnlyDictionary<string, string>? allergens = null,
+        IReadOnlyDictionary<string, string>? diets = null) =>
         new(
             id ?? Guid.CreateVersion7(),
             key,
@@ -74,7 +76,28 @@ public static class TestIngredients
             mergedInto,
             version,
             [new IngredientNameV1(Locale, singular, plural)],
-            state == IngredientStates.Merged ? [] : Words(singular, plural, synonyms ?? []));
+            state == IngredientStates.Merged ? [] : Words(singular, plural, synonyms ?? []),
+            allergens is null && diets is null ? null : [.. (allergens ?? new Dictionary<string, string>()).Select(pair => new IngredientAllergenV1(pair.Key, pair.Value))],
+            allergens is null && diets is null ? null : [.. (diets ?? new Dictionary<string, string>()).Select(pair => new IngredientDietV1(pair.Key, pair.Value))]);
+
+    /// <summary>
+    /// A whole plant food reviewed against all nine allergens and the three diets: contains none, suits all — or, for
+    /// each allergen in <paramref name="contains"/>, contains it, and for each diet in <paramref name="unsuitable"/>, does
+    /// not suit it.
+    /// </summary>
+    public static IngredientChangedV1 Reviewed(
+        string key, string singular, string? plural = null, IReadOnlyList<string>? contains = null, IReadOnlyList<string>? unsuitable = null,
+        Guid? id = null, int version = 1) =>
+        Ingredient(
+            key,
+            singular,
+            plural,
+            id: id,
+            version: version,
+            allergens: IngredientFacts.Allergens.ToDictionary(
+                allergen => allergen, allergen => (contains ?? []).Contains(allergen) ? IngredientFacts.Contains : IngredientFacts.DoesNotContain),
+            diets: IngredientFacts.Diets.ToDictionary(
+                diet => diet, diet => (unsuitable ?? []).Contains(diet) ? IngredientFacts.NotSuitable : IngredientFacts.Suitable));
 
     public const string Locale = "en-US";
 

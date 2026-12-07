@@ -15,6 +15,13 @@ namespace PantryCooks.Catalog.Domain.Business;
 internal interface IStarterCatalogueBusiness
 {
     Task<StarterImportResult> ImportAsync(StarterCatalogue catalogue, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Loads one version of the starter diet review (RP.1.9) onto the starter ingredients no editor has answered for any
+    /// diet yet. Each answer is held to the editors' rules, its ingredient's own allergens included; an entry they refuse
+    /// is skipped and logged, never written.
+    /// </summary>
+    Task<StarterImportResult> ImportDietsAsync(StarterDiets review, CancellationToken cancellationToken);
 }
 
 internal sealed class StarterCatalogueBusiness(
@@ -51,6 +58,53 @@ internal sealed class StarterCatalogueBusiness(
 
         logger.LogInformation("Loaded starter catalogue {Version}: {Added} added, {Skipped} left to editors' entries, {Refused} refused.",
             catalogue.Version, result.Added, result.Skipped, refused);
+        return result with { Skipped = result.Skipped + refused };
+    }
+
+    public async Task<StarterImportResult> ImportDietsAsync(StarterDiets review, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+
+        var records = (await data.FindByKeysAsync([.. review.Ingredients.Select(entry => entry.Key)], cancellationToken).ConfigureAwait(false))
+            .ToDictionary(record => record.Key, StringComparer.Ordinal);
+
+        var answers = new List<(Guid Id, int Version, IReadOnlyList<DietAnswerRecord> Diets)>();
+        var refused = 0;
+
+        foreach (var entry in review.Ingredients)
+        {
+            // Gone, merged, or already answered by an editor: theirs stands, and the review says nothing about it.
+            if (!records.TryGetValue(entry.Key, out var record) || record.Status == IngredientStatuses.Merged || record.DietAnswers.Count > 0)
+            {
+                continue;
+            }
+
+            var errors = new List<(string Field, string Message)>();
+            var input = record.ToInput() with
+            {
+                Diets = [.. entry.Diets.Select(answer => new DietAnswerViewModel(answer.Diet, answer.Status, review.Source, review.Citation))],
+            };
+
+            if (IngredientRules.Check(input, options.Value.SupportedLocales, errors) is not { } draft)
+            {
+                refused++;
+                logger.LogWarning("Starter diet answers for {IngredientKey} were refused: {Fields}.",
+                    entry.Key, string.Join(", ", errors.Select(error => error.Field).Distinct(StringComparer.Ordinal)));
+                continue;
+            }
+
+            answers.Add((record.Id, record.Version, draft.DietAnswers));
+        }
+
+        var result = await data.ImportStarterDietsAsync(review.Version, answers, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        if (result.AlreadyApplied)
+        {
+            logger.LogInformation("Starter diet review {Version} is already loaded.", review.Version);
+            return result;
+        }
+
+        logger.LogInformation("Loaded starter diet review {Version}: {Added} answered, {Skipped} left to editors, {Refused} refused.",
+            review.Version, result.Added, result.Skipped, refused);
         return result with { Skipped = result.Skipped + refused };
     }
 }

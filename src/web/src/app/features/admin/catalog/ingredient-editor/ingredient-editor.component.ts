@@ -28,6 +28,8 @@ import {
   AdminIngredient,
   AllergenSource,
   AllergenStatus,
+  ANSWERABLE_DIETS,
+  DietStatus,
   CatalogCodes,
   CatalogReference,
   IngredientFields,
@@ -40,12 +42,14 @@ import {
   ALLERGEN_SOURCE_WORDS,
   ALLERGEN_STATUS_WORDS,
   catalogRefusal,
+  DIET_STATUS_WORDS,
   statusLabel,
   statusTone,
 } from '../catalog-words';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 type AllergenAnswer = AllergenStatus | 'not-confirmed';
+type DietChoice = DietStatus | 'not-confirmed';
 
 /** A word and its plural, as typed. */
 interface TermDraft {
@@ -60,8 +64,15 @@ interface AllergenDraft {
   readonly citation: string;
 }
 
+/** One diet's answer, as chosen (RP.1.9). Its source is always an editor's review, so only the citation is typed. */
+interface DietDraft {
+  readonly status: DietChoice;
+  readonly citation: string;
+}
+
 const FDC = 'usda-fdc';
 const NO_ANSWER: AllergenDraft = { status: 'not-confirmed', source: '', citation: '' };
+const NO_DIET_ANSWER: DietDraft = { status: 'not-confirmed', citation: '' };
 
 /**
  * One canonical ingredient (RP.0.9, AD-03): a settings page — the head, one fixed place for what is true of the whole
@@ -111,6 +122,8 @@ export class IngredientEditorComponent {
   protected readonly allergenSourceWords = ALLERGEN_SOURCE_WORDS;
   protected readonly allergenAnswers: readonly AllergenAnswer[] = ['not-confirmed', 'contains', 'does-not-contain'];
   protected readonly allergenSources: readonly AllergenSource[] = ['regulatory-list', 'editor-review'];
+  protected readonly dietStatusWords = DIET_STATUS_WORDS;
+  protected readonly dietChoices: readonly DietChoice[] = ['not-confirmed', 'suitable', 'not-suitable'];
 
   /** Null while creating. */
   protected readonly ingredientId = signal<string | null>(null);
@@ -128,6 +141,12 @@ export class IngredientEditorComponent {
   protected readonly densityUnit = signal('cup');
   protected readonly densityCitation = signal('');
   protected readonly allergens = signal<Readonly<Record<string, AllergenDraft>>>({});
+  protected readonly diets = signal<Readonly<Record<string, DietDraft>>>({});
+
+  /** The diets an ingredient is answered for, with the catalogue's words for them. */
+  protected readonly answerableDiets = computed(() =>
+    (this.reference()?.diets ?? []).filter((diet) => ANSWERABLE_DIETS.includes(diet.key)),
+  );
   protected readonly fdcId = signal('');
 
   protected readonly saving = signal(false);
@@ -160,6 +179,9 @@ export class IngredientEditorComponent {
 
   /** The allergens in the order the sent list holds them, so a refusal on `allergens[2]` finds its allergen. */
   private sentAllergens: readonly string[] = [];
+
+  /** The diets in the order the sent list holds them, likewise. */
+  private sentDiets: readonly string[] = [];
 
   protected readonly unsaved = computed(() => {
     if (this.state() !== 'ready') return false;
@@ -199,6 +221,21 @@ export class IngredientEditorComponent {
   protected allergenError(allergen: string, field: 'allergen' | 'status' | 'source' | 'citation'): string {
     const index = this.sentAllergens.indexOf(allergen);
     return index < 0 ? '' : this.fieldError(`allergens[${index}].${field}`);
+  }
+
+  /** The server's word on one diet's field, found by where that diet sat in the list sent. */
+  protected dietError(diet: string, field: 'diet' | 'status' | 'citation'): string {
+    const index = this.sentDiets.indexOf(diet);
+    return index < 0 ? '' : this.fieldError(`diets[${index}].${field}`);
+  }
+
+  protected dietOf(key: string): DietDraft {
+    return this.diets()[key] ?? NO_DIET_ANSWER;
+  }
+
+  protected setDiet(key: string, change: Partial<DietDraft>): void {
+    this.diets.update((all) => ({ ...all, [key]: { ...(all[key] ?? NO_DIET_ANSWER), ...change } }));
+    this.edited();
   }
 
   protected allergenOf(key: string): AllergenDraft {
@@ -285,6 +322,7 @@ export class IngredientEditorComponent {
 
     const fields = this.fields();
     this.sentAllergens = fields.allergens.map((flag) => flag.allergen);
+    this.sentDiets = fields.diets.map((answer) => answer.diet);
     const outcome = saved
       ? await this.api.saveIngredient(saved.id, { version: saved.version, ...fields })
       : await this.api.createIngredient({ key: this.key().trim(), ...fields });
@@ -479,6 +517,15 @@ export class IngredientEditorComponent {
         citation: answer.citation.trim(),
       }));
 
+    const diets = ANSWERABLE_DIETS.map((key) => ({ key, answer: this.dietOf(key) }))
+      .filter(({ answer }) => answer.status !== 'not-confirmed')
+      .map(({ key, answer }) => ({
+        diet: key,
+        status: answer.status as DietStatus,
+        source: 'editor-review' as const,
+        citation: answer.citation.trim(),
+      }));
+
     return {
       names: [
         { locale, singular: word(this.name().singular), plural: plural(this.name().plural) },
@@ -495,6 +542,7 @@ export class IngredientEditorComponent {
       aisle: this.aisle() || null,
       density,
       allergens,
+      diets,
       nutrition: [
         ...(this.fdcId().trim() ? [{ source: FDC, externalId: this.fdcId().trim() }] : []),
         ...(saved?.nutrition.filter((link) => link.source !== FDC) ?? []),
@@ -523,6 +571,9 @@ export class IngredientEditorComponent {
       allergens: (this.reference()?.allergens ?? [])
         .map((allergen) => ingredient.allergens.find((flag) => flag.allergen === allergen.key))
         .filter((flag) => flag !== undefined),
+      diets: ANSWERABLE_DIETS.map((key) => ingredient.diets.find((answer) => answer.diet === key)).filter(
+        (answer) => answer !== undefined,
+      ),
       nutrition: [
         ...ingredient.nutrition.filter((link) => link.source === FDC),
         ...ingredient.nutrition.filter((link) => link.source !== FDC),
@@ -551,6 +602,11 @@ export class IngredientEditorComponent {
           flag.allergen,
           { status: flag.status, source: flag.source, citation: flag.citation },
         ]),
+      ),
+    );
+    this.diets.set(
+      Object.fromEntries(
+        (ingredient?.diets ?? []).map((answer) => [answer.diet, { status: answer.status, citation: answer.citation }]),
       ),
     );
     this.fdcId.set(ingredient?.nutrition.find((link) => link.source === FDC)?.externalId ?? '');

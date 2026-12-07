@@ -74,6 +74,40 @@
             "nullable": false
           }
         ]
+      },
+      {
+        "name": "allergens",
+        "type": "IReadOnlyList\u003CIngredientAllergenV1\u003E",
+        "nullable": true,
+        "fields": [
+          {
+            "name": "allergen",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "String",
+            "nullable": false
+          }
+        ]
+      },
+      {
+        "name": "diets",
+        "type": "IReadOnlyList\u003CIngredientDietV1\u003E",
+        "nullable": true,
+        "fields": [
+          {
+            "name": "diet",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "String",
+            "nullable": false
+          }
+        ]
       }
     ]
   },

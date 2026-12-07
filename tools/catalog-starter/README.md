@@ -33,6 +33,22 @@ Each entry is reviewed `W` or `P` (`ingredients.mjs` says which):
   or one the review was not sure of (oats, pine nuts, coconut, molluscs). Only what it certainly is made from is
   "contains"; every other allergen is left **not confirmed**, which is never read as "free of".
 
+## The diet review
+
+`diets.mjs` (RP.1.9) answers each starter ingredient for **vegetarian**, **vegan** and **gluten-free** — dairy-free is
+the milk allergen's answer — and writes `starter-diets.json`, which Catalog loads once per version onto every starter
+ingredient no editor has answered for any diet yet. Every starter key is classified in its tables, or the run stops.
+
+It is conservative: an answer is given only where the food itself settles it, and a diet is left **unanswered** — not
+confirmed — wherever a brand, a process or a tradition decides: rennet in hard cheeses (Parmesan is not vegetarian by its
+own rules), bone char in white sugar, fining in wine and beer, oats grown beside wheat, sauces whose recipes vary, lard
+in refried beans. It never says less than the allergens: made from milk or eggs is not vegan, made from fish or
+shellfish is not vegetarian, made from wheat is not gluten-free. Every answer cites the review and says cross-contact is
+not assessed.
+
+From the repository root: `node tools/catalog-starter/diets.mjs`. It needs no download. When the tables change, raise
+`VERSION` in `diets.mjs`.
+
 ## Making it again
 
 1. Download the SR Legacy CSV files (`FoodData_Central_sr_legacy_food_csv_2018-04.zip`) from

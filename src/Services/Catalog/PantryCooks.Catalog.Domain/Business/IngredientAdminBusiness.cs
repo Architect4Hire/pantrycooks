@@ -108,7 +108,8 @@ internal sealed class IngredientAdminBusiness(
             errors.Add(("key", $"Use 2 to {IngredientLimits.KeyMaxLength} lower-case letters, digits and single hyphens, such as \"red-onion\"."));
         }
 
-        var ingredientInput = new IngredientInput(input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition);
+        var ingredientInput = new IngredientInput(
+            input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition, input.Diets);
         var draft = IngredientRules.Check(ingredientInput, options.Value.SupportedLocales, errors);
         if (errors.Count > 0 || draft is null)
         {
@@ -135,7 +136,16 @@ internal sealed class IngredientAdminBusiness(
             version = 0;
         }
 
-        var ingredientInput = new IngredientInput(input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition);
+        // Diets arrived after the editors' screen (RP.1.9): a save that leaves them out keeps the ingredient's own, so a
+        // client that predates them cannot clear them. An empty list is what clears them.
+        var diets = input.Diets;
+        if (diets is null && await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } current)
+        {
+            diets = [.. current.DietAnswers.Select(answer => new DietAnswerViewModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))];
+        }
+
+        var ingredientInput = new IngredientInput(
+            input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition, diets);
         var draft = IngredientRules.Check(ingredientInput, options.Value.SupportedLocales, errors);
         if (errors.Count > 0 || draft is null)
         {
@@ -236,7 +246,21 @@ internal sealed class IngredientAdminBusiness(
                 $"The two ingredients disagree about {string.Join(", ", disagreements)}. Make them agree, then merge.");
         }
 
+        // The same for a diet (RP.1.9), and for answers that, put together, would contradict one another: a survivor
+        // reviewed vegan merged with something made from milk is settled by an editor, never by the merge.
+        var dietDisagreements = source.DietAnswers
+            .Where(answer => target.DietAnswers.Any(other => other.DietKey == answer.DietKey && other.Status != answer.Status))
+            .Select(answer => answer.DietKey)
+            .ToList();
+
         var draft = MergedDraft(source, target);
+        if (dietDisagreements.Count > 0 || IngredientRules.Contradictions(draft.Allergens, draft.DietAnswers).Count > 0)
+        {
+            var about = dietDisagreements.Count > 0 ? string.Join(", ", dietDisagreements) : "their diets and allergens together";
+            return OperationError.Of(CatalogErrorCodes.MergeDietConflict,
+                $"The two ingredients disagree about {about}. Make them agree, then merge.");
+        }
+
         if (draft.Synonyms.GroupBy(synonym => synonym.Locale).Any(group => group.Count() > IngredientRules.MaxSynonymsPerLocale))
         {
             return MergeInvalid($"Together they would have more than {IngredientRules.MaxSynonymsPerLocale} synonyms. Remove some first.");
@@ -287,7 +311,9 @@ internal sealed class IngredientAdminBusiness(
             [.. target.Allergens.Concat(source.Allergens.Where(flag => !target.Allergens.Any(other => other.AllergenKey == flag.AllergenKey)))
                 .OrderBy(flag => CatalogVocabulary.Allergens.Select(term => term.Key).ToList().IndexOf(flag.AllergenKey))],
             target.Density ?? source.Density,
-            [.. target.Nutrition.Concat(source.Nutrition.Where(link => !target.Nutrition.Any(other => other.Source == link.Source)))]);
+            [.. target.Nutrition.Concat(source.Nutrition.Where(link => !target.Nutrition.Any(other => other.Source == link.Source)))],
+            [.. target.DietAnswers.Concat(source.DietAnswers.Where(answer => !target.DietAnswers.Any(other => other.DietKey == answer.DietKey)))
+                .OrderBy(answer => DietStatuses.Answerable.ToList().IndexOf(answer.DietKey))]);
     }
 
     private async Task<OperationResult<AdminIngredientServiceModel>> RespondAsync(

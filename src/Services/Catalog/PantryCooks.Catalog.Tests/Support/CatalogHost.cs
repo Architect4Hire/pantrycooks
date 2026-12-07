@@ -38,6 +38,10 @@ public sealed class CatalogHost : IAsyncDisposable
     public Task<bool> ImportStarterAsync() =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IStarterCatalogueFacade>().ImportEmbeddedAsync(CancellationToken.None));
 
+    /// <summary>Loads the starter diet review (RP.1.9) as the loader does after the starter catalogue.</summary>
+    public Task<bool> ImportStarterDietsAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IStarterCatalogueFacade>().ImportStarterDietsAsync(CancellationToken.None));
+
     public Task<OperationResult<IngredientLookupServiceModel>> LookupAsync(string query) =>
         Catalog(catalog => catalog.LookupAsync(query, Locale, CancellationToken.None));
 

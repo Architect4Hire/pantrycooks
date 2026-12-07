@@ -12,7 +12,8 @@ internal sealed record IngredientInput(
     string? Aisle,
     DensityViewModel? Density,
     IReadOnlyList<AllergenFlagViewModel?>? Allergens,
-    IReadOnlyList<NutritionLinkViewModel?>? Nutrition);
+    IReadOnlyList<NutritionLinkViewModel?>? Nutrition,
+    IReadOnlyList<DietAnswerViewModel?>? Diets = null);
 
 /// <summary>
 /// What a valid ingredient is (RP.0.9): the rules every write — an editor's create or save, and the starter catalogue —
@@ -62,8 +63,109 @@ internal static partial class IngredientRules
         var density = Density(input.Density, errors);
         var allergens = Allergens(input.Allergens, errors);
         var nutrition = Nutrition(input.Nutrition, errors);
+        var diets = Diets(input.Diets, errors);
 
-        return errors.Count > 0 ? null : new IngredientDraft(aisle, names, synonyms, allergens, density, nutrition);
+        if (errors.Count == 0)
+        {
+            errors.AddRange(Contradictions(allergens, diets));
+        }
+
+        return errors.Count > 0 ? null : new IngredientDraft(aisle, names, synonyms, allergens, density, nutrition, diets);
+    }
+
+    /// <summary>
+    /// The diet answers that contradict the allergen answers or each other (RP.1.9), under <c>diets</c> and naming the diet:
+    /// vegan and made from milk, eggs, fish or shellfish; vegetarian and made from fish or shellfish; gluten-free and made
+    /// from wheat; vegan and not vegetarian. Empty when they agree. A diet answer is never allowed to say less than the
+    /// allergens already do.
+    /// </summary>
+    public static List<(string Field, string Message)> Contradictions(
+        IReadOnlyList<AllergenFlagRecord> allergens, IReadOnlyList<DietAnswerRecord> diets)
+    {
+        var problems = new List<(string Field, string Message)>();
+
+        bool Contains(string allergen) =>
+            allergens.Any(flag => flag.AllergenKey == allergen && flag.Status == AllergenStatuses.Contains);
+
+        bool Suitable(string diet) =>
+            diets.Any(answer => answer.DietKey == diet && answer.Status == DietStatuses.Suitable);
+
+        bool NotSuitable(string diet) =>
+            diets.Any(answer => answer.DietKey == diet && answer.Status == DietStatuses.NotSuitable);
+
+        if (Suitable("vegan") && new[] { "milk", "eggs", "fish", "crustacean-shellfish" }.FirstOrDefault(Contains) is { } animal)
+        {
+            problems.Add(("diets", $"Vegan: it is made from {animal.Replace('-', ' ')}, so it is not vegan."));
+        }
+
+        if (Suitable("vegan") && NotSuitable("vegetarian"))
+        {
+            problems.Add(("diets", "Vegan: something that is not vegetarian is not vegan either."));
+        }
+
+        if (Suitable("vegetarian") && new[] { "fish", "crustacean-shellfish" }.FirstOrDefault(Contains) is { } seafood)
+        {
+            problems.Add(("diets", $"Vegetarian: it is made from {seafood.Replace('-', ' ')}, so it is not vegetarian."));
+        }
+
+        if (Suitable("gluten-free") && Contains("wheat"))
+        {
+            problems.Add(("diets", "Gluten-free: it is made from wheat, so it is not gluten-free."));
+        }
+
+        return problems;
+    }
+
+    /// <summary>
+    /// The diet answers (RP.1.9): each an answerable diet once, suitable or not, from an editor's review, with what it
+    /// rests on. Null means none was given, which a caller decides the meaning of — a save keeps the stored answers.
+    /// </summary>
+    private static List<DietAnswerRecord> Diets(IReadOnlyList<DietAnswerViewModel?>? given, List<(string, string)> errors)
+    {
+        var answers = new List<DietAnswerRecord>();
+        if (given is null)
+        {
+            return answers;
+        }
+
+        for (var index = 0; index < given.Count; index++)
+        {
+            var path = $"diets[{index}]";
+            var answer = given[index];
+            var before = errors.Count;
+
+            var key = answer?.Diet?.Trim() ?? string.Empty;
+            if (!DietStatuses.Answerable.Contains(key, StringComparer.Ordinal))
+            {
+                errors.Add(($"{path}.diet", $"Choose one of: {string.Join(", ", DietStatuses.Answerable)}."));
+            }
+            else if (answers.Any(existing => existing.DietKey == key))
+            {
+                errors.Add(($"{path}.diet", "Each diet is answered once."));
+            }
+
+            var status = answer?.Status?.Trim() ?? string.Empty;
+            if (!DietStatuses.Stored.Contains(status, StringComparer.Ordinal))
+            {
+                errors.Add(($"{path}.status", "Say whether it suits the diet or does not."));
+            }
+
+            var source = answer?.Source?.Trim() ?? string.Empty;
+            if (!DietSources.All.Contains(source, StringComparer.Ordinal))
+            {
+                errors.Add(($"{path}.source", "Say who reviewed it: a diet is never answered without a source."));
+            }
+
+            var citation = Citation(answer?.Citation, $"{path}.citation",
+                "Say what this rests on: a diet is never answered without a source.", errors);
+
+            if (errors.Count == before)
+            {
+                answers.Add(new DietAnswerRecord(key, status, source, citation!));
+            }
+        }
+
+        return [.. answers.OrderBy(answer => DietStatuses.Answerable.ToList().IndexOf(answer.DietKey))];
     }
 
     private static List<TermRecord> Terms(

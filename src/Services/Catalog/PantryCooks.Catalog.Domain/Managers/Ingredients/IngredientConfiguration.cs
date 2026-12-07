@@ -39,6 +39,7 @@ internal sealed class IngredientConfiguration : IEntityTypeConfiguration<Ingredi
         builder.HasMany(ingredient => ingredient.Names).WithOne().HasForeignKey(name => name.IngredientId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(ingredient => ingredient.Synonyms).WithOne().HasForeignKey(synonym => synonym.IngredientId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(ingredient => ingredient.Allergens).WithOne().HasForeignKey(allergen => allergen.IngredientId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(ingredient => ingredient.Diets).WithOne().HasForeignKey(diet => diet.IngredientId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(ingredient => ingredient.Density).WithOne().HasForeignKey<IngredientDensity>(density => density.IngredientId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(ingredient => ingredient.NutritionReferences).WithOne().HasForeignKey(reference => reference.IngredientId).OnDelete(DeleteBehavior.Cascade);
     }
@@ -98,6 +99,20 @@ internal sealed class IngredientAllergenConfiguration : IEntityTypeConfiguration
         builder.Property(allergen => allergen.Source).HasMaxLength(20).IsRequired();
         builder.Property(allergen => allergen.Citation).HasMaxLength(IngredientLimits.CitationMaxLength).IsRequired();
         builder.HasOne<ReferenceAllergen>().WithMany().HasForeignKey(allergen => allergen.AllergenKey).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class IngredientDietConfiguration : IEntityTypeConfiguration<IngredientDiet>
+{
+    public void Configure(EntityTypeBuilder<IngredientDiet> builder)
+    {
+        builder.ToTable("IngredientDiets");
+        builder.HasKey(diet => new { diet.IngredientId, diet.DietKey });
+        builder.Property(diet => diet.DietKey).HasMaxLength(IngredientLimits.VocabularyKeyMaxLength);
+        builder.Property(diet => diet.Status).HasMaxLength(20).IsRequired();
+        builder.Property(diet => diet.Source).HasMaxLength(20).IsRequired();
+        builder.Property(diet => diet.Citation).HasMaxLength(IngredientLimits.CitationMaxLength).IsRequired();
+        builder.HasOne<ReferenceDiet>().WithMany().HasForeignKey(diet => diet.DietKey).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -50,6 +50,10 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
             .LoadAsync(cancellationToken).ConfigureAwait(false);
         await context.IngredientNames.Where(name => ids.Contains(name.IngredientId))
             .LoadAsync(cancellationToken).ConfigureAwait(false);
+        await context.IngredientAllergens.Where(flag => ids.Contains(flag.IngredientId))
+            .LoadAsync(cancellationToken).ConfigureAwait(false);
+        await context.IngredientDiets.Where(answer => ids.Contains(answer.IngredientId))
+            .LoadAsync(cancellationToken).ConfigureAwait(false);
 
         var words = context.ChangeTracker.Entries<IngredientLookupKey>()
             .Where(entry => entry.State is not (EntityState.Deleted or EntityState.Detached))
@@ -61,14 +65,28 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
             .Select(entry => entry.Entity)
             .ToLookup(name => name.IngredientId);
 
+        var allergens = context.ChangeTracker.Entries<IngredientAllergen>()
+            .Where(entry => entry.State is not (EntityState.Deleted or EntityState.Detached))
+            .Select(entry => entry.Entity)
+            .ToLookup(flag => flag.IngredientId);
+
+        var diets = context.ChangeTracker.Entries<IngredientDiet>()
+            .Where(entry => entry.State is not (EntityState.Deleted or EntityState.Detached))
+            .Select(entry => entry.Entity)
+            .ToLookup(answer => answer.IngredientId);
+
         foreach (var ingredient in changed)
         {
-            outbox.Enqueue(ToEvent(ingredient, names[ingredient.Id], words[ingredient.Id]));
+            outbox.Enqueue(ToEvent(ingredient, names[ingredient.Id], words[ingredient.Id], allergens[ingredient.Id], diets[ingredient.Id]));
         }
     }
 
     internal static IngredientChangedV1 ToEvent(
-        Ingredient ingredient, IEnumerable<IngredientName> names, IEnumerable<IngredientLookupKey> words) => new(
+        Ingredient ingredient,
+        IEnumerable<IngredientName> names,
+        IEnumerable<IngredientLookupKey> words,
+        IEnumerable<IngredientAllergen> allergens,
+        IEnumerable<IngredientDiet> diets) => new(
         ingredient.Id,
         ingredient.Key,
         ingredient.Status,
@@ -82,5 +100,16 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
             ? []
             : [.. words.OrderBy(word => word.Locale, StringComparer.Ordinal)
                 .ThenBy(word => word.Normalized, StringComparer.Ordinal)
-                .Select(word => new IngredientWordV1(word.Locale, word.Normalized, word.Kind))]);
+                .Select(word => new IngredientWordV1(word.Locale, word.Normalized, word.Kind))],
+
+        // What it is known to be (RP.1.9). Every answer it has, in the vocabulary's order; one with no answer is left
+        // out, and is not confirmed. A merged ingredient's facts went to its survivor with its words.
+        ingredient.Status == IngredientStatuses.Merged
+            ? []
+            : [.. allergens.OrderBy(flag => IngredientFacts.Allergens.ToList().IndexOf(flag.AllergenKey))
+                .Select(flag => new IngredientAllergenV1(flag.AllergenKey, flag.Status))],
+        ingredient.Status == IngredientStatuses.Merged
+            ? []
+            : [.. diets.OrderBy(answer => IngredientFacts.Diets.ToList().IndexOf(answer.DietKey))
+                .Select(answer => new IngredientDietV1(answer.DietKey, answer.Status))]);
 }

@@ -26,7 +26,12 @@ const REFERENCE: CatalogReference = {
     { key: 'eggs', name: 'Eggs' },
     { key: 'sesame', name: 'Sesame' },
   ],
-  diets: [],
+  diets: [
+    { key: 'vegetarian', name: 'Vegetarian' },
+    { key: 'vegan', name: 'Vegan' },
+    { key: 'gluten-free', name: 'Gluten-free' },
+    { key: 'low-carb', name: 'Low-carb' },
+  ],
   units: [
     { key: 'g', name: 'gram', plural: 'grams', abbreviation: 'g', dimension: 'mass', system: 'metric' },
     { key: 'cup', name: 'cup', plural: 'cups', abbreviation: 'c', dimension: 'volume', system: 'us' },
@@ -47,6 +52,7 @@ const BUTTER: AdminIngredient = {
   aisle: 'dairy-eggs',
   density: { grams: 227, amount: 1, unit: 'cup', gramsPerMillilitre: 0.959473, citation: 'USDA FDC 173410.' },
   allergens: [{ allergen: 'milk', status: 'contains', source: 'regulatory-list', citation: 'FD&C Act §201(qq).' }],
+  diets: [{ diet: 'vegan', status: 'not-suitable', source: 'editor-review', citation: 'Made from milk.' }],
   nutrition: [{ source: 'usda-fdc', externalId: '173410' }],
   createdAt: '2026-12-03T12:00:00Z',
   updatedAt: '2026-12-03T12:00:00Z',
@@ -212,6 +218,8 @@ describe('the ingredient catalogue pages (RP.0.9)', () => {
       await choose('#ingredient-allergen-sesame', 'does-not-contain');
       await choose('#ingredient-allergen-source-sesame', 'editor-review');
       await type('#ingredient-allergen-citation-sesame', 'A whole citrus fruit.');
+      await choose('#ingredient-diet-vegan', 'suitable');
+      await type('#ingredient-diet-citation-vegan', 'A whole citrus fruit.');
       await type('#ingredient-fdc', '12345');
       expect(text()).toContain('Unsaved changes');
 
@@ -231,6 +239,7 @@ describe('the ingredient catalogue pages (RP.0.9)', () => {
             citation: 'A whole citrus fruit.',
           },
         ],
+        diets: [{ diet: 'vegan', status: 'suitable', source: 'editor-review', citation: 'A whole citrus fruit.' }],
         nutrition: [{ source: 'usda-fdc', externalId: '12345' }],
       });
       expect(TestBed.inject(Router).url).toBe('/admin/catalog/ingredients/y1');
@@ -247,6 +256,11 @@ describe('the ingredient catalogue pages (RP.0.9)', () => {
       expect(control('#ingredient-synonym-0').value).toBe('salted butter');
       expect(control('#ingredient-density-grams').value).toBe('227');
       expect(control<HTMLSelectElement>('#ingredient-allergen-milk').value).toBe('contains');
+      expect(control<HTMLSelectElement>('#ingredient-diet-vegan').value).toBe('not-suitable');
+      expect(control<HTMLSelectElement>('#ingredient-diet-gluten-free').value).toBe('not-confirmed');
+
+      // Only the diets an ingredient is answered for: low-carb depends on amounts, not on what a food is.
+      expect(document.querySelector('#ingredient-diet-low-carb')).toBeNull();
       expect(text()).toContain('0.959473');
       expect(text()).not.toContain('Unsaved changes');
 
@@ -257,6 +271,7 @@ describe('the ingredient catalogue pages (RP.0.9)', () => {
       expect(id).toBe('b1');
       expect(sent.version).toBe(4);
       expect(sent.density).toEqual({ grams: 230, amount: 1, unit: 'cup', citation: 'USDA FDC 173410.' });
+      expect(sent.diets).toEqual(BUTTER.diets);
       expect(text()).toContain('Saved.');
     });
 
@@ -276,6 +291,22 @@ describe('the ingredient catalogue pages (RP.0.9)', () => {
       expect(eggs.getAttribute('aria-invalid')).toBe('true');
       expect(control('#ingredient-allergen-citation-milk').getAttribute('aria-invalid')).not.toBe('true');
       expect(text()).toContain('never recorded without a source');
+    });
+
+    it('puts a refusal on the diet it is about, by where that diet sat in the list sent', async () => {
+      api.saveIngredient.and.resolveTo(
+        refused(400, 'catalog.ingredient.invalid', 'Check the highlighted fields.', {
+          'diets[0].citation': ['Say what this rests on: a diet is never answered without a source.'],
+        }),
+      );
+      await open('/admin/catalog/ingredients/b1');
+
+      await choose('#ingredient-diet-vegetarian', 'suitable');
+      await submit();
+
+      expect(control('#ingredient-diet-citation-vegetarian').getAttribute('aria-invalid')).toBe('true');
+      expect(control('#ingredient-diet-citation-vegan').getAttribute('aria-invalid')).not.toBe('true');
+      expect(text()).toContain('never answered without a source');
     });
 
     it('keeps what was typed when someone else saved first, and saves next from the latest version', async () => {
@@ -338,6 +369,7 @@ describe('the catalogue decoders (RP.0.9)', () => {
     expect(decodeAdminIngredient({ ...BUTTER, density: { grams: '227' } })).toBeNull();
     expect(decodeAdminIngredient({ ...BUTTER, allergens: [{ ...BUTTER.allergens[0], source: 'a blog' }] })).toBeNull();
     expect(decodeAdminIngredient({ ...BUTTER, status: 'deleted' })).toBeNull();
+    expect(decodeAdminIngredient({ ...BUTTER, diets: [{ ...BUTTER.diets[0], status: 'free-of' }] })).toBeNull();
     expect(decodeAdminIngredient({ ...BUTTER, mergedInto: { id: 'z1' } })).toBeNull();
   });
 

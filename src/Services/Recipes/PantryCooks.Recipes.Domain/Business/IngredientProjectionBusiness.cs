@@ -35,7 +35,7 @@ internal sealed class IngredientProjectionBusiness(
     {
         ArgumentNullException.ThrowIfNull(ingredient);
 
-        var update = IngredientUpdates.From(ingredient);
+        var update = WithUsableFacts(IngredientUpdates.From(ingredient));
 
         if (Problem(update) is { } problem)
         {
@@ -58,7 +58,7 @@ internal sealed class IngredientProjectionBusiness(
             var (found, next) = await ingredients.ReadCatalogPageAsync(after, cancellationToken).ConfigureAwait(false);
             var valid = new List<IngredientUpdate>(found.Count);
 
-            foreach (var update in found)
+            foreach (var update in found.Select(WithUsableFacts))
             {
                 if (Problem(update) is { } problem)
                 {
@@ -82,6 +82,35 @@ internal sealed class IngredientProjectionBusiness(
 
         logger.LogError("Catalog's ingredient read did not end after {Pages} pages; the backfill stopped there.", MaxPages);
         return applied;
+    }
+
+    /// <summary>
+    /// The update with every allergen and diet answer that cannot be kept dropped — a key or a status missing or too
+    /// long for its column, or a key given twice — so that one bad answer reads as nothing known about that tag, which
+    /// is not confirmed (RP.1.9). It never makes the whole ingredient unprojectable: that would leave an older version's
+    /// answers in force, which may say "free of" what the newer one does not.
+    /// </summary>
+    internal IngredientUpdate WithUsableFacts(IngredientUpdate update)
+    {
+        static IReadOnlyList<(string Key, string Status)>? Usable(IReadOnlyList<(string Key, string Status)>? given) =>
+            given is null
+                ? null
+                : [.. given
+                    .Where(fact => !string.IsNullOrWhiteSpace(fact.Key) && fact.Key.Length <= IngredientProjectionLengths.FactKey
+                        && !string.IsNullOrWhiteSpace(fact.Status) && fact.Status.Length <= IngredientProjectionLengths.State)
+                    .GroupBy(fact => fact.Key, StringComparer.Ordinal)
+                    .Where(group => group.Count() == 1)
+                    .Select(group => group.Single())];
+
+        var allergens = Usable(update.Allergens);
+        var diets = Usable(update.Diets);
+
+        if ((allergens?.Count ?? 0) != (update.Allergens?.Count ?? 0) || (diets?.Count ?? 0) != (update.Diets?.Count ?? 0))
+        {
+            logger.LogWarning("An ingredient arrived with allergen or diet answers that cannot be kept; they are read as not confirmed.");
+        }
+
+        return update with { Allergens = allergens, Diets = diets };
     }
 
     /// <summary>

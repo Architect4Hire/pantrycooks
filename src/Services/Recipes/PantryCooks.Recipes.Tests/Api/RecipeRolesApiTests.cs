@@ -62,8 +62,32 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
         Assert.Equal(HttpStatusCode.Forbidden, publish.StatusCode);
     }
 
+    [Fact]
+    public async Task A_moderator_reads_the_editors_routes_to_override_a_tag_and_writes_nothing_else()
+    {
+        // RP.1.9: a moderator overrides a recipe's tags from the version they read, so reading is theirs too.
+        var recipe = await CreatedAsync();
+        using var moderator = api.AsUserWithRoles(PlatformRoleNames.Moderator);
+
+        using var read = await moderator.GetAsync($"{Admin}/{recipe.Id}", Cancel);
+        using var create = await moderator.PostAsJsonAsync(Admin, new { title = "Not mine to write", slug = Slug() }, Cancel);
+        using var save = await moderator.PutAsJsonAsync($"{Admin}/{recipe.Id}", new { version = recipe.Version, title = "Retitled" }, Cancel);
+        using var publish = await moderator.PostAsJsonAsync($"{Admin}/{recipe.Id}/publish", new { version = recipe.Version }, Cancel);
+        using var mark = await moderator.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
+        using var confirm = await moderator.PutAsJsonAsync(
+            $"{Admin}/{recipe.Id}/ingredient-lines/{Guid.NewGuid()}/parse", new { version = recipe.Version }, Cancel);
+        using var queue = await moderator.GetAsync($"{Admin}/ingredient-lines/needs-review", Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, queue.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, confirm.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, save.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, publish.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, mark.StatusCode);
+    }
+
     [Theory]
-    [InlineData(PlatformRoleNames.Moderator)]
     [InlineData(PlatformRoleNames.PlatformAdmin)]
     public async Task No_other_role_reads_the_editors_routes_or_marks_a_recipe_tested(string role)
     {

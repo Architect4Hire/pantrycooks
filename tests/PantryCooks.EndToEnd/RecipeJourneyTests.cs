@@ -339,6 +339,28 @@ public sealed class RecipeJourneyTests(AppHostFixture app)
             "confirmed",
             withLines.GetProperty("ingredientGroups")[0].GetProperty("lines")[1].GetProperty("parse").GetProperty("status").GetString());
 
+        // ---- Diet and allergen tags, from Catalog's starter review (RP.1.9, RC-07) ------------------------------
+        // Chicken is not vegetarian by the review, and the answer reaches Recipes with the ingredient's facts — by
+        // Catalog.IngredientChanged or the backfill — so the journey waits for it rather than assuming it.
+        var vegetarian = await EventuallyAsync<JsonElement>(async () =>
+        {
+            var current = await editor.GetAsync<JsonElement>($"/api/v1/admin/recipes/{recipeId}");
+            var tag = current.GetProperty("tags").GetProperty("diets").EnumerateArray()
+                .Single(each => each.GetProperty("key").GetString() == "vegetarian");
+            return tag.GetProperty("state").GetString() == "not-suitable" ? tag : null;
+        });
+
+        Assert.Equal("computed", vegetarian.GetProperty("basis").GetString());
+        Assert.Contains(
+            vegetarian.GetProperty("lineIds").EnumerateArray().Select(id => id.GetGuid()),
+            id => id == withLines.GetProperty("ingredientGroups")[0].GetProperty("lines")[0].GetProperty("id").GetGuid());
+
+        // Low-carb waits for nutrition, whatever the ingredients.
+        Assert.Equal(
+            "not-confirmed",
+            (await visitor.GetAsync<JsonElement>("/api/v1/recipes/sheet-pan-chicken-traybake")).GetProperty("tags").GetProperty("diets")
+                .EnumerateArray().Single(each => each.GetProperty("key").GetString() == "low-carb").GetProperty("state").GetString());
+
         // ---- The method, with a timer, a photograph and the lines each step uses (RC-04) ---------------------
         var lineIds = groups.SelectMany(group => group.GetProperty("lines").EnumerateArray())
             .Select(line => line.GetProperty("id").GetGuid())

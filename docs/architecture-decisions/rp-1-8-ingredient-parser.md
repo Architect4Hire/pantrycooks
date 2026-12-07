@@ -60,7 +60,7 @@ else (`CLAUDE.md`, "Usage").
 **The event** is PC-60's design, narrowed to what its first consumer reads: the ingredient's id, key, state, the
 survivor when merged, its version, its names, and every word that means it **in matching form**, with its kind. Not
 yet: allergens, density, aisle and nutrition links. RP.1.9 (allergen tags) and RP.2.2 (conversion) add them as optional
-fields, which is a compatible change. A merged ingredient is published with its `mergedIntoId` and no words — they went
+fields, which is a compatible change — as RP.1.9 did for the allergen and diet answers (PC-155). A merged ingredient is published with its `mergedIntoId` and no words — they went
 to the survivor, which is published too — so `IngredientsMerged` stays designed and unbuilt: nothing yet needs to
 rewrite rows on a merge, because a projection resolves the survivor on read.
 

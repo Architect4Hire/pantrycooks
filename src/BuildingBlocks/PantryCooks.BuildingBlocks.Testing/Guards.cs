@@ -184,8 +184,19 @@ public static class EventContract
     /// </summary>
     /// <param name="contracts">The service's Contracts assembly.</param>
     /// <param name="service">The service's name, as its events' first segment.</param>
+    /// <param name="reviewedReferenceFields">
+    /// Fields a forbidden word names that carry no one's data, each reviewed and named here in full —
+    /// <c>Catalog.IngredientChanged.v1.Allergens</c>: what an ingredient is made from is platform reference data, not a
+    /// member's allergens (RP.1.9). The forbidden words exist because a person's diets and allergens may never leave
+    /// Identity and Household (<c>.claude/rules/tenancy.md</c>); a field about a food rather than a person is named here
+    /// by the test of the service that publishes it, where a reviewer sees it, and nowhere else.
+    /// </param>
     /// <param name="testFile">Supplied by the compiler: the snapshot lives in the calling test project.</param>
-    public static IReadOnlyList<string> Differences(Assembly contracts, string service, [CallerFilePath] string testFile = "")
+    public static IReadOnlyList<string> Differences(
+        Assembly contracts,
+        string service,
+        IReadOnlyCollection<string>? reviewedReferenceFields = null,
+        [CallerFilePath] string testFile = "")
     {
         var path = SnapshotPath(testFile, "events-v1.json");
         var current = Describe(contracts, service);
@@ -195,7 +206,8 @@ public static class EventContract
         {
             foreach (var property in message.ClrType.GetProperties())
             {
-                if (ForbiddenFieldFragments.Any(fragment => property.Name.Contains(fragment, StringComparison.OrdinalIgnoreCase)))
+                if (ForbiddenFieldFragments.Any(fragment => property.Name.Contains(fragment, StringComparison.OrdinalIgnoreCase))
+                    && reviewedReferenceFields?.Contains($"{message.EventType}.{property.Name}") != true)
                 {
                     problems.Add($"{message.EventType} carries {property.Name}, which no message may carry");
                 }

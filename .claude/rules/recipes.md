@@ -98,10 +98,20 @@ structured, traceable and stable.
 
 ## Diet, allergens, nutrition
 
-- Diet tags and allergen flags are computed from canonical ingredients and recomputed on edit; a moderator override
-  carries a reason and is audited.
-- An ingredient with unknown allergen status makes the recipe **not confirmed** for that allergen, never "free of" it.
-  Excluding an allergen in search also excludes not-confirmed recipes.
+- Diet tags and allergen flags are computed from canonical ingredients on every read and stored nowhere, so an edit, a
+  confirmed parse or a Catalog answer that changes shows on the next read (RP.1.9, `rp-1-9-diet-allergen-tags.md`,
+  PC-149). The facts are Catalog's, per ingredient: its nine allergen answers and its vegetarian, vegan and gluten-free
+  answers; dairy-free is the milk allergen's answer (PC-153). Low-carb and high-protein are not confirmed until
+  nutrition per serving exists (PC-150).
+- A line is known for a tag only when its parse is trusted, it names a canonical ingredient, and Catalog has answered
+  for that ingredient. Anything else — an unparsed or waiting line, a line confirmed as naming no ingredient, an
+  unanswered ingredient — makes the recipe **not confirmed** for that tag, never "free of" or "suitable"; a recipe with
+  no lines is not confirmed for anything. Excluding an allergen in search also excludes not-confirmed recipes.
+- A moderator override carries a reason and is recorded, append-only, with who and when (PC-151, PC-152). An override
+  that tells a cook they may go ahead — free of an allergen, suited to a diet — is refused over what the ingredients
+  are known to contain or not to suit, and over a diet the allergens contradict; it holds only for the lines and the
+  Catalog answers it was made against and lapses when either changes. A cautious one holds until cleared. Dairy-free
+  is never overridden: it follows milk.
 - Nutrition records its method and source and is labeled estimated; missing data is shown as missing, never as zero.
 - No health or medical claim in any label.
 

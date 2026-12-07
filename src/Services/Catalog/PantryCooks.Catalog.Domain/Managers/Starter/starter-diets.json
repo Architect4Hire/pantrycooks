@@ -1,0 +1,5444 @@
+{
+  "version": "diets-2026.12.1",
+  "source": "editor-review",
+  "citation": "PantryCooks starter diet review (2026-12): judged from what the food is made from. Cross-contact and processing aids are not assessed.",
+  "ingredients": [
+    {
+      "key": "onion",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "red-onion",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sweet-onion",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "green-onion",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "shallot",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "leek",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "garlic",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ginger",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "carrot",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "celery",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "potato",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "red-potato",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sweet-potato",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tomato",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cherry-tomato",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "roma-tomato",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "bell-pepper",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "red-bell-pepper",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "yellow-bell-pepper",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "jalapeno",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "serrano-pepper",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "poblano-pepper",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "zucchini",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "yellow-squash",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "butternut-squash",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "acorn-squash",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "spaghetti-squash",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pumpkin",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cucumber",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "eggplant",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "broccoli",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cauliflower",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cabbage",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "red-cabbage",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "napa-cabbage",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "bok-choy",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "brussels-sprouts",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "kale",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "spinach",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "swiss-chard",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "collard-greens",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "arugula",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "romaine-lettuce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "iceberg-lettuce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "butter-lettuce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mixed-greens",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "asparagus",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "green-beans",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "snow-peas",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "corn",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mushroom",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cremini-mushroom",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "portobello-mushroom",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "shiitake-mushroom",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "beet",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "radish",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "turnip",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "parsnip",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "fennel",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "artichoke",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "avocado",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "okra",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "bean-sprouts",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "jicama",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "apple",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "banana",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "lemon",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "lime",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "orange",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "grapefruit",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "strawberry",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "blueberry",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "raspberry",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "blackberry",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cranberry",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "grape",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "peach",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "nectarine",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "plum",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pear",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cherry",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mango",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pineapple",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "watermelon",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cantaloupe",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "kiwi",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pomegranate",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "apricot",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "fig",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "rhubarb",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "plantain",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "parsley",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cilantro",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "basil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mint",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dill",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "rosemary",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "thyme",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chives",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sage",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tarragon",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "lemongrass",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chicken-breast",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chicken-thigh",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chicken-wing",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chicken-drumstick",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "whole-chicken",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-chicken",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-turkey",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "turkey-breast",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-beef",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "beef-chuck",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "beef-sirloin",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "flank-steak",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ribeye-steak",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "beef-stew-meat",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pork-chop",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pork-tenderloin",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pork-shoulder",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-pork",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "bacon",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "ham",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "italian-sausage",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "chorizo",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-lamb",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "lamb-chop",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "salmon",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cod",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tilapia",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "halibut",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tuna-steak",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "shrimp",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "crab",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "lobster",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "scallop",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mussel",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "clam",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "egg",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "egg-white",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "egg-yolk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "milk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "skim-milk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "buttermilk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "heavy-cream",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "half-and-half",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "butter",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "unsalted-butter",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sour-cream",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "cream-cheese",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "plain-yogurt",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "greek-yogurt",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cheddar",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mozzarella",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "parmesan",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "monterey-jack",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "swiss-cheese",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "provolone",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "feta",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "goat-cheese",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ricotta",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cottage-cheese",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "blue-cheese",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "gruyere",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mascarpone",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "bread",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "whole-wheat-bread",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "baguette",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "sourdough-bread",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "flour-tortilla",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "corn-tortilla",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pita",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "hamburger-bun",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "breadcrumbs",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "panko",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "all-purpose-flour",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "bread-flour",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "whole-wheat-flour",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "cake-flour",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "self-rising-flour",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "cornmeal",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cornstarch",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "almond-flour",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sugar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "brown-sugar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "powdered-sugar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "honey",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "maple-syrup",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "molasses",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "corn-syrup",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "baking-powder",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "baking-soda",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "yeast",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "vanilla-extract",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cocoa-powder",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "gelatin",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sweetened-condensed-milk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "evaporated-milk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "shredded-coconut",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "salt",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "kosher-salt",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sea-salt",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "black-pepper",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cumin",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "paprika",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "smoked-paprika",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chili-powder",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cayenne",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "red-pepper-flakes",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-cinnamon",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cinnamon-stick",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-nutmeg",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-ginger",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-cloves",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "allspice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "turmeric",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ground-coriander",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "curry-powder",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "garam-masala",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "garlic-powder",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "onion-powder",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-oregano",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-basil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-thyme",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-rosemary",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-dill",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-parsley",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "bay-leaf",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "italian-seasoning",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cardamom",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "fennel-seed",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mustard-seed",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "star-anise",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "saffron",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "olive-oil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "vegetable-oil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "canola-oil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "coconut-oil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sesame-oil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "peanut-oil",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "white-vinegar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "apple-cider-vinegar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "red-wine-vinegar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "balsamic-vinegar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "rice-vinegar",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "soy-sauce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "fish-sauce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "worcestershire-sauce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "sriracha",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ketchup",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "yellow-mustard",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dijon-mustard",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "mayonnaise",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "hoisin-sauce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "oyster-sauce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "salsa",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pesto",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "peanut-butter",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tahini",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "jam",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "diced-tomatoes",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "crushed-tomatoes",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tomato-paste",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tomato-sauce",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chicken-broth",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "beef-broth",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "coconut-milk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "black-beans",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "kidney-beans",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pinto-beans",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cannellini-beans",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chickpeas",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "canned-tuna",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "anchovies",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "green-chiles",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "capers",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "kalamata-olives",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "black-olives",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pickles",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "roasted-red-peppers",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pumpkin-puree",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "spaghetti",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "penne",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "elbow-macaroni",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "fettuccine",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "linguine",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "lasagna-noodles",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "egg-noodles",
+      "diets": [
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "rice-noodles",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "couscous",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "white-rice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "brown-rice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "jasmine-rice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "basmati-rice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "arborio-rice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "quinoa",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "rolled-oats",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "steel-cut-oats",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "barley",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "bulgur",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "farro",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "lentils",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "red-lentils",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "split-peas",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-black-beans",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "almonds",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "walnuts",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pecans",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "cashews",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pistachios",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "hazelnuts",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "macadamia-nuts",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pine-nuts",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "peanuts",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sesame-seeds",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "sunflower-seeds",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "pumpkin-seeds",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "chia-seeds",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "flaxseed",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "raisins",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-cranberries",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dates",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "dried-apricots",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "frozen-peas",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "frozen-corn",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "frozen-spinach",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "frozen-mixed-vegetables",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "frozen-berries",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "puff-pastry",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "pie-crust",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "vanilla-ice-cream",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "beer",
+      "diets": [
+        {
+          "diet": "gluten-free",
+          "status": "not-suitable"
+        }
+      ]
+    },
+    {
+      "key": "orange-juice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "apple-juice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "coffee",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "almond-milk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "soy-milk",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tofu",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "tempeh",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "miso",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "water",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    },
+    {
+      "key": "ice",
+      "diets": [
+        {
+          "diet": "vegetarian",
+          "status": "suitable"
+        },
+        {
+          "diet": "vegan",
+          "status": "suitable"
+        },
+        {
+          "diet": "gluten-free",
+          "status": "suitable"
+        }
+      ]
+    }
+  ]
+}

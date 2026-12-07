@@ -31,6 +31,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 
     internal DbSet<IngredientAllergen> IngredientAllergens => Set<IngredientAllergen>();
 
+    internal DbSet<IngredientDiet> IngredientDiets => Set<IngredientDiet>();
+
     internal DbSet<IngredientDensity> IngredientDensities => Set<IngredientDensity>();
 
     internal DbSet<IngredientNutritionReference> IngredientNutritionReferences => Set<IngredientNutritionReference>();
@@ -58,6 +60,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         modelBuilder.ApplyConfiguration(new IngredientSynonymConfiguration());
         modelBuilder.ApplyConfiguration(new IngredientLookupKeyConfiguration());
         modelBuilder.ApplyConfiguration(new IngredientAllergenConfiguration());
+        modelBuilder.ApplyConfiguration(new IngredientDietConfiguration());
         modelBuilder.ApplyConfiguration(new IngredientDensityConfiguration());
         modelBuilder.ApplyConfiguration(new IngredientNutritionReferenceConfiguration());
         modelBuilder.ApplyConfiguration(new StarterImportConfiguration());
