@@ -27,6 +27,19 @@ class HostComponent {
   readonly menu = signal(false);
 }
 
+/**
+ * Paper, as near as a test can get: a test cannot switch to print media, so this applies every rule the document
+ * holds under `@media print` to the screen where it stands, so the cascade keeps its order, and returns what
+ * puts it back.
+ */
+function onPaper(): () => void {
+  const printed = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.media.mediaText === 'print');
+  for (const rule of printed) rule.media.mediaText = 'all';
+  return () => printed.forEach((rule) => (rule.media.mediaText = 'print'));
+}
+
 let fixture: ComponentFixture<HostComponent>;
 let host: HostComponent;
 let el: HTMLElement;
@@ -50,6 +63,25 @@ describe('PcTopicCardComponent', () => {
   afterEach(() => {
     document.documentElement.style.removeProperty('--pc-measure-prose');
     el?.remove();
+  });
+
+  it('is its content on paper: no edge, fill, shadow or padding, and its heading kept with what follows (PC-166)', () => {
+    mount();
+    const off = onPaper();
+    try {
+      const style = getComputedStyle(card().querySelector('pc-card')!);
+      expect(style.borderTopWidth).toBe('0px');
+      expect(style.boxShadow).toBe('none');
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(style.paddingTop).toBe('0px');
+      // Blocks, not a grid, so the heading can be held to what follows it and never end a sheet alone.
+      expect(getComputedStyle(section()).display).toBe('block');
+      expect(getComputedStyle(card().querySelector('.head')!).breakAfter).toBe('avoid');
+      // 13pt, a step under the page title's 20pt on paper.
+      expect(parseFloat(getComputedStyle(card().querySelector('.heading')!).fontSize)).toBeCloseTo(17.33, 1);
+    } finally {
+      off();
+    }
   });
 
   it('is a card holding a region named by its own heading', () => {

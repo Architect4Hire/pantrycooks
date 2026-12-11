@@ -125,6 +125,25 @@ let nextId = 0;
       .actions:not(:has(> *)) {
         display: none;
       }
+      /* On paper (RP.1.11, PC-166) the topic flows as blocks, because a printer will not keep a grid row's heading
+         with the row after it: the heading is held to what follows, so a sheet never ends on a topic's title. The
+         gap becomes the head's margin and the actions', and the heading is set in points, a step under the page
+         title's 20pt. */
+      @media print {
+        section {
+          display: block;
+        }
+        .head {
+          margin-block-end: var(--pc-space-3);
+          break-after: avoid;
+        }
+        .heading {
+          font-size: 13pt;
+        }
+        .actions {
+          margin-block-start: var(--pc-space-3);
+        }
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

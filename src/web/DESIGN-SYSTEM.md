@@ -47,6 +47,8 @@ Set `data-pc-theme="light|dark"` on `<html>`. `PcThemeService` manages this attr
 
 Print is always light. Browsers leave backgrounds off a printed page, so `themes.scss` puts a dark theme back on the light palette under `@media print`; a feature never needs to know which theme it was printed from. A feature that prints — a recipe, a shopping list — lays out only its own content: sizes in points, outlines rather than fills, `break-inside: avoid` on anything that must not split across sheets, and a `screen-only` class on its own controls. The signed-in shell, when it arrives, hides its own chrome on paper.
 
+On paper a library part is its content (RP.1.11, PC-166). `pc-card` and `pc-sheet` print without their edge, fill, shadow or padding, and the sheet without its margin rule and holes. A ruled list draws its dots as outlines and its numbers in ink, because a fill does not print, and keeps each row on one sheet. `pc-topic-card` flows as blocks and keeps its heading with what follows. `pc-page-head` leaves off its breadcrumb, picture, tile and actions. The head's title (20pt), its lede (11pt) and a topic card's heading (13pt) are set in points on paper, so a page that prints sets its own body size and reaches into no part. Every printed sheet has a half-inch margin from `global.scss`'s `@page`, which suits Letter and A4 alike. A page that prints chooses what goes on paper rather than what stays off it: the recipe page marks its printable parts `on-paper`, so an ad or a reviews card added later stays off paper unless it asks to be on it. A spec cannot switch to print media; it flips each `@media print` rule to `all` where it stands, which keeps the cascade in order, and reads the computed style.
+
 ## Content hierarchy
 
 - Display rounded sans (Fredoka): page titles, card and section headings, editorial quotes. Weight 500, untracked (`--pc-tracking-display`).
@@ -168,7 +170,7 @@ A page has one `h1`, and `PcPageHeadComponent` prints it; the shell prints none.
   - Where the page it sits under is itself the record that could not be found — the kitchen view of a recipe that is gone — the link goes one further up, to the nearest page that exists.
 - **The title is the route's name, or the record's.** A page about one record prints that record's own title; every other page prints its route's `title` through `injectRouteTitle()`, so the tab and the page cannot disagree. A page whose state changes what it is — not found, removed — changes the head's `heading` rather than printing a second heading somewhere else.
 - **Focus goes to the title when the page replaces what was being acted on.** `focusHeading()`; the ring shows on `:focus`, because script focus after a pointer click is not keyboard focus to a browser.
-- **On paper a head is its words.** Under `@media print` the head leaves off the record's picture and the tool's tile and gives the title back the full width, so a page that prints — the kitchen view — prints as it did before either existed.
+- **On paper a head is its words.** Under `@media print` the head leaves off the record's picture, the tool's tile, the breadcrumb and the actions, and gives the title back the full width, so a page that prints — the recipe page, the kitchen view — prints its title, badges and lede and nothing that only works on a screen.
 - **A page head carries `--pc-space-6` beneath it.** A page laid out as a grid, whose gap is already that space, zeroes the margin.
 
 ### A grid of cards

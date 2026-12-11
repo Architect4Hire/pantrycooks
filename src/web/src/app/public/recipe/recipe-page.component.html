@@ -11,6 +11,13 @@
     @if (recipe()?.heroPicture; as hero) {
       <pc-recipe-picture pcPageHeadMedia [picture]="hero" priority sizes="(min-width: 40rem) 12rem, 100vw" />
     }
+    <!-- The browser's own print dialog, whose "Save as PDF" is the saved copy (PC-164). Drawn on the server so it
+         moves nothing when the page hydrates; with JavaScript off the browser's own Print gives the same card. -->
+    @if (recipe()) {
+      <button pcPageHeadActions pcButton variant="secondary" type="button" (click)="print()">
+        Print or save as PDF
+      </button>
+    }
   </pc-page-head>
 
   @switch (page().kind) {
@@ -28,11 +35,13 @@
     }
   }
 
+  <!-- On paper only what is marked `on-paper` prints (PC-165): anything added to the page later — an ad, the
+       reviews — stays off paper unless it asks to be on it. -->
   @if (recipe(); as recipe) {
     <div class="layout">
       <div class="main">
         @if (recipe.times || recipe.yield || recipe.difficulty) {
-          <dl pcFacts layout="across" aria-label="At a glance">
+          <dl pcFacts class="on-paper" layout="across" aria-label="At a glance">
             @if (recipe.times; as times) {
               @if (times.prepMinutes !== null) {
                 <div pcFact label="Prep">{{ minutesWords(times.prepMinutes) }}</div>
@@ -66,9 +75,9 @@
           signedIn="Your pantry isn’t open yet. When it is, you’ll see here which of these ingredients you already have."
         />
 
-        <div class="lists">
+        <div class="lists on-paper">
           <pc-topic-card heading="Ingredients" wide>
-            <pc-sheet>
+            <pc-sheet class="ingredients">
               @if (hasIngredients()) {
                 @for (group of recipe.ingredientGroups; track group.id) {
                   @if (group.lines.length > 0) {
@@ -126,22 +135,30 @@
           </pc-topic-card>
         </div>
 
-        <pc-topic-card heading="Diet and allergens">
-          <p>
+        <!-- On paper the allergen rows print with the caveat, and the diets stay on screen (PC-167). -->
+        <pc-topic-card class="on-paper" heading="Diet and allergens">
+          <p class="caveat">
             Worked out from this recipe’s ingredients. These are labels, not a guarantee: cross-contact isn’t checked,
             and “not confirmed” means we can’t say either way. If anyone you cook for has an allergy, check every label.
           </p>
           @if (allergenRows().length > 0) {
             <h3 class="group">Allergens</h3>
-            <dl pcFacts>
+            <dl pcFacts class="allergens">
               @for (row of allergenRows(); track row.label) {
                 <div pcFact [label]="row.label">{{ row.names }}</div>
               }
             </dl>
           }
+          <!-- A printed label outlives the read it was worked out on, so paper says when that was (PC-167). -->
+          @if (readAt(); as readAt) {
+            <p class="paper-only as-of">
+              Worked out on {{ readAt | date: 'longDate' : 'UTC' : 'en-US' }}, when this copy was read. The page always
+              has the latest labels.
+            </p>
+          }
           @if (dietRows().length > 0) {
-            <h3 class="group">Diets</h3>
-            <dl pcFacts>
+            <h3 class="group screen-only">Diets</h3>
+            <dl pcFacts class="screen-only">
               @for (row of dietRows(); track row.label) {
                 <div pcFact [label]="row.label">{{ row.names }}</div>
               }
@@ -197,5 +214,7 @@
         />
       </aside>
     </div>
+
+    <p class="paper-only source">From {{ source() }}</p>
   }
 </article>

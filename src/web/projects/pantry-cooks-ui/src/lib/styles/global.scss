@@ -166,3 +166,8 @@ pc-lightbox .pc-lightbox-stage img {
     animation: none !important;
   }
 }
+/* Every printed page's sheet margin (RP.1.11, PC-166): half an inch, which suits Letter and A4 alike; the paper
+   size stays the reader's choice in the print dialog. Global because `@page` is: a component cannot scope it. */
+@page {
+  margin: 12.7mm;
+}

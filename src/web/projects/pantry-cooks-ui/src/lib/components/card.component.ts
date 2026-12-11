@@ -48,6 +48,19 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
           border-width: 2px;
         }
       }
+      /* On paper a card is its content (RP.1.11, PC-166). The edge, the shadow and the fill set one sheet off the
+         page on a screen; on paper the sheet is the page, and a box drawn round each topic spends ink and room a
+         printout has none of. */
+      @media print {
+        :host,
+        :host.pc-card--featured {
+          padding: 0;
+          border: 0;
+          border-radius: 0;
+          background: none;
+          box-shadow: none;
+        }
+      }
       :host.pc-card--interactive {
         transition:
           transform var(--pc-duration-fast) var(--pc-ease),

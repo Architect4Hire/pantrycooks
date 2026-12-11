@@ -59,3 +59,20 @@
     display: none;
   }
 }
+
+/* On paper a sheet is its rows (RP.1.11, PC-166). The outline, the margin rule and the holes draw a sheet of paper
+   on a screen; printed, they would draw a picture of paper on paper, in ink, round a recipe that needs the room. */
+@media print {
+  :host {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  :host::before,
+  :host::after {
+    display: none;
+  }
+}

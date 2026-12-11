@@ -1997,7 +1997,7 @@ was asked.
     how to run the seed and paste each page into the test. **This prompt is not marked done until that passes.**
   - **No Lighthouse figures**, for the same reason (the record's "Known gaps").
 
-## RP.1.11 Print view and save as PDF — MVP
+## RP.1.11 Print view and save as PDF — MVP — done
 
 ```text
 SCOPE: A print stylesheet and a "save as PDF" recipe card with title, ingredients, steps and source URL.
@@ -2008,6 +2008,68 @@ UTILIZATION: design-review after implementation.
 BEHAVIOR: Inspect what exists; show the print layout; wait for approval; implement; verify with a print snapshot
 per seed recipe; report anything that differs from what was asked.
 ```
+
+- Delivered: the public recipe page prints as a recipe card. A "Print or save as PDF" button opens the browser's print
+  dialog, whose PDF destination is the saved copy. The decisions are in `docs/architecture-decisions/rp-1-11-print.md`
+  (PC-164..PC-168). The owner approved the print layout before implementation, and chose that the allergen rows print
+  with their caveat and the diet labels do not (PC-167).
+
+  ```text
+  Web       /recipes/:slug   "Print or save as PDF" (pc-page-head actions) → window.print()
+            resolver         RecipePage.ready gains readAt, handed on in TransferState
+            @media print     only `.on-paper` parts of the page's column; rail hidden; body in points;
+                             ingredients in two columns; allergens side by side; .as-of and .source on paper only
+  Library   on paper         pc-page-head, pc-card, pc-sheet, ruled list, pc-topic-card are their content
+            global.scss      @page margin 12.7mm
+  ```
+
+  On paper: the title, Tested, the summary, the facts, the ingredients, the method, the allergen rows with their
+  caveat and the date they were worked out, and "From PantryCooks · {canonical URL}". Left off: the breadcrumb, the
+  button, every picture, the pantry/plan/list panels and rail, the diets, "About this recipe" and the gallery.
+
+  What differs from what was asked:
+  - **"Save as PDF" is the browser's**, over one print stylesheet on the existing page. There is no print route and no
+    PDF made on the server (PC-164).
+  - **Paper is an allow-list** (PC-165). Ads (RP.4.7) and reviews (RP.3.7) don't exist yet; whatever those prompts add
+    to the page stays off paper unless it is marked `on-paper`, and a spec fails if anything unmarked prints.
+  - **Five library parts changed on paper** (PC-166): the page head also drops its breadcrumb and actions and sets its
+    title and lede in points; the card and the sheet print as their content; the ruled list prints outlined dots and
+    inked numbers without splitting a row; the topic card flows as blocks with its heading kept with what follows.
+    `@page` is in `global.scss`.
+  - **The printed allergen labels are dated** with the moment the page read the recipe (`readAt`), after the review
+    (PC-167). The labels are worked out on every read, so an undated printout could outlive them.
+  - **The button does nothing with JavaScript off**; the browser's own Print gives the same card. A button drawn after
+    hydration would have shifted the page.
+- Review: `@design-review` raised one blocker, five warnings and seven suggestions.
+  - **Changed:**
+    - the labels' date (the blocker);
+    - the library sets its own headings in points, so the page's `::ng-deep` reach is gone;
+    - the allergen rows are a wrapping flex row, measured by a spec, as are the two ingredient columns;
+    - `@page` is global.
+  - **Declined, with reasons in the record:**
+    - "From" in the footer;
+    - a `<noscript>` hint;
+    - global `.screen-only`/`.paper-only` classes;
+    - a `columns` input on `pc-sheet`;
+    - a showcase print preview;
+    - regression checks of a kitchen view and recipe sheet that PantryCooks does not have.
+- Verification:
+  - Web: `npm run build` (library, signed-in bundle, SSR) is clean. `npm test` passes: the page contract (2 public
+    pages, 0 exemptions), **609 library** specs (up 4) and **126 app** specs (up 6). The specs check paper by computed
+    style, flipping each `@media print` rule to `all` where it stands. `npm run format:check` flags 23 files, none of
+    them touched by this prompt.
+  - **Print snapshots:** the built SSR host ran against a stand-in Recipes serving the three seed recipes in the public
+    read's shape, and Playwright printed each to PDF on Letter and on A4, with JavaScript on and off. **Every seed
+    recipe fits one sheet in all four.** In every run the print button, breadcrumb, panels, rail, diets and consent bar
+    were off paper, and the footer carried the canonical URL. A long stand-in recipe (30 lines, 14 steps) runs to three
+    sheets, with no step split and no heading left at a sheet's foot.
+  - The snapshots caught two bugs the first specs missed, and both are fixed:
+    - the page head's print rule losing to its own slot rule, so the button printed;
+    - "Method" left alone at a sheet's foot.
+  - **Not run:**
+    - printing from Firefox or Safari;
+    - printing against a live AppHost: the seed is still unrun there (RP.1.10);
+    - Lighthouse: the button is server-rendered and moves nothing.
 
 ## RP.1.12 SEO baseline — MVP
 

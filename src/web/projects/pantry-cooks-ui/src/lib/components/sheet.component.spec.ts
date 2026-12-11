@@ -35,7 +35,21 @@ const TOKENS: Readonly<Record<string, string>> = {
   '--pc-radius-xl': '20px',
   '--pc-radius-full': '999px',
   '--pc-text-muted': 'rgb(99, 90, 80)',
+  '--pc-text': 'rgb(19, 38, 43)',
 };
+
+/**
+ * Paper, as near as a test can get: a test cannot switch to print media, so this applies every rule the document
+ * holds under `@media print` to the screen where it stands, so the cascade keeps its order, and returns what
+ * puts it back.
+ */
+function onPaper(): () => void {
+  const printed = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.media.mediaText === 'print');
+  for (const rule of printed) rule.media.mediaText = 'all';
+  return () => printed.forEach((rule) => (rule.media.mediaText = 'print'));
+}
 
 let fixture: ComponentFixture<HostComponent>;
 let el: HTMLElement;
@@ -94,6 +108,21 @@ describe('PcSheetComponent', () => {
     expect(holes.backgroundImage).toContain('radial-gradient');
     expect(holes.backgroundImage).toContain(TOKENS['--pc-surface']);
     expect(holes.backgroundRepeat).toBe('repeat-y');
+  });
+
+  it('is its rows on paper: no outline, fill, shadow, margin rule or holes (PC-166)', () => {
+    const off = onPaper();
+    try {
+      const style = getComputedStyle(sheet());
+      expect(style.borderTopWidth).toBe('0px');
+      expect(style.boxShadow).toBe('none');
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(style.paddingLeft).toBe('0px');
+      expect(getComputedStyle(sheet(), '::before').display).toBe('none');
+      expect(getComputedStyle(sheet(), '::after').display).toBe('none');
+    } finally {
+      off();
+    }
   });
 
   it('holds what it is given and adds nothing to what a screen reader hears', () => {
@@ -155,6 +184,27 @@ describe('PcSheetComponent', () => {
       expect(getComputedStyle(row, '::before').content).toBe('"7"');
       expect((row as HTMLLIElement).value).toBe(7);
       expect(getComputedStyle(items('ol')[0], '::before').content).toBe('counter(pc-ruled)');
+    });
+
+    it('prints its dots as outlines and its numbers in ink, which print where a fill would not (PC-166)', () => {
+      const off = onPaper();
+      try {
+        for (const row of [...items('ul'), ...items('ol')]) {
+          expect(getComputedStyle(row).borderBottomWidth).withContext(row.textContent!).toBe('1px');
+          expect(getComputedStyle(row).breakInside).toBe('avoid');
+        }
+        const dot = getComputedStyle(items('ul')[0], '::before');
+        expect(dot.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(dot.borderTopWidth).toBe('4px');
+        expect(dot.borderTopColor).toBe(TOKENS['--pc-text']);
+        expect(dot.width).toBe(dot.height);
+        const number = getComputedStyle(items('ol')[0], '::before');
+        expect(number.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(number.color).toBe(TOKENS['--pc-text']);
+        expect(number.content).toBe('counter(pc-ruled)');
+      } finally {
+        off();
+      }
     });
 
     it('lets a long row wrap with its rule under the last line', () => {

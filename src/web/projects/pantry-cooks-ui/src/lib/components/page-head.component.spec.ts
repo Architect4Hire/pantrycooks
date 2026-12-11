@@ -62,6 +62,19 @@ function mount(setup?: (host: HostComponent) => void): void {
 
 const shown = (selector: string): boolean => getComputedStyle(el.querySelector(selector)!).display !== 'none';
 
+/**
+ * Paper, as near as a test can get: a test cannot switch to print media, so this applies every rule the document
+ * holds under `@media print` to the screen where it stands, so the cascade keeps its order, and returns what
+ * puts it back.
+ */
+function onPaper(): () => void {
+  const printed = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.media.mediaText === 'print');
+  for (const rule of printed) rule.media.mediaText = 'all';
+  return () => printed.forEach((rule) => (rule.media.mediaText = 'print'));
+}
+
 describe('PcPageHeadComponent', () => {
   afterEach(() => el?.remove());
 
@@ -212,7 +225,7 @@ describe('PcPageHeadComponent — tone, icon and picture', () => {
     expect(Math.abs(picture.height - frame.clientHeight)).toBeLessThanOrEqual(1);
   });
 
-  it('leaves the picture and the tile off paper, and gives the title back the full width', () => {
+  it('leaves the breadcrumb, the picture, the tile and the actions off paper, and gives the title the full width', () => {
     // A test cannot switch to print media, so this reads the rules the component ships under it.
     mount((h) => {
       h.media.set(true);
@@ -230,10 +243,48 @@ describe('PcPageHeadComponent — tone, icon and picture', () => {
     expect(hidden.some((rule) => /(^|,\s*)\.icon\[/.test(rule.selectorText)))
       .withContext('the tile')
       .toBeTrue();
+    // A link and a button do nothing on paper (RP.1.11, PC-166).
+    expect(hidden.some((rule) => /(^|,\s*)\.breadcrumb\[/.test(rule.selectorText)))
+      .withContext('the breadcrumb')
+      .toBeTrue();
+    expect(hidden.some((rule) => /(^|,\s*)\.actions\[/.test(rule.selectorText)))
+      .withContext('the actions')
+      .toBeTrue();
 
     const masthead = printed.filter((rule) => rule.selectorText?.startsWith('.masthead'));
     expect(masthead.length).toBe(1);
     expect(masthead[0].style.gridTemplateColumns).toMatch(/^minmax\(0(px)?, 1fr\)$/);
+  });
+});
+
+describe('PcPageHeadComponent on paper', () => {
+  afterEach(() => el?.remove());
+
+  it('prints its title, badges and lede, and none of its breadcrumb, picture, tile or actions (PC-166)', () => {
+    mount((h) => {
+      h.crumb.set(true);
+      h.media.set(true);
+      h.icon.set(true);
+      h.badge.set(true);
+      h.action.set(true);
+      h.lede.set('A loaf for a weeknight.');
+    });
+    const off = onPaper();
+    try {
+      // Computed, not read from the rules: a slot's own `display` later in the sheet would win them back.
+      expect(shown('h1')).toBeTrue();
+      expect(shown('.badges')).toBeTrue();
+      expect(shown('.lede')).toBeTrue();
+      expect(shown('.breadcrumb')).withContext('the breadcrumb').toBeFalse();
+      expect(shown('.media')).withContext('the picture').toBeFalse();
+      expect(shown('.icon')).withContext('the tile').toBeFalse();
+      expect(shown('.actions')).withContext('the actions').toBeFalse();
+      // Set in points, not the screen's fluid sizes (12pt is 16px; 20pt is 26.67px, 11pt 14.67px).
+      expect(parseFloat(getComputedStyle(el.querySelector('h1')!).fontSize)).toBeCloseTo(26.67, 1);
+      expect(parseFloat(getComputedStyle(el.querySelector('.lede')!).fontSize)).toBeCloseTo(14.67, 1);
+    } finally {
+      off();
+    }
   });
 });
 

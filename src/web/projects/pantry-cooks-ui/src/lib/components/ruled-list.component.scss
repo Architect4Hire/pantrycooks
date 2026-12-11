@@ -61,3 +61,34 @@
 :host(ol) ::ng-deep > li[value]::before {
   content: attr(value);
 }
+
+/* On paper (RP.1.11, PC-166). A browser leaves backgrounds off a printed page unless the reader asks for them, so
+   a dot drawn as a fill would vanish and a number's badge would leave its digit floating in the tone's colour. The
+   dot is drawn as an outline, which prints, and the number is set in the page's ink without a badge, on the row's
+   first line. Rows are closer, and the rule under each a hairline: it separates rows without inking a line to cut
+   along, and a recipe gets the room to fit its sheet. */
+@media print {
+  :host ::ng-deep > li {
+    padding-block: var(--pc-space-1);
+    border-block-end-width: 1px;
+    break-inside: avoid;
+  }
+
+  :host(ul) ::ng-deep > li::before {
+    box-sizing: border-box;
+    inset-block-start: calc(var(--pc-space-1) + 0.5lh - 0.25rem);
+    border: 0.25rem solid var(--pc-text);
+    background: none;
+  }
+
+  :host(ol) ::ng-deep > li::before {
+    display: block;
+    inset-block-start: var(--pc-space-1);
+    height: auto;
+    background: none;
+    color: var(--pc-text);
+    font-size: inherit;
+    line-height: inherit;
+    text-align: center;
+  }
+}

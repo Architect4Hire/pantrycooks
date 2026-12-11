@@ -7,7 +7,16 @@ import { RecipesApiService } from '../../services/recipes-api.service';
 
 /** What the recipe page shows: the recipe, or why there is none. */
 export type RecipePage =
-  | { readonly kind: 'ready'; readonly recipe: Recipe }
+  | {
+      readonly kind: 'ready';
+      readonly recipe: Recipe;
+      /**
+       * When Recipes answered, as an ISO instant. The diet and allergen labels are worked out on every read, so this
+       * is the moment they are true as of, which a printed copy says (RP.1.11, PC-167). Taken once, where the read
+       * is, and handed to the browser with the recipe, so the server's page and the hydrated one agree.
+       */
+      readonly readAt: string;
+    }
   /** Not public — never published, a draft, hidden, retired, or no such slug. Recipes answers them all alike. */
   | { readonly kind: 'not-found' }
   /** Recipes did not answer, or answered in a way the page cannot read. */
@@ -54,7 +63,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
   } else {
     const answer = await api.getRecipe(slug);
     page = answer.ok
-      ? { kind: 'ready', recipe: answer.value }
+      ? { kind: 'ready', recipe: answer.value, readAt: new Date().toISOString() }
       : answer.problem.status === 404 || answer.problem.status === 400
         ? { kind: 'not-found' }
         : { kind: 'unavailable' };
@@ -66,6 +75,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
     transfer.set(recipePageKey(page.recipe.slug), {
       kind: 'ready',
       recipe: { ...page.recipe, redirectedFromSlug: null },
+      readAt: page.readAt,
     });
     if (response) response.status = 301;
     return new RedirectCommand(router.createUrlTree(['/recipes', page.recipe.slug]), { replaceUrl: true });

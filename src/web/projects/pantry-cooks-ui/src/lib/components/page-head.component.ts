@@ -148,19 +148,6 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild } from
         }
       }
 
-      /* On paper a head is its words. The picture is there to recognise the record on screen and the tile to say
-         which tool this is; neither is the page's content, and a printout that gained either would change what
-         a page has always printed. The title goes back to the full width the picture took a column of. */
-      @media print {
-        .media,
-        .icon {
-          display: none;
-        }
-        .masthead:has(.media > *) {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-
       .breadcrumb {
         margin-bottom: var(--pc-space-1);
       }
@@ -193,6 +180,30 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild } from
       .badges:not(:has(> *)),
       .actions:not(:has(> *)) {
         display: none;
+      }
+
+      /* On paper a head is its words. The picture is there to recognise the record on screen and the tile to say
+         which tool this is; neither is the page's content, and a printout that gained either would change what
+         a page has always printed. The title goes back to the full width the picture took a column of. The
+         breadcrumb and the actions go too: a link and a button do nothing on paper (RP.1.11, PC-166). Last in the
+         sheet, so the slots' own display above cannot win them back on paper. */
+      @media print {
+        .breadcrumb,
+        .media,
+        .icon,
+        .actions {
+          display: none;
+        }
+        .masthead:has(.media > *) {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        /* Paper is set in points: the screen's fluid title is sized by a window a printer does not have. */
+        h1 {
+          font-size: 20pt;
+        }
+        .lede {
+          font-size: 11pt;
+        }
       }
     `,
   ],

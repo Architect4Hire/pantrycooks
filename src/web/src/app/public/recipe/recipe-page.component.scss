@@ -83,3 +83,95 @@ figcaption {
   color: var(--pc-text-muted);
   font-size: var(--pc-font-size-sm);
 }
+
+/* What only paper carries: where a copy came from (PC-168) and when its labels were worked out (PC-167).
+   `display: none` keeps both from a screen reader on screen, where the page itself says both. */
+.paper-only {
+  display: none;
+}
+
+/* On paper the page is a recipe card (RP.1.11, CK-09): the title, the facts, the ingredients in two columns, the
+   method, the allergen labels with their caveat and their date, and the address it came from. Sizes are in points,
+   as paper's are; the sheet's margin is global.scss's and the paper size the reader's. Everything in the page's own
+   column that is not marked `on-paper` stays off it (PC-165), and so does the rail. The library already leaves the
+   head's breadcrumb, picture and button off, sets its headings in points, and draws its cards, sheets and lists as
+   their content (PC-166). */
+@media print {
+  .recipe {
+    padding: 0;
+    font-size: 10.5pt;
+    line-height: 1.35;
+  }
+
+  .layout,
+  .main,
+  .lists {
+    display: block;
+  }
+
+  .rail,
+  .main > :not(.on-paper),
+  .screen-only,
+  .step-picture {
+    display: none;
+  }
+
+  /* `~`, not `+`: what does not print still sits between what does. */
+  .main > .on-paper ~ .on-paper,
+  .lists > * + * {
+    margin-block-start: 12pt;
+  }
+
+  /* Two balanced columns, so a long list takes half the height; a group's heading stays with its first line. */
+  .ingredients {
+    columns: 2;
+    column-gap: 24pt;
+  }
+
+  .group {
+    margin-block: 6pt 2pt;
+    font-size: 11pt;
+    break-after: avoid;
+  }
+
+  .timer,
+  figcaption {
+    font-size: 9pt;
+  }
+
+  /* The card's own gap spaces its caveat; a paragraph's default margins on top of it are room a sheet lacks. */
+  .caveat {
+    margin: 0;
+  }
+
+  /* The allergen rows side by side — at most three: contains, not confirmed, not in the listed ingredients — each
+     its term over its names, so the labels take a line or two rather than a column. */
+  .allergens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4pt 24pt;
+  }
+
+  .allergens > * {
+    flex: 1 1 9rem;
+  }
+
+  .paper-only {
+    display: block;
+  }
+
+  .as-of {
+    margin: 4pt 0 0;
+    color: var(--pc-text-muted);
+    font-size: 9pt;
+  }
+
+  .source {
+    margin-block: 8pt 0;
+    padding-block-start: 4pt;
+    border-block-start: 1px solid var(--pc-border-strong);
+    color: var(--pc-text-muted);
+    font-size: 9pt;
+    overflow-wrap: anywhere;
+  }
+}

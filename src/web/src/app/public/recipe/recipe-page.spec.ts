@@ -446,11 +446,16 @@ describe('recipePageResolver', () => {
     answers = { 'weeknight-chicken-traybake': { ok: true, value: recipe() } };
   });
 
-  it('serves a published recipe with 200 and hands it to the browser', async () => {
+  it('serves a published recipe with 200 and hands it to the browser, with when it was read', async () => {
     setUp('server');
+    const before = Date.now();
     const page = await resolve('weeknight-chicken-traybake');
 
     expect((page as RecipePage).kind).toBe('ready');
+    // The labels are worked out on every read, so the moment of the read is what a printed copy dates them by.
+    const readAt = Date.parse((page as Extract<RecipePage, { kind: 'ready' }>).readAt);
+    expect(readAt).toBeGreaterThanOrEqual(before - 1000);
+    expect(readAt).toBeLessThanOrEqual(Date.now());
     expect(response.status).toBe(200);
     expect(TestBed.inject(TransferState).get(recipePageKey('weeknight-chicken-traybake'), null)?.kind).toBe('ready');
   });
@@ -488,6 +493,7 @@ describe('recipePageResolver', () => {
     // The router's navigation to the canonical slug runs the resolver again: it reads nothing and keeps the 301.
     const page = await resolve('weeknight-chicken-traybake');
     expect((page as RecipePage).kind).toBe('ready');
+    expect(Date.parse((page as Extract<RecipePage, { kind: 'ready' }>).readAt)).not.toBeNaN();
     expect(calls).toEqual(['old-traybake']);
     expect(response.status).toBe(301);
   });
@@ -505,6 +511,19 @@ describe('recipePageResolver', () => {
     expect(calls).toEqual(['weeknight-chicken-traybake']);
   });
 });
+
+/**
+ * Paper, as near as a test can get: a test cannot switch to print media, so this applies every rule the document
+ * holds under `@media print` — the page's and the library's — to the screen where it stands, so the cascade keeps
+ * its order, and returns what puts it back.
+ */
+function onPaper(): () => void {
+  const printed = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.media.mediaText === 'print');
+  for (const rule of printed) rule.media.mediaText = 'all';
+  return () => printed.forEach((rule) => (rule.media.mediaText = 'print'));
+}
 
 describe('RecipePageComponent', () => {
   let page: RecipePage;
@@ -538,7 +557,7 @@ describe('RecipePageComponent', () => {
   });
 
   describe('with a recipe', () => {
-    beforeEach(() => (page = { kind: 'ready', recipe: recipe() }));
+    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' }));
 
     it('opens with one page head: the title, the summary, the Tested badge alone and the picture', async () => {
       const el = await open();
@@ -693,6 +712,139 @@ describe('RecipePageComponent', () => {
       expect(doc.head.querySelector('meta[property^="og:"]')).toBeNull();
     });
 
+    describe('on paper', () => {
+      let el: HTMLElement;
+      let off: () => void = () => undefined;
+
+      beforeEach(async () => {
+        el = await open();
+        // Attached, because nothing detached has a computed style to print or not.
+        doc.body.appendChild(harness.fixture.nativeElement);
+      });
+
+      afterEach(() => {
+        off();
+        harness.fixture.nativeElement.remove();
+      });
+
+      const printed = (node: Element | null) => node !== null && node.checkVisibility();
+      const card = (name: string) =>
+        Array.from(el.querySelectorAll('pc-topic-card')).find((c) => text(c.querySelector('h2')) === name) ?? null;
+
+      it('prints as a recipe card: the title, the facts, the ingredients, the method and the allergens', () => {
+        off = onPaper();
+
+        expect(printed(el.querySelector('h1')))
+          .withContext('the title')
+          .toBeTrue();
+        expect(printed(el.querySelector('pc-page-head .lede')))
+          .withContext('the summary')
+          .toBeTrue();
+        expect(printed(el.querySelector('dl[layout="across"]')))
+          .withContext('the facts')
+          .toBeTrue();
+        const lines = Array.from(card('Ingredients')!.querySelectorAll('li'));
+        expect(lines.length).toBe(3);
+        expect(lines.every(printed)).withContext('every ingredient line').toBeTrue();
+        const steps = Array.from(card('Method')!.querySelectorAll('li'));
+        expect(steps.length).toBe(3);
+        expect(steps.every(printed)).withContext('every step').toBeTrue();
+        expect(printed(card('Method')!.querySelector('.timer')))
+          .withContext('a step’s timer in words')
+          .toBeTrue();
+        // Two balanced columns: the lines sit at two distinct left edges.
+        const lefts = new Set(lines.map((line) => Math.round(line.getBoundingClientRect().left)));
+        expect(lefts.size).toBe(2);
+      });
+
+      it('prints the allergen labels with their caveat, and leaves the diets on screen (PC-167)', () => {
+        off = onPaper();
+        const labels = card('Diet and allergens')!;
+
+        expect(printed(labels)).toBeTrue();
+        expect(printed(labels.querySelector('p')))
+          .withContext('the caveat')
+          .toBeTrue();
+        const lists = Array.from(labels.querySelectorAll('dl'));
+        expect(lists.length).toBe(2);
+        expect(printed(lists[0])).withContext('the allergens').toBeTrue();
+        expect(Array.from(lists[0].querySelectorAll('[pcFact]')).map(fact)).toEqual([
+          'Contains Soy',
+          'Not confirmed Wheat',
+          'Not in the listed ingredients Milk',
+        ]);
+        expect(printed(lists[1])).withContext('the diets').toBeFalse();
+        const headings = Array.from(labels.querySelectorAll('h3')).filter(printed).map(text);
+        expect(headings).toEqual(['Allergens']);
+        // Side by side, so the labels take a line rather than a column.
+        const tops = new Set(
+          Array.from(lists[0].querySelectorAll('[pcFact]')).map((row) => Math.round(row.getBoundingClientRect().top)),
+        );
+        expect(tops.size).toBe(1);
+      });
+
+      it('dates the labels it prints by the read they were worked out on, on paper only (PC-167)', () => {
+        const asOf = card('Diet and allergens')!.querySelector('.as-of');
+        expect(printed(asOf)).withContext('on screen').toBeFalse();
+
+        off = onPaper();
+        expect(printed(asOf)).withContext('on paper').toBeTrue();
+        expect(text(asOf)).toBe(
+          'Worked out on December 11, 2026, when this copy was read. The page always has the latest labels.',
+        );
+      });
+
+      it('leaves off the way back, the button, the pictures, the panels, the rail and anything not marked for paper', () => {
+        off = onPaper();
+
+        expect(printed(el.querySelector('a[pcBackLink]')))
+          .withContext('the breadcrumb')
+          .toBeFalse();
+        expect(printed(el.querySelector('pc-page-head button')))
+          .withContext('the print button')
+          .toBeFalse();
+        expect(printed(el.querySelector('pc-page-head img')))
+          .withContext('the hero')
+          .toBeFalse();
+        expect(printed(el.querySelector('.step-picture')))
+          .withContext('a step’s picture')
+          .toBeFalse();
+        expect(Array.from(el.querySelectorAll('pc-kitchen-panel')).some(printed))
+          .withContext('a panel')
+          .toBeFalse();
+        expect(printed(el.querySelector('aside')))
+          .withContext('the rail')
+          .toBeFalse();
+        expect(printed(card('About this recipe')))
+          .withContext('what the recipe is')
+          .toBeFalse();
+        // Anything a later prompt adds to the page's columns — an ad, the reviews — prints only if it says so.
+        const unmarked = Array.from(el.querySelectorAll('.main > :not(.on-paper)'));
+        expect(unmarked.length).toBeGreaterThan(0);
+        expect(unmarked.some(printed)).toBeFalse();
+      });
+
+      it('says where it came from on paper, the canonical address written out, and not on screen (PC-168)', () => {
+        const source = el.querySelector('.source');
+        expect(printed(source)).withContext('on screen').toBeFalse();
+
+        off = onPaper();
+        expect(printed(source)).withContext('on paper').toBeTrue();
+        expect(text(source)).toBe(`From PantryCooks · ${doc.location.origin}/recipes/weeknight-chicken-traybake`);
+      });
+    });
+
+    it('opens the browser’s print dialog, where Save as PDF is', async () => {
+      const el = await open();
+      const print = spyOn(doc.defaultView!, 'print');
+      const button = el.querySelector<HTMLButtonElement>('pc-page-head button[pcButton]')!;
+
+      expect(text(button)).toBe('Print or save as PDF');
+      expect(button.type).toBe('button');
+      button.click();
+      expect(print).toHaveBeenCalledTimes(1);
+    });
+
     it('says so, rather than drawing an empty list, when a recipe has no ingredients or method yet', async () => {
       page = {
         kind: 'ready',
@@ -700,6 +852,7 @@ describe('RecipePageComponent', () => {
           ingredientGroups: [{ id: 'g', heading: null, lines: [] }],
           stepGroups: [{ id: 's', heading: null, steps: [] }],
         }),
+        readAt: '2026-12-11T15:30:00Z',
       };
       const el = await open();
 
@@ -716,6 +869,9 @@ describe('RecipePageComponent', () => {
     expect(el.querySelectorAll('h1').length).toBe(1);
     expect(text(el.querySelector('h1'))).toBe('We can’t find that recipe');
     expect(el.querySelector('.layout')).toBeNull();
+    // Nothing to print, so no button to print it and no address to print.
+    expect(el.querySelector('button')).toBeNull();
+    expect(el.querySelector('.source')).toBeNull();
     expect(doc.head.querySelector('meta[name="robots"]')!.getAttribute('content')).toBe('noindex');
     expect(structuredData()).toBeNull();
     expect(doc.head.querySelector('link[rel="canonical"]')).toBeNull();
