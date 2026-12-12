@@ -1,0 +1,12 @@
+.folders li {
+  display: grid;
+  gap: var(--pc-space-2);
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pc-space-2);
+  flex-wrap: wrap;
+  margin: 0;
+}

@@ -239,6 +239,22 @@ public sealed class RecipesHost : IAsyncDisposable
     public Task<T> Editor<T>(Func<IRecipeAdminFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeAdminFacade>()));
 
+    /// <summary>One call to the recipe box, as the account <see cref="Caller"/> currently names (RP.1.19).</summary>
+    public Task<T> Box<T>(Func<IRecipeBoxFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeBoxFacade>()));
+
+    /// <summary>Signs in as <paramref name="accountId"/> and runs one call to that account's box.</summary>
+    public Task<T> BoxAs<T>(Guid accountId, Func<IRecipeBoxFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+        return Box(call);
+    }
+
+    /// <summary>How many box rows the schema holds in all, whichever account they belong to.</summary>
+    public Task<(int Saves, int Folders)> BoxRowCountsAsync() => Host.QueryAsync(async context => (
+        await context.RecipeBoxSaves.IgnoreQueryFilters().CountAsync().ConfigureAwait(false),
+        await context.RecipeBoxFolders.IgnoreQueryFilters().CountAsync().ConfigureAwait(false)));
+
     /// <summary>Applies one <c>Media.MediaReady.v1</c> as the consumer's facade call does.</summary>
     public Task<bool> ApplyPictureAsync(MediaReadyV1 picture, DateTimeOffset? occurredAt = null) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IRecipePictureFacade>()

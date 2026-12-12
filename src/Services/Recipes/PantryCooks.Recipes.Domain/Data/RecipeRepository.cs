@@ -1624,33 +1624,9 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     private sealed record StepRow(
         Guid Id, string Text, Guid? PictureAssetId, int? TimerSeconds, List<Guid> IngredientLineIds);
 
-    private async Task<Dictionary<Guid, PictureRecord>> PicturesAsync(
-        IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken)
-    {
-        if (assetIds.Count == 0)
-        {
-            return [];
-        }
-
-        var pictures = await context.RecipePictures.AsNoTracking()
-            .Where(picture => assetIds.Contains(picture.AssetId))
-            .Select(picture => new PictureRecord(
-                picture.AssetId,
-                picture.Width,
-                picture.Height,
-                picture.AltText,
-                picture.RightsHolder,
-                picture.Attribution,
-                context.RecipePictureRenditions.AsNoTracking()
-                    .Where(rendition => rendition.AssetId == picture.AssetId)
-                    .OrderBy(rendition => rendition.Width)
-                    .Select(rendition => new RenditionRecord(
-                        rendition.Id, rendition.Format, rendition.MediaType, rendition.Width, rendition.Height, rendition.ByteSize))
-                    .ToList()))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-
-        return pictures.ToDictionary(picture => picture.AssetId);
-    }
+    private async Task<IReadOnlyDictionary<Guid, PictureRecord>> PicturesAsync(
+        IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken) =>
+        await ProjectedPictures.LoadAsync(context, assetIds, cancellationToken).ConfigureAwait(false);
 }
 
 /// <summary>How a write to one ingredient line ended.</summary>

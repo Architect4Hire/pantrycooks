@@ -227,6 +227,8 @@
                 [tested]="result.tested"
                 [time]="result.totalMinutes === null ? '' : minutesWords(result.totalMinutes)"
                 [level]="result.difficulty ? difficultyWords[result.difficulty] : ''"
+                [saved]="box.saved(result.id)"
+                (saveToggled)="box.toggle(result.id)"
               >
                 @if (result.picture; as picture) {
                   <pc-recipe-picture pcRecipeCardPicture [picture]="picture" sizes="(min-width: 40rem) 20rem, 100vw" />

@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
+using PantryCooks.Recipes.Domain.Managers.RecipeBox;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
@@ -13,8 +15,8 @@ namespace PantryCooks.Recipes.Domain;
 /// had, the ordered gallery of pictures on each, the groups its ingredients and its method are divided into, the
 /// ingredient lines and the ordered steps inside those groups with the references between them, the taxonomy terms
 /// each is described by, the projection of Media's ready pictures the recipe page is rendered from, and the
-/// projection of Catalog's managed taxonomy those terms are checked against — beside the outbox, inbox, idempotency
-/// and analytics tables every service has.
+/// projection of Catalog's managed taxonomy those terms are checked against, and each account's own recipe box
+/// (RP.1.19) — beside the outbox, inbox, idempotency and analytics tables every service has.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,6 +33,13 @@ namespace PantryCooks.Recipes.Domain;
 /// a property of the schema rather than a rule someone has to remember.
 /// </para>
 /// <para>
+/// The recipe box (RP.1.19, BR-03) is the one zone here that is <see cref="IAccountOwned"/>: a save and a folder are
+/// one account's own, so both carry a global query filter on the session's account and a read with no session, or
+/// for another account, finds nothing. Everything else in this schema is published content or platform reference
+/// data, which is why the context took no caller until now. <c>IdentityDbContext</c> is the pattern this follows
+/// (<c>rp-0-7-preferences.md</c>, PC-45), including the guard on writes.
+/// </para>
+/// <para>
 /// That projection is the one account data this schema holds — an account's own words about its own photograph —
 /// so Recipes is a participant in an account's deletion (PC-101): it erases those rows, takes the pictures off the
 /// recipes that showed them, and publishes <c>Recipes.AccountDataErased</c>.
@@ -40,11 +49,32 @@ namespace PantryCooks.Recipes.Domain;
 /// account's deletion does to it (RP.0.8); the guard tests fail on a table that is not.
 /// </para>
 /// </remarks>
-public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : ServiceDbContext(options)
+public sealed class RecipesDbContext : ServiceDbContext
 {
     public const string SchemaName = "recipes";
 
+    private readonly ICurrentCaller? caller;
+
+    /// <summary>For the MigrationService and design time, where there is no caller and no owned row is read.</summary>
+    public RecipesDbContext(DbContextOptions<RecipesDbContext> options)
+        : base(options)
+    {
+    }
+
+    /// <summary>For a request or a handler: the recipe box's rows are filtered to the caller's account.</summary>
+    public RecipesDbContext(DbContextOptions<RecipesDbContext> options, ICurrentCaller caller)
+        : base(options)
+    {
+        this.caller = caller;
+    }
+
     public override string Schema => SchemaName;
+
+    /// <summary>
+    /// The account the box's rows are filtered to: the session's, or none. Read by the query filter on every query,
+    /// so a context follows its caller.
+    /// </summary>
+    private Guid? OwnerAccountId => Guid.TryParse(caller?.AccountId, out var accountId) ? accountId : null;
 
     internal DbSet<Recipe> Recipes => Set<Recipe>();
 
@@ -104,6 +134,12 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
     /// <summary>Which accounts have been erased, so nothing of theirs is projected after the fact (PC-101).</summary>
     internal DbSet<RecipeAccountErasure> RecipeAccountErasures => Set<RecipeAccountErasure>();
 
+    /// <summary>One account's shelves in its recipe box (RP.1.19). Account-owned, and filtered.</summary>
+    internal DbSet<RecipeBoxFolder> RecipeBoxFolders => Set<RecipeBoxFolder>();
+
+    /// <summary>The recipes one account has saved, with the private note on each (RP.1.19). Filtered likewise.</summary>
+    internal DbSet<RecipeBoxSave> RecipeBoxSaves => Set<RecipeBoxSave>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -130,6 +166,45 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
         modelBuilder.ApplyConfiguration(new RecipeTagOverrideConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTagAuditEntryConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTagRefreshConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeBoxFolderConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeBoxSaveConfiguration());
+
+        // The recipe box is one account's own (RP.1.19): no session, no rows.
+        modelBuilder.Entity<RecipeBoxFolder>()
+            .HasQueryFilter(folder => OwnerAccountId != null && folder.AccountId == OwnerAccountId);
+        modelBuilder.Entity<RecipeBoxSave>()
+            .HasQueryFilter(save => OwnerAccountId != null && save.AccountId == OwnerAccountId);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RefuseWritesForAnotherAccount();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        RefuseWritesForAnotherAccount();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// The query filter guards reads; this guards writes (<c>IdentityDbContext</c>'s rule, PC-45). An account-owned
+    /// row is added or changed only for the caller's own account, so a layer that passed the wrong id, or a host
+    /// that registered no caller, fails loudly here instead of writing onto someone else's shelf. Deletes are left
+    /// to erasure, which acts for an account that is going.
+    /// </summary>
+    private void RefuseWritesForAnotherAccount()
+    {
+        var owner = OwnerAccountId;
+        foreach (var entry in ChangeTracker.Entries<IAccountOwned>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified && entry.Entity.AccountId != owner)
+            {
+                throw new InvalidOperationException(
+                    $"A {entry.Metadata.ClrType.Name} may be written only for the caller's own account.");
+            }
+        }
     }
 }
 

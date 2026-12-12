@@ -211,7 +211,8 @@
         }
       </div>
 
-      <aside class="rail" aria-label="Plan and shopping list">
+      <aside class="rail" aria-label="Your kitchen">
+        <pc-recipe-box-panel [recipeId]="recipe.id" [title]="recipe.title" />
         <pc-kitchen-panel
           heading="This week’s plan"
           purpose="to plan this recipe"

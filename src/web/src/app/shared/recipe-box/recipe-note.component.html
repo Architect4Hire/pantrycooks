@@ -1,0 +1,41 @@
+<pc-drawer
+  [open]="open()"
+  heading="Your note"
+  [description]="'Private to you, on ' + title() + '. Nobody else ever sees it.'"
+  (closeRequested)="askToClose()"
+>
+  @if (message(); as said) {
+    <pc-notice [tone]="stale() ? 'warning' : 'error'" role="alert">{{ said }}</pc-notice>
+  }
+
+  <pc-field
+    label="Note"
+    [forId]="fieldId"
+    [hint]="'What you would do differently next time. Up to ' + maxNoteLabel + ' characters.'"
+    [error]="tooLong() ? 'That is longer than a note can be. Shorten it to save.' : ''"
+  >
+    <textarea
+      [id]="fieldId"
+      rows="8"
+      [value]="draft()"
+      [disabled]="reading()"
+      (input)="typed($any($event.target).value)"
+    ></textarea>
+  </pc-field>
+
+  @if (confirmingDiscard()) {
+    <pc-notice tone="warning" role="alert"> You have changes you have not saved. Close this and they go. </pc-notice>
+  }
+
+  <div pcDrawerActions>
+    @if (confirmingDiscard()) {
+      <button pcButton variant="secondary" type="button" (click)="keepEditing()">Keep editing</button>
+      <button pcButton variant="danger" type="button" (click)="discard()">Discard the changes</button>
+    } @else {
+      <button pcButton variant="secondary" type="button" (click)="askToClose()">Cancel</button>
+      <button pcButton type="button" [busy]="saving()" [disabled]="saving() || reading() || tooLong()" (click)="save()">
+        {{ saving() ? 'Saving…' : 'Save the note' }}
+      </button>
+    }
+  </div>
+</pc-drawer>

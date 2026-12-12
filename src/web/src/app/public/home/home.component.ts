@@ -27,6 +27,7 @@ import {
 
 import { injectPublicOrigin } from '../../core/public-origin';
 import { canonicalUrl } from '../../core/seo/canonical';
+import { RecipeBoxStore } from '../../core/recipe-box/recipe-box.store';
 import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME } from '../../core/seo/structured-data';
 import { HomeFeedRow } from '../../models/home.models';
@@ -117,7 +118,13 @@ export class HomeComponent {
 
   protected readonly unavailable = computed(() => this.outcome().kind !== 'ready');
 
+  /** Whether each card's recipe is in the account's recipe box (RP.1.19); `null` hides its toggle. */
+  protected readonly box = inject(RecipeBoxStore);
+
   constructor() {
+    // One read for the recipes on screen. Nothing on the server, and nothing for a visitor who is not signed in.
+    effect(() => void this.box.watch(this.rows().flatMap((row) => row.recipes.map((recipe) => recipe.id))));
+
     // Written as the data arrives rather than from an effect, so the server has the head in hand before it
     // serializes the page.
     this.route.data.pipe(takeUntilDestroyed()).subscribe(() => {

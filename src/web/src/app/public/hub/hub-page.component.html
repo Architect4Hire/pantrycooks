@@ -55,6 +55,8 @@
               [tested]="recipe.tested"
               [time]="recipe.totalMinutes === null ? '' : minutesWords(recipe.totalMinutes)"
               [level]="recipe.difficulty ? difficultyWords[recipe.difficulty] : ''"
+              [saved]="box.saved(recipe.id)"
+              (saveToggled)="box.toggle(recipe.id)"
             >
               @if (recipe.picture; as picture) {
                 <pc-recipe-picture

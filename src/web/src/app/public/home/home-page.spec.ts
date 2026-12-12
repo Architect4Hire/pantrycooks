@@ -218,7 +218,7 @@ describe('HomeComponent', () => {
           { path: 'recipes/:slug', children: [] },
         ]),
         { provide: HomeApiService, useValue: api },
-        { provide: SessionService, useValue: { session: () => session } },
+        { provide: SessionService, useValue: { session: () => session, ensureChecked: () => Promise.resolve() } },
       ],
     });
     harness = await RouterTestingHarness.create();

@@ -4,6 +4,7 @@ using PantryCooks.Recipes.Api.Controllers;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain;
 using PantryCooks.Recipes.Domain.Managers.DataRights;
+using PantryCooks.Recipes.Domain.Managers.RecipeBox;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Tests.Support;
 
@@ -104,14 +105,17 @@ public class EventContractTests
 public class ProblemCatalogTests
 {
     /// <summary>
-    /// The two conflicts no retry cures: a slug an editor has to answer by choosing another, and a recipe in a
-    /// state this route does not publish from. The stale save and the unfinished picture carry their own advice
-    /// (<c>reread</c> and <c>later</c>), so they are not listed here.
+    /// The three conflicts no retry cures: a slug an editor has to answer by choosing another, a recipe in a state
+    /// this route does not publish from, and a recipe-box folder name the account is already using (RP.1.19) —
+    /// each answered by typing something else, not by asking again. The stale save, the stale note, the stale
+    /// folder and the unfinished picture carry their own advice (<c>reread</c> and <c>later</c>), so they are not
+    /// listed here.
     /// </summary>
     public static readonly string[] ReviewedStateConflicts =
     [
         RecipeErrorCodes.SlugTaken,
         RecipeErrorCodes.NotPublishable,
+        RecipeBoxErrorCodes.FolderNameTaken,
     ];
 
     [Fact]
@@ -129,6 +133,7 @@ public class GatewayRouteOwnershipTests
     [Theory]
     [InlineData("/api/v1/recipes/{**catch-all}", "public-read")]
     [InlineData("/api/v1/admin/recipes/{**catch-all}", "account")]
+    [InlineData("/api/v1/me/recipe-box/{**catch-all}", "account")]
     public void Recipes_routes_go_to_recipes_on_the_limit_they_belong_on(string path, string limit)
     {
         var routes = JsonSerializer.Deserialize<JsonElement>(

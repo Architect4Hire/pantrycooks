@@ -9,6 +9,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * every path here is relative to that base href. Each page arrives with its own prompt, and each declares its
  * own `data: { tone }` and `data: { pageWidth }` for the page frame.
  *
+ * `recipe-box` (RP.1.19) is the account's saved recipes, their folders and the private note on each.
+ *
  * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
@@ -27,6 +29,14 @@ const pages: Routes = [
     pathMatch: 'full',
     data: { pageWidth: 'reading' },
     loadComponent: () => import('./features/start/start.component').then((m) => m.StartComponent),
+  },
+  {
+    // The recipe box (RP.1.19, BR-03): a library of what this account has saved, its folders and its notes. The
+    // standard width, as a grid of cards, and the signed-in guard because every route it reads is the session's.
+    path: 'recipe-box',
+    title: 'Your recipe box · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./features/recipe-box/recipe-box.component').then((m) => m.RecipeBoxComponent),
   },
   {
     path: 'account',

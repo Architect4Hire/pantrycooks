@@ -324,7 +324,8 @@ internal static class RecipeMapping
         }
     }
 
-    private static RecipePictureServiceModel? ToPicture(PictureRecord? picture) => picture is null
+    /// <summary>One projected picture as a page draws it. Shared with the recipe box (RP.1.19).</summary>
+    internal static RecipePictureServiceModel? ToPicture(PictureRecord? picture) => picture is null
         ? null
         : new RecipePictureServiceModel(
             picture.AssetId,

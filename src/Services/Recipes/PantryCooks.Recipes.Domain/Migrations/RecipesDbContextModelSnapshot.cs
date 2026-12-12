@@ -451,6 +451,93 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("RecipePictureRenditions", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.RecipeBox.RecipeBoxFolder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RecipeBoxFolders_Account_Name");
+
+                    b.ToTable("RecipeBoxFolders", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.RecipeBox.RecipeBoxSave", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("FolderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecipeTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FolderId");
+
+                    b.HasIndex("AccountId", "RecipeId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RecipeBoxSaves_Account_Recipe");
+
+                    b.HasIndex("AccountId", "SavedAt", "Id")
+                        .HasDatabaseName("IX_RecipeBoxSaves_Account_SavedAt");
+
+                    b.HasIndex("AccountId", "FolderId", "SavedAt", "Id")
+                        .HasDatabaseName("IX_RecipeBoxSaves_Account_Folder_SavedAt");
+
+                    b.ToTable("RecipeBoxSaves", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.Recipe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1061,6 +1148,14 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.RecipeBox.RecipeBoxSave", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.RecipeBox.RecipeBoxFolder", null)
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeGalleryItem", b =>

@@ -2585,7 +2585,7 @@ anything that differs from what was asked.
   changing it is a deploy until Editorial owns it; and the home page links no hubs — the footer, the recipe page's
   tags and `/browse` do. The record has the rest.
 
-## RP.1.19 Recipe box — MVP
+## RP.1.19 Recipe box — MVP — done
 
 ```text
 SCOPE: Save a recipe, organize saves into folders, and keep a private note per recipe; save buttons on the
@@ -2598,6 +2598,58 @@ UTILIZATION: api-contract-checker after implementation.
 BEHAVIOR: Inspect what exists; show the routes and states; wait for approval; implement; verify with isolation
 tests between accounts; report anything that differs from what was asked.
 ```
+
+- done
+- Delivered: an account's recipe box in Recipes — save a published recipe, shelve saves in named folders, and keep a
+  private note on each — with the save control on the recipe page's rail and on every recipe card (home, hub and
+  search), and `/app/recipe-box` as the library. The decisions are in
+  `docs/architecture-decisions/rp-1-19-recipe-box.md` (PC-217..PC-225). The owner approved the route table and the
+  states before implementation and chose on two questions: where the note lives (PC-219) and what names an entry
+  whose recipe has gone (PC-218).
+
+  ```text
+  Recipes  GET    /api/v1/me/recipe-box?folder=&cursor=&limit=   items[] { recipeId, title, available, slug, picture,
+                                                                 totalMinutes, difficulty, tested, folderId,
+                                                                 folderName, note, savedAt, version }, nextCursor
+           GET    /api/v1/me/recipe-box/folders                  folders[] { id, name, count, version }, unsortedCount
+           POST   /api/v1/me/recipe-box/folders                  201 · PUT {folderId} · DELETE {folderId} → unsorted
+           GET    /api/v1/me/recipe-box/saves?recipes=a,b,c      saved recipes only: what a page of cards asks once
+           POST   /api/v1/me/recipe-box/saves                    201, then 200 — idempotent on (account, recipe)
+           PUT    /api/v1/me/recipe-box/saves/{recipeId}         a move · DELETE takes the note with it
+           GET|PUT /api/v1/me/recipe-box/saves/{recipeId}/note   from the version read; blank clears it
+           Managers/RecipeBox/  RecipeBoxLimits · RecipeBoxFolder · RecipeBoxSave · RecipeBoxModels
+           recipes.RecipeBoxFolders · recipes.RecipeBoxSaves     both IAccountOwned, both filtered, both erased
+           RecipesDbContext  ICurrentCaller, two query filters, RefuseWritesForAnotherAccount   (PC-45's shape)
+           20261212194802_RecipeBox                              no event, no topology, no contract
+  Gateway  /api/v1/me/recipe-box/{**catch-all} → recipes, on the account limit
+  Web      core/recipe-box      RecipeBoxStore: one store behind every save toggle on a page
+           shared/recipe-box    RecipeNoteComponent: the note in a pc-drawer, shared by both surfaces
+           public/recipe        the rail's "Recipe box" card: save, shelve, note, remove
+           features/recipe-box  the library and the folders drawer · /app/recipe-box · header link
+           home · hub · search  [saved] and (saveToggled) on every pc-recipe-card
+  ```
+
+  What differs from what was asked:
+  - **A save remembers the recipe's title** (PC-218), read only once the recipe cannot be. The restriction asked for
+    "no longer available"; an entry with no name is a row its owner cannot tell from the next one.
+  - **The note is the save's** (PC-219), so unsaving removes it. Both screens that offer the removal say so first,
+    and the route's documentation says it in bold.
+  - **The save control went onto the home and hub cards too**, not only the search cards, because all three draw the
+    same `pc-recipe-card`; leaving two of them inert would have been the odd choice.
+  - **The recipe page's control is a rail card, not a page-head button** (PC-223), so the server-rendered head is the
+    same for every visitor and a signed-out visitor is told the box exists.
+  - **No event** (PC-224): `RecipeSaved` still has no subscriber, so there is none to publish and no topology to add.
+
+  `@api-contract-checker` reviewed it and found no privacy leak, no cross-account read and no drift between the
+  frontend decoders and the ServiceModels. Three of its findings were taken: the note's version is the note's alone,
+  so shelving a recipe no longer fails an open note editor (PC-225); a note race now answers the box's own stale
+  code rather than the generic one; and neither `POST` sends a misleading `Location`. Two were answered in the
+  record instead: why a full box is a 422 and not `limits.*.exhausted`, and why `difficulty` stays narrowed.
+
+  Known gaps: the pages were never opened in a browser, so there is no Lighthouse run of the recipe page with the
+  new rail card, and nothing ran against a live AppHost; the box is not in the data export, which is PC-53's open
+  question; a recipe moderation hides keeps its remembered title in the boxes of those who saved it until RP.3.2
+  clears it (PC-218); and there is no "save to a new folder" in one step. The record has the rest.
 
 ---
 

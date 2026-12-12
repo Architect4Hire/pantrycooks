@@ -1,0 +1,11 @@
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pc-space-3);
+  flex-wrap: wrap;
+}
+
+.shown {
+  color: var(--pc-text-muted);
+}

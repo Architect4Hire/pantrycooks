@@ -14,6 +14,15 @@
       } @else {
         <a href="/search">Recipes</a>
       }
+      <!-- The recipe box is the signed-in half's (RP.1.19), so from a public page it is a document load. It is
+           offered only to someone who is signed in: there is no box without an account. -->
+      @if (current.kind === 'signed-in') {
+        @if (half() === 'app') {
+          <a routerLink="/recipe-box" routerLinkActive="current" ariaCurrentWhenActive="page">Recipe box</a>
+        } @else {
+          <a href="/app/recipe-box">Recipe box</a>
+        }
+      }
     </nav>
 
     <div class="account">

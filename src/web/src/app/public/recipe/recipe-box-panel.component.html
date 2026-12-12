@@ -1,0 +1,70 @@
+<pc-topic-card heading="Recipe box">
+  <!-- One block per slot, each the slot's only root: content projection looks through one control-flow block, not
+       a block inside another, so the words and the actions are separate blocks on the same condition. -->
+  @if (mode() === 'signed-out') {
+    <p>Sign in to save this recipe to your recipe box and keep a private note on it.</p>
+  }
+  @if (mode() === 'signed-out') {
+    <a pcTopicCardActions pcButton variant="secondary" [href]="signInHref">Sign in to save this recipe</a>
+  }
+
+  @if (mode() === 'not-saved') {
+    <p>Save it to find it again, shelve it, and keep a note of what you changed.</p>
+  }
+  @if (mode() === 'not-saved' && problem()) {
+    <pc-notice tone="error" role="alert">{{ problem() }}</pc-notice>
+  }
+  @if (mode() === 'not-saved') {
+    <button pcTopicCardActions pcButton type="button" [busy]="busy()" [disabled]="busy()" (click)="toggle()">
+      <pc-icon name="bookmark" />{{ busy() ? 'Saving…' : 'Save this recipe' }}
+    </button>
+  }
+
+  @if (mode() === 'saved') {
+    <div class="shelf">
+      <p class="saved">
+        <pc-icon name="check" /><span>Saved{{ folderName() ? ' to ' + folderName() : '' }}.</span>
+        <a [href]="boxHref">Your recipe box</a>
+      </p>
+
+      @if (problem(); as said) {
+        <pc-notice tone="error" role="alert">{{ said }}</pc-notice>
+      }
+
+      @if (folders().length > 1) {
+        <pc-menu-select label="Folder" [options]="folders()" [value]="folder()" (selected)="shelve($event)" />
+      }
+
+      @if (confirmingRemoval()) {
+        <pc-notice tone="warning" role="alert">Your note on this recipe goes with it. Remove it anyway?</pc-notice>
+      }
+    </div>
+  }
+  @if (mode() === 'saved') {
+    <div pcTopicCardActions class="pc-actions">
+      @if (confirmingRemoval()) {
+        <button pcButton variant="secondary" type="button" (click)="keepIt()">Keep it</button>
+        <button pcButton variant="danger" type="button" [busy]="busy()" [disabled]="busy()" (click)="toggle()">
+          Remove it and the note
+        </button>
+      } @else {
+        <button pcButton variant="secondary" type="button" (click)="noteOpen.set(true)">
+          {{ hasNote() ? 'Edit your note' : 'Add a note' }}
+        </button>
+        <button pcButton variant="text" type="button" [busy]="busy()" [disabled]="busy()" (click)="toggle()">
+          {{ busy() ? 'Removing…' : 'Remove from your box' }}
+        </button>
+      }
+    </div>
+  }
+</pc-topic-card>
+
+@if (mode() === 'saved') {
+  <pc-recipe-note
+    [recipeId]="recipeId()"
+    [title]="title()"
+    [open]="noteOpen()"
+    (written)="noteWritten()"
+    (closeRequested)="noteOpen.set(false)"
+  />
+}

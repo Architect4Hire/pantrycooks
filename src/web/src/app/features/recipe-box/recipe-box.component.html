@@ -1,0 +1,156 @@
+<pc-page-head heading="Your recipe box" lede="Every recipe you have saved, newest first. Private to you.">
+  <button pcPageHeadActions pcButton variant="secondary" type="button" (click)="foldersOpen.set(true)">
+    Folders
+  </button>
+</pc-page-head>
+
+<pc-toolbar ariaLabel="Show a folder" [loading]="state() === 'loading'">
+  <div pcToolbarFilters pcChipGroup label="Show">
+    <button pcChip type="button" [pressed]="shelf() === 'all'" (click)="show('all')">
+      All<span class="pc-sr-only"> recipes</span> ({{ savedCount() }})
+    </button>
+    <button pcChip type="button" [pressed]="shelf() === unsorted" (click)="show(unsorted)">
+      Unsorted ({{ unsortedCount() }})
+    </button>
+    @for (folder of folders(); track folder.id) {
+      <button pcChip type="button" [pressed]="shelf() === folder.id" (click)="show(folder.id)">
+        {{ folder.name }} ({{ folder.count }})
+      </button>
+    }
+  </div>
+</pc-toolbar>
+
+@if (actionProblem(); as problem) {
+  <pc-notice tone="error" role="alert">{{ problem.title }}</pc-notice>
+}
+
+<pc-list-shell heading="Saved recipes" loadingLayout="cards" [state]="state()" [errorMessage]="errorMessage()">
+  <pc-empty-state
+    pcListShellEmpty
+    [variant]="filtered() ? 'no-results' : 'first-use'"
+    [illustration]="filtered() ? null : 'recipe'"
+    [title]="filtered() ? 'Nothing on this shelf yet' : 'Your recipe box is empty'"
+    [description]="
+      filtered()
+        ? 'Move a recipe here from another shelf, or look at all of them.'
+        : 'Save a recipe from its page and it appears here, ready to cook again.'
+    "
+  >
+    <a pcEmptyStateActions pcButton variant="secondary" href="/search">Find a recipe</a>
+  </pc-empty-state>
+
+  <!-- A refusal a second try cannot change offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid aria-label="Saved recipes">
+    @for (entry of entries(); track entry.recipeId) {
+      <li>
+        @if (entry.available && entry.slug) {
+          <pc-recipe-card
+            [title]="entry.title"
+            [tested]="entry.tested"
+            [time]="entry.totalMinutes === null ? '' : minutesWords(entry.totalMinutes)"
+            [level]="entry.difficulty ? difficultyWords[entry.difficulty] : ''"
+          >
+            @if (entry.picture; as picture) {
+              <pc-recipe-picture
+                pcRecipeCardPicture
+                [picture]="picture"
+                sizes="(min-width: 60rem) 20rem, (min-width: 40rem) 45vw, 100vw"
+              />
+            }
+            <!-- A plain href, not a routerLink: the recipe page is the public half's, served under another base
+                 href, so opening it is a document load (`.claude/rules/frontend.md`). -->
+            <a pcRecipeCardTitle data-entry-title [href]="'/recipes/' + entry.slug">{{ entry.title }}</a>
+            @if (entry.note) {
+              <dl pcFacts layout="inline">
+                <div pcFact label="Your note" prose>{{ entry.note }}</div>
+              </dl>
+            }
+            <ng-container ngProjectAs="[pcRecipeCardActions]">
+              <ng-container *ngTemplateOutlet="actions; context: { entry: entry }" />
+            </ng-container>
+          </pc-recipe-card>
+        } @else {
+          <pc-media-card illustration="recipe" [headingLevel]="3">
+            <span pcMediaCardTitle data-entry-title tabindex="-1">{{ entry.title }}</span>
+            <pc-badge pcMediaCardBadges tone="neutral">No longer available</pc-badge>
+            <pc-notice tone="warning">
+              This recipe is no longer available on PantryCooks. Your note is still here.
+            </pc-notice>
+            @if (entry.note) {
+              <dl pcFacts layout="inline">
+                <div pcFact label="Your note" prose>{{ entry.note }}</div>
+              </dl>
+            }
+            <ng-container ngProjectAs="[pcMediaCardActions]">
+              <ng-container *ngTemplateOutlet="actions; context: { entry: entry }" />
+            </ng-container>
+          </pc-media-card>
+        }
+      </li>
+    }
+  </ul>
+
+  <div pcListShellPagination class="pager">
+    <p class="shown" role="status" aria-live="polite">{{ summary() }}</p>
+    @if (nextCursor()) {
+      <button pcButton variant="secondary" type="button" [busy]="loadingMore()" (click)="loadMore()">
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>
+
+<ng-template #actions let-entry="entry">
+  @if (removing() === entry.recipeId) {
+    <button pcButton variant="secondary" size="sm" type="button" (click)="keepIt()">Keep it</button>
+    <button
+      pcButton
+      variant="danger"
+      size="sm"
+      type="button"
+      [busy]="busy(entry.recipeId)"
+      [disabled]="busy(entry.recipeId)"
+      (click)="remove(entry)"
+    >
+      {{ entry.note ? 'Remove it and the note' : 'Remove it' }}
+    </button>
+  } @else {
+    @if (folders().length > 0) {
+      <pc-menu-select
+        [label]="'Folder for ' + entry.title"
+        [options]="folderOptions()"
+        [value]="folderOf(entry)"
+        (selected)="shelve(entry, $event)"
+      />
+    }
+    <button pcButton variant="secondary" size="sm" type="button" (click)="noteFor.set(entry)">
+      {{ entry.note ? 'Edit note' : 'Add a note' }}<span class="pc-sr-only"> on {{ entry.title }}</span>
+    </button>
+    <button pcButton variant="text" size="sm" type="button" (click)="askToRemove(entry)">
+      Remove<span class="pc-sr-only"> {{ entry.title }} from your recipe box</span>
+    </button>
+  }
+</ng-template>
+
+@if (noteFor(); as entry) {
+  <pc-recipe-note
+    [recipeId]="entry.recipeId"
+    [title]="entry.title"
+    [open]="true"
+    (written)="noteWritten($event)"
+    (closeRequested)="noteFor.set(null)"
+  />
+}
+
+<pc-recipe-box-folders
+  [open]="foldersOpen()"
+  [folders]="folders()"
+  (changed)="foldersChanged()"
+  (closeRequested)="foldersOpen.set(false)"
+/>

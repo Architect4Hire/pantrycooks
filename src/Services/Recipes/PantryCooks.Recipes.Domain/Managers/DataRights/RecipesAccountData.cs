@@ -8,7 +8,12 @@ namespace PantryCooks.Recipes.Domain.Managers.DataRights;
 /// </summary>
 /// <remarks>
 /// <para>
-/// One zone of this schema holds account data: the projection of the pictures an account uploaded
+/// Two zones of this schema hold account data. The recipe box (RP.1.19, BR-03) is one account's own outright — the
+/// recipes it saved, the shelves it put them on and the private note on each — so both its tables are deleted with
+/// the account, as an <c>IAccountOwned</c> table must be.
+/// </para>
+/// <para>
+/// The other is the projection of the pictures an account uploaded
 /// (<see cref="Pictures.RecipePicture"/>). Those rows carry the uploader's own description of the photograph and
 /// the credit they asked for, and a recipe page serves both, so a deletion that left them would keep crediting a
 /// photographer who asked to be forgotten. Recipes therefore joins PC-53's choreography (PC-101): it erases the
@@ -96,6 +101,18 @@ public static class RecipesAccountData
         new("RecipeTagRefreshes", AccountErasure.NotAccountData,
             "An ingredient whose Catalog allergen or diet answers changed, waiting for its published recipes to say "
             + "their tags again (RP.1.16): an ingredient id and a place in the sweep, nobody's own."),
+        new("RecipeBoxSaves", AccountErasure.Delete,
+            "One recipe an account has saved (RP.1.19, BR-03): the recipe's id, the folder it is shelved on, the "
+            + "title it was saved under, the private note on it, and when. The account's own, and nobody else's to "
+            + "read, so it goes with the account.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("RecipeBoxFolders", AccountErasure.Delete,
+            "One shelf of an account's recipe box: a name it chose, and when. Its own, so it goes with it.")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("RecipePictures", AccountErasure.Delete,
             "The projection of every picture the account uploaded: its size, the uploader's own description and "
             + "the credit they asked for. A recipe page serves all three, so they go with the account.")

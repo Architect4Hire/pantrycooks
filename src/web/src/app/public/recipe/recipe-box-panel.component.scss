@@ -1,0 +1,12 @@
+.shelf {
+  display: grid;
+  gap: var(--pc-space-3);
+  justify-items: start;
+}
+
+.saved {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  flex-wrap: wrap;
+}

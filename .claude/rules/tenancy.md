@@ -32,7 +32,8 @@ moderation, not a copy into a public table.
   have answered — every service on `AccountDeletionParticipants.All`, which is in code, not configuration. A new
   service that stores account data joins this workflow in the same change: a handler, its own answer, and its name on
   that list (built in RP.1.1 with Media, `rp-1-1-photo-pipeline.md`, PC-92; joined by Recipes in RP.1.2 for its
-  projection of an account's photographs, `rp-1-2-recipe-core.md`, PC-101). A service holding **published** content
+  projection of an account's photographs, `rp-1-2-recipe-core.md`, PC-101, and widened in RP.1.19 to erase that
+  account's recipe box with it, `rp-1-19-recipe-box.md`). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
   author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's

@@ -21,6 +21,7 @@ import { map } from 'rxjs';
 import { injectPublicOrigin } from '../../core/public-origin';
 import { AllergenState, DietState } from '../../models/recipe.models';
 import { KitchenPanelComponent } from './kitchen-panel.component';
+import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
 import { RecipeHead } from './recipe-head';
 import { RecipePage } from './recipe-page.resolver';
 import { RecipePictureComponent } from './recipe-picture.component';
@@ -80,6 +81,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     PcSheetComponent,
     PcTopicCardComponent,
     KitchenPanelComponent,
+    RecipeBoxPanelComponent,
     RecipePictureComponent,
   ],
   providers: [PageHead, RecipeHead],

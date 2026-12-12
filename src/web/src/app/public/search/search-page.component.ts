@@ -6,6 +6,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -45,6 +46,7 @@ import {
 } from '@pantry-cooks/ui';
 import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs';
 
+import { RecipeBoxStore } from '../../core/recipe-box/recipe-box.store';
 import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME } from '../../core/seo/structured-data';
 import { SearchFacet, SearchResult, decodeSearchSort } from '../../models/search.models';
@@ -132,6 +134,12 @@ export class SearchPageComponent {
   protected readonly moreFailed = signal(false);
 
   protected readonly results = computed(() => [...(this.page()?.results ?? []), ...this.more()]);
+
+  /**
+   * Whether each result is in the account's recipe box (RP.1.19). `null` hides a card's toggle, which is what a
+   * visitor who is not signed in sees — and what the server renders for everyone, since it has no session.
+   */
+  protected readonly box = inject(RecipeBoxStore);
   protected readonly nextCursor = computed(() => {
     const appended = this.moreCursor();
     return appended === undefined ? (this.page()?.nextCursor ?? null) : appended;
@@ -258,6 +266,10 @@ export class SearchPageComponent {
       );
     });
     inject(DestroyRef).onDestroy(() => this.head.clear());
+
+    // One read for the recipes on screen, again when "Show more" adds to them. It does nothing on the server and
+    // nothing for a visitor who is not signed in.
+    effect(() => void this.box.watch(this.results().map((result) => result.id)));
 
     // A new search for this page: the list draws its loading state until the resolver has the answer.
     this.router.events

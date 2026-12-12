@@ -8,6 +8,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { NO_ANSWER, Outcome } from '../../models/account.models';
 import { RecipeHub, decodeHubDirectory, decodeRecipeHub, hubPath } from '../../models/hub.models';
 import { HubApiService } from '../../services/hub-api.service';
+import { SessionService, SessionState } from '../../services/session.service';
 import { HubPageComponent } from './hub-page.component';
 import { HubOutcome, hubPageResolver } from './hub-page.resolver';
 import { aboutWords, factRows, gridWords, hubLinkWords, narrowWords, seeAllWords } from './hub-words';
@@ -259,6 +260,9 @@ describe('HubPageComponent', () => {
   let outcome: HubOutcome;
   let harness: RouterTestingHarness;
 
+  /** Nobody is signed in, so the cards draw no save toggle: that is RP.1.19's, with its own specs. */
+  const signedOut: SessionState = { status: 'signed-out' };
+
   async function open(): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       providers: [
@@ -268,6 +272,7 @@ describe('HubPageComponent', () => {
           { path: 'browse', children: [] },
           { path: 'indian', children: [] },
         ]),
+        { provide: SessionService, useValue: { session: () => signedOut, ensureChecked: () => Promise.resolve() } },
       ],
     });
     harness = await RouterTestingHarness.create();

@@ -171,6 +171,7 @@ internal enum SaveOutcome
 
 internal sealed class RecipeDataLayer(
     IRecipeRepository recipes,
+    IRecipeBoxRepository box,
     ITaxonomyProjectionRepository taxonomy,
     IIngredientProjectionRepository ingredients,
     RecipesDbContext context,
@@ -486,6 +487,10 @@ internal sealed class RecipeDataLayer(
 
         // And whom the tag overrides and their log name (RP.1.9): the rows are the recipes', the name is the person's.
         await recipes.StageModeratorErasureAsync(accountId, cancellationToken).ConfigureAwait(false);
+
+        // The recipe box goes outright (RP.1.19): the saves, the shelves and the private notes are the account's
+        // own, so there is nothing of them worth keeping without the person whose box it was.
+        await box.StageAccountErasureAsync(accountId, cancellationToken).ConfigureAwait(false);
 
         await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
         await AnalyticsDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);

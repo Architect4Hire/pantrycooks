@@ -1,0 +1,95 @@
+<pc-drawer
+  [open]="open()"
+  heading="Folders"
+  description="Shelves for your saved recipes. Deleting a folder keeps every recipe on it — they become unsorted."
+  (closeRequested)="closeRequested.emit()"
+>
+  @if (message(); as said) {
+    <pc-notice tone="error" role="alert">{{ said }}</pc-notice>
+  }
+
+  @if (folders().length === 0) {
+    <p>You have no folders yet. Make one below and shelve your saved recipes on it.</p>
+  } @else {
+    <ul pcRuledList class="folders">
+      @for (folder of folders(); track folder.id) {
+        <li>
+          @if (renaming() === folder.id) {
+            <pc-field label="Folder name" [forId]="'rename-' + folder.id">
+              <input
+                [id]="'rename-' + folder.id"
+                type="text"
+                [attr.maxlength]="maxName"
+                [value]="renamedTo()"
+                (input)="renamedTo.set($any($event.target).value)"
+              />
+            </pc-field>
+            <div class="pc-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="cancelRename()">Cancel</button>
+              <button
+                pcButton
+                size="sm"
+                type="button"
+                [busy]="busy()"
+                [disabled]="busy() || renamedTo().trim() === ''"
+                (click)="rename(folder)"
+              >
+                {{ busy() ? 'Saving…' : 'Save the name' }}
+              </button>
+            </div>
+          } @else if (deleting() === folder.id) {
+            <p class="name">{{ folder.name }}</p>
+            <pc-notice tone="warning" role="alert">
+              Its {{ folder.count }} {{ folder.count === 1 ? 'recipe' : 'recipes' }} stay in your box and become
+              unsorted.
+            </pc-notice>
+            <div class="pc-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="keepIt()">Keep it</button>
+              <button
+                pcButton
+                variant="danger"
+                size="sm"
+                type="button"
+                [busy]="busy()"
+                [disabled]="busy()"
+                (click)="remove(folder)"
+              >
+                Delete the folder
+              </button>
+            </div>
+          } @else {
+            <p class="name">
+              {{ folder.name }}
+              <span class="pc-muted">{{ folder.count }} {{ folder.count === 1 ? 'recipe' : 'recipes' }}</span>
+            </p>
+            <div class="pc-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="startRename(folder)">
+                Rename<span class="pc-sr-only"> {{ folder.name }}</span>
+              </button>
+              <button pcButton variant="text" size="sm" type="button" (click)="askToDelete(folder)">
+                Delete<span class="pc-sr-only"> {{ folder.name }}</span>
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  <pc-field label="New folder" forId="new-folder" [hint]="'A name of up to ' + maxName + ' characters.'">
+    <input
+      id="new-folder"
+      type="text"
+      [attr.maxlength]="maxName"
+      [value]="newName()"
+      (input)="newName.set($any($event.target).value)"
+    />
+  </pc-field>
+
+  <div pcDrawerActions>
+    <button pcButton variant="secondary" type="button" (click)="closeRequested.emit()">Done</button>
+    <button pcButton type="button" [busy]="busy()" [disabled]="busy() || newName().trim() === ''" (click)="create()">
+      {{ busy() ? 'Saving…' : 'Make the folder' }}
+    </button>
+  </div>
+</pc-drawer>

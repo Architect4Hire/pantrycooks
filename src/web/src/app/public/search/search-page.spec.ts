@@ -17,6 +17,7 @@ import { NO_ANSWER, Outcome } from '../../models/account.models';
 import { SearchPage, decodeSearchPage } from '../../models/search.models';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { SearchApiService, SearchRequest } from '../../services/search-api.service';
+import { SessionService, SessionState } from '../../services/session.service';
 import { SearchOutcome, searchPageResolver } from './search-page.resolver';
 import { SearchPageComponent } from './search-page.component';
 import { activeWords, shownWords, totalWords } from './search-words';
@@ -288,6 +289,9 @@ describe('searchPageResolver', () => {
 });
 
 describe('SearchPageComponent', () => {
+  /** Nobody is signed in, so the cards draw no save toggle: that is RP.1.19's, with its own specs. */
+  const signedOut: SessionState = { status: 'signed-out' };
+
   let outcome: SearchOutcome;
   let harness: RouterTestingHarness;
   let api: jasmine.SpyObj<SearchApiService>;
@@ -311,6 +315,9 @@ describe('SearchPageComponent', () => {
         ]),
         { provide: SearchApiService, useValue: api },
         { provide: CatalogApiService, useValue: catalog },
+
+        // Signed out, and the check already made: the cards' save toggles are RP.1.19's, with their own specs.
+        { provide: SessionService, useValue: { session: () => signedOut, ensureChecked: () => Promise.resolve() } },
       ],
     });
     harness = await RouterTestingHarness.create();

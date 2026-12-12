@@ -48,6 +48,7 @@ public static class RecipesDomain
         services.AddScoped<IRecipeTaxonomyFacade, RecipeTaxonomyFacade>();
         services.AddScoped<IRecipeIngredientFacade, RecipeIngredientFacade>();
         services.AddScoped<IRecipeTagFacade, RecipeTagFacade>();
+        services.AddScoped<IRecipeBoxFacade, RecipeBoxFacade>();
 
         services.AddScoped<IRecipeSitemapFacade, RecipeSitemapFacade>();
         services.AddScoped<IRecipePublicationFacade, RecipePublicationFacade>();
@@ -72,6 +73,7 @@ public static class RecipesDomain
             .Validate(options => options.MaxRowsRead > 0, $"{RecipeViewRankingOptions.SectionName}:MaxRowsRead must be positive.")
             .ValidateOnStart();
         services.AddScoped<IRecipeTagBusiness, RecipeTagBusiness>();
+        services.AddScoped<IRecipeBoxBusiness, RecipeBoxBusiness>();
 
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();
@@ -79,6 +81,8 @@ public static class RecipesDomain
         services.AddScoped<ITaxonomyProjectionRepository, TaxonomyProjectionRepository>();
         services.AddScoped<IIngredientProjectionDataLayer, IngredientProjectionDataLayer>();
         services.AddScoped<IIngredientProjectionRepository, IngredientProjectionRepository>();
+        services.AddScoped<IRecipeBoxDataLayer, RecipeBoxDataLayer>();
+        services.AddScoped<IRecipeBoxRepository, RecipeBoxRepository>();
 
         // Over Catalog's typed internal client, which the Api registers with its service token and discovery
         // (AddInternalServiceClient); a test host gives the gateway a stand-in instead.

@@ -122,6 +122,30 @@ structured, traceable and stable.
 - Nutrition records its method and source and is labeled estimated; missing data is shown as missing, never as zero.
 - No health or medical claim in any label.
 
+## The recipe box
+
+An account's recipe box is account-owned data in the **Recipes** service (`.claude/rules/tenancy.md`, "Data zones"),
+behind `/api/v1/me/recipe-box` and a global query filter on the session's account (RP.1.19,
+`rp-1-19-recipe-box.md`, BR-03). It is the first filtered zone in the `recipes` schema, so the context takes
+`ICurrentCaller` and refuses a write for any other account, as `IdentityDbContext` does (PC-45).
+
+- A save is one row per account per recipe, which is what makes saving idempotent in the database and not only in
+  the code above it. Only a recipe the caller could read may be saved: a draft, a hidden or retired recipe, an
+  account's private copy and a recipe that does not exist all answer `recipes.recipe.not_found` (PC-217).
+- A save remembers the recipe's title as it was when it was saved, and that title is read **only** when the recipe
+  can no longer be read: a recipe taken down stays in the box as "no longer available", with no link and no
+  picture, because an entry its owner cannot name is a row they cannot tell from the next one (PC-218). The
+  remembered title is never refreshed from a recipe the account may not read, and never shown to anyone else.
+- The private note is the save's, one per saved recipe, so unsaving takes the note with it — and every screen that
+  offers the removal says so first (PC-219). A note is written from the version it was read at, and that version is
+  the note's alone: a move does not spend it (PC-225).
+- Folders are shelves and nothing else. Deleting one never deletes a save: its saves become unsorted, which the
+  database does, so tidying up cannot lose a recipe or a note (PC-220). A folder's name is unique per account
+  ignoring case.
+- A page of cards asks once which of the recipes on it this account has saved; the toggle's state is the server's
+  answer and is never assumed and then corrected. Nothing of the box is in a public page's server HTML, and nothing
+  of it is cached at a shared layer.
+
 ## Community data on a recipe
 
 Ratings, reviews, tweaks, made-its, Q&A and photos reference the recipe and the version they were written against;

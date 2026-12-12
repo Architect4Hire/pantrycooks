@@ -1,4 +1,4 @@
-import { DestroyRef, ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DestroyRef, ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -16,6 +16,7 @@ import {
 } from '@pantry-cooks/ui';
 
 import { injectPublicOrigin } from '../../core/public-origin';
+import { RecipeBoxStore } from '../../core/recipe-box/recipe-box.store';
 import { canonicalUrl } from '../../core/seo/canonical';
 import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME, collectionPageStructuredData } from '../../core/seo/structured-data';
@@ -141,7 +142,13 @@ export class HubPageComponent {
     }
   });
 
+  /** Whether each card's recipe is in the account's recipe box (RP.1.19); `null` hides its toggle. */
+  protected readonly box = inject(RecipeBoxStore);
+
   constructor() {
+    // One read for the recipes on screen. Nothing on the server, and nothing for a visitor who is not signed in.
+    effect(() => void this.box.watch(this.hub()?.recipes.map((recipe) => recipe.id) ?? []));
+
     // Written as the data arrives rather than from an effect, so the server has the head in hand before it
     // serializes the page.
     this.route.data.pipe(takeUntilDestroyed()).subscribe(() => {
