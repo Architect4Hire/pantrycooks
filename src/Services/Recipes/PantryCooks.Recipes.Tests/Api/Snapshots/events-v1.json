@@ -160,6 +160,40 @@
         "name": "updatedAt",
         "type": "DateTimeOffset",
         "nullable": false
+      },
+      {
+        "name": "dietTags",
+        "type": "IReadOnlyList\u003CPublishedRecipeTagV1\u003E",
+        "nullable": true,
+        "fields": [
+          {
+            "name": "key",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "state",
+            "type": "String",
+            "nullable": false
+          }
+        ]
+      },
+      {
+        "name": "allergenTags",
+        "type": "IReadOnlyList\u003CPublishedRecipeTagV1\u003E",
+        "nullable": true,
+        "fields": [
+          {
+            "name": "key",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "state",
+            "type": "String",
+            "nullable": false
+          }
+        ]
       }
     ]
   }

@@ -27,68 +27,80 @@
       </pc-select-field>
       <button pcToolbarActions pcButton size="sm" type="submit" [busy]="searching()">Search</button>
     </pc-toolbar>
-    <!-- A new search keeps the ingredients in force, with JavaScript off too. -->
-    @for (word of request().include; track $index) {
-      <input type="hidden" name="include" [value]="word" />
-    }
-    @for (word of request().exclude; track $index) {
-      <input type="hidden" name="exclude" [value]="word" />
+    <!-- A new search keeps the ingredients and the facets in force, with JavaScript off too. -->
+    @for (field of inForce(); track $index) {
+      <input type="hidden" [name]="field.name" [value]="field.value" />
     }
   </form>
 
-  @if (request().q) {
-    <div class="active" role="group" aria-label="Current search">
-      <pc-token-chip
-        [label]="'Search: ' + request().q"
-        [removeLabel]="'Remove search: ' + request().q"
-        (removed)="clearWords()"
-      />
+  @if (request().q || narrowed().length) {
+    <div class="active" role="group" aria-label="Filters in force">
+      @if (request().q) {
+        <pc-token-chip
+          [label]="'Search: ' + request().q"
+          [removeLabel]="'Remove search: ' + request().q"
+          (removed)="clearWords()"
+        />
+      }
+      @for (token of narrowed(); track token.facet + ':' + token.value) {
+        <pc-token-chip
+          [label]="token.label"
+          [removeLabel]="'Remove filter: ' + token.label"
+          (removed)="toggle(token.facet, token.value, false)"
+        />
+      }
     </div>
   }
 
   <pc-filter-panel [activeLabel]="activeLabel()">
-    @if (ingredientCount()) {
+    @if (activeCount()) {
       <a pcFilterPanelActions pcButton variant="text" size="sm" [routerLink]="['/search']" [queryParams]="clearParams()"
         >Clear all</a
       >
     }
 
-    <pc-filter-group legend="Ingredients">
-      @if (ingredientCount()) {
-        <div class="in-force" role="group" aria-label="Ingredients in force">
-          @for (word of request().include; track $index) {
-            <pc-token-chip
-              kind="include"
-              [label]="word"
-              [removeLabel]="'Stop including ' + word"
-              (removed)="removeIngredient(word, 'include')"
-            />
-          }
-          @for (word of request().exclude; track $index) {
-            <pc-token-chip
-              kind="exclude"
-              [label]="word"
-              [removeLabel]="'Stop leaving out ' + word"
-              (removed)="removeIngredient(word, 'exclude')"
-            />
-          }
-        </div>
+    <!--
+      One plain GET for the whole panel, so it narrows the search with JavaScript off: Include and Leave out add the
+      ingredient in the field, Apply filters sends the facets, and whichever is pressed carries the rest. With script,
+      every control acts as it changes and the submitted form is read the same way.
+    -->
+    <form action="/search" method="get" (submit)="applyPanel($event)">
+      @if (request().q) {
+        <input type="hidden" name="q" [value]="request().q" />
+      }
+      @if (request().sort !== 'relevance') {
+        <input type="hidden" name="sort" [value]="request().sort" />
+      }
+      @for (word of request().include; track $index) {
+        <input type="hidden" name="include" [value]="word" />
+      }
+      @for (word of request().exclude; track $index) {
+        <input type="hidden" name="exclude" [value]="word" />
       }
 
-      <!-- A plain GET with JavaScript off: the field and the button pressed (ingredient, add) join the search in force. -->
-      <form action="/search" method="get" (submit)="addIngredient($event)">
-        @if (request().q) {
-          <input type="hidden" name="q" [value]="request().q" />
+      <pc-filter-group legend="Ingredients">
+        @if (ingredientCount()) {
+          <div class="in-force" role="group" aria-label="Ingredients in force">
+            @for (word of request().include; track $index) {
+              <pc-token-chip
+                kind="include"
+                [label]="word"
+                [removeLabel]="'Stop including ' + word"
+                (removed)="removeIngredient(word, 'include')"
+              />
+            }
+            @for (word of request().exclude; track $index) {
+              <pc-token-chip
+                kind="exclude"
+                [label]="word"
+                [removeLabel]="'Stop leaving out ' + word"
+                (removed)="removeIngredient(word, 'exclude')"
+              />
+            }
+          </div>
         }
-        @if (request().sort !== 'relevance') {
-          <input type="hidden" name="sort" [value]="request().sort" />
-        }
-        @for (word of request().include; track $index) {
-          <input type="hidden" name="include" [value]="word" />
-        }
-        @for (word of request().exclude; track $index) {
-          <input type="hidden" name="exclude" [value]="word" />
-        }
+
+        <!-- A plain GET with JavaScript off: the field and the button pressed (ingredient, add) join the search in force. -->
         <pc-field
           label="Add an ingredient"
           forId="search-ingredient"
@@ -135,8 +147,61 @@
             Leave out
           </button>
         </div>
-      </form>
-    </pc-filter-group>
+      </pc-filter-group>
+
+      <!--
+        The facets (RP.1.16). Every count is the server's, and so is every word: the page sends back what it was given
+        and works nothing out. A facet whose values stack is a column of boxes; one that answers a single question is a
+        native select, its first option the "any" answer.
+      -->
+      @for (facet of facets(); track facet.facet) {
+        <pc-filter-group [legend]="facet.label">
+          @if (facet.facet === 'without') {
+            <p class="note">
+              A recipe is left out unless its ingredients are known not to contain the allergen, so one that is not
+              confirmed goes too. This is not a guarantee: cross-contact is not assessed.
+            </p>
+          }
+          @if (facet.multiple) {
+            @for (value of facet.values; track value.value) {
+              <pc-checkbox
+                #facetControl
+                [attr.data-facet]="facet.facet + ':' + value.value"
+                [label]="value.label"
+                [name]="facet.facet"
+                [value]="value.value"
+                [count]="count(value.count)"
+                [countLabel]="countLabel"
+                [checked]="value.selected"
+                (checkedChange)="toggle(facet.facet, value.value, $event)"
+              />
+            }
+          } @else {
+            <pc-select-field [label]="facet.label">
+              <select
+                #facetControl
+                [attr.data-facet]="facet.facet"
+                [name]="facet.facet"
+                (change)="choose(facet.facet, $event)"
+              >
+                <option value="">{{ anyLabel(facet.facet) }}</option>
+                @for (value of facet.values; track value.value) {
+                  <option [value]="value.value" [selected]="value.selected">
+                    {{ value.label }} ({{ count(value.count) }})
+                  </option>
+                }
+              </select>
+            </pc-select-field>
+          }
+        </pc-filter-group>
+      }
+
+      @if (facets().length) {
+        <div class="pc-actions">
+          <button pcButton variant="secondary" size="sm" type="submit">Apply filters</button>
+        </div>
+      }
+    </form>
 
     <div pcFilterPanelResults>
       <pc-list-shell [heading]="summary()" [state]="shellState()" [errorMessage]="errorMessage()" loadingLayout="cards">

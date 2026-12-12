@@ -115,6 +115,15 @@ internal interface IRecipeDataLayer
     /// </summary>
     /// <returns>How many pictures were erased.</returns>
     Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One page of one queued tag refresh (RP.1.16, PC-197): the oldest ingredient whose Catalog allergen or diet
+    /// answers changed, and the next <paramref name="take"/> of its published recipes, re-published so a consumer's
+    /// copy says what the answers now say. The place reached, or the row's removal when the pass has finished, is
+    /// written in the same transaction as the events.
+    /// </summary>
+    /// <returns>How many recipes were re-published, and whether anything is left queued.</returns>
+    Task<(int Published, bool More)> RefreshTagsPageAsync(int take, CancellationToken cancellationToken);
 }
 
 /// <summary>How a write that inserts a slug ended.</summary>
@@ -244,7 +253,12 @@ internal sealed class RecipeDataLayer(
 
     public Task<bool> SetTagOverrideAsync(
         Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, CancellationToken cancellationToken) =>
-        InTransactionAsync(ct => recipes.SetTagOverrideAsync(recipeId, version, wanted, entry, Now(), ct), cancellationToken);
+        InTransactionAsync(
+            // An override changes a diet tag or an allergen flag the public is shown, and a consumer indexes
+            // (RP.1.16, PC-196), so the recipe's event goes with it — a clearing included, which puts the computed
+            // state back.
+            ct => WriteThenStageAsync(recipeId, () => recipes.SetTagOverrideAsync(recipeId, version, wanted, entry, Now(), ct), ct),
+            cancellationToken);
 
     public Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
         recipes.ListTagAuditAsync(recipeId, cancellationToken);
@@ -513,6 +527,50 @@ internal sealed class RecipeDataLayer(
         {
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    public async Task<(int Published, bool More)> RefreshTagsPageAsync(int take, CancellationToken cancellationToken)
+    {
+        var published = 0;
+        var more = false;
+
+        await InTransactionAsync(async ct =>
+        {
+            // Read inside the transaction, and tracked: an execution-strategy retry clears what the failed attempt
+            // tracked, and the place this pass reaches is written back onto this very row.
+            var queued = await recipes.ListTagRefreshesAsync(1, ct).ConfigureAwait(false);
+            if (queued.Count == 0)
+            {
+                return false;
+            }
+
+            var refresh = queued[0];
+            more = true;
+
+            // The ingredient and every duplicate merged into it: a line naming a duplicate is judged by the
+            // survivor's answers, so a change to those moves that line's recipe too (PC-155).
+            var ingredientIds = await recipes.ListIngredientAndMergedAsync(refresh.IngredientId, ct).ConfigureAwait(false);
+            if (ingredientIds.Count == 0)
+            {
+                ingredientIds = [refresh.IngredientId];
+            }
+
+            var page = await recipes.ListPublishedUsingIngredientsAsync(
+                ingredientIds, refresh.ResumeAfterRecipeId, take, ct).ConfigureAwait(false);
+
+            await StagePublicationAsync(page, ct).ConfigureAwait(false);
+            published = page.Count;
+
+            // A short page is the last one: the row goes, and the ingredient is not read again until its answers
+            // change once more. The place reached is written with the events, so a pass that stops resumes here.
+            var finished = page.Count < take;
+            more = !finished;
+            recipes.StageTagRefreshProgress(refresh, page.Count == 0 ? refresh.ResumeAfterRecipeId : page[^1], finished);
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return (published, more);
     }
 
     /// <summary>The instant a write records, so a test's clock is the one the rows carry.</summary>

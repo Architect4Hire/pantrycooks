@@ -31,7 +31,9 @@ internal sealed record RecipeUpdate(
     bool Tested,
     DocumentPicture? Picture,
     DateTimeOffset PublishedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<DocumentTag> DietTags,
+    IReadOnlyList<DocumentTag> AllergenTags)
 {
     /// <summary>Recipes' public sources: anything else is never indexed, whatever a message says (RC-10, PC-136).</summary>
     public static IReadOnlyList<string> PublicSources { get; } = ["editorial", "community", "pantrypress", "creatorpantry"];
@@ -58,7 +60,23 @@ internal sealed record RecipeUpdate(
                     .Select(rendition => new DocumentRendition(rendition.Id, rendition.Format ?? string.Empty, rendition.MediaType ?? string.Empty, rendition.Width, rendition.Height))])
             : null,
         message.PublishedAt,
-        message.UpdatedAt);
+        message.UpdatedAt,
+        Tags(message.DietTags),
+        Tags(message.AllergenTags));
+
+    /// <summary>
+    /// The tags a message carries, or none from a producer that predates them (RP.1.16, PC-196). None is nothing
+    /// known: a recipe with no tags matches no diet and is free of no allergen, which is the safe answer and the same
+    /// one an unanswered tag gives. A key or a state too long for its column is dropped for the same reason.
+    /// </summary>
+    private static IReadOnlyList<DocumentTag> Tags(IReadOnlyList<PublishedRecipeTagV1>? tags) =>
+        [.. (tags ?? [])
+            .Where(tag => tag is not null
+                && !string.IsNullOrWhiteSpace(tag.Key) && tag.Key.Length <= ProjectionLengths.Key
+                && !string.IsNullOrWhiteSpace(tag.State) && tag.State.Length <= ProjectionLengths.Code)
+            .GroupBy(tag => tag.Key, StringComparer.Ordinal)
+            .Where(group => group.Count() == 1)
+            .Select(group => new DocumentTag(group.Key, group.Single().State))];
 
     /// <summary>Why it cannot be written, or null when it can.</summary>
     public string? Problem()

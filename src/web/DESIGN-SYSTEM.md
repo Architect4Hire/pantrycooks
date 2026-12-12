@@ -327,6 +327,20 @@ A library whose filters are more than a toolbar holds — a search with its ingr
 
 **Two layouts by the panel's own width**, not the window's: where it is wide (52rem), a column at the results' left, always open, under its own heading; where it is narrow, a native `<details>` above the results, folded until the cook opens it, its summary the panel's name and what is on ("Filters, 2 on"), so a phone shows recipes first. The disclosure is the browser's, so it opens with JavaScript off; the wide column shows through `::details-content` before script opens it, so nothing moves when script arrives. The toolbar keeps the search box and the order: the panel is for what narrows the results, not for what the cook searched.
 
+**A filter is a form control, so the panel works with JavaScript off.** Each group is one of two shapes, and which it
+is comes from the server: a filter whose answers *stack* — the diets a recipe must suit, the allergens to leave out —
+is a column of `pc-checkbox`es, each carrying its filter's `name`, its own `value` and the count the server worked out
+for it; a filter that answers *one* question — a time band, a cuisine, a difficulty — is a native `<select>` in
+`pc-select-field`, its first option the "any" answer ("Any cuisine") and each other option carrying its count in its
+words. The panel is a plain `GET` form with the rest of the search as hidden fields and one "Apply filters" button, so
+it narrows the results with no script at all; with script, changing any control narrows them at once and the button is
+the same search again. What is on also shows above the results as `pc-token-chip`s, each removable.
+
+**Every count is the server's.** A page never adds one up, and never hides a 0: a value that would give nothing says
+so, which is how a cook learns the filter is not worth picking. The number of recipes a filter would give is worked
+out with every *other* filter in force and that filter's own answer set aside, so the figure beside a value a cook has
+not picked is what picking it would give.
+
 A feature draws no filters column, sidebar or filter disclosure of its own: the page contract's `filter-panel` rule fails one. The search page is the reference.
 
 ### A menu select or a select
@@ -1004,6 +1018,13 @@ which every state — unchecked, checked, hover, focus, disabled — has to be a
 belongs in one library component rather than in each feature's stylesheet. `PcCheckboxComponent` is the
 reference: the real input stays in the DOM, focusable and in the accessibility tree, and is only visually
 replaced by a box beside it, so keyboard behaviour and what a screen reader announces stay the browser's. Its label is control-sized; a surface read from further away sets `--pc-checkbox-font-size` on the host to a type token.
+
+Because the real input is still there, `name` and `value` make it a control a plain `GET` form submits, which is how
+a filters panel narrows a search with JavaScript off. `count` draws a figure at the line's end — the number of
+recipes a filter would give — in the muted ink a secondary fact takes; the digits are for the eye and
+`countLabel`'s noun is read beside them, so "1,204" is spoken as "1,204 recipes" rather than as a stray number. The
+figure is the consumer's to format, and **0 is shown as readily as 1,204**: a filter that would give nothing is an
+answer worth seeing, not a value to hide.
 
 `PcChoiceGroupComponent` is the same rule applied to a _set_ of answers, and the shape to reach for whenever a
 form asks the cook to choose rather than to type. Two or three short answers that switch a form between modes — the scaling tool's Factor or Yield — take `layout="segmented"`: one joined bar, the picked segment filled, edged and ticked. Not a switch: a switch is on or off, and names only one of two answers. Its options are **tiles**: the whole option is the target,

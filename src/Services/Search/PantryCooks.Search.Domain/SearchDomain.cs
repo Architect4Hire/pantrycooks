@@ -40,6 +40,9 @@ public static class SearchDomain
         services.AddScoped<ISearchIndexingBusiness, SearchIndexingBusiness>();
 
         services.AddScoped<ISearchDataLayer, SearchDataLayer>();
+
+        // One per service: the facets' taxonomy values are held between searches, not read on each (RP.1.16, PC-199).
+        services.AddSingleton<TaxonomyFacetValues>();
         services.AddScoped<ISearchProjectionRepository, SearchProjectionRepository>();
 
         services.AddScoped<ISearchIndexGateway, MeilisearchIndexGateway>();

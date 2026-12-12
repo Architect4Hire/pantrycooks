@@ -29,10 +29,20 @@ internal interface IIngredientProjectionRepository
 
     /// <summary>
     /// Stages <paramref name="update"/> when it is newer than the row it would replace, or when there is none. Not
-    /// saved. False when the projection already holds this version or a newer one.
+    /// saved. Not applied when the projection already holds this version or a newer one.
     /// </summary>
-    Task<bool> StageAsync(IngredientUpdate update, CancellationToken cancellationToken);
+    Task<IngredientStage> StageAsync(IngredientUpdate update, CancellationToken cancellationToken);
 }
+
+/// <summary>What staging one ingredient did.</summary>
+/// <param name="Applied">Whether the row was written: false when the projection already held this version or a newer one.</param>
+/// <param name="FactsChanged">
+/// Whether what a recipe's tags are worked out from has moved (RP.1.16, PC-197): an allergen or diet answer added,
+/// changed or taken away, the ingredient's answers arriving for the first time, or the ingredient being merged into
+/// another, whose answers its lines are then judged by. False for a row written for the first time, which no
+/// published recipe's trusted parse can yet name.
+/// </param>
+public readonly record struct IngredientStage(bool Applied, bool FactsChanged);
 
 internal sealed class IngredientProjectionRepository(RecipesDbContext context) : IIngredientProjectionRepository
 {
@@ -75,7 +85,7 @@ internal sealed class IngredientProjectionRepository(RecipesDbContext context) :
         IReadOnlyCollection<Guid> ids, string locale, CancellationToken cancellationToken) =>
         IngredientDescriptions.DescribeAsync(context, ids, locale, cancellationToken);
 
-    public async Task<bool> StageAsync(IngredientUpdate update, CancellationToken cancellationToken)
+    public async Task<IngredientStage> StageAsync(IngredientUpdate update, CancellationToken cancellationToken)
     {
         var existing = await context.Ingredients
             .Include(ingredient => ingredient.Names)
@@ -90,8 +100,12 @@ internal sealed class IngredientProjectionRepository(RecipesDbContext context) :
         var catchesUpOnFacts = existing is { HasFacts: false } && existing.Version == update.Version && update.HasFacts;
         if (!ProjectionGuard.IsNewer(existing?.Version, update.Version) && !catchesUpOnFacts)
         {
-            return false;
+            return new IngredientStage(Applied: false, FactsChanged: false);
         }
+
+        // Read before anything is written: what a recipe's diet tags and allergen flags rest on, as the projection
+        // holds it now, so a change to it can be told from a rename or a new word (RP.1.16, PC-197).
+        var factsChanged = existing is not null && MovesTags(existing, update);
 
         if (existing is null)
         {
@@ -193,7 +207,34 @@ internal sealed class IngredientProjectionRepository(RecipesDbContext context) :
             });
         }
 
-        return true;
+        return new IngredientStage(Applied: true, factsChanged);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="update"/> moves what a recipe's tags are computed from (RP.1.9's facts): the answers
+    /// themselves, whether there are any at all, or the survivor a merged ingredient's lines are judged by.
+    /// </summary>
+    private static bool MovesTags(CatalogIngredient existing, IngredientUpdate update)
+    {
+        static bool Same(
+            IEnumerable<KeyValuePair<string, string>> held, IReadOnlyList<(string Key, string Status)>? arriving)
+        {
+            var now = held.ToDictionary(fact => fact.Key, fact => fact.Value, StringComparer.Ordinal);
+            var next = (arriving ?? []).ToDictionary(fact => fact.Key, fact => fact.Status, StringComparer.Ordinal);
+
+            return now.Count == next.Count
+                && now.All(fact => next.TryGetValue(fact.Key, out var status)
+                    && string.Equals(status, fact.Value, StringComparison.Ordinal));
+        }
+
+        return existing.HasFacts != update.HasFacts
+            || existing.MergedIntoId != update.MergedIntoId
+            || !Same(
+                existing.Allergens.Select(flag => KeyValuePair.Create(flag.Allergen, flag.Status)),
+                update.Allergens?.Select(flag => (flag.Allergen, flag.Status)).ToList())
+            || !Same(
+                existing.Diets.Select(answer => KeyValuePair.Create(answer.Diet, answer.Status)),
+                update.Diets?.Select(answer => (answer.Diet, answer.Status)).ToList());
     }
 }
 

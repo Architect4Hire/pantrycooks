@@ -48,6 +48,7 @@ public static class RecipesDomain
         services.AddScoped<ITaxonomyProjectionBusiness, TaxonomyProjectionBusiness>();
         services.AddScoped<IIngredientProjectionBusiness, IngredientProjectionBusiness>();
         services.AddScoped<ILineParseSweepBusiness, LineParseSweepBusiness>();
+        services.AddScoped<ITagRefreshSweepBusiness, TagRefreshSweepBusiness>();
         services.AddScoped<IRecipeTagBusiness, RecipeTagBusiness>();
 
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();

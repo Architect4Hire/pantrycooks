@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Search.Domain.Managers.Documents;
 using PantryCooks.Search.Domain.Managers.Projection;
 using PantryCooks.Search.Domain.Managers.Querying;
@@ -38,6 +39,13 @@ internal interface ISearchProjectionRepository
     /// ingredients merged into it (RP.1.15): what a search's include and exclude tokens are resolved from.
     /// </summary>
     Task<List<IngredientMatch>> IngredientsNamedAsync(IReadOnlyCollection<string> words, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The active terms of each of <paramref name="facets"/>, by its words then its key (RP.1.16): the values the
+    /// taxonomy facets offer. A retired term is left out, so a search can never start using one (PC-132).
+    /// </summary>
+    Task<IReadOnlyList<TaxonomyFacetValue>> ActiveTermsAsync(
+        IReadOnlyCollection<string> facets, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchProjectionRepository(SearchDbContext context) : ISearchProjectionRepository
@@ -52,7 +60,13 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
 
         // Older than what the copy holds, or the same delivery again (.claude/rules/messaging.md, "Consuming"). The
         // first message about a recipe may carry revision 0 (the backfill of a recipe published before RP.1.13).
-        if (existing is not null && !ProjectionGuard.IsNewer(existing.Revision, update.Revision))
+        // Newer, or the same revision into a row of an older copy shape (RP.1.16, PC-198): the recipe fill reads every
+        // published recipe again for a shape that gained a fact, and those recipes carry the revision already held.
+        var fillsOlderShape = existing is not null
+            && existing.Revision == update.Revision
+            && existing.CopyVersion < ProjectionShape.CopyVersion;
+
+        if (existing is not null && !ProjectionGuard.IsNewer(existing.Revision, update.Revision) && !fillsOlderShape)
         {
             return false;
         }
@@ -68,6 +82,7 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         }
 
         existing.Revision = update.Revision;
+        existing.CopyVersion = ProjectionShape.CopyVersion;
         existing.Slug = update.Slug;
         existing.Title = update.Title;
         existing.Summary = update.Summary;
@@ -77,6 +92,8 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         existing.Difficulty = update.Difficulty;
         existing.Tested = update.Tested;
         existing.HeroPicture = update.Picture is null ? null : JsonSerializer.Serialize(update.Picture, Json);
+        existing.DietTags = JsonSerializer.Serialize(update.DietTags, Json);
+        existing.AllergenTags = JsonSerializer.Serialize(update.AllergenTags, Json);
         existing.PublishedAt = update.PublishedAt;
         existing.UpdatedAt = update.UpdatedAt;
         existing.ReceivedAt = now;
@@ -220,7 +237,9 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
             document.HeroPicture is null ? null : JsonSerializer.Deserialize<DocumentPicture>(document.HeroPicture, Json),
             [.. document.Terms.OrderBy(term => term.Position)
                 .Where(term => terms.ContainsKey(term.TermId))
-                .Select(term => terms[term.TermId])]))];
+                .Select(term => terms[term.TermId])],
+            JsonSerializer.Deserialize<List<DocumentTag>>(document.DietTags, Json) ?? [],
+            JsonSerializer.Deserialize<List<DocumentTag>>(document.AllergenTags, Json) ?? []))];
     }
 
     public async Task<List<IngredientWords>> IngredientWordsAsync(CancellationToken cancellationToken) =>
@@ -229,6 +248,18 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
                 ingredient.IngredientId,
                 ingredient.State,
                 JsonSerializer.Deserialize<List<string>>(ingredient.Words, Json) ?? []))];
+
+    public async Task<IReadOnlyList<TaxonomyFacetValue>> ActiveTermsAsync(
+        IReadOnlyCollection<string> facets, CancellationToken cancellationToken)
+    {
+        var wanted = facets.ToList();
+        return await context.TaxonomyTerms.AsNoTracking()
+            .Where(term => wanted.Contains(term.Facet) && term.State == TaxonomyTermStates.Active)
+            .OrderBy(term => term.Facet)
+            .ThenBy(term => term.Name ?? term.Key)
+            .Select(term => new TaxonomyFacetValue(term.Facet, term.Key, term.Name))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<List<IngredientMatch>> IngredientsNamedAsync(
         IReadOnlyCollection<string> words, CancellationToken cancellationToken)

@@ -25,8 +25,12 @@ namespace PantryCooks.Recipes.Contracts;
 /// Facts, not the aggregate: the author's own text of each ingredient line with the canonical ingredient its trusted
 /// parse names, the taxonomy term ids (names and states are Catalog's, which a consumer projects itself), and what a
 /// card draws. No author: there is no public byline until RP.4.3, and an author's account id is not a public fact.
-/// Diet and allergen tags are worked out on every read and are not here; the facet prompt (RP.1.16) adds what it
-/// needs as an optional field.
+/// </para>
+/// <para>
+/// The diet tags and allergen flags are the ones in effect on this read (RP.1.16, PC-196), computed by RP.1.9's rules
+/// from the same record the public page is drawn from, so the event can never say more than the page does. They are a
+/// recipe's, not a person's: what a food is made from and which diets it suits is platform reference data, which is
+/// why the event guard allows these two fields by a reviewed exception, as Catalog's own answers are allowed (PC-155).
 /// </para>
 /// </remarks>
 /// <param name="RecipeId">The recipe.</param>
@@ -40,6 +44,11 @@ namespace PantryCooks.Recipes.Contracts;
 /// <param name="TotalMinutes">Total time, the sum of the parts entered, or null when none was (PC-122).</param>
 /// <param name="Difficulty"><c>easy</c>, <c>medium</c>, <c>hard</c>, or null.</param>
 /// <param name="Tested">Whether the test kitchen has marked it tested.</param>
+/// <param name="DietTags">
+/// Every diet tag in effect, in RP.1.9's order, or null from a producer that predates them — which a consumer reads
+/// as nothing known, never as suitable (RP.1.16, PC-196).
+/// </param>
+/// <param name="AllergenTags">Every allergen flag in effect, in the catalogue's order, or null likewise.</param>
 /// <param name="HeroPicture">The picture at the top of its page, or null.</param>
 /// <param name="PublishedAt">When it first became public.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
@@ -58,7 +67,21 @@ public sealed record RecipeVersionPublishedV1(
     bool Tested,
     PublishedPictureV1? HeroPicture,
     DateTimeOffset PublishedAt,
-    DateTimeOffset UpdatedAt) : IIntegrationEvent;
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<PublishedRecipeTagV1>? DietTags = null,
+    IReadOnlyList<PublishedRecipeTagV1>? AllergenTags = null) : IIntegrationEvent;
+
+/// <summary>
+/// One diet tag or allergen flag of a published recipe, in the state in effect — computed from its ingredients, or a
+/// moderator's override (RP.1.9, RC-07). A label worked out from what the recipe is made of: never a health claim,
+/// never a guarantee, and a state that is not confirmed is never "free of" or "suitable".
+/// </summary>
+/// <param name="Key">The tag: an allergen's key (<c>milk</c>) or a diet's (<c>vegan</c>).</param>
+/// <param name="State">
+/// An allergen: <c>contains</c>, <c>does-not-contain</c> or <c>not-confirmed</c>. A diet: <c>suitable</c>,
+/// <c>not-suitable</c> or <c>not-confirmed</c>. A key or a state a consumer has not been taught means nothing known.
+/// </param>
+public sealed record PublishedRecipeTagV1(string Key, string State);
 
 /// <summary>One ingredient line of a published recipe.</summary>
 /// <param name="Text">The line as its author wrote it: "2 courgettes, sliced".</param>

@@ -93,6 +93,9 @@ public static class RecipesAccountData
         {
             NotExportedBecause = ExportPending,
         },
+        new("RecipeTagRefreshes", AccountErasure.NotAccountData,
+            "An ingredient whose Catalog allergen or diet answers changed, waiting for its published recipes to say "
+            + "their tags again (RP.1.16): an ingredient id and a place in the sweep, nobody's own."),
         new("RecipePictures", AccountErasure.Delete,
             "The projection of every picture the account uploaded: its size, the uploader's own description and "
             + "the credit they asked for. A recipe page serves all three, so they go with the account.")

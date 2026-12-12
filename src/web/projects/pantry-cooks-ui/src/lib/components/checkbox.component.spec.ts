@@ -113,7 +113,7 @@ describe('PcCheckboxComponent', () => {
     expect(parseFloat(ring.outlineOffset)).toBeGreaterThan(0);
   });
 
-  it('offers a 40px target', async () => {
+  it('offers a 44px target', async () => {
     const fixture = await createFixture();
 
     // The whole label is the target, which is what a 1.25rem box alone could never be — and what the bare
@@ -151,6 +151,53 @@ describe('PcCheckboxComponent', () => {
       expect(parseFloat(rendered.border)).withContext(`box border in ${theme}`).toBeGreaterThan(0);
       expect(rendered.appearance).withContext(`input appearance in ${theme}`).toBe('auto');
     }
+  });
+
+  it('takes a name and a value, so a plain form submits it with JavaScript off', async () => {
+    const fixture = await createFixture();
+    expect(input(fixture).getAttribute('name')).toBeNull();
+    expect(input(fixture).getAttribute('value')).toBeNull();
+
+    fixture.componentRef.setInput('name', 'diet');
+    fixture.componentRef.setInput('value', 'vegan');
+    fixture.detectChanges();
+
+    expect(input(fixture).name).toBe('diet');
+    expect(input(fixture).value).toBe('vegan');
+
+    const form = document.createElement('form');
+    form.append(host(fixture));
+    input(fixture).checked = true;
+    expect([...new FormData(form).entries()]).toEqual([['diet', 'vegan']]);
+  });
+
+  it('draws an optional figure for the eye and its words for a screen reader, 0 included', async () => {
+    const fixture = await createFixture();
+    expect(host(fixture).querySelector('.count')).toBeNull();
+    expect(host(fixture).getAttribute('data-count')).toBeNull();
+
+    fixture.componentRef.setInput('count', '1,204');
+    fixture.componentRef.setInput('countLabel', ['recipe', 'recipes']);
+    fixture.detectChanges();
+
+    const count = host(fixture).querySelector<HTMLElement>('.count')!;
+    expect(count.querySelector('[aria-hidden="true"]')?.textContent).toBe('1,204');
+    expect(count.querySelector('.pc-sr-only')?.textContent).toBe(' 1,204 recipes');
+
+    // A real space, so the accessible name is "Gluten-free 1,204 recipes" and never runs the two together.
+    expect(host(fixture).querySelector('label')?.textContent).toContain('Optional1,204 1,204 recipes');
+
+    // The figure takes the row's end, which is why a counted line is a block.
+    expect(host(fixture).getAttribute('data-count')).toBe('');
+
+    // One is the only singular there can be, and 0 is an answer rather than a gap.
+    fixture.componentRef.setInput('count', '1');
+    fixture.detectChanges();
+    expect(host(fixture).querySelector('.count .pc-sr-only')?.textContent).toBe(' 1 recipe');
+
+    fixture.componentRef.setInput('count', '0');
+    fixture.detectChanges();
+    expect(host(fixture).querySelector('.count .pc-sr-only')?.textContent).toBe(' 0 recipes');
   });
 
   it('draws the checked fill from a token in both themes', async () => {

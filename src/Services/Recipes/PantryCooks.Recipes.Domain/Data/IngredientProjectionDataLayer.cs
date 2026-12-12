@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Recipes.Domain.Gateways.Catalog;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 
 namespace PantryCooks.Recipes.Domain.Data;
 
@@ -21,14 +24,23 @@ internal interface IIngredientProjectionDataLayer
 }
 
 internal sealed class IngredientProjectionDataLayer(
-    IIngredientProjectionRepository ingredients, ICatalogIngredientGateway catalog, RecipesDbContext context)
+    IIngredientProjectionRepository ingredients,
+    ICatalogIngredientGateway catalog,
+    RecipesDbContext context,
+    IClock clock)
     : IIngredientProjectionDataLayer
 {
     public async Task<bool> ApplyAsync(IngredientUpdate update, CancellationToken cancellationToken)
     {
-        if (!await ingredients.StageAsync(update, cancellationToken).ConfigureAwait(false))
+        var staged = await ingredients.StageAsync(update, cancellationToken).ConfigureAwait(false);
+        if (!staged.Applied)
         {
             return false;
+        }
+
+        if (staged.FactsChanged)
+        {
+            await QueueTagRefreshAsync(update.Id, cancellationToken).ConfigureAwait(false);
         }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -45,9 +57,16 @@ internal sealed class IngredientProjectionDataLayer(
 
         foreach (var update in updates)
         {
-            if (await ingredients.StageAsync(update, cancellationToken).ConfigureAwait(false))
+            var staged = await ingredients.StageAsync(update, cancellationToken).ConfigureAwait(false);
+            if (!staged.Applied)
             {
-                applied++;
+                continue;
+            }
+
+            applied++;
+            if (staged.FactsChanged)
+            {
+                await QueueTagRefreshAsync(update.Id, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -60,5 +79,30 @@ internal sealed class IngredientProjectionDataLayer(
 
         context.ChangeTracker.Clear();
         return applied;
+    }
+
+    /// <summary>
+    /// Queues the ingredient for <c>RecipeTagRefreshSweep</c> (RP.1.16, PC-197), in the caller's own save: its
+    /// published recipes have to say their diet tags and allergen flags again, because the answers those rest on have
+    /// moved and nothing in the recipes themselves has.
+    /// </summary>
+    /// <remarks>
+    /// A further change while a pass is running clears the place that pass had reached: the recipes it has already
+    /// been through carry the answers it started with, so it has to begin again.
+    /// </remarks>
+    private async Task QueueTagRefreshAsync(Guid ingredientId, CancellationToken cancellationToken)
+    {
+        var queued = await context.RecipeTagRefreshes
+            .SingleOrDefaultAsync(refresh => refresh.IngredientId == ingredientId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (queued is null)
+        {
+            context.RecipeTagRefreshes.Add(new RecipeTagRefresh { IngredientId = ingredientId, QueuedAt = clock.UtcNow });
+            return;
+        }
+
+        queued.QueuedAt = clock.UtcNow;
+        queued.ResumeAfterRecipeId = null;
     }
 }

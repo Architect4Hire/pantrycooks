@@ -2,6 +2,7 @@ using System.Text.Json;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Search.Domain.Managers.Documents;
 using PantryCooks.Search.Domain.Managers.Projection;
+using PantryCooks.Search.Domain.Managers.Querying;
 
 namespace PantryCooks.Search.Load;
 
@@ -28,8 +29,12 @@ internal sealed class SyntheticCorpus
     /// The library's version. Raised whenever what <see cref="Recipes"/> builds changes, so figures from two versions
     /// are never read as one trend.
     /// </summary>
-    /// <remarks>2: RP.1.14's library. 3: the same recipes, their documents carrying RP.1.15's ingredient phrases.</remarks>
-    public const int Version = 3;
+    /// <remarks>
+    /// 2: RP.1.14's library. 3: the same recipes, their documents carrying RP.1.15's ingredient phrases. 4: the same
+    /// recipes again, with RP.1.16's facet fields — time bands, the diets each suits and the allergens each is
+    /// confirmed free of — and equipment terms, so the facets have something to filter and count.
+    /// </remarks>
+    public const int Version = 4;
 
     private static readonly string[] Adjectives =
     [
@@ -55,6 +60,8 @@ internal sealed class SyntheticCorpus
         ("cuisine", "Japanese"), ("cuisine", "French"), ("cuisine", "Greek"), ("cuisine", "American"), ("cuisine", "Korean"),
         ("course", "Main dish"), ("course", "Side dish"), ("course", "Dessert"), ("course", "Breakfast"), ("course", "Snack"),
         ("occasion", "Weeknight"), ("occasion", "Holiday"), ("occasion", "Picnic"), ("season", "Summer"), ("season", "Winter"),
+        ("equipment", "Sheet pan"), ("equipment", "Slow cooker"), ("equipment", "Air fryer"), ("equipment", "Wok"),
+        ("equipment", "Blender"),
     ];
 
     private static readonly string[] Sources = ["community", "editorial", "pantrypress", "creatorpantry"];
@@ -192,8 +199,22 @@ internal sealed class SyntheticCorpus
                     new DocumentRendition(NextGuid(random), format, $"image/{format}", width, width * 3 / 4)))]);
         }
 
-        return new DocumentSource(recipe, lines, picture, chosen);
+        // The tags Recipes would compute (RP.1.16). About a third of the library suits each diet and is confirmed free
+        // of each allergen; the rest is not confirmed, which is what most of a real library is, and which no facet
+        // answers. Drawn from this recipe's own generator, so the library is the same every run.
+        var diets = Tags(random, SearchDietFacet.Keys, SearchDietFacet.Suitable);
+        var allergens = Tags(random, SearchAllergenFacet.Keys, SearchAllergenFacet.DoesNotContain);
+
+        return new DocumentSource(recipe, lines, picture, chosen, diets, allergens);
     }
+
+    /// <summary>One state per tag, as Recipes publishes them: the permissive one about a third of the time.</summary>
+    private static IReadOnlyList<DocumentTag> Tags(Random random, IReadOnlyList<string> keys, string permissive) =>
+        [.. keys.Select(key => new DocumentTag(key, random.Next(3) == 0 ? permissive : "not-confirmed"))];
+
+    /// <summary>The keys of one taxonomy facet's terms, for the mix to narrow by.</summary>
+    public IReadOnlyList<string> TermKeysOf(string facet) =>
+        [.. terms.Where(term => term.Facet == facet).Select(term => term.Key)];
 
     private static DocumentLine Line(Random random, StarterIngredient ingredient)
     {

@@ -14,13 +14,18 @@ let nextId = 0;
  *
  * The real input stays in the DOM, focusable and in the accessibility tree; it is only visually replaced by the
  * box beside it. So keyboard behaviour, the `checked` semantics a screen reader announces, and form
- * participation are the browser's, not this component's.
+ * participation are the browser's, not this component's: with `name` and `value` a plain `GET` form submits it,
+ * which is how a filters panel works with JavaScript off.
  *
  * Checked reads as a glyph rather than as a colour — the fill is reinforcement, not the signal — and one set of
  * markup serves both themes, with every value a `--pc-*` token.
  *
  * The label is `--pc-font-size-sm`, the size of a form control. A surface read from further away sets
  * `--pc-checkbox-font-size` on the host to a type token; the box and the 44px target do not change.
+ *
+ * **An optional figure.** `count` draws a number at the line's end — a filter's "how many recipes this would give" —
+ * with `countLabel`'s noun read beside it, so it is never spoken as a bare number. The consumer formats the figure;
+ * nothing is worked out here, and 0 is shown as readily as 182, because 0 is an answer.
  */
 @Component({
   selector: 'pc-checkbox',
@@ -29,6 +34,8 @@ let nextId = 0;
     <input
       type="checkbox"
       [id]="resolvedId()"
+      [attr.name]="name() || null"
+      [attr.value]="value() || null"
       [checked]="checked()"
       [disabled]="disabled()"
       (change)="onToggle($event)"
@@ -39,6 +46,13 @@ let nextId = 0;
       }
     </span>
     <span class="text">{{ label() }}</span>
+    @if (count() !== null) {
+      <span class="count">
+        <span aria-hidden="true">{{ count() }}</span>
+        <!-- The leading space is deliberate: it is what parts the label from the figure in the accessible name. -->
+        <span class="pc-sr-only">&#32;{{ countSaid() }}</span>
+      </span>
+    }
   </label>`,
   styles: [
     `
@@ -98,12 +112,30 @@ let nextId = 0;
       input:disabled ~ .text {
         color: var(--pc-text-muted);
       }
+      /* The figure sits at the line's end, in the muted ink a secondary fact is drawn in, and never alone: the
+         hidden words beside it are what a screen reader reads, so "182" is never spoken as a bare number. */
+      .count {
+        margin-left: auto;
+        padding-left: var(--pc-space-2);
+        color: var(--pc-text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      input:disabled ~ .count {
+        color: var(--pc-text-faint);
+      }
       :host([data-disabled]) label {
         cursor: not-allowed;
       }
+      /* A line that carries a figure takes the row, so the figure sits at its end rather than beside the words. */
+      :host([data-count]) {
+        display: block;
+      }
+      :host([data-count]) label {
+        width: 100%;
+      }
     `,
   ],
-  host: { '[attr.data-disabled]': 'disabled() || null' },
+  host: { '[attr.data-disabled]': 'disabled() || null', '[attr.data-count]': 'count() === null ? null : ""' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PcCheckboxComponent {
@@ -114,10 +146,38 @@ export class PcCheckboxComponent {
   /** Given only when something outside needs to name this control; otherwise one is generated. */
   readonly inputId = input('');
 
+  /**
+   * The name and value a plain form submits this box under, for a page that must work with JavaScript off. Given
+   * together or not at all; without them the box is a control the feature reads from `checked`, as before.
+   */
+  readonly name = input('');
+  readonly value = input('');
+
+  /**
+   * A figure beside the label, already formatted by the consumer — "182", "1,204". Null shows none. The server's
+   * number, never worked out here.
+   */
+  readonly count = input<string | null>(null);
+
+  /**
+   * The noun for one and for several, so the figure is read as "182 recipes" rather than as a stray "182". Shown to
+   * no one; the digits alone are what the eye reads.
+   */
+  readonly countLabel = input<readonly [string, string]>(['result', 'results']);
+
   /** Allocated once per instance, so the id is stable however often the template renders. */
   private readonly fallbackId = `pc-checkbox-${++nextId}`;
 
   protected readonly resolvedId = computed(() => this.inputId() || this.fallbackId);
+
+  protected readonly countSaid = computed(() => {
+    const count = this.count();
+    if (count === null) return '';
+    const [one, many] = this.countLabel();
+
+    // "1" is the only singular there can be: the consumer formats the figure, so its digits are all there is to read.
+    return `${count} ${count === '1' ? one : many}`;
+  });
 
   protected onToggle(event: Event): void {
     this.checked.set((event.target as HTMLInputElement).checked);

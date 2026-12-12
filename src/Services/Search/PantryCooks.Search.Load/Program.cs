@@ -115,7 +115,11 @@ try
                 Offset = query.Offset,
                 Limit = SearchLimits.DefaultPageSize,
                 Sort = MeilisearchIndexGateway.SortFor(query.Sort),
-                Filter = MeilisearchIndexGateway.FilterFor(engineMix.Filters(query)),
+                Filter = MeilisearchIndexGateway.FilterFor(engineMix.Filters(query), engineMix.FacetFilters(query)),
+
+                // Every first page asks for the facets' counts (RP.1.16), so the engine's own stage does too; the
+                // extra query a chosen facet costs is the Api's, and is measured in the stages that go through it.
+                Facets = [.. SearchFacets.All.Select(SearchFacets.FieldOf).Distinct(StringComparer.Ordinal)],
                 AttributesToRetrieve = SearchIndexSchema.Retrieved,
             },
             cancellationToken);

@@ -64,6 +64,13 @@ internal interface ISearchDataLayer
 
     /// <summary>Records how far that rebuild has gone, after the documents up to <paramref name="resumeAfter"/> were written.</summary>
     Task RecordIndexRebuildAsync(int documentVersion, Guid? resumeAfter, bool completed, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The active terms of each facet, which are the values the taxonomy facets offer (RP.1.16): from the hold when it
+    /// is fresh, and from the copy when it is not (PC-199).
+    /// </summary>
+    Task<IReadOnlyList<TaxonomyFacetValue>> ActiveTermsAsync(
+        IReadOnlyCollection<string> facets, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchDataLayer(
@@ -73,7 +80,8 @@ internal sealed class SearchDataLayer(
     ICatalogReferenceGateway catalog,
     SearchDbContext context,
     IOutbox outbox,
-    IClock clock) : ISearchDataLayer
+    IClock clock,
+    TaxonomyFacetValues taxonomyValues) : ISearchDataLayer
 {
     /// <summary>How many recipes one index command names: enough to batch, small enough to retry cheaply.</summary>
     public const int RecipesPerCommand = 200;
@@ -99,13 +107,14 @@ internal sealed class SearchDataLayer(
         InTransactionAsync(async ct =>
         {
             var written = await ApplyRecipesAsync(updates, ct).ConfigureAwait(false);
-            await projection.RecordBackfillAsync(BackfillProgress.RecipesBackfill, resumeAfter, completed, clock.UtcNow, ct)
+            await projection.RecordBackfillAsync(
+                    BackfillProgress.RecipesFill(ProjectionShape.CopyVersion), resumeAfter, completed, clock.UtcNow, ct)
                 .ConfigureAwait(false);
             return written;
         }, cancellationToken);
 
     public Task<BackfillProgress?> RecipesBackfillAsync(CancellationToken cancellationToken) =>
-        projection.BackfillProgressAsync(BackfillProgress.RecipesBackfill, cancellationToken);
+        projection.BackfillProgressAsync(BackfillProgress.RecipesFill(ProjectionShape.CopyVersion), cancellationToken);
 
     public Task<int> ApplyIngredientsAsync(IReadOnlyList<IngredientUpdate> updates, CancellationToken cancellationToken) =>
         InTransactionAsync(async ct =>
@@ -180,6 +189,10 @@ internal sealed class SearchDataLayer(
 
     public Task<List<IngredientMatch>> IngredientsNamedAsync(IReadOnlyCollection<string> words, CancellationToken cancellationToken) =>
         projection.IngredientsNamedAsync(words, cancellationToken);
+
+    public Task<IReadOnlyList<TaxonomyFacetValue>> ActiveTermsAsync(
+        IReadOnlyCollection<string> facets, CancellationToken cancellationToken) =>
+        taxonomyValues.GetAsync(ct => projection.ActiveTermsAsync(facets, ct), cancellationToken);
 
     public Task<BackfillProgress?> IndexRebuildAsync(int documentVersion, CancellationToken cancellationToken) =>
         projection.BackfillProgressAsync(BackfillProgress.IndexRebuild(documentVersion), cancellationToken);

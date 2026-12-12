@@ -10,8 +10,8 @@ import { BROWSER_READ_TIMEOUT_MS, SERVER_READ_TIMEOUT_MS } from './recipes-api.s
 import { call } from './gateway-call';
 
 /**
- * What a search asks for: the words, the order, the ingredients in and out (RP.1.15) and, after the first page, the
- * cursor the server handed back.
+ * What a search asks for: the words, the order, the ingredients in and out (RP.1.15), the facet values in force
+ * (RP.1.16) and, after the first page, the cursor the server handed back.
  */
 export interface SearchRequest {
   readonly q: string;
@@ -21,7 +21,26 @@ export interface SearchRequest {
   /** Ingredients no recipe has. */
   readonly exclude: readonly string[];
   readonly cursor: string | null;
+  /**
+   * The facet values in force (RP.1.16), by the facet's request parameter: `{ diet: ['vegan'], cuisine: ['italian'] }`.
+   * A facet with none is absent. What a facet offers is the server's; the page sends back what it was given.
+   */
+  readonly facets: SearchFacetSelection;
 }
+
+/** The facet values in force, by facet parameter. */
+export type SearchFacetSelection = Readonly<Record<string, readonly string[]>>;
+
+/** The facets a search page sends, in the order the panel shows them. */
+export const SEARCH_FACETS: readonly string[] = [
+  'time',
+  'diet',
+  'without',
+  'cuisine',
+  'course',
+  'equipment',
+  'difficulty',
+];
 
 /**
  * Search's public read (RP.1.13), for the search page. On the server it calls Search directly, at the origin
@@ -43,6 +62,9 @@ export class SearchApiService {
     if (request.cursor) params = params.set('cursor', request.cursor);
     for (const word of request.include) params = params.append('include', word);
     for (const word of request.exclude) params = params.append('exclude', word);
+    for (const facet of SEARCH_FACETS) {
+      for (const value of request.facets[facet] ?? []) params = params.append(facet, value);
+    }
     const path = '/api/v1/search/recipes';
 
     if (!this.server) {

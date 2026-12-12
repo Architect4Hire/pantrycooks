@@ -2346,7 +2346,7 @@ report anything that differs from what was asked.
     was answering 503.
   - Every .NET build ran with `-p:WarningsNotAsErrors=NU1903`, as RP.1.12 recorded.
 
-## RP.1.16 Search facets — MVP
+## RP.1.16 Search facets — MVP — done
 
 ```text
 SCOPE: Facets for time, rating, diet, allergen, cuisine, course, difficulty, equipment and calories (when
@@ -2360,6 +2360,72 @@ UTILIZATION: design-review after implementation.
 BEHAVIOR: Inspect what exists; show the facet list and count rules; wait for approval; implement; verify with
 tests per facet and specs; report anything that differs from what was asked.
 ```
+
+- Delivered: seven facets on the recipe search, each value with its count, and the filters panel that shows them.
+  The decisions are in `docs/architecture-decisions/rp-1-16-facets.md` (PC-195..PC-201). The owner approved the facet
+  list and the count rules before implementation and chose on three questions: rating and calories left out and
+  recorded (PC-195), the full tag freshness — the event, an override's own publication and a sweep for a changed
+  Catalog answer (PC-196, PC-197) — and one value at a time for cuisine, course and equipment, each a native select
+  (PC-200).
+
+  ```text
+  Recipes   RecipeVersionPublished.v1 + dietTags[], allergenTags[] { key, state }, by a reviewed guard exception
+            an override and its clearing publish the recipe again; recipes.RecipeTagRefreshes + TagRefreshSweep for a
+              changed Catalog answer, 100 recipes a page, resumable        migration RecipeTagRefreshes
+  Search    GET /api/v1/search/recipes?…&time=&diet=&without=&cuisine=&course=&equipment=&difficulty=
+              answer + facets[] { facet, label, multiple, values[] { value, label, count, selected } }
+            index: filterable termKeys, timeBands, diets, freeOf, difficulty; maxValuesPerFacet 1000
+              DocumentVersion 3 (rebuild) and CopyVersion 2 (one more fill from Recipes)   migration RecipeFacets
+              one MultiSearchAsync beside the main query: a count query per facet narrowed by
+            Load: 10% of the mix names facets; library v4
+  Web       pc-checkbox + name/value and count/countLabel; /search: one GET form, seven facet groups, counts, tokens
+  ```
+
+  What differs from what was asked:
+  - **Rating and calories are not built** (PC-195): neither figure exists — ratings are RP.3.7's and nutrition
+    RP.10.11's — and a facet with nothing behind it is a filter that silently matches nothing. Seven facets ship, and
+    the answer's shape takes a new one without a breaking change.
+  - **The prompt names one service, and the change touches two** (PC-196, PC-197). A recipe's tags are computed on
+    every read and stored nowhere, so Search cannot have them without Recipes sending them — which RP.1.9 recorded as
+    this prompt's to design. A moderator's override, and a Catalog answer that changes, now publish the recipe again.
+  - **Time and difficulty are selects, not the mockup's pills**, so every facet is a form control and the panel
+    narrows the search with JavaScript off; "leave out allergens" is a column of boxes with counts rather than pills,
+    because the count is the point.
+  - **The mockup's More group** — tested only, 4 stars and up, has video, one pan — and its "Save this search" and
+    pantry switch are not in the prompt's list and wait for their own prompts.
+- Review: `design-review` ranked fifteen items. **Five were taken**: the allergen group now says in words that a
+  recipe not confirmed is left out and that this is not a guarantee; the hidden words beside a count carry a leading
+  space, so the accessible name never runs the label into the figure; the panel is **one** form rather than two, so
+  Include, Leave out and Apply filters all carry the whole search and the group rules sit right; focus returns to the
+  facet control the cook used (WCAG 3.2.2); a dead class and a stale "40px" test name went. The rest is recorded
+  below.
+- Verification:
+  - Search: **116 tests pass**, 33 of them the relevance fixtures (version 3: ten new facet queries and the counts,
+    including a facet counted without its own choice), against a real `getmeili/meilisearch:v1.60.1`. Recipes: **622
+    pass**, nine of them new for the tags on the event, the override's publication and the refresh sweep.
+  - OpenAPI and event snapshots regenerated and read: additive on both services. Every query parameter is named, so
+    the document still says `q` and not `Q`.
+  - Web: `npm run build` is clean; `npm test` passes with the page contract under no new exemption, **622 library**
+    and **205 app** specs. Prettier and `dotnet format` are clean on everything this prompt touched.
+  - The page was looked at in a browser at 1440 and 393 wide, light and dark, and at 200% zoom, served from this
+    build against a stub of Search's answer: the panel folds to "Filters, 6 on" on a phone, no control is under 44px,
+    and the counted box reads "Gluten-free 182 recipes".
+  - **The budget run failed its gate, and the facets are not why.** Steady p95 was **198.5 ms**, under the 300 ms
+    budget, but 6.37% of requests timed out where at most 0.1% may. The owner's whole `aspire run` was up through it
+    (SQL, two emulator MSSQL containers, ClamAV, Redis, storage, a second Meilisearch) at a load average of 12–27.
+    By kind, the searches that *name* a facet were among the fastest (p95 **88.7 ms**, against 280 ms for several
+    words and 577 ms for a deep page); the same mix straight at the engine at 20/s cost **0.57% errors without the
+    counts and 0.91% with**, p95 49 ms against 34 ms. The report is beside the record.
+- Known gaps:
+  - **No passing budget run** on a quiet machine; the scheduled job is the calibration.
+  - **Neither migration was run against SQL Server by hand**, unlike RP.1.15's.
+  - **A select's accessible name carries its value** (`pc-select-field` wraps the select in its label), so "Cuisine"
+    may read as "Cuisine, Italian (7)". It predates this prompt — the sort select has it too — and the fix is the
+    library's label wiring, not this page's.
+  - **A single-control facet is named twice**: the group's legend and the select's own hidden label say the same word.
+  - **The tokens above the results are script-only**: with JavaScript off the panel's own controls are the way to take
+    a filter off, as they already were for the ingredients.
+  - **A facet count is a bare figure** beside its label for a sighted reader; the noun is said only to a screen reader.
 
 ## RP.1.17 Home feed — MVP
 

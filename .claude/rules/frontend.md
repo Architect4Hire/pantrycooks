@@ -58,8 +58,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   then reviews; a right rail holds this week's plan, the shopping list and "Use it up". `index.html` in the mockups
   is the reference.
 - **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
-  time, diet, allergens, cuisine, more), active filter tokens, sort, a `ul[pcCardGrid]` of `pc-recipe-card`, and
-  "Show more". `search.html` is the reference.
+  time, diet, allergens, cuisine, course, equipment, difficulty), active filter tokens, sort, a `ul[pcCardGrid]` of
+  `pc-recipe-card`, and "Show more". Every facet value carries the count the server worked out for it, 0 included; the
+  panel is a plain GET form, so it narrows the results with JavaScript off. `search.html` is the reference.
 - **Pantry, lists and the recipe box** are libraries; a **shopping list** groups `pc-check-row`s by aisle with the
   cart action at its foot.
 - **Meal plan** is a library of days; plan generation is a flow.

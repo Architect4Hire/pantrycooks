@@ -63,6 +63,61 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "diet",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "without",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "cuisine",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "course",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "equipment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -222,7 +277,8 @@
           "total",
           "totalIsEstimate",
           "results",
-          "nextCursor"
+          "nextCursor",
+          "facets"
         ],
         "type": "object",
         "properties": {
@@ -266,6 +322,66 @@
               "null",
               "string"
             ]
+          },
+          "facets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetServiceModel"
+            }
+          }
+        }
+      },
+      "SearchFacetServiceModel": {
+        "required": [
+          "facet",
+          "label",
+          "multiple",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "facet": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "multiple": {
+            "type": "boolean"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetValueServiceModel"
+            }
+          }
+        }
+      },
+      "SearchFacetValueServiceModel": {
+        "required": [
+          "value",
+          "label",
+          "count",
+          "selected"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "selected": {
+            "type": "boolean"
           }
         }
       },

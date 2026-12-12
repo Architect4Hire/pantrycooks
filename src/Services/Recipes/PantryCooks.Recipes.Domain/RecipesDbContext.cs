@@ -98,6 +98,9 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
     /// <summary>Every moderator action on a recipe's tags, append-only (RP.1.9).</summary>
     internal DbSet<RecipeTagAuditEntry> RecipeTagAuditEntries => Set<RecipeTagAuditEntry>();
 
+    /// <summary>The ingredients whose changed Catalog answers the published recipes must say again (RP.1.16, PC-197).</summary>
+    internal DbSet<RecipeTagRefresh> RecipeTagRefreshes => Set<RecipeTagRefresh>();
+
     /// <summary>Which accounts have been erased, so nothing of theirs is projected after the fact (PC-101).</summary>
     internal DbSet<RecipeAccountErasure> RecipeAccountErasures => Set<RecipeAccountErasure>();
 
@@ -126,6 +129,7 @@ public sealed class RecipesDbContext(DbContextOptions<RecipesDbContext> options)
         modelBuilder.ApplyConfiguration(new CatalogIngredientDietConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTagOverrideConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTagAuditEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeTagRefreshConfiguration());
     }
 }
 

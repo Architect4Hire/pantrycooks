@@ -366,7 +366,7 @@ public class IngredientFilterTests
 
         Assert.Empty((await QueryForAsync(search)).Ingredients);
 
-        Assert.Null(MeilisearchIndexGateway.FilterFor([]));
+        Assert.Null(MeilisearchIndexGateway.FilterFor([], []));
 
     }
 
@@ -388,7 +388,8 @@ public class IngredientFilterTests
 
             new IngredientFilter(false, [], ["say \"when\\"]),
 
-        ]);
+        ],
+        []);
 
 
 

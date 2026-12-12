@@ -16,6 +16,12 @@ public sealed class RecipeDocument
     /// <summary>The revision of the message this row was written from; an older one is ignored.</summary>
     public long Revision { get; set; }
 
+    /// <summary>
+    /// The shape of the copy this row was written to (<see cref="ProjectionShape.CopyVersion"/>, RP.1.16): what lets
+    /// a row written before a fact existed be filled in from Recipes without waiting for the recipe to change.
+    /// </summary>
+    public int CopyVersion { get; set; }
+
     public string Slug { get; set; } = string.Empty;
 
     public string Title { get; set; } = string.Empty;
@@ -36,6 +42,15 @@ public sealed class RecipeDocument
 
     /// <summary>The card's picture, as JSON (<see cref="DocumentPicture"/>), or null.</summary>
     public string? HeroPicture { get; set; }
+
+    /// <summary>
+    /// Every diet tag in effect, as JSON (<see cref="DocumentTag"/>), as Recipes computed it (RP.1.16, PC-196);
+    /// <c>[]</c> from a message that carried none, which reads as nothing known — never as suitable.
+    /// </summary>
+    public string DietTags { get; set; } = "[]";
+
+    /// <summary>Every allergen flag in effect, as JSON, likewise.</summary>
+    public string AllergenTags { get; set; } = "[]";
 
     public DateTimeOffset PublishedAt { get; set; }
 
@@ -113,6 +128,25 @@ public sealed class SearchTerm
 }
 
 /// <summary>
+/// The shape of Search's own copy of a recipe (RP.1.16, PC-198), raised when the copy gains a fact its producer's
+/// message already carried but a row already written cannot hold — a recipe's diet tags and allergen flags.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Recipes' events keep the copy current, but only for a recipe that changes: a recipe published a year ago sends
+/// nothing, so its row would hold no tags and answer no diet facet. A raised version is therefore two things: the
+/// recipe fill is <b>named</b> for it (<see cref="BackfillProgress.RecipesFill"/>), so it runs once more and reads
+/// every published recipe again from Recipes; and a page of that fill is applied even though its revision is the one
+/// the row already holds, because the row is of the older shape.
+/// </para>
+/// <para>1: RP.1.13's copy. 2: RP.1.16's diet tags and allergen flags.</para>
+/// </remarks>
+public static class ProjectionShape
+{
+    public const int CopyVersion = 2;
+}
+
+/// <summary>
 /// How far a backfill has read (PC-179): written in the same transaction as each page it applies, so a fill that fails
 /// or restarts part-way resumes where it stopped, and one that finished is never run again.
 /// </summary>
@@ -132,6 +166,16 @@ public sealed class BackfillProgress
     public const string RecipesBackfill = "recipes";
 
     /// <summary>
+    /// The fill of the recipes for one shape of Search's copy (RP.1.16): <c>recipes</c> for the first, which keeps
+    /// the row RP.1.13 wrote, and <c>recipes-v2</c> for the next. A shape that gains a fact every message already
+    /// carries is filled from Recipes once more, resumably, by the same rule as the first fill
+    /// (<see cref="ProjectionShape.CopyVersion"/>).
+    /// </summary>
+    public static string RecipesFill(int copyVersion) => copyVersion <= 1
+        ? RecipesBackfill
+        : "recipes-v" + copyVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// The Worker's rebuild of every document for one version of the document's shape (RP.1.15): <c>index-v2</c>. A
     /// shape that gains a field the engine filters on is rebuilt from the copy once, resumably, by the same rule as a
     /// fill (<c>SearchIndexSchema.DocumentVersion</c>).
@@ -142,6 +186,13 @@ public sealed class BackfillProgress
 
 /// <summary>One ingredient line in <see cref="RecipeDocument.IngredientLines"/>.</summary>
 public sealed record DocumentLine(string Text, Guid? IngredientId);
+
+/// <summary>
+/// One diet tag or allergen flag in <see cref="RecipeDocument.DietTags"/> or <see cref="RecipeDocument.AllergenTags"/>
+/// (RP.1.16): the state Recipes says is in effect. A state Search has not been taught matches no facet, which is the
+/// safe answer — never "free of", never "suitable".
+/// </summary>
+public sealed record DocumentTag(string Key, string State);
 
 /// <summary>The card's picture in <see cref="RecipeDocument.HeroPicture"/>.</summary>
 public sealed record DocumentPicture(

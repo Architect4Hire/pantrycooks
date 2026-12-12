@@ -69,9 +69,11 @@ internal sealed class SearchProjectionBusiness(ISearchDataLayer search) : ISearc
 
     public async Task<int> BackfillRecipesAsync(CancellationToken cancellationToken)
     {
-        // Filled once (PC-179). Recipes' outbox delivers every change at least once, so a copy whose fill has completed is
-        // kept current by the events; reading a million recipes on every start would buy nothing. A fill that failed or
-        // was stopped part-way resumes after the last page it committed, rather than being taken for finished.
+        // Filled once per shape of the copy (PC-179, PC-198). Recipes' outbox delivers every change at least once, so a
+        // copy whose fill has completed is kept current by the events; reading a million recipes on every start would buy
+        // nothing. A fill that failed or was stopped part-way resumes after the last page it committed, rather than being
+        // taken for finished — and a copy that has gained a fact every message already carries is filled once more,
+        // under its own name, because a recipe that has not changed since would never send it.
         var progress = await search.RecipesBackfillAsync(cancellationToken).ConfigureAwait(false);
         if (progress?.CompletedAt is not null)
         {

@@ -65,15 +65,7 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
             return Task.FromResult<IndexAnswer?>(null);
         }
 
-        var words = query.Words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var matching = documents.Values
-            .Where(document => words.All(word =>
-                new[] { document.Title, document.Summary ?? string.Empty, document.Byline }
-                    .Concat(document.Ingredients).Concat(document.Tags)
-                    .Any(text => text.Contains(word, StringComparison.OrdinalIgnoreCase)))
-                && (query.Ingredients.Count == 0
-                    || (document.IngredientPhrases is not null && query.Ingredients.All(filter => Satisfies(document, filter)))))
-            .ToList();
+        var matching = Matching(query, query.Facets).ToList();
 
         IEnumerable<IndexedRecipe> ordered = query.Sort switch
         {
@@ -87,7 +79,77 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
                 document.Tested, document.TotalMinutes, document.Difficulty, document.Picture).ToResult())
             .ToList();
 
-        return Task.FromResult<IndexAnswer?>(new IndexAnswer(hits, EstimateOverride ?? matching.Count));
+        // The facets' counts as the real gateway reads them (RP.1.16): a facet with a value chosen is counted with its
+        // own choice dropped and every other filter in force, so the fake and the engine answer the same thing.
+        var counts = new Dictionary<string, IReadOnlyDictionary<string, int>>(StringComparer.Ordinal);
+        foreach (var facet in query.CountFacets)
+        {
+            var without = Matching(query, [.. query.Facets.Where(chosen => chosen.Facet != facet)]);
+            var byValue = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            foreach (var document in without)
+            {
+                foreach (var value in ValuesOf(document, SearchFacets.FieldOf(facet), facet))
+                {
+                    byValue[value] = byValue.TryGetValue(value, out var count) ? count + 1 : 1;
+                }
+            }
+
+            counts[facet] = byValue;
+        }
+
+        return Task.FromResult<IndexAnswer?>(new IndexAnswer(hits, EstimateOverride ?? matching.Count, counts));
+    }
+
+    /// <summary>Every document the words, the ingredients and <paramref name="facets"/> together match.</summary>
+    private IEnumerable<IndexedRecipe> Matching(IndexQuery query, IReadOnlyList<FacetFilter> facets)
+    {
+        var words = query.Words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        return documents.Values
+            .Where(document => words.All(word =>
+                new[] { document.Title, document.Summary ?? string.Empty, document.Byline }
+                    .Concat(document.Ingredients).Concat(document.Tags)
+                    .Any(text => text.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                && (query.Ingredients.Count == 0
+                    || (document.IngredientPhrases is not null && query.Ingredients.All(filter => Satisfies(document, filter))))
+                && facets.All(facet => Satisfies(document, facet)));
+    }
+
+    /// <summary>
+    /// A facet is satisfied when the document carries one of its values — or every one of them, for the diets and the
+    /// allergens, which stack. A document with nothing in the field satisfies nothing: every facet filters positively.
+    /// </summary>
+    private static bool Satisfies(IndexedRecipe document, FacetFilter facet)
+    {
+        var held = ValuesOf(document, facet.Field, facet.Facet, raw: true);
+        return facet.All
+            ? facet.Values.All(value => held.Contains(value, StringComparer.Ordinal))
+            : facet.Values.Any(value => held.Contains(value, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The document's own values of one index field. With <paramref name="raw"/> they are in the index's form, as a
+    /// filter names them; without, in the facet's own form, as a count is keyed by — a taxonomy term's prefix off.
+    /// </summary>
+    private static IReadOnlyList<string> ValuesOf(IndexedRecipe document, string field, string facet, bool raw = false)
+    {
+        IReadOnlyList<string> held = field switch
+        {
+            "timeBands" => document.TimeBands ?? [],
+            "diets" => document.Diets ?? [],
+            "freeOf" => document.FreeOf ?? [],
+            "difficulty" => document.Difficulty is { } difficulty ? [difficulty] : [],
+            _ => document.TermKeys ?? [],
+        };
+
+        if (raw || !SearchFacets.TaxonomyFacetOf.TryGetValue(facet, out var taxonomy))
+        {
+            return held;
+        }
+
+        var prefix = taxonomy + ":";
+        return [.. held.Where(value => value.StartsWith(prefix, StringComparison.Ordinal)).Select(value => value[prefix.Length..])];
     }
 
     /// <summary>

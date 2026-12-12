@@ -6,7 +6,8 @@ namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 
 /// <summary>
 /// A published recipe as <see cref="RecipeVersionPublishedV1"/> carries it (RP.1.13, PC-178): the same facts its
-/// public read shows, from the same record, so the event can never say more than the page does.
+/// public read shows, from the same record, so the event can never say more than the page does — its diet tags and
+/// allergen flags included, computed here by the same code as the page's (RP.1.16, PC-196).
 /// </summary>
 internal static class RecipePublication
 {
@@ -27,6 +28,11 @@ internal static class RecipePublication
             throw new InvalidOperationException("Only a published recipe from a public source is ever published as an event.");
         }
 
+        // The same computation as the public page's, from the same record (RP.1.9's rules, RP.1.16): the state in
+        // effect per tag, a moderator's override included and a lapsed one excluded, so the event and the page can
+        // never disagree about whether a recipe is free of an allergen.
+        var tags = RecipeMapping.AdminTags(recipe);
+
         return new RecipeVersionPublishedV1(
             recipe.Id,
             revision,
@@ -41,7 +47,9 @@ internal static class RecipePublication
             recipe.TestedAt is not null,
             ToPicture(recipe.HeroPicture),
             publishedAt,
-            recipe.UpdatedAt);
+            recipe.UpdatedAt,
+            [.. tags.Diets.Select(tag => new PublishedRecipeTagV1(tag.Key, tag.State))],
+            [.. tags.Allergens.Select(tag => new PublishedRecipeTagV1(tag.Key, tag.State))]);
     }
 
     /// <summary>The canonical ingredient a line's parse names, when that parse is trusted (PC-145); never a guess.</summary>

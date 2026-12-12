@@ -258,6 +258,17 @@ namespace PantryCooks.Search.Domain.Migrations
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AllergenTags")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CopyVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DietTags")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Difficulty")
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");

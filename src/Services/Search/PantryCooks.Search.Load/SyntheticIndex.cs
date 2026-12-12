@@ -41,7 +41,7 @@ internal sealed class SyntheticIndex(MeilisearchClient client, SyntheticCorpus c
             // A library built by an older version has documents of an older shape, which settings cannot change.
             var sample = await client.Index(SearchIndexSchema.RecipesIndex)
                 .GetDocumentsAsync<System.Text.Json.JsonElement>(new Meilisearch.QueryParameters.DocumentsQuery { Limit = 1 }, cancellationToken);
-            if (sample.Results.FirstOrDefault() is var first && !first.TryGetProperty("ingredientPhrases", out _))
+            if (sample.Results.FirstOrDefault() is var first && !first.TryGetProperty("freeOf", out _))
             {
                 throw new InvalidOperationException(
                     $"--reuse was asked for, but the engine's library was built before version {SyntheticCorpus.Version}: build it again.");

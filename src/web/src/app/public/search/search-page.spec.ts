@@ -48,6 +48,43 @@ const result = (n: number, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** A facet as the wire carries it (RP.1.16): every value it offers, each with its count. */
+const facet = (
+  name: string,
+  label: string,
+  multiple: boolean,
+  values: readonly (readonly [string, string, number, boolean])[],
+) => ({
+  facet: name,
+  label,
+  multiple,
+  values: values.map(([value, text, count, selected]) => ({ value, label: text, count, selected })),
+});
+
+/** The seven facets, as a first page carries them. */
+const facets = (overrides: Record<string, unknown>[] = []) =>
+  [
+    facet('time', 'Total time', false, [
+      ['15', 'Under 15 min', 4, false],
+      ['30', 'Under 30 min', 12, false],
+    ]),
+    facet('diet', 'Diet', true, [
+      ['vegetarian', 'Vegetarian', 9, false],
+      ['vegan', 'Vegan', 0, false],
+    ]),
+    facet('without', 'Leave out allergens', true, [
+      ['milk', 'Milk', 1204, false],
+      ['peanuts', 'Peanuts', 3, false],
+    ]),
+    facet('cuisine', 'Cuisine', false, [
+      ['italian', 'Italian', 7, false],
+      ['indian', 'Indian', 2, false],
+    ]),
+    facet('course', 'Course', false, [['dessert', 'Dessert', 1, false]]),
+    facet('equipment', 'Equipment', false, [['wok', 'Wok', 1, false]]),
+    facet('difficulty', 'Difficulty', false, [['easy', 'Easy', 8, false]]),
+  ].map((one, at) => ({ ...one, ...(overrides[at] ?? {}) }));
+
 /** Search's answer as the wire carries it (`openapi-v1.json`). */
 const wire = (overrides: Record<string, unknown> = {}) => ({
   query: 'chicken',
@@ -58,6 +95,7 @@ const wire = (overrides: Record<string, unknown> = {}) => ({
   totalIsEstimate: false,
   results: [result(1), result(2)],
   nextCursor: 'bzE6Mg',
+  facets: facets(),
   ...overrides,
 });
 
@@ -67,7 +105,7 @@ const page = (overrides: Record<string, unknown> = {}): SearchPage => {
   return decoded;
 };
 
-const request: SearchRequest = { q: 'chicken', sort: 'relevance', include: [], exclude: [], cursor: null };
+const request: SearchRequest = { q: 'chicken', sort: 'relevance', include: [], exclude: [], cursor: null, facets: {} };
 
 describe('decodeSearchPage', () => {
   it('decodes the answer as its contract writes it, a card picture in the recipe page shape', () => {
@@ -135,6 +173,7 @@ describe('SearchApiService', () => {
       include: ['chicken', 'rice'],
       exclude: ['mushrooms'],
       cursor: 'bzE6MjQ',
+      facets: { diet: ['vegan'], without: ['milk', 'wheat'], cuisine: ['italian'] },
     });
 
     const sent = http.expectOne((candidate) => candidate.url === '/api/v1/search/recipes');
@@ -200,7 +239,9 @@ describe('searchPageResolver', () => {
     answer = { ok: true, value: page() };
     const outcome = await resolve({ q: '  chicken  ', sort: 'quickest', cursor: 'bzE6MjQ' });
 
-    expect(asked).toEqual([{ q: 'chicken', sort: 'quickest', include: [], exclude: [], cursor: 'bzE6MjQ' }]);
+    expect(asked).toEqual([
+      { q: 'chicken', sort: 'quickest', include: [], exclude: [], cursor: 'bzE6MjQ', facets: {} },
+    ]);
     expect(outcome.kind).toBe('ready');
     expect(response.status).toBe(200);
   });
@@ -350,6 +391,7 @@ describe('SearchPageComponent', () => {
       include: [],
       exclude: [],
       cursor: 'bzE6Mg',
+      facets: {},
     });
     expect(el.querySelectorAll('ul[pcCardGrid] > li').length).toBe(3);
     expect(TestBed.inject(DOCUMENT).activeElement?.textContent?.trim()).toBe('Chicken 3');
@@ -550,6 +592,250 @@ describe('SearchPageComponent', () => {
       expect(el.querySelector('[pcFilterPanelActions]')).toBeNull();
       expect(el.querySelector('pc-filter-panel pc-token-chip')).toBeNull();
       expect(text(el.querySelector('pc-filter-panel .summary-active'))).toBe('');
+    });
+  });
+
+  describe('facets (RP.1.16)', () => {
+    it('draws a group a facet, in the server’s order and words, every value with its count', async () => {
+      outcome = { kind: 'ready', request, page: page() };
+      const el = await open();
+
+      const groups = [...el.querySelectorAll('pc-filter-panel pc-filter-group')];
+      expect(groups.map((group) => text(group.querySelector('legend')))).toEqual([
+        'Ingredients',
+        'Total time',
+        'Diet',
+        'Leave out allergens',
+        'Cuisine',
+        'Course',
+        'Equipment',
+        'Difficulty',
+      ]);
+
+      // A facet whose values stack is a set of boxes; one that answers a question is a select.
+      const diet = groups[2];
+      // The digits for the eye and the words for a screen reader, which is why each reads twice here.
+      expect([...diet.querySelectorAll('pc-checkbox')].map((box) => text(box))).toEqual([
+        'Vegetarian9 9 recipes',
+        'Vegan0 0 recipes',
+      ]);
+
+      // 0 is an answer, not a gap: the value is still offered and its figure shown.
+      expect(diet.querySelectorAll('pc-checkbox input[name="diet"][value="vegan"]').length).toBe(1);
+
+      // The server's figure, grouped for reading, and never worked out here.
+      expect(text(groups[3].querySelector('pc-checkbox'))).toBe('Milk1,204 1,204 recipes');
+
+      const cuisine = groups[4];
+      expect([...cuisine.querySelectorAll('option')].map((option) => text(option))).toEqual([
+        'Any cuisine',
+        'Italian (7)',
+        'Indian (2)',
+      ]);
+      expect(cuisine.querySelector('select')?.getAttribute('name')).toBe('cuisine');
+    });
+
+    it('says what a facet in force is, shows it as a removable token and marks its control on', async () => {
+      const narrowed = facets([{}, {}, { values: [{ value: 'milk', label: 'Milk', count: 1204, selected: true }] }]);
+      outcome = {
+        kind: 'ready',
+        request: { ...request, facets: { without: ['milk'] } },
+        page: page({ facets: narrowed }),
+      };
+      const el = await open('/search?q=chicken&without=milk');
+
+      expect((el.querySelector('pc-checkbox input[name="without"]') as HTMLInputElement).checked).toBeTrue();
+      const tokens = [...el.querySelectorAll('.active pc-token-chip')];
+      expect(text(tokens[1])).toContain('Leave out allergens: Milk');
+      expect(tokens[1].querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Remove filter: Leave out allergens: Milk',
+      );
+      expect(text(el.querySelector('pc-filter-panel .summary-active'))).toContain('1 on');
+    });
+
+    it('narrows the search when a box is ticked, and keeps the rest of the search', async () => {
+      outcome = { kind: 'ready', request: { ...request, include: ['rice'] }, page: page() };
+      const el = await open('/search?q=chicken&include=rice');
+      const router = TestBed.inject(Router);
+      const went: string[] = [];
+      spyOn(router, 'navigateByUrl').and.callFake((url: string | UrlTree) => {
+        went.push(router.serializeUrl(url as UrlTree));
+        return Promise.resolve(true);
+      });
+
+      const box = el.querySelector('pc-checkbox input[name="diet"][value="vegan"]') as HTMLInputElement;
+      box.click();
+      harness.fixture.detectChanges();
+
+      expect(went.length).toBe(1);
+      expect(went[0]).toContain('diet=vegan');
+      expect(went[0]).toContain('q=chicken');
+      expect(went[0]).toContain('include=rice');
+    });
+
+    it('a select keeps one value, and its Any option clears it', async () => {
+      const narrowed = facets([
+        {},
+        {},
+        {},
+        {
+          values: [
+            { value: 'italian', label: 'Italian', count: 7, selected: true },
+            { value: 'indian', label: 'Indian', count: 2, selected: false },
+          ],
+        },
+      ]);
+      outcome = {
+        kind: 'ready',
+        request: { ...request, facets: { cuisine: ['italian'] } },
+        page: page({ facets: narrowed }),
+      };
+      const el = await open('/search?q=chicken&cuisine=italian');
+      const router = TestBed.inject(Router);
+      const went: string[] = [];
+      spyOn(router, 'navigateByUrl').and.callFake((url: string | UrlTree) => {
+        went.push(router.serializeUrl(url as UrlTree));
+        return Promise.resolve(true);
+      });
+
+      const select = el.querySelectorAll('pc-filter-group select')[1] as HTMLSelectElement;
+      select.value = 'indian';
+      select.dispatchEvent(new Event('change'));
+      expect(went[0]).toContain('cuisine=indian');
+      expect(went[0]).not.toContain('italian');
+
+      select.value = '';
+      select.dispatchEvent(new Event('change'));
+      expect(went[1]).not.toContain('cuisine');
+    });
+
+    it('is a plain GET with JavaScript off, carrying the rest of the search as hidden fields', async () => {
+      outcome = {
+        kind: 'ready',
+        request: { ...request, sort: 'newest', include: ['rice'], exclude: ['peas'] },
+        page: page(),
+      };
+      const el = await open('/search?q=chicken&sort=newest&include=rice&exclude=peas');
+
+      // One form for the whole panel: its action is the page, its method GET, and every control carries its own name.
+      const panel = el.querySelector('pc-filter-panel form[action="/search"]')!;
+      expect(panel.getAttribute('method')).toBe('get');
+      const hidden = [...panel.querySelectorAll('input[type="hidden"]')].map((input) => [
+        input.getAttribute('name'),
+        input.getAttribute('value'),
+      ]);
+      expect(hidden).toEqual([
+        ['q', 'chicken'],
+        ['sort', 'newest'],
+        ['include', 'rice'],
+        ['exclude', 'peas'],
+      ]);
+
+      // Enter in the ingredient field presses the form's first submit button, which must still be Include.
+      const buttons = [...panel.querySelectorAll('button[type="submit"]')].map((button) => text(button));
+      expect(buttons).toEqual(['Include', 'Leave out', 'Apply filters']);
+    });
+
+    it('the toolbar’s own form carries the facets in force, so a new search keeps them', async () => {
+      outcome = { kind: 'ready', request: { ...request, facets: { diet: ['vegan'] } }, page: page() };
+      const el = await open('/search?q=chicken&diet=vegan');
+
+      const toolbar = el.querySelector('form[role="search"]')!;
+      expect(
+        [...toolbar.querySelectorAll('input[type="hidden"]')].map((input) => [
+          input.getAttribute('name'),
+          input.getAttribute('value'),
+        ]),
+      ).toEqual([['diet', 'vegan']]);
+    });
+
+    it('Clear all takes every filter off, the facets with the ingredients', async () => {
+      outcome = {
+        kind: 'ready',
+        request: { ...request, include: ['rice'], facets: { diet: ['vegan'], cuisine: ['italian'] } },
+        page: page(),
+      };
+      const el = await open('/search?q=chicken&include=rice&diet=vegan&cuisine=italian');
+
+      expect(text(el.querySelector('pc-filter-panel .summary-active'))).toContain('3 on');
+      const clear = el.querySelector('[pcFilterPanelActions]') as HTMLAnchorElement;
+      expect(clear.getAttribute('href')).toBe('/search?q=chicken');
+    });
+
+    it('says what leaving out an allergen really does, and claims nothing', async () => {
+      outcome = { kind: 'ready', request, page: page() };
+      const el = await open();
+
+      const group = [...el.querySelectorAll('pc-filter-group')].find(
+        (candidate) => text(candidate.querySelector('legend')) === 'Leave out allergens',
+      )!;
+      const said = text(group.querySelector('.note'));
+
+      // Not confirmed is left out too (the prompt's restriction, RP.1.9's rule), and nothing here reads as a promise.
+      expect(said).toContain('not confirmed');
+      expect(said).toContain('not a guarantee');
+      expect(said).toContain('cross-contact is not assessed');
+      expect(said).not.toContain('free of');
+      expect(said).not.toContain('safe');
+    });
+
+    it('presses Include from the one panel form, so a submit is read by the button pressed', async () => {
+      outcome = { kind: 'ready', request, page: page() };
+      const el = await open();
+      const router = TestBed.inject(Router);
+      const went: string[] = [];
+      spyOn(router, 'navigateByUrl').and.callFake((url: string | UrlTree) => {
+        went.push(router.serializeUrl(url as UrlTree));
+        return Promise.resolve(true);
+      });
+
+      const field = el.querySelector('pc-combobox input') as HTMLInputElement;
+      field.value = 'rice';
+      field.dispatchEvent(new Event('input'));
+      harness.fixture.detectChanges();
+
+      const include = [...el.querySelectorAll('pc-filter-panel button[type="submit"]')].find(
+        (button) => text(button) === 'Include',
+      ) as HTMLButtonElement;
+      include.click();
+
+      expect(went.length).toBe(1);
+      expect(went[0]).toContain('include=rice');
+    });
+
+    it('puts focus back on the control the cook used, so the narrowed page does not lose them', async () => {
+      outcome = { kind: 'ready', request, page: page() };
+      const el = await open();
+
+      outcome = {
+        kind: 'ready',
+        request: { ...request, facets: { diet: ['vegan'] } },
+        page: page({
+          facets: facets([{}, { values: [{ value: 'vegan', label: 'Vegan', count: 3, selected: true }] }]),
+        }),
+      };
+
+      const box = el.querySelector('pc-checkbox input[name="diet"][value="vegan"]') as HTMLInputElement;
+      box.click();
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+
+      const focused = TestBed.inject(DOCUMENT).activeElement as HTMLInputElement | null;
+      expect(focused?.getAttribute('name')).toBe('diet');
+      expect(focused?.getAttribute('value')).toBe('vegan');
+    });
+
+    it('carries no facets on a later page, because the panel is already drawn', async () => {
+      outcome = { kind: 'ready', request: { ...request, cursor: 'bzE6Mg' }, page: page({ facets: [] }) };
+      const el = await open('/search?q=chicken&cursor=bzE6Mg');
+
+      expect(el.querySelectorAll('pc-filter-panel pc-filter-group').length).toBe(1);
+      expect(el.querySelector('pc-filter-panel button[name="add"]')).not.toBeNull();
+      expect([...el.querySelectorAll('pc-filter-panel button[type="submit"]')].map((b) => text(b))).not.toContain(
+        'Apply filters',
+      );
     });
   });
 });

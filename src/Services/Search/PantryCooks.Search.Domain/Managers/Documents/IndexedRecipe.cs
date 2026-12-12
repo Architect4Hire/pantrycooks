@@ -9,7 +9,8 @@ namespace PantryCooks.Search.Domain.Managers.Documents;
 /// <remarks>
 /// The fields a search matches are <see cref="SearchIndexSchema.Searchable"/>, title first. The ingredient ids and the
 /// lines' phrases are what a search's ingredients filter on (RP.1.15, <see cref="SearchIndexSchema.Filterable"/>); the
-/// term keys are kept for RP.1.16 and are not filterable yet: a field is made filterable by the prompt that filters on it.
+/// term keys, the time bands, the diets, the allergens a recipe is free of and the difficulty are what its facets
+/// filter and count on (RP.1.16).
 /// </remarks>
 internal sealed record IndexedRecipe(
     [property: JsonPropertyName("id")] string Id,
@@ -23,6 +24,9 @@ internal sealed record IndexedRecipe(
     [property: JsonPropertyName("ingredientIds")] IReadOnlyList<string> IngredientIds,
     [property: JsonPropertyName("ingredientPhrases")] IReadOnlyList<string> IngredientPhrases,
     [property: JsonPropertyName("termKeys")] IReadOnlyList<string> TermKeys,
+    [property: JsonPropertyName("timeBands")] IReadOnlyList<string> TimeBands,
+    [property: JsonPropertyName("diets")] IReadOnlyList<string> Diets,
+    [property: JsonPropertyName("freeOf")] IReadOnlyList<string> FreeOf,
     [property: JsonPropertyName("totalMinutes")] int? TotalMinutes,
     [property: JsonPropertyName("difficulty")] string? Difficulty,
     [property: JsonPropertyName("tested")] bool Tested,
@@ -66,18 +70,28 @@ internal static class SearchIndexSchema
     public static IReadOnlyList<string> Sortable { get; } = ["totalMinutes", "publishedAt"];
 
     /// <summary>
-    /// What a search filters on (RP.1.15): the ingredients its lines' trusted parses name, and every run of up to four
-    /// words in its lines. Neither is searchable: a word in the query still matches the lines' text the ordinary way.
+    /// What a search filters on: the ingredients its lines' trusted parses name, and every run of up to four words in
+    /// its lines (RP.1.15); and the facets' own fields (RP.1.16) — the taxonomy terms as <c>facet:key</c>, the time
+    /// bands, the diets it suits, the allergens it is confirmed free of, and the difficulty. None is searchable: a
+    /// word in the query still matches the lines' text and the terms' names the ordinary way.
     /// </summary>
-    public static IReadOnlyList<string> Filterable { get; } = ["ingredientIds", "ingredientPhrases"];
+    public static IReadOnlyList<string> Filterable { get; } =
+        ["ingredientIds", "ingredientPhrases", "termKeys", "timeBands", "diets", "freeOf", "difficulty"];
+
+    /// <summary>
+    /// How many values of one field the engine counts (RP.1.16). The engine's default is 100, and the starter taxonomy
+    /// alone has 112 terms in one field, so a cuisine's count could be left out of the answer for want of room. The
+    /// engine's own ceiling is 1,000; the counts are a few hundred integers, which costs nothing to carry.
+    /// </summary>
+    public const int MaxValuesPerFacet = 1000;
 
     /// <summary>
     /// The shape of the document, raised whenever a field the engine filters or sorts on is added or built another
     /// way. The Worker rebuilds every document from the copy once for a new one (<c>BackfillProgress.IndexRebuild</c>),
     /// because a document written before it lacks the field and no event would ever write it again.
     /// </summary>
-    /// <remarks>1: RP.1.13. 2: RP.1.15's ingredient phrases.</remarks>
-    public const int DocumentVersion = 2;
+    /// <remarks>1: RP.1.13. 2: RP.1.15's ingredient phrases. 3: RP.1.16's facet fields.</remarks>
+    public const int DocumentVersion = 3;
 
     /// <summary>What a card is drawn from; the matching-only fields are left in the index and out of the answer.</summary>
     public static IReadOnlyList<string> Retrieved { get; } =

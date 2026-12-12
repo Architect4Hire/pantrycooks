@@ -1,60 +1,868 @@
 {
-  "version": 2,
+  "version": 3,
   "about": "RP.1.13 relevance fixtures: typos, Catalog's synonyms, tags, bylines and field weight, against the real engine. Version 2 adds RP.1.15's ingredients in and out, which the engine's filter answers.",
   "ingredients": [
-    { "key": "zucchini", "words": ["zucchini", "zucchinis", "courgette", "courgettes"] },
-    { "key": "eggplant", "words": ["eggplant", "eggplants", "aubergine", "aubergines"] },
-    { "key": "cilantro", "words": ["cilantro", "coriander leaves", "fresh coriander"] },
-    { "key": "scallion", "words": ["scallion", "scallions", "green onion", "green onions", "spring onion", "spring onions"] },
-    { "key": "chickpea", "words": ["chickpea", "chickpeas", "garbanzo bean", "garbanzo beans"] },
-    { "key": "chicken", "words": ["chicken"] },
-    { "key": "retired-lard", "state": "retired", "words": ["lard", "banana"] },
-    { "key": "mushroom", "words": ["mushroom", "mushrooms", "champignon", "champignons"] }
+    {
+      "key": "zucchini",
+      "words": [
+        "zucchini",
+        "zucchinis",
+        "courgette",
+        "courgettes"
+      ]
+    },
+    {
+      "key": "eggplant",
+      "words": [
+        "eggplant",
+        "eggplants",
+        "aubergine",
+        "aubergines"
+      ]
+    },
+    {
+      "key": "cilantro",
+      "words": [
+        "cilantro",
+        "coriander leaves",
+        "fresh coriander"
+      ]
+    },
+    {
+      "key": "scallion",
+      "words": [
+        "scallion",
+        "scallions",
+        "green onion",
+        "green onions",
+        "spring onion",
+        "spring onions"
+      ]
+    },
+    {
+      "key": "chickpea",
+      "words": [
+        "chickpea",
+        "chickpeas",
+        "garbanzo bean",
+        "garbanzo beans"
+      ]
+    },
+    {
+      "key": "chicken",
+      "words": [
+        "chicken"
+      ]
+    },
+    {
+      "key": "retired-lard",
+      "state": "retired",
+      "words": [
+        "lard",
+        "banana"
+      ]
+    },
+    {
+      "key": "mushroom",
+      "words": [
+        "mushroom",
+        "mushrooms",
+        "champignon",
+        "champignons"
+      ]
+    }
   ],
   "terms": [
-    { "facet": "cuisine", "key": "italian", "name": "Italian" },
-    { "facet": "cuisine", "key": "indian", "name": "Indian" },
-    { "facet": "course", "key": "dessert", "name": "Dessert" }
+    {
+      "facet": "cuisine",
+      "key": "italian",
+      "name": "Italian"
+    },
+    {
+      "facet": "cuisine",
+      "key": "indian",
+      "name": "Indian"
+    },
+    {
+      "facet": "cuisine",
+      "key": "thai",
+      "name": "Thai"
+    },
+    {
+      "facet": "course",
+      "key": "dessert",
+      "name": "Dessert"
+    },
+    {
+      "facet": "course",
+      "key": "main-dish",
+      "name": "Main dish"
+    },
+    {
+      "facet": "course",
+      "key": "side-dish",
+      "name": "Side dish"
+    },
+    {
+      "facet": "equipment",
+      "key": "sheet-pan",
+      "name": "Sheet pan"
+    },
+    {
+      "facet": "equipment",
+      "key": "wok",
+      "name": "Wok"
+    },
+    {
+      "facet": "cuisine",
+      "key": "fusion",
+      "name": "Fusion",
+      "state": "retired"
+    }
   ],
   "recipes": [
-    { "key": "zucchini-fritters", "title": "Zucchini Fritters", "lines": ["2 zucchini, grated", "1 egg", "1/2 cup flour"] },
-    { "key": "chicken-tikka", "title": "Weeknight Chicken Tikka Masala", "terms": ["indian"], "lines": ["1 1/2 lb chicken thighs", "1 cup yogurt", "2 tsp garam masala"] },
-    { "key": "lemon-chicken", "title": "Lemon-Garlic Sheet-Pan Chicken", "lines": ["4 chicken thighs", "1 lemon", "6 cloves garlic"] },
-    { "key": "burrito-bowls", "title": "Burrito Bowls", "lines": ["2 cups cooked rice", "1 lb chicken breast", "1 can black beans"] },
-    { "key": "eggplant-parmesan", "title": "Eggplant Parmesan", "terms": ["italian"], "lines": ["2 eggplants", "8 oz mozzarella", "2 cups marinara"] },
-    { "key": "cilantro-rice", "title": "Cilantro Lime Rice", "lines": ["1 cup long-grain rice", "1/2 cup chopped cilantro", "1 lime"] },
-    { "key": "pasta-limone", "title": "Pasta al Limone", "terms": ["italian"], "lines": ["12 oz spaghetti", "2 lemons", "1 cup grated parmesan"] },
-    { "key": "tortilla-soup", "title": "Chicken Tortilla Soup", "source": "pantrypress", "lines": ["1 lb chicken breast", "4 corn tortillas", "1 quart stock"] },
-    { "key": "roasted-carrots", "title": "Honey Roasted Carrots", "source": "community", "lines": ["1 lb carrots", "2 tbsp honey"] },
-    { "key": "mushroom-risotto", "title": "Mushroom Risotto", "terms": ["italian"], "lines": ["1 1/2 cups arborio rice", "8 oz mushrooms", "1 shallot"] },
-    { "key": "thai-basil-chicken", "title": "Thai Basil Chicken", "source": "creatorpantry", "lines": ["1 lb ground chicken", "1 cup basil leaves"] },
-    { "key": "scallion-pancakes", "title": "Scallion Pancakes", "lines": ["2 cups flour", "6 scallions, sliced"] },
-    { "key": "chana-masala", "title": "Chana Masala", "terms": ["indian"], "lines": ["2 cans chickpeas", "1 onion", "1 tbsp garam masala"] },
-    { "key": "banana-bread", "title": "Banana Bread", "terms": ["dessert"], "lines": ["3 ripe bananas", "1/3 cup melted butter"] }
+    {
+      "key": "zucchini-fritters",
+      "title": "Zucchini Fritters",
+      "lines": [
+        "2 zucchini, grated",
+        "1 egg",
+        "1/2 cup flour"
+      ],
+      "totalMinutes": 25,
+      "difficulty": "easy",
+      "suitable": [
+        "vegetarian"
+      ],
+      "freeOf": [
+        "fish",
+        "peanuts"
+      ]
+    },
+    {
+      "key": "chicken-tikka",
+      "title": "Weeknight Chicken Tikka Masala",
+      "terms": [
+        "indian",
+        "main-dish"
+      ],
+      "lines": [
+        "1 1/2 lb chicken thighs",
+        "1 cup yogurt",
+        "2 tsp garam masala"
+      ],
+      "totalMinutes": 40,
+      "difficulty": "medium",
+      "suitable": [
+        "gluten-free"
+      ],
+      "freeOf": [
+        "peanuts",
+        "sesame"
+      ]
+    },
+    {
+      "key": "lemon-chicken",
+      "title": "Lemon-Garlic Sheet-Pan Chicken",
+      "lines": [
+        "4 chicken thighs",
+        "1 lemon",
+        "6 cloves garlic"
+      ],
+      "totalMinutes": 45,
+      "difficulty": "easy",
+      "suitable": [
+        "gluten-free",
+        "dairy-free"
+      ],
+      "freeOf": [
+        "milk",
+        "wheat",
+        "peanuts"
+      ],
+      "terms": [
+        "sheet-pan",
+        "main-dish"
+      ]
+    },
+    {
+      "key": "burrito-bowls",
+      "title": "Burrito Bowls",
+      "lines": [
+        "2 cups cooked rice",
+        "1 lb chicken breast",
+        "1 can black beans"
+      ],
+      "totalMinutes": 30,
+      "difficulty": "easy",
+      "suitable": [
+        "vegetarian",
+        "gluten-free"
+      ],
+      "freeOf": [
+        "fish",
+        "peanuts"
+      ],
+      "terms": [
+        "main-dish"
+      ]
+    },
+    {
+      "key": "eggplant-parmesan",
+      "title": "Eggplant Parmesan",
+      "terms": [
+        "italian",
+        "main-dish"
+      ],
+      "lines": [
+        "2 eggplants",
+        "8 oz mozzarella",
+        "2 cups marinara"
+      ],
+      "totalMinutes": 75,
+      "difficulty": "hard",
+      "suitable": [
+        "vegetarian"
+      ],
+      "freeOf": [
+        "fish",
+        "peanuts"
+      ]
+    },
+    {
+      "key": "cilantro-rice",
+      "title": "Cilantro Lime Rice",
+      "lines": [
+        "1 cup long-grain rice",
+        "1/2 cup chopped cilantro",
+        "1 lime"
+      ],
+      "totalMinutes": 20,
+      "difficulty": "easy",
+      "suitable": [
+        "vegetarian",
+        "vegan",
+        "gluten-free",
+        "dairy-free"
+      ],
+      "freeOf": [
+        "milk",
+        "eggs",
+        "wheat",
+        "peanuts"
+      ],
+      "terms": [
+        "side-dish"
+      ]
+    },
+    {
+      "key": "pasta-limone",
+      "title": "Pasta al Limone",
+      "terms": [
+        "italian",
+        "main-dish"
+      ],
+      "lines": [
+        "12 oz spaghetti",
+        "2 lemons",
+        "1 cup grated parmesan"
+      ],
+      "totalMinutes": 20,
+      "difficulty": "easy",
+      "suitable": [
+        "vegetarian"
+      ],
+      "freeOf": [
+        "fish",
+        "peanuts"
+      ]
+    },
+    {
+      "key": "tortilla-soup",
+      "title": "Chicken Tortilla Soup",
+      "source": "pantrypress",
+      "lines": [
+        "1 lb chicken breast",
+        "4 corn tortillas",
+        "1 quart stock"
+      ],
+      "totalMinutes": 50,
+      "difficulty": "medium",
+      "suitable": [],
+      "freeOf": [
+        "peanuts"
+      ]
+    },
+    {
+      "key": "roasted-carrots",
+      "title": "Honey Roasted Carrots",
+      "source": "community",
+      "lines": [
+        "1 lb carrots",
+        "2 tbsp honey"
+      ],
+      "totalMinutes": 35,
+      "difficulty": "easy",
+      "suitable": [
+        "vegetarian",
+        "vegan",
+        "gluten-free",
+        "dairy-free"
+      ],
+      "freeOf": [
+        "milk",
+        "eggs",
+        "wheat",
+        "peanuts"
+      ],
+      "terms": [
+        "side-dish"
+      ]
+    },
+    {
+      "key": "mushroom-risotto",
+      "title": "Mushroom Risotto",
+      "terms": [
+        "italian",
+        "main-dish"
+      ],
+      "lines": [
+        "1 1/2 cups arborio rice",
+        "8 oz mushrooms",
+        "1 shallot"
+      ],
+      "totalMinutes": 45,
+      "difficulty": "medium",
+      "suitable": [
+        "vegetarian",
+        "gluten-free"
+      ],
+      "freeOf": [
+        "wheat",
+        "peanuts"
+      ]
+    },
+    {
+      "key": "thai-basil-chicken",
+      "title": "Thai Basil Chicken",
+      "source": "creatorpantry",
+      "lines": [
+        "1 lb ground chicken",
+        "1 cup basil leaves"
+      ],
+      "totalMinutes": 15,
+      "difficulty": "easy",
+      "suitable": [
+        "dairy-free"
+      ],
+      "freeOf": [
+        "milk",
+        "peanuts"
+      ],
+      "terms": [
+        "thai",
+        "wok",
+        "main-dish"
+      ]
+    },
+    {
+      "key": "scallion-pancakes",
+      "title": "Scallion Pancakes",
+      "lines": [
+        "2 cups flour",
+        "6 scallions, sliced"
+      ],
+      "totalMinutes": 30,
+      "difficulty": "medium",
+      "suitable": [
+        "vegetarian",
+        "vegan"
+      ],
+      "freeOf": [
+        "milk",
+        "eggs"
+      ],
+      "terms": [
+        "wok"
+      ]
+    },
+    {
+      "key": "chana-masala",
+      "title": "Chana Masala",
+      "terms": [
+        "indian",
+        "main-dish"
+      ],
+      "lines": [
+        "2 cans chickpeas",
+        "1 onion",
+        "1 tbsp garam masala"
+      ],
+      "totalMinutes": 40,
+      "difficulty": "easy",
+      "suitable": [
+        "vegetarian",
+        "vegan",
+        "gluten-free",
+        "dairy-free"
+      ],
+      "freeOf": [
+        "milk",
+        "eggs",
+        "wheat",
+        "peanuts"
+      ]
+    },
+    {
+      "key": "banana-bread",
+      "title": "Banana Bread",
+      "terms": [
+        "dessert"
+      ],
+      "lines": [
+        "3 ripe bananas",
+        "1/3 cup melted butter"
+      ],
+      "totalMinutes": 65,
+      "difficulty": "easy"
+    }
   ],
   "queries": [
-    { "q": "zuchini", "why": "one typo in an eight-letter word", "top": ["zucchini-fritters"] },
-    { "q": "courgette", "why": "Catalog's synonym", "top": ["zucchini-fritters"] },
-    { "q": "courgettes", "why": "Catalog's plural synonym", "top": ["zucchini-fritters"] },
-    { "q": "aubergine", "why": "a synonym where the title has the other word", "top": ["eggplant-parmesan"] },
-    { "q": "coriander leaves", "why": "a two-word synonym", "top": ["cilantro-rice"] },
-    { "q": "garbanzo beans", "why": "a two-word synonym of a line's word", "top": ["chana-masala"] },
-    { "q": "green onion", "why": "a synonym of a word in a line", "top": ["scallion-pancakes"] },
-    { "q": "banana bred", "why": "a typo beside an exact word", "top": ["banana-bread"] },
-    { "q": "chiken", "why": "one typo, five recipes that use chicken", "topAnyOf": { "count": 4, "of": ["chicken-tikka", "lemon-chicken", "tortilla-soup", "thai-basil-chicken"] } },
-    { "q": "chicken", "why": "a word in the title outranks the same word in an ingredient line", "before": [["chicken-tikka", "burrito-bowls"], ["lemon-chicken", "burrito-bowls"], ["tortilla-soup", "burrito-bowls"], ["thai-basil-chicken", "burrito-bowls"]], "includes": ["burrito-bowls"] },
-    { "q": "italian", "why": "a taxonomy term's name is a tag", "includes": ["eggplant-parmesan", "pasta-limone", "mushroom-risotto"], "excludes": ["banana-bread", "chicken-tikka"] },
-    { "q": "dessert", "why": "a course is a tag too", "top": ["banana-bread"] },
-    { "q": "pantrypress", "why": "the source's byline (PC-181)", "top": ["tortilla-soup"] },
-    { "q": "risotto mushroom", "why": "word order does not matter", "top": ["mushroom-risotto"] },
-    { "q": "lard", "why": "a retired ingredient's words mean nothing, and no recipe says lard", "excludes": ["banana-bread"] },
-    { "q": "", "ingredients": { "include": ["courgette"] }, "why": "including a Catalog word finds a line that says its synonym", "exactly": ["zucchini-fritters"] },
-    { "q": "", "ingredients": { "exclude": ["aubergine"] }, "why": "leaving an ingredient out leaves out its synonyms and plurals", "excludes": ["eggplant-parmesan"], "includes": ["zucchini-fritters", "banana-bread"] },
-    { "q": "", "ingredients": { "exclude": ["champignons"] }, "why": "leaving out a synonym leaves out the ingredient's own name", "excludes": ["mushroom-risotto"], "includes": ["cilantro-rice"] },
-    { "q": "", "ingredients": { "include": ["chicken"], "exclude": ["rice"] }, "why": "chicken, no rice", "exactly": ["chicken-tikka", "lemon-chicken", "tortilla-soup", "thai-basil-chicken"] },
-    { "q": "", "ingredients": { "include": ["rice"] }, "why": "a word not Catalog's is found in any line that says it", "exactly": ["burrito-bowls", "cilantro-rice", "mushroom-risotto"] },
-    { "q": "", "ingredients": { "include": ["egg"] }, "why": "a word is matched whole: eggplants are not an egg", "exactly": ["zucchini-fritters"] },
-    { "q": "", "ingredients": { "include": ["garbanzo beans", "garam masala"] }, "why": "every include must hold", "exactly": ["chana-masala"] },
-    { "q": "chicken", "ingredients": { "exclude": ["lemon"] }, "why": "the words and the ingredients together", "excludes": ["lemon-chicken"], "includes": ["chicken-tikka", "burrito-bowls"] }
+    {
+      "q": "zuchini",
+      "why": "one typo in an eight-letter word",
+      "top": [
+        "zucchini-fritters"
+      ]
+    },
+    {
+      "q": "courgette",
+      "why": "Catalog's synonym",
+      "top": [
+        "zucchini-fritters"
+      ]
+    },
+    {
+      "q": "courgettes",
+      "why": "Catalog's plural synonym",
+      "top": [
+        "zucchini-fritters"
+      ]
+    },
+    {
+      "q": "aubergine",
+      "why": "a synonym where the title has the other word",
+      "top": [
+        "eggplant-parmesan"
+      ]
+    },
+    {
+      "q": "coriander leaves",
+      "why": "a two-word synonym",
+      "top": [
+        "cilantro-rice"
+      ]
+    },
+    {
+      "q": "garbanzo beans",
+      "why": "a two-word synonym of a line's word",
+      "top": [
+        "chana-masala"
+      ]
+    },
+    {
+      "q": "green onion",
+      "why": "a synonym of a word in a line",
+      "top": [
+        "scallion-pancakes"
+      ]
+    },
+    {
+      "q": "banana bred",
+      "why": "a typo beside an exact word",
+      "top": [
+        "banana-bread"
+      ]
+    },
+    {
+      "q": "chiken",
+      "why": "one typo, five recipes that use chicken",
+      "topAnyOf": {
+        "count": 4,
+        "of": [
+          "chicken-tikka",
+          "lemon-chicken",
+          "tortilla-soup",
+          "thai-basil-chicken"
+        ]
+      }
+    },
+    {
+      "q": "chicken",
+      "why": "a word in the title outranks the same word in an ingredient line",
+      "before": [
+        [
+          "chicken-tikka",
+          "burrito-bowls"
+        ],
+        [
+          "lemon-chicken",
+          "burrito-bowls"
+        ],
+        [
+          "tortilla-soup",
+          "burrito-bowls"
+        ],
+        [
+          "thai-basil-chicken",
+          "burrito-bowls"
+        ]
+      ],
+      "includes": [
+        "burrito-bowls"
+      ]
+    },
+    {
+      "q": "italian",
+      "why": "a taxonomy term's name is a tag",
+      "includes": [
+        "eggplant-parmesan",
+        "pasta-limone",
+        "mushroom-risotto"
+      ],
+      "excludes": [
+        "banana-bread",
+        "chicken-tikka"
+      ]
+    },
+    {
+      "q": "dessert",
+      "why": "a course is a tag too",
+      "top": [
+        "banana-bread"
+      ]
+    },
+    {
+      "q": "pantrypress",
+      "why": "the source's byline (PC-181)",
+      "top": [
+        "tortilla-soup"
+      ]
+    },
+    {
+      "q": "risotto mushroom",
+      "why": "word order does not matter",
+      "top": [
+        "mushroom-risotto"
+      ]
+    },
+    {
+      "q": "lard",
+      "why": "a retired ingredient's words mean nothing, and no recipe says lard",
+      "excludes": [
+        "banana-bread"
+      ]
+    },
+    {
+      "q": "",
+      "ingredients": {
+        "include": [
+          "courgette"
+        ]
+      },
+      "why": "including a Catalog word finds a line that says its synonym",
+      "exactly": [
+        "zucchini-fritters"
+      ]
+    },
+    {
+      "q": "",
+      "ingredients": {
+        "exclude": [
+          "aubergine"
+        ]
+      },
+      "why": "leaving an ingredient out leaves out its synonyms and plurals",
+      "excludes": [
+        "eggplant-parmesan"
+      ],
+      "includes": [
+        "zucchini-fritters",
+        "banana-bread"
+      ]
+    },
+    {
+      "q": "",
+      "ingredients": {
+        "exclude": [
+          "champignons"
+        ]
+      },
+      "why": "leaving out a synonym leaves out the ingredient's own name",
+      "excludes": [
+        "mushroom-risotto"
+      ],
+      "includes": [
+        "cilantro-rice"
+      ]
+    },
+    {
+      "q": "",
+      "ingredients": {
+        "include": [
+          "chicken"
+        ],
+        "exclude": [
+          "rice"
+        ]
+      },
+      "why": "chicken, no rice",
+      "exactly": [
+        "chicken-tikka",
+        "lemon-chicken",
+        "tortilla-soup",
+        "thai-basil-chicken"
+      ]
+    },
+    {
+      "q": "",
+      "ingredients": {
+        "include": [
+          "rice"
+        ]
+      },
+      "why": "a word not Catalog's is found in any line that says it",
+      "exactly": [
+        "burrito-bowls",
+        "cilantro-rice",
+        "mushroom-risotto"
+      ]
+    },
+    {
+      "q": "",
+      "ingredients": {
+        "include": [
+          "egg"
+        ]
+      },
+      "why": "a word is matched whole: eggplants are not an egg",
+      "exactly": [
+        "zucchini-fritters"
+      ]
+    },
+    {
+      "q": "",
+      "ingredients": {
+        "include": [
+          "garbanzo beans",
+          "garam masala"
+        ]
+      },
+      "why": "every include must hold",
+      "exactly": [
+        "chana-masala"
+      ]
+    },
+    {
+      "q": "chicken",
+      "ingredients": {
+        "exclude": [
+          "lemon"
+        ]
+      },
+      "why": "the words and the ingredients together",
+      "excludes": [
+        "lemon-chicken"
+      ],
+      "includes": [
+        "chicken-tikka",
+        "burrito-bowls"
+      ]
+    },
+    {
+      "q": "",
+      "facets": {
+        "time": "30"
+      },
+      "why": "a time band is a ceiling: every recipe within 30 minutes, and none whose author gave no time",
+      "exactly": [
+        "cilantro-rice",
+        "pasta-limone",
+        "thai-basil-chicken",
+        "scallion-pancakes",
+        "burrito-bowls",
+        "zucchini-fritters"
+      ]
+    },
+    {
+      "q": "",
+      "facets": {
+        "diet": [
+          "vegan"
+        ]
+      },
+      "why": "a diet answers only where the tag in effect is suitable; a multi-select facet is counted without its own choice, so the other diets say what swapping to them would give",
+      "exactly": [
+        "cilantro-rice",
+        "roasted-carrots",
+        "scallion-pancakes",
+        "chana-masala"
+      ],
+      "counts": {
+        "diet:vegan": 4,
+        "diet:vegetarian": 9,
+        "diet:gluten-free": 7,
+        "without:milk": 4,
+        "cuisine:indian": 1,
+        "cuisine:italian": 0
+      }
+    },
+    {
+      "q": "",
+      "facets": {
+        "diet": [
+          "vegan",
+          "gluten-free"
+        ]
+      },
+      "why": "diets stack: both must hold",
+      "exactly": [
+        "cilantro-rice",
+        "roasted-carrots",
+        "chana-masala"
+      ]
+    },
+    {
+      "q": "",
+      "facets": {
+        "without": [
+          "milk"
+        ]
+      },
+      "why": "leaving out an allergen keeps only what is confirmed free of it; not confirmed is left out, and so is a recipe with no tags at all",
+      "exactly": [
+        "lemon-chicken",
+        "cilantro-rice",
+        "roasted-carrots",
+        "thai-basil-chicken",
+        "scallion-pancakes",
+        "chana-masala"
+      ]
+    },
+    {
+      "q": "",
+      "facets": {
+        "without": [
+          "milk",
+          "wheat"
+        ]
+      },
+      "why": "allergens stack: free of both",
+      "exactly": [
+        "lemon-chicken",
+        "cilantro-rice",
+        "roasted-carrots",
+        "chana-masala"
+      ]
+    },
+    {
+      "q": "",
+      "facets": {
+        "cuisine": "italian"
+      },
+      "why": "a taxonomy facet filters on its own prefix, so a cuisine never answers a course; a facet with a value chosen is counted without its own choice, and every other facet with it in force",
+      "exactly": [
+        "eggplant-parmesan",
+        "pasta-limone",
+        "mushroom-risotto"
+      ],
+      "counts": {
+        "cuisine:italian": 3,
+        "cuisine:indian": 2,
+        "cuisine:thai": 1,
+        "difficulty:easy": 1,
+        "difficulty:medium": 1,
+        "difficulty:hard": 1,
+        "diet:vegetarian": 3,
+        "diet:vegan": 0,
+        "course:main-dish": 3,
+        "course:side-dish": 0
+      }
+    },
+    {
+      "q": "",
+      "facets": {
+        "course": "side-dish",
+        "difficulty": "easy"
+      },
+      "why": "two facets together",
+      "exactly": [
+        "cilantro-rice",
+        "roasted-carrots"
+      ]
+    },
+    {
+      "q": "",
+      "facets": {
+        "equipment": "wok"
+      },
+      "why": "equipment shares the one term field with cuisine and course",
+      "exactly": [
+        "thai-basil-chicken",
+        "scallion-pancakes"
+      ]
+    },
+    {
+      "q": "chicken",
+      "facets": {
+        "time": "45",
+        "diet": [
+          "gluten-free"
+        ]
+      },
+      "why": "the words, a time band and a diet together",
+      "exactly": [
+        "chicken-tikka",
+        "lemon-chicken",
+        "burrito-bowls"
+      ]
+    },
+    {
+      "q": "",
+      "why": "with nothing chosen, every facet is counted by the search itself",
+      "counts": {
+        "time:15": 1,
+        "time:30": 6,
+        "time:45": 11,
+        "time:60": 12,
+        "diet:vegetarian": 9,
+        "diet:vegan": 4,
+        "diet:gluten-free": 7,
+        "diet:dairy-free": 5,
+        "diet:low-carb": 0,
+        "diet:high-protein": 0,
+        "without:milk": 6,
+        "without:wheat": 5,
+        "without:peanuts": 12,
+        "without:sesame": 1,
+        "without:tree-nuts": 0,
+        "without:soybeans": 0,
+        "without:crustacean-shellfish": 0,
+        "cuisine:italian": 3,
+        "cuisine:indian": 2,
+        "cuisine:thai": 1,
+        "course:main-dish": 8,
+        "course:side-dish": 2,
+        "course:dessert": 1,
+        "equipment:wok": 2,
+        "equipment:sheet-pan": 1,
+        "difficulty:easy": 9,
+        "difficulty:medium": 4,
+        "difficulty:hard": 1
+      },
+      "noValue": [
+        "cuisine:fusion"
+      ]
+    }
   ]
 }

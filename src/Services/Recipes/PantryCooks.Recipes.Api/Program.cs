@@ -46,6 +46,7 @@ builder.Services.AddInternalServiceClient<CatalogInternalClient>(CatalogService.
 builder.Services.AddHostedService<TaxonomyBackfill>();
 builder.Services.AddHostedService<IngredientBackfill>();
 builder.Services.AddHostedService<LineParseSweep>();
+builder.Services.AddHostedService<TagRefreshSweep>();
 
 var app = builder.Build();
 

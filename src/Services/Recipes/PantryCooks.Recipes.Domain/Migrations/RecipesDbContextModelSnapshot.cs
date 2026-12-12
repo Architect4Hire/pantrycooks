@@ -928,6 +928,25 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("RecipeTagOverrides", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Tags.RecipeTagRefresh", b =>
+                {
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("QueuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ResumeAfterRecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("IngredientId");
+
+                    b.HasIndex("QueuedAt")
+                        .HasDatabaseName("IX_RecipeTagRefreshes_Queued");
+
+                    b.ToTable("RecipeTagRefreshes", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Taxonomy.RecipeTaxonomyTerm", b =>
                 {
                     b.Property<Guid>("RecipeId")

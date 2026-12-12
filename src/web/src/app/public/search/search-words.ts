@@ -33,3 +33,26 @@ export const MAX_INGREDIENTS = 10;
 export function activeWords(count: number): string {
   return count === 0 ? '' : `${count} on`;
 }
+
+/**
+ * A facet value's count, as the panel shows it (RP.1.16): the server's figure, grouped for reading. Nothing is worked
+ * out here — 0 is shown as readily as 1,204, because 0 is an answer and not a gap.
+ */
+export function countWords(count: number): string {
+  return COUNT.format(count);
+}
+
+/** The noun read beside a facet count, so "182" is spoken as "182 recipes". */
+export const COUNT_LABEL: readonly [string, string] = ['recipe', 'recipes'];
+
+/**
+ * The first option of a facet answered by a select: what "narrow by nothing" reads as, in that facet's own words.
+ * A facet with no entry here reads "Any".
+ */
+export const ANY_LABELS: Readonly<Record<string, string>> = {
+  time: 'Any time',
+  cuisine: 'Any cuisine',
+  course: 'Any course',
+  equipment: 'Any equipment',
+  difficulty: 'Any level',
+};

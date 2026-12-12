@@ -291,6 +291,9 @@ export class ShowcaseComponent {
 
   // Forms.
   protected readonly keepAwake = signal(true);
+
+  /** The noun a filter's figure is read with, so "1,204" is spoken as "1,204 recipes". */
+  protected readonly recipeCount: readonly [string, string] = ['recipe', 'recipes'];
   protected readonly diet = signal<string[]>(['gluten-free']);
   protected readonly dietOptions: readonly PcChoiceOption[] = [
     { value: 'gluten-free', label: 'Gluten-free', hint: 'A label from the ingredients, not advice.' },

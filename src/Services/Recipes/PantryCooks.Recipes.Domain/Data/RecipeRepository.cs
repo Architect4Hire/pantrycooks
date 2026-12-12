@@ -181,6 +181,28 @@ internal interface IRecipeRepository
 
     /// <summary>A page of published recipes from public sources, by id after <paramref name="after"/>, with their revisions.</summary>
     Task<List<(Guid Id, long Revision)>> ListPublishedRevisionsAsync(Guid? after, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The oldest ingredients queued for a tag refresh and where each pass had reached (RP.1.16, PC-197), oldest
+    /// first. Tracked: the sweep writes the place it reaches back onto the same row.
+    /// </summary>
+    Task<List<RecipeTagRefresh>> ListTagRefreshesAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A page of the published recipes one of <paramref name="ingredientIds"/> is a trusted-parse line of, by id
+    /// after <paramref name="after"/>: whose diet tags and allergen flags the changed answers may have moved.
+    /// </summary>
+    Task<List<Guid>> ListPublishedUsingIngredientsAsync(
+        IReadOnlyCollection<Guid> ingredientIds, Guid? after, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <paramref name="ingredientId"/> and every ingredient merged into it: a line naming a duplicate is judged by
+    /// the survivor's answers (RP.1.9, PC-155), so a change to those moves that line's recipe too.
+    /// </summary>
+    Task<List<Guid>> ListIngredientAndMergedAsync(Guid ingredientId, CancellationToken cancellationToken);
+
+    /// <summary>Marks how far a pass has reached, or removes the row when it has finished. Staged, not saved.</summary>
+    void StageTagRefreshProgress(RecipeTagRefresh refresh, Guid? resumeAfter, bool finished);
 }
 
 internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeRepository
@@ -846,6 +868,57 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return [.. rows.Select(row => (row.Id, row.PublicRevision))];
+    }
+
+    public Task<List<RecipeTagRefresh>> ListTagRefreshesAsync(int take, CancellationToken cancellationToken) =>
+        context.RecipeTagRefreshes
+            .OrderBy(refresh => refresh.QueuedAt)
+            .ThenBy(refresh => refresh.IngredientId)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+    public Task<List<Guid>> ListPublishedUsingIngredientsAsync(
+        IReadOnlyCollection<Guid> ingredientIds, Guid? after, int take, CancellationToken cancellationToken)
+    {
+        var wanted = ingredientIds.ToList();
+
+        // Only a trusted parse names an ingredient publicly (PC-145), and only a trusted parse's ingredient reaches a
+        // tag, so an unparsed line or one waiting for a person is not a recipe this change touches.
+        var recipes = context.Recipes.AsNoTracking()
+            .Where(recipe => recipe.Status == RecipeStatuses.Published && PublishableSources.Contains(recipe.Source)
+                && context.RecipeIngredientLines.Any(line => line.RecipeId == recipe.Id
+                    && line.IngredientId != null && wanted.Contains(line.IngredientId.Value)
+                    && (line.ParseStatus == ParseStatuses.Parsed || line.ParseStatus == ParseStatuses.Confirmed)));
+
+        if (after is { } afterId)
+        {
+            recipes = recipes.Where(recipe => recipe.Id.CompareTo(afterId) > 0);
+        }
+
+        return recipes
+            .OrderBy(recipe => recipe.Id)
+            .Take(take)
+            .Select(recipe => recipe.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<Guid>> ListIngredientAndMergedAsync(Guid ingredientId, CancellationToken cancellationToken) =>
+        context.Ingredients.AsNoTracking()
+            .Where(ingredient => ingredient.Id == ingredientId || ingredient.MergedIntoId == ingredientId)
+            .Select(ingredient => ingredient.Id)
+            .ToListAsync(cancellationToken);
+
+    public void StageTagRefreshProgress(RecipeTagRefresh refresh, Guid? resumeAfter, bool finished)
+    {
+        ArgumentNullException.ThrowIfNull(refresh);
+
+        if (finished)
+        {
+            context.RecipeTagRefreshes.Remove(refresh);
+            return;
+        }
+
+        refresh.ResumeAfterRecipeId = resumeAfter;
     }
 
     /// <summary>

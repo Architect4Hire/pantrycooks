@@ -3,7 +3,12 @@ import { PLATFORM_ID, RESPONSE_INIT, TransferState, inject, makeStateKey } from 
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 
 import { SearchPage, SearchSort, decodeSearchSort } from '../../models/search.models';
-import { SearchRequest, SearchApiService } from '../../services/search-api.service';
+import {
+  SEARCH_FACETS,
+  SearchApiService,
+  SearchFacetSelection,
+  SearchRequest,
+} from '../../services/search-api.service';
 import { UNAVAILABLE_RETRY_AFTER_SECONDS } from '../recipe/recipe-page.resolver';
 
 /** What the search page shows: the first page of an answer, or why there is none. */
@@ -18,8 +23,8 @@ export type SearchOutcome =
  * The request the address asks for. An order the page does not offer reads as best match, as the server would refuse
  * it. The ingredients are every `include` and `exclude`, plus one the filters form added with JavaScript off:
  * `ingredient` with `add=include` or `add=exclude`, the field and the button pressed (RP.1.15), which moves one
- * already on the other side as the page does with script. The words are the cook's, trimmed; what they mean is the
- * server's.
+ * already on the other side as the page does with script. The facets are read the same way, each from its own
+ * parameter (RP.1.16). The words are the cook's, trimmed; what they mean is the server's.
  */
 export function searchRequestOf(route: ActivatedRouteSnapshot): SearchRequest {
   const params = route.queryParamMap;
@@ -40,18 +45,32 @@ export function searchRequestOf(route: ActivatedRouteSnapshot): SearchRequest {
     (add === 'include' ? include : exclude).push(added);
   }
 
+  // Each facet's values as the address gives them (RP.1.16), blanks dropped — a form's empty select submits one — and
+  // each value once. What a facet offers is the server's: a value it does not is refused, not quietly dropped here.
+  const facets: Record<string, readonly string[]> = {};
+  for (const facet of SEARCH_FACETS) {
+    const values = listed(facet).filter((value, at, all) => all.indexOf(value) === at);
+    if (values.length > 0) facets[facet] = values;
+  }
+
   return {
     q: (params.get('q') ?? '').trim(),
     sort: decodeSearchSort(params.get('sort')) ?? ('relevance' satisfies SearchSort),
     include,
     exclude,
     cursor: params.get('cursor') || null,
+    facets,
   };
+}
+
+/** The facets in force as a key, so two searches that differ only by a facet are not one transferred answer. */
+function facetKey(facets: SearchFacetSelection): string {
+  return SEARCH_FACETS.map((facet) => (facets[facet] ?? []).join('+')).join('|');
 }
 
 const key = (request: SearchRequest) =>
   makeStateKey<SearchOutcome>(
-    `pc-search-page:${request.sort}:${request.cursor ?? ''}:${JSON.stringify([request.q, request.include, request.exclude])}`,
+    `pc-search-page:${request.sort}:${request.cursor ?? ''}:${facetKey(request.facets)}:${JSON.stringify([request.q, request.include, request.exclude])}`,
   );
 
 /**

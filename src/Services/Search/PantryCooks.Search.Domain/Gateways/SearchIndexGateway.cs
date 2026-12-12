@@ -99,6 +99,9 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
         await WaitAsync(Recipes.UpdateSearchableAttributesAsync(SearchIndexSchema.Searchable, cancellationToken), cancellationToken).ConfigureAwait(false);
         await WaitAsync(Recipes.UpdateSortableAttributesAsync(SearchIndexSchema.Sortable, cancellationToken), cancellationToken).ConfigureAwait(false);
         await WaitAsync(Recipes.UpdateFilterableAttributesAsync(SearchIndexSchema.Filterable, cancellationToken), cancellationToken).ConfigureAwait(false);
+        await WaitAsync(
+            Recipes.UpdateFacetingAsync(new Faceting { MaxValuesPerFacet = SearchIndexSchema.MaxValuesPerFacet }, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
     }
 
     public Task UpsertAsync(IReadOnlyList<IndexedRecipe> documents, CancellationToken cancellationToken) =>
@@ -128,20 +131,38 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
 
         try
         {
-            var answer = await Recipes.SearchAsync<IndexHit>(
+            // The facets with nothing chosen in them are counted by this query itself: every filter in force is
+            // every other filter (RP.1.16). The ones with a choice need their own, below.
+            var countedHere = query.CountFacets
+                .Where(facet => !query.Facets.Any(chosen => chosen.Facet == facet))
+                .ToList();
+
+            var recipes = Recipes.SearchAsync<IndexHit>(
                 query.Words,
                 new SearchQuery
                 {
                     Offset = query.Offset,
                     Limit = query.Limit,
                     Sort = SortFor(query.Sort),
-                    Filter = FilterFor(query.Ingredients),
+                    Filter = FilterFor(query.Ingredients, query.Facets),
+                    Facets = countedHere.Count == 0 ? null : FieldsOf(countedHere),
                     AttributesToRetrieve = SearchIndexSchema.Retrieved,
                 },
-                budget.Token).ConfigureAwait(false);
+                budget.Token);
+
+            var narrowed = query.CountFacets.Where(facet => query.Facets.Any(chosen => chosen.Facet == facet)).ToList();
+            var alongside = CountsWithoutOwnChoiceAsync(query, narrowed, budget.Token);
+
+            var answer = await recipes.ConfigureAwait(false);
+            var counts = await alongside.ConfigureAwait(false);
+
+            foreach (var facet in countedHere)
+            {
+                counts[facet] = ValuesOf(facet, answer.FacetDistribution);
+            }
 
             var total = answer is SearchResult<IndexHit> estimated ? estimated.EstimatedTotalHits : answer.Hits.Count;
-            return new IndexAnswer([.. answer.Hits.Select(hit => hit.ToResult())], total);
+            return new IndexAnswer([.. answer.Hits.Select(hit => hit.ToResult())], total, counts);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -157,6 +178,76 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
         }
     }
 
+    /// <summary>
+    /// Each narrowed facet's counts, each read with its <b>own</b> choice dropped and every other filter in force
+    /// (RP.1.16), so the number beside a value a cook has not picked says what picking it would give, and the one
+    /// beside the value they did pick stays on the page. One round trip for all of them, whatever their number.
+    /// </summary>
+    /// <remarks>
+    /// Each query asks for no recipes at all (<c>Limit = 0</c>): it is there for its counts. The three taxonomy
+    /// facets share one index field, so a query that drops the cuisine keeps the course, and only the cuisine's own
+    /// values are read out of its answer.
+    /// </remarks>
+    private async Task<Dictionary<string, IReadOnlyDictionary<string, int>>> CountsWithoutOwnChoiceAsync(
+        IndexQuery query, IReadOnlyList<string> facets, CancellationToken cancellationToken)
+    {
+        var counts = new Dictionary<string, IReadOnlyDictionary<string, int>>(StringComparer.Ordinal);
+        if (facets.Count == 0)
+        {
+            return counts;
+        }
+
+        var answers = await client.MultiSearchAsync(
+            new MultiSearchQuery
+            {
+                Queries = [.. facets.Select(facet => new SearchQuery
+                {
+                    IndexUid = SearchIndexSchema.RecipesIndex,
+                    Q = query.Words,
+                    Limit = 0,
+                    Filter = FilterFor(query.Ingredients, [.. query.Facets.Where(chosen => chosen.Facet != facet)]),
+                    Facets = FieldsOf([facet]),
+                })],
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        foreach (var (facet, answer) in facets.Zip(answers.Results))
+        {
+            counts[facet] = ValuesOf(facet, answer.FacetDistribution);
+        }
+
+        return counts;
+    }
+
+    /// <summary>The index fields a set of facets is counted on, each once: three taxonomy facets share one.</summary>
+    private static IEnumerable<string> FieldsOf(IEnumerable<string> facets) =>
+        facets.Select(SearchFacets.FieldOf).Distinct(StringComparer.Ordinal);
+
+    /// <summary>
+    /// One facet's counts out of the engine's distribution, in the facet's own form: a taxonomy facet's values are
+    /// held as <c>facet:key</c> in the one field the three share, so only its own prefix is read and the prefix is
+    /// taken off. A value the engine did not see is absent, which the answer reads as none.
+    /// </summary>
+    private static IReadOnlyDictionary<string, int> ValuesOf(
+        string facet, IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? distribution)
+    {
+        var field = SearchFacets.FieldOf(facet);
+        if (distribution is null || !distribution.TryGetValue(field, out var values))
+        {
+            return new Dictionary<string, int>(StringComparer.Ordinal);
+        }
+
+        if (!SearchFacets.TaxonomyFacetOf.TryGetValue(facet, out var taxonomy))
+        {
+            return values.ToDictionary(value => value.Key, value => value.Value, StringComparer.Ordinal);
+        }
+
+        var prefix = taxonomy + ":";
+        return values
+            .Where(value => value.Key.StartsWith(prefix, StringComparison.Ordinal))
+            .ToDictionary(value => value.Key[prefix.Length..], value => value.Value, StringComparer.Ordinal);
+    }
+
     /// <summary>The engine's sort for one of <see cref="SearchSorts"/>; the load test asks the engine the same way.</summary>
     internal static IEnumerable<string>? SortFor(string sort) => sort switch
     {
@@ -166,11 +257,12 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
     };
 
     /// <summary>
-    /// The engine's filter for a search's ingredients (RP.1.15), or null for none: each include a recipe must satisfy,
-    /// each exclude one it must not, all together. A recipe satisfies one when a line's trusted parse names one of its
-    /// ids or a line says one of its phrases. Only documents that carry the phrases are read (see the end).
+    /// The engine's filter for a search's ingredients (RP.1.15) and its facets (RP.1.16), or null for none: each
+    /// include a recipe must satisfy, each exclude one it must not, each facet's values one it must carry, all
+    /// together. A recipe satisfies an ingredient when a line's trusted parse names one of its ids or a line says one
+    /// of its phrases. Only documents that carry the phrases are read (see the end).
     /// </summary>
-    internal static string? FilterFor(IReadOnlyList<IngredientFilter> ingredients)
+    internal static string? FilterFor(IReadOnlyList<IngredientFilter> ingredients, IReadOnlyList<FacetFilter> facets)
     {
         var clauses = ingredients
             .Select(filter =>
@@ -195,7 +287,21 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
         // A document written before the phrases existed (DocumentVersion 1) has neither field and so satisfies every
         // exclude: while the Worker rebuilds the index, a mushroom recipe would answer "no mushrooms". A search that names
         // ingredients therefore reads only documents of this shape — fewer answers during a rebuild, never a wrong one.
-        return clauses.Count == 0 ? null : string.Join(" AND ", ["ingredientPhrases EXISTS", .. clauses]);
+        if (clauses.Count > 0)
+        {
+            clauses.Insert(0, "ingredientPhrases EXISTS");
+        }
+
+        // A facet asks a recipe to carry a value, so a document written before its field existed simply does not
+        // answer it: an exclusion needs no guard of its own here, because leaving an allergen out is asking for the
+        // recipes Recipes has confirmed are free of it (RP.1.16).
+        clauses.AddRange(facets
+            .Where(facet => facet.Values.Count > 0)
+            .Select(facet => "(" + string.Join(
+                facet.All ? " AND " : " OR ",
+                facet.Values.Select(value => $"{facet.Field} = {Quoted([value])}")) + ")"));
+
+        return clauses.Count == 0 ? null : string.Join(" AND ", clauses);
     }
 
     /// <summary>

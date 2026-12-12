@@ -20,31 +20,29 @@ namespace PantryCooks.Search.Api.Controllers;
 [Route("api/v1/search/recipes")]
 public sealed class SearchController(IRecipeSearchFacade search) : ControllerBase
 {
-    /// <summary>One page of recipes matching <paramref name="q"/>; an empty <paramref name="q"/> is every recipe.</summary>
-    /// <param name="q">The words to search for, typos and all.</param>
-    /// <param name="include">
-    /// An ingredient every recipe has, repeated for each (RP.1.15): "chicken", "courgette". One of Catalog's words means
-    /// its ingredient and every other word for it. At most 10 ingredients in all, each at most 60 characters and four words.
-    /// </param>
-    /// <param name="exclude">An ingredient no recipe has, repeated for each; leaving one out leaves out its synonyms too.</param>
-    /// <param name="sort"><c>relevance</c> (the default), <c>quickest</c> or <c>newest</c>.</param>
-    /// <param name="cursor">The previous page's <c>nextCursor</c>, or nothing for the first page.</param>
-    /// <param name="limit">How many recipes a page holds: 1 to 48, 24 by default.</param>
+    /// <summary>One page of recipes matching the words asked for; no words at all is every recipe.</summary>
+    /// <remarks>
+    /// <para>
+    /// The ingredients in and out are repeatable (RP.1.15): "chicken", "courgette". One of Catalog's words means its
+    /// ingredient and every other word for it. At most 10 ingredients in all, each at most 60 characters and four words.
+    /// </para>
+    /// <para>
+    /// The facets narrow it further (RP.1.16): a time band, a cuisine, a course, a piece of equipment and a
+    /// difficulty each take one value; <c>diet</c> and <c>without</c> are repeatable and every one of them holds.
+    /// Leaving out an allergen keeps only the recipes confirmed not to contain it, so one that is not confirmed is
+    /// left out too. A value the facet does not offer is refused rather than ignored. The first page of an answer
+    /// carries every facet's values with their counts; a later page carries none, because the panel is already drawn.
+    /// </para>
+    /// </remarks>
+    /// <param name="asked">The words, the order, the page, the ingredients and the facets.</param>
     /// <param name="cancellationToken">The request's token.</param>
     [HttpGet]
     [ProducesResponseType<RecipeSearchServiceModel>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
-    public async Task<IActionResult> Search(
-        [FromQuery] string? q,
-        [FromQuery] string? sort,
-        [FromQuery] string? cursor,
-        [FromQuery] int? limit,
-        [FromQuery] string[]? include,
-        [FromQuery] string[]? exclude,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Search([FromQuery] RecipeSearchViewModel asked, CancellationToken cancellationToken)
     {
-        var result = await search.SearchAsync(q, sort, cursor, limit, include, exclude, cancellationToken);
+        var result = await search.SearchAsync(asked, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);
     }
 }

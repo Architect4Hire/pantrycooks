@@ -10,7 +10,9 @@ internal sealed record DocumentSource(
     RecipeDocument Recipe,
     IReadOnlyList<DocumentLine> Lines,
     DocumentPicture? Picture,
-    IReadOnlyList<SearchTerm> Terms);
+    IReadOnlyList<SearchTerm> Terms,
+    IReadOnlyList<DocumentTag> DietTags,
+    IReadOnlyList<DocumentTag> AllergenTags);
 
 /// <summary>
 /// Builds the engine's document for a recipe (RP.1.13, PC-177). Pure: the same copy always builds the same document,
@@ -46,6 +48,19 @@ internal static class SearchDocuments
                 .Distinct(StringComparer.Ordinal)],
             IngredientTokens.PhrasesOf(source.Lines.Select(line => line.Text)),
             [.. terms.Select(term => $"{term.Facet}:{term.Key}")],
+            [.. SearchTimeFacet.BandsOf(recipe.TotalMinutes)],
+
+            // A diet only where Recipes says the tag in effect is suitable, an allergen only where it says the recipe
+            // does not contain it (RP.1.16): nothing known is left out, so a not-confirmed recipe never answers a
+            // diet and is never "free of" (PC-149).
+            [.. source.DietTags.Where(tag => tag.State == SearchDietFacet.Suitable)
+                .Select(tag => tag.Key)
+                .Where(key => SearchDietFacet.Keys.Contains(key, StringComparer.Ordinal))
+                .Distinct(StringComparer.Ordinal)],
+            [.. source.AllergenTags.Where(tag => tag.State == SearchAllergenFacet.DoesNotContain)
+                .Select(tag => tag.Key)
+                .Where(key => SearchAllergenFacet.Keys.Contains(key, StringComparer.Ordinal))
+                .Distinct(StringComparer.Ordinal)],
             recipe.TotalMinutes,
             recipe.Difficulty,
             recipe.Tested,

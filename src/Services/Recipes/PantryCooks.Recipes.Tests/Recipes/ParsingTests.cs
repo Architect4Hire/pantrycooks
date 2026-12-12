@@ -492,13 +492,13 @@ public class ParsingTests
         var refused = await Record.ExceptionAsync(() => recipes.Host.InScopeAsync(async older =>
         {
             var olderContext = older.GetRequiredService<RecipesDbContext>();
-            Assert.True(await older.GetRequiredService<IIngredientProjectionRepository>().StageAsync(
-                IngredientUpdates.From(Ingredient("chive", "chive", synonyms: ["old word"], id: id, version: 4)), None));
+            Assert.True((await older.GetRequiredService<IIngredientProjectionRepository>().StageAsync(
+                IngredientUpdates.From(Ingredient("chive", "chive", synonyms: ["old word"], id: id, version: 4)), None)).Applied);
 
             await recipes.Host.InScopeAsync(async newer =>
             {
-                Assert.True(await newer.GetRequiredService<IIngredientProjectionRepository>().StageAsync(
-                    IngredientUpdates.From(Ingredient("chive", "chive", id: id, version: 5)), None));
+                Assert.True((await newer.GetRequiredService<IIngredientProjectionRepository>().StageAsync(
+                    IngredientUpdates.From(Ingredient("chive", "chive", id: id, version: 5)), None)).Applied);
                 await newer.GetRequiredService<RecipesDbContext>().SaveChangesAsync(None);
             });
 

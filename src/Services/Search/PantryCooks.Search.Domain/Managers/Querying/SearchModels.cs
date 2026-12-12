@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+
 namespace PantryCooks.Search.Domain.Managers.Querying;
 
 /// <summary>
@@ -18,6 +20,11 @@ namespace PantryCooks.Search.Domain.Managers.Querying;
 /// <param name="TotalIsEstimate">Whether <paramref name="Total"/> is the index's estimate rather than a count.</param>
 /// <param name="Results">This page's recipes, in order.</param>
 /// <param name="NextCursor">What to send as <c>cursor</c> for the next page, or null on the last page that can be shown.</param>
+/// <param name="Facets">
+/// Every facet a search can be narrowed by, in the order the filters panel shows them (RP.1.16), each with every
+/// value it offers, that value's count and whether it is chosen. Empty on a later page of one search, whose counts
+/// the first page already said.
+/// </param>
 public sealed record RecipeSearchServiceModel(
     string Query,
     string Sort,
@@ -26,7 +33,36 @@ public sealed record RecipeSearchServiceModel(
     int Total,
     bool TotalIsEstimate,
     IReadOnlyList<RecipeSearchResultServiceModel> Results,
-    string? NextCursor);
+    string? NextCursor,
+    IReadOnlyList<SearchFacetServiceModel> Facets);
+
+/// <summary>
+/// One facet of a recipe search (RP.1.16, SR-03): what it is called in a request, the words a page puts above it, and
+/// every value it offers with that value's count.
+/// </summary>
+/// <param name="Facet">Its request parameter, one of <see cref="SearchFacets.All"/>.</param>
+/// <param name="Label">The words a page puts above it — "Leave out allergens".</param>
+/// <param name="Multiple">
+/// Whether a search may name several of its values, every one of which then holds: true for the diets and the
+/// allergens, which stack, false for a facet that answers one question.
+/// </param>
+/// <param name="Values">Every value it offers, in its own order.</param>
+public sealed record SearchFacetServiceModel(
+    string Facet, string Label, bool Multiple, IReadOnlyList<SearchFacetValueServiceModel> Values);
+
+/// <summary>
+/// One value of a facet: what to send, the words to show, and how many recipes it would give.
+/// </summary>
+/// <param name="Value">What a request sends for it.</param>
+/// <param name="Label">The words a page shows — "Under 30 min", "Gluten-free", "Italian".</param>
+/// <param name="Count">
+/// How many recipes this value would give, with every <b>other</b> filter in force and this facet's own choice set
+/// aside — so the number beside a value a cook has not picked says what picking it would give, and the one beside
+/// the value they did pick stays on the page. 0 is an answer, not a gap: it means this value and the rest of the
+/// search have nothing in common.
+/// </param>
+/// <param name="Selected">Whether this search named it, as the server read it.</param>
+public sealed record SearchFacetValueServiceModel(string Value, string Label, int Count, bool Selected);
 
 /// <summary>One recipe in a search's results: what its card draws, and nothing a card does not.</summary>
 /// <param name="Id">The recipe.</param>
@@ -96,14 +132,112 @@ public static class SearchLimits
 
     /// <summary>
     /// How far into an answer a reader can page (PC-183): the engine's own ceiling, <c>maxTotalHits</c>. A search with
-    /// more matches than this is narrowed by its words, its ingredients (RP.1.15) or, from RP.1.16, its facets.
+    /// more matches than this is narrowed by its words, its ingredients (RP.1.15) or its facets (RP.1.16).
     /// </summary>
     public const int MaxReachable = 1000;
 }
 
+/// <summary>What a request asks a recipe search for: the HTTP shape, bound from the query string.</summary>
+/// <remarks>
+/// A ViewModel, so the route's shape is in one place rather than fourteen parameters on a controller action
+/// (<c>.claude/rules/backend.md</c>, "Contracts"). Every value is read by the server — what a word means, what a
+/// facet offers — and a value outside what a search accepts is refused rather than quietly dropped.
+/// </para>
+/// <para>
+/// Every parameter is named, in the lower case the route has answered since RP.1.13. Binding is case-insensitive, so
+/// the names would work either way; the OpenAPI document is part of the contract, and the mobile apps cannot be
+/// updated in step with the API (<c>.claude/rules/api-contract.md</c>), so the document keeps saying <c>q</c>.
+/// </remarks>
+public sealed record RecipeSearchViewModel
+{
+    /// <summary>The words to search for, typos and all.</summary>
+    [FromQuery(Name = "q")]
+    public string? Q { get; init; }
+
+    /// <summary><c>relevance</c> (the default), <c>quickest</c> or <c>newest</c>.</summary>
+    [FromQuery(Name = "sort")]
+    public string? Sort { get; init; }
+
+    /// <summary>The previous page's <c>nextCursor</c>, or nothing for the first page.</summary>
+    [FromQuery(Name = "cursor")]
+    public string? Cursor { get; init; }
+
+    /// <summary>How many recipes a page holds: 1 to 48, 24 by default.</summary>
+    [FromQuery(Name = "limit")]
+    public int? Limit { get; init; }
+
+    /// <summary>An ingredient every recipe has, repeated for each (RP.1.15).</summary>
+    [FromQuery(Name = "include")]
+    public string[]? Include { get; init; }
+
+    /// <summary>An ingredient no recipe has, repeated for each.</summary>
+    [FromQuery(Name = "exclude")]
+    public string[]? Exclude { get; init; }
+
+    /// <summary>Total time at most this many minutes: <c>15</c>, <c>30</c>, <c>45</c> or <c>60</c> (RP.1.16).</summary>
+    [FromQuery(Name = "time")]
+    public string? Time { get; init; }
+
+    /// <summary>A diet the recipe suits, repeated for each; every one must hold.</summary>
+    [FromQuery(Name = "diet")]
+    public string[]? Diet { get; init; }
+
+    /// <summary>An allergen to leave out, repeated for each; a recipe not confirmed free of it is left out too.</summary>
+    [FromQuery(Name = "without")]
+    public string[]? Without { get; init; }
+
+    /// <summary>One of Catalog's cuisine terms, by key.</summary>
+    [FromQuery(Name = "cuisine")]
+    public string? Cuisine { get; init; }
+
+    /// <summary>One of Catalog's course terms, by key.</summary>
+    [FromQuery(Name = "course")]
+    public string? Course { get; init; }
+
+    /// <summary>One of Catalog's equipment terms, by key.</summary>
+    [FromQuery(Name = "equipment")]
+    public string? Equipment { get; init; }
+
+    /// <summary><c>easy</c>, <c>medium</c> or <c>hard</c>.</summary>
+    [FromQuery(Name = "difficulty")]
+    public string? Difficulty { get; init; }
+
+    /// <summary>Each facet's raw values, as the request gave them, by facet name.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string?>> FacetValues()
+    {
+        var asked = new Dictionary<string, IReadOnlyList<string?>>(StringComparer.Ordinal);
+
+        void One(string facet, string? value)
+        {
+            if (value is not null)
+            {
+                asked[facet] = [value];
+            }
+        }
+
+        void Many(string facet, string[]? values)
+        {
+            if (values is not null)
+            {
+                asked[facet] = values;
+            }
+        }
+
+        One(SearchFacets.Time, Time);
+        Many(SearchFacets.Diet, Diet);
+        Many(SearchFacets.Without, Without);
+        One(SearchFacets.Cuisine, Cuisine);
+        One(SearchFacets.Course, Course);
+        One(SearchFacets.Equipment, Equipment);
+        One(SearchFacets.Difficulty, Difficulty);
+
+        return asked;
+    }
+}
+
 public static class SearchErrorCodes
 {
-    /// <summary>A query, sort, page size or ingredient outside what a search accepts; the field says which.</summary>
+    /// <summary>A query, sort, page size, ingredient or facet value outside what a search accepts; the field says which.</summary>
     public const string QueryInvalid = "search.query.invalid";
 
     /// <summary>A cursor this service did not write, or one past the last page that can be shown.</summary>

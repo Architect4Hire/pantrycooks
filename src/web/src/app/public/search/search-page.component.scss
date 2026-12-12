@@ -35,6 +35,13 @@
   gap: var(--pc-space-3);
 }
 
+/* What leaving out an allergen really does, inside the group it is about: a line of prose in a panel of controls. */
+.note {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
 .shown {
   margin: 0;
   color: var(--pc-text-muted);

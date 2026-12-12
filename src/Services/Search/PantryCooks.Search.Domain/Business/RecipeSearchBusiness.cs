@@ -8,31 +8,25 @@ namespace PantryCooks.Search.Domain.Business;
 /// <summary>
 /// A recipe search (RP.1.13, SR-01): which words, in which order, which slice, which ingredients in and out (RP.1.15,
 /// SR-02) — and the answer in the shape a card is drawn from. The matching itself, typos and synonyms included, is
-/// the index's; what an ingredient's name means is Catalog's words (<see cref="IngredientTokens"/>).
+/// the index's; what an ingredient's name means is Catalog's words (<see cref="IngredientTokens"/>), and what a facet
+/// offers is <see cref="SearchFacets"/>'s and Catalog's terms (RP.1.16, SR-03).
 /// </summary>
 internal interface IRecipeSearchBusiness
 {
     Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query,
-        string? sort,
-        string? cursor,
-        int? limit,
-        IReadOnlyList<string?>? include,
-        IReadOnlyList<string?>? exclude,
-        CancellationToken cancellationToken);
+        RecipeSearchViewModel asked, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSearchBusiness
 {
     public async Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query,
-        string? sort,
-        string? cursor,
-        int? limit,
-        IReadOnlyList<string?>? include,
-        IReadOnlyList<string?>? exclude,
-        CancellationToken cancellationToken)
+        RecipeSearchViewModel asked, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(asked);
+
+        var (query, sort, cursor, limit, include, exclude) =
+            (asked.Q, asked.Sort, asked.Cursor, asked.Limit, asked.Include, asked.Exclude);
+
         var words = Words(query);
         if (words.Length > SearchLimits.QueryLength)
         {
@@ -57,6 +51,15 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
             return Invalid(tokenField, tokenAdvice!);
         }
 
+        // The values every facet offers: fixed sets for time, diet, allergens and difficulty, and Catalog's active
+        // terms for cuisine, course and equipment, read from Search's own projection (RP.1.16).
+        var offered = await OfferedAsync(cancellationToken).ConfigureAwait(false);
+        var (selections, facetField, facetAdvice) = FacetSelections.Read(asked.FacetValues(), offered);
+        if (facetField is not null)
+        {
+            return Invalid(facetField, facetAdvice!);
+        }
+
         var offset = 0;
         if (!string.IsNullOrEmpty(cursor))
         {
@@ -76,8 +79,17 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
             ? []
             : await search.IngredientsNamedAsync([.. tokens.Select(token => token.Word)], cancellationToken).ConfigureAwait(false);
 
+        // The counts are the filters panel's, and the panel is drawn with the first page: a later page of one search
+        // asks for its recipes alone, and spends nothing on counts the page already has.
+        var first = string.IsNullOrEmpty(cursor);
+
         var answer = await search.SearchAsync(
-            new IndexQuery(words, order, offset, take) { Ingredients = IngredientTokens.Resolve(tokens, matches) },
+            new IndexQuery(words, order, offset, take)
+            {
+                Ingredients = IngredientTokens.Resolve(tokens, matches),
+                Facets = FacetSelections.Resolve(selections),
+                CountFacets = first ? SearchFacets.All : [],
+            },
             cancellationToken).ConfigureAwait(false);
         if (answer is null)
         {
@@ -99,7 +111,73 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
             Math.Max(answer.EstimatedTotal, offset + answer.Hits.Count),
             answer.EstimatedTotal >= SearchLimits.MaxReachable,
             [.. answer.Hits.Select(Result).OfType<RecipeSearchResultServiceModel>()],
-            nextCursor);
+            nextCursor,
+            first ? Facets(offered, selections, answer.Counts) : []);
+    }
+
+    /// <summary>
+    /// Every value each facet offers, in the order it offers them (RP.1.16): the fixed sets this service owns the
+    /// words for, and Catalog's active terms for the three taxonomy facets, by their words.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<FacetValue>>> OfferedAsync(CancellationToken cancellationToken)
+    {
+        var terms = await search.ActiveTermsAsync(
+            [.. SearchFacets.TaxonomyFacetOf.Values], cancellationToken).ConfigureAwait(false);
+
+        var offered = new Dictionary<string, IReadOnlyList<FacetValue>>(StringComparer.Ordinal)
+        {
+            [SearchFacets.Time] =
+                [.. SearchTimeFacet.Bands.Select(band => new FacetValue(
+                    band.ToString(CultureInfo.InvariantCulture), SearchTimeFacet.Label(band)))],
+            [SearchFacets.Diet] = [.. SearchDietFacet.Values.Select(value => new FacetValue(value.Key, value.Label))],
+            [SearchFacets.Without] = [.. SearchAllergenFacet.Values.Select(value => new FacetValue(value.Key, value.Label))],
+            [SearchFacets.Difficulty] =
+                [.. SearchDifficultyFacet.Values.Select(value => new FacetValue(value.Key, value.Label))],
+        };
+
+        foreach (var (facet, taxonomy) in SearchFacets.TaxonomyFacetOf)
+        {
+            // A term Catalog has not named yet is shown by its key rather than left out: a visitor sees a word, and
+            // the facet is never short of a value the index may hold.
+            offered[facet] =
+                [.. terms.Where(term => term.Facet == taxonomy)
+                    .Select(term => new FacetValue(term.Key, term.Name ?? term.Key))];
+        }
+
+        return offered;
+    }
+
+    /// <summary>
+    /// The facets as the answer carries them: every value a facet offers, its count and whether this search named it.
+    /// A value the engine did not see counts 0 — an answer, not a gap, so the page works nothing out.
+    /// </summary>
+    private static IReadOnlyList<SearchFacetServiceModel> Facets(
+        IReadOnlyDictionary<string, IReadOnlyList<FacetValue>> offered,
+        IReadOnlyList<FacetSelection> selections,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> counts)
+    {
+        var chosen = selections.ToDictionary(selection => selection.Facet, selection => selection.Values, StringComparer.Ordinal);
+
+        return
+        [
+            .. SearchFacets.All.Select(facet =>
+            {
+                var found = counts.TryGetValue(facet, out var byValue)
+                    ? byValue
+                    : new Dictionary<string, int>(StringComparer.Ordinal);
+                var selected = chosen.TryGetValue(facet, out var values) ? values : [];
+
+                return new SearchFacetServiceModel(
+                    facet,
+                    FacetLabels.Of(facet),
+                    SearchFacets.MaxValues(facet) > 1,
+                    [.. offered[facet].Select(value => new SearchFacetValueServiceModel(
+                        value.Value,
+                        value.Label,
+                        found.TryGetValue(value.Value, out var count) ? count : 0,
+                        selected.Contains(value.Value, StringComparer.Ordinal)))]);
+            }),
+        ];
     }
 
     /// <summary>The words as the server reads them: trimmed, with every run of white space one space.</summary>

@@ -590,6 +590,10 @@
       </pc-field>
     </pc-form-section>
     <pc-checkbox label="Keep the screen awake while cooking" [(checked)]="keepAwake" />
+    <!-- With a figure: a filter saying how many recipes it would give, the digits for the eye and the words for a
+         screen reader. 0 is an answer, so it is shown as readily as 1,204. -->
+    <pc-checkbox label="Gluten-free" name="diet" value="gluten-free" count="1,204" [countLabel]="recipeCount" />
+    <pc-checkbox label="Low-carb" name="diet" value="low-carb" count="0" [countLabel]="recipeCount" />
     <pc-choice-group label="Diets" [options]="dietOptions" [multiple]="true" [(value)]="diet" />
     <pc-uploader
       label="Recipe photos"

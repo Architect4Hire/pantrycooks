@@ -24,6 +24,7 @@ import {
 import {
   PcButtonComponent,
   PcCardGridComponent,
+  PcCheckboxComponent,
   PcComboboxComponent,
   PcComboboxOption,
   PcEmptyStateComponent,
@@ -46,13 +47,22 @@ import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs';
 
 import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME } from '../../core/seo/structured-data';
-import { SearchResult, decodeSearchSort } from '../../models/search.models';
+import { SearchFacet, SearchResult, decodeSearchSort } from '../../models/search.models';
 import { CatalogApiService } from '../../services/catalog-api.service';
-import { SearchApiService, SearchRequest } from '../../services/search-api.service';
+import { SEARCH_FACETS, SearchApiService, SearchRequest } from '../../services/search-api.service';
 import { RecipePictureComponent } from '../recipe/recipe-picture.component';
 import { DIFFICULTY_WORDS, minutesWords } from '../recipe/recipe-words';
 import { SearchOutcome } from './search-page.resolver';
-import { MAX_INGREDIENTS, SORT_OPTIONS, activeWords, shownWords, totalWords } from './search-words';
+import {
+  ANY_LABELS,
+  COUNT_LABEL,
+  MAX_INGREDIENTS,
+  SORT_OPTIONS,
+  activeWords,
+  countWords,
+  shownWords,
+  totalWords,
+} from './search-words';
 
 /**
  * The search page (RP.1.13, SR-01): a **library**, server-rendered, as `search.html` lays it out — the search box and
@@ -76,6 +86,7 @@ import { MAX_INGREDIENTS, SORT_OPTIONS, activeWords, shownWords, totalWords } fr
     RouterLink,
     PcButtonComponent,
     PcCardGridComponent,
+    PcCheckboxComponent,
     PcComboboxComponent,
     PcEmptyStateComponent,
     PcFactComponent,
@@ -164,13 +175,52 @@ export class SearchPageComponent {
   protected readonly ingredientOptions = signal<readonly PcComboboxOption[]>([]);
 
   protected readonly ingredientCount = computed(() => this.request().include.length + this.request().exclude.length);
-  protected readonly activeLabel = computed(() => activeWords(this.ingredientCount()));
+
+  /** Every facet as the server answered it: its words, its values, their counts and which are on. */
+  protected readonly facets = computed<readonly SearchFacet[]>(() => this.page()?.facets ?? []);
+
+  /** How many facet values are on, from what the page asked for, so it is known before the answer arrives. */
+  protected readonly facetCount = computed(() =>
+    SEARCH_FACETS.reduce((all, facet) => all + (this.request().facets[facet] ?? []).length, 0),
+  );
+
+  protected readonly activeCount = computed(() => this.ingredientCount() + this.facetCount());
+  protected readonly activeLabel = computed(() => activeWords(this.activeCount()));
+
+  /**
+   * The filters in force as removable tokens: a facet value with the server's own words for it. Read from the
+   * answer, so a token always says what the server made of the address.
+   */
+  protected readonly narrowed = computed(() =>
+    this.facets().flatMap((facet) =>
+      facet.values
+        .filter((value) => value.selected)
+        .map((value) => ({ facet: facet.facet, value: value.value, label: `${facet.label}: ${value.label}` })),
+    ),
+  );
+
+  /** Every facet value in force as a hidden field, for the forms that must carry the rest of the search. */
+  protected readonly facetFields = computed(() =>
+    SEARCH_FACETS.flatMap((facet) => (this.request().facets[facet] ?? []).map((value) => ({ name: facet, value }))),
+  );
+
+  /** The ingredients and the facets in force, for the toolbar's own form. */
+  protected readonly inForce = computed(() => [
+    ...this.request().include.map((word) => ({ name: 'include', value: word })),
+    ...this.request().exclude.map((word) => ({ name: 'exclude', value: word })),
+    ...this.facetFields(),
+  ]);
+
+  protected readonly count = countWords;
+  protected readonly countLabel = COUNT_LABEL;
   /** The server reads at most this many; the field says so rather than send a search it would refuse. */
   protected readonly ingredientsFull = computed(() => this.ingredientCount() >= MAX_INGREDIENTS);
   protected readonly maxIngredients = MAX_INGREDIENTS;
 
-  /** The search with no ingredients, for "Clear all" (a link, so it works with JavaScript off). */
-  protected readonly clearParams = computed(() => this.paramsFor({ include: [], exclude: [], cursor: null }));
+  /** The search with nothing narrowing it, for "Clear all" (a link, so it works with JavaScript off). */
+  protected readonly clearParams = computed(() =>
+    this.paramsFor({ include: [], exclude: [], facets: {}, cursor: null }),
+  );
 
   protected readonly sorts = SORT_OPTIONS;
   protected readonly minutesWords = minutesWords;
@@ -178,12 +228,18 @@ export class SearchPageComponent {
 
   private readonly titles = viewChildren<ElementRef<HTMLAnchorElement>>('cardTitle');
   private readonly ingredientField = viewChild('ingredientField', { read: ElementRef<HTMLElement> });
+  private readonly facetControls = viewChildren('facetControl', { read: ElementRef<HTMLElement> });
   private readonly pageHead = viewChild.required(PcPageHeadComponent);
 
   /** Set when the cook took the search away, so focus lands on the new page's title rather than the body. */
   private focusHeadingNext = false;
   /** Set when the cook added or removed an ingredient, so focus waits in the field for the next one. */
   private focusIngredientNext = false;
+  /**
+   * The facet control the cook just used, so the narrowed page puts focus back on it rather than on the body. A
+   * control that changes the page is only usable if the cook is still standing where they were (WCAG 3.2.2).
+   */
+  private focusFacetNext: string | null = null;
 
   constructor() {
     // Written as the data arrives rather than from an effect, so the server has the head in hand before it
@@ -226,6 +282,19 @@ export class SearchPageComponent {
           afterNextRender(() => this.ingredientField()?.nativeElement.querySelector('input')?.focus(), {
             injector: this.injector,
           });
+        }
+        if (event instanceof NavigationEnd && this.focusFacetNext) {
+          const at = this.focusFacetNext;
+          this.focusFacetNext = null;
+          afterNextRender(
+            () => {
+              const control = this.facetControls().find(
+                (candidate) => candidate.nativeElement.getAttribute('data-facet') === at,
+              )?.nativeElement;
+              (control?.querySelector('input') ?? control)?.focus();
+            },
+            { injector: this.injector },
+          );
         }
       });
 
@@ -276,6 +345,65 @@ export class SearchPageComponent {
     });
   }
 
+  /**
+   * One value of a facet turned on or off (RP.1.16). A facet that answers one question keeps only the new value; one
+   * whose values stack keeps the rest. With JavaScript off the form's own GET does the same, because every box and
+   * every select carries its facet's name.
+   */
+  protected toggle(facet: string, value: string, on: boolean): void {
+    const held = this.request().facets[facet] ?? [];
+    const multiple = this.facets().find((candidate) => candidate.facet === facet)?.multiple === true;
+    const next = on
+      ? multiple
+        ? [...held.filter((other) => other !== value), value]
+        : [value]
+      : held.filter((other) => other !== value);
+
+    // The control the cook just used, so focus goes back to it when the narrowed page replaces this one.
+    this.focusFacetNext = `${facet}:${value}`;
+    this.go({ facets: { ...this.request().facets, [facet]: next } });
+  }
+
+  /** A facet answered by a select: its one value, or none for the "Any" option. */
+  protected choose(facet: string, event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.focusFacetNext = facet;
+    this.go({ facets: { ...this.request().facets, [facet]: value ? [value] : [] } });
+  }
+
+  /**
+   * The panel submitted. Which button was pressed says what it is: Include or Leave out adds the ingredient in the
+   * field (RP.1.15), anything else applies the facets as the controls stand. With script every control already acts
+   * as it changes, so Apply filters is the same search again; without it, this is the only way the panel narrows
+   * anything, which is why one form carries both.
+   */
+  protected applyPanel(event: SubmitEvent): void {
+    const pressed = event.submitter as HTMLButtonElement | null;
+    if (pressed?.name === 'add') {
+      this.addIngredient(event);
+      return;
+    }
+
+    event.preventDefault();
+    const data = new FormData(event.target as HTMLFormElement);
+    const facets: Record<string, string[]> = {};
+
+    for (const facet of SEARCH_FACETS) {
+      const values = data
+        .getAll(facet)
+        .map((value) => String(value).trim())
+        .filter((value) => value !== '');
+      facets[facet] = values.filter((value, at, all) => all.indexOf(value) === at);
+    }
+
+    this.go({ facets });
+  }
+
+  /** The first option of a facet's select: "Any cuisine", said in that facet's own words. */
+  protected anyLabel(facet: string): string {
+    return ANY_LABELS[facet] ?? 'Any';
+  }
+
   /** One ingredient taken off; focus goes to the field, since the token it was on has gone. */
   protected removeIngredient(word: string, side: 'include' | 'exclude'): void {
     this.focusIngredientNext = true;
@@ -316,13 +444,20 @@ export class SearchPageComponent {
   /** The search in force with `change` made to it, from its first page unless a cursor is given. */
   private paramsFor(change: Partial<SearchRequest>) {
     const next: SearchRequest = { ...this.request(), cursor: null, ...change };
-    return {
+    const params: Record<string, string | string[] | null> = {
       q: next.q || null,
       sort: next.sort === 'relevance' ? null : next.sort,
       include: next.include.length ? [...next.include] : null,
       exclude: next.exclude.length ? [...next.exclude] : null,
       cursor: next.cursor,
     };
+
+    for (const facet of SEARCH_FACETS) {
+      const values = next.facets[facet] ?? [];
+      params[facet] = values.length ? [...values] : null;
+    }
+
+    return params;
   }
 
   private urlFor(change: Partial<SearchRequest>) {

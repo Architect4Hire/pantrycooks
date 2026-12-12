@@ -14,17 +14,12 @@ namespace PantryCooks.Search.Domain.Facade;
 public interface IRecipeSearchFacade
 {
     /// <summary>
-    /// One page of recipes matching <paramref name="query"/>, typos and synonyms included, that have every ingredient in
-    /// <paramref name="include"/> and none in <paramref name="exclude"/> (RP.1.15).
+    /// One page of recipes matching the words asked for, typos and synonyms included, that have every ingredient
+    /// included and none excluded (RP.1.15) and carry every facet value chosen (RP.1.16) — with the facets' counts
+    /// beside it on the first page.
     /// </summary>
     Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query,
-        string? sort,
-        string? cursor,
-        int? limit,
-        IReadOnlyList<string?>? include,
-        IReadOnlyList<string?>? exclude,
-        CancellationToken cancellationToken);
+        RecipeSearchViewModel asked, CancellationToken cancellationToken);
 }
 
 /// <summary>Search's copies, kept by the Api's consumers and its backfills when it starts.</summary>
@@ -54,14 +49,8 @@ public interface ISearchIndexingFacade
 internal sealed class RecipeSearchFacade(IRecipeSearchBusiness search) : IRecipeSearchFacade
 {
     public Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query,
-        string? sort,
-        string? cursor,
-        int? limit,
-        IReadOnlyList<string?>? include,
-        IReadOnlyList<string?>? exclude,
-        CancellationToken cancellationToken) =>
-        search.SearchAsync(query, sort, cursor, limit, include, exclude, cancellationToken);
+        RecipeSearchViewModel asked, CancellationToken cancellationToken) =>
+        search.SearchAsync(asked, cancellationToken);
 }
 
 internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projection) : ISearchProjectionFacade

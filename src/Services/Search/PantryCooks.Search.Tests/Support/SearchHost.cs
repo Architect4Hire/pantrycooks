@@ -124,9 +124,41 @@ public sealed class SearchHost : IAsyncDisposable
         string? cursor = null,
         int? limit = null,
         IReadOnlyList<string?>? include = null,
-        IReadOnlyList<string?>? exclude = null) =>
+        IReadOnlyList<string?>? exclude = null,
+        string? time = null,
+        IReadOnlyList<string?>? diet = null,
+        IReadOnlyList<string?>? without = null,
+        string? cuisine = null,
+        string? course = null,
+        string? equipment = null,
+        string? difficulty = null) =>
+        AskAsync(new RecipeSearchViewModel
+        {
+            Q = query,
+            Sort = sort,
+            Cursor = cursor,
+            Limit = limit,
+            Include = Given(include),
+            Exclude = Given(exclude),
+            Time = time,
+            Diet = Given(diet),
+            Without = Given(without),
+            Cuisine = cuisine,
+            Course = course,
+            Equipment = equipment,
+            Difficulty = difficulty,
+        });
+
+    /// <summary>
+    /// As the model binder gives them: a query string can carry a blank value, which the server reads as no value at
+    /// all, but never a null one.
+    /// </summary>
+    private static string[]? Given(IReadOnlyList<string?>? values) =>
+        values is null ? null : [.. values.Select(value => value ?? string.Empty)];
+
+    public Task<OperationResult<RecipeSearchServiceModel>> AskAsync(RecipeSearchViewModel asked) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeSearchFacade>()
-            .SearchAsync(query, sort, cursor, limit, include, exclude, CancellationToken.None));
+            .SearchAsync(asked, CancellationToken.None));
 
     public Task<T> Projection<T>(Func<ISearchProjectionFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ISearchProjectionFacade>()));

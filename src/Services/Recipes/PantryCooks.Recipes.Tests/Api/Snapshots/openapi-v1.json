@@ -1761,6 +1761,21 @@
           }
         }
       },
+      "PublishedRecipeTagV1": {
+        "required": [
+          "key",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
       "PublishedRenditionV1": {
         "required": [
           "id",
@@ -3112,6 +3127,24 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "dietTags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PublishedRecipeTagV1"
+            }
+          },
+          "allergenTags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PublishedRecipeTagV1"
+            }
           }
         }
       },

@@ -46,7 +46,19 @@ public class EventContractTests
 {
     [Fact]
     public void The_published_events_match_the_reviewed_snapshot() =>
-        Assert.Empty(EventContract.Differences(typeof(RecipesService).Assembly, RecipesDomain.ServiceName));
+        Assert.Empty(EventContract.Differences(
+            typeof(RecipesService).Assembly,
+            RecipesDomain.ServiceName,
+            // A recipe's diet tags and allergen flags (RP.1.16, PC-196): what a food is made from and which diets it
+            // suits is platform reference data, as Catalog's own answers are (PC-155) — a fact about a recipe, with no
+            // account, household or person in it. Reviewed here, field by field, as the guard requires; the guard's
+            // word-match cannot tell these from a member's own diets and allergens, which may never leave Identity
+            // and Household (.claude/rules/tenancy.md), and every other field with those words is still refused.
+            reviewedReferenceFields:
+            [
+                "Recipes.RecipeVersionPublished.v1.DietTags",
+                "Recipes.RecipeVersionPublished.v1.AllergenTags",
+            ]));
 
     [Fact]
     public void Every_event_it_publishes_has_a_topic_with_a_subscriber()

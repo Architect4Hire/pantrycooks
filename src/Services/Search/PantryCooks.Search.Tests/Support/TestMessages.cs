@@ -1,5 +1,6 @@
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Recipes.Contracts;
+using PantryCooks.Search.Domain.Managers.Querying;
 
 namespace PantryCooks.Search.Tests.Support;
 
@@ -21,7 +22,10 @@ public static class TestMessages
         PublishedPictureV1? picture = null,
         DateTimeOffset? publishedAt = null,
         string? summary = null,
-        IReadOnlyList<Guid?>? ingredientIds = null) => new(
+        IReadOnlyList<Guid?>? ingredientIds = null,
+        string? difficulty = "easy",
+        IReadOnlyList<PublishedRecipeTagV1>? dietTags = null,
+        IReadOnlyList<PublishedRecipeTagV1>? allergenTags = null) => new(
             id ?? Guid.CreateVersion7(),
             revision,
             slug ?? Slug(title),
@@ -31,11 +35,30 @@ public static class TestMessages
             [.. (lines ?? []).Select((text, index) => new PublishedIngredientLineV1(text, ingredientIds is { } ids && index < ids.Count ? ids[index] : null))],
             terms ?? [],
             totalMinutes,
-            "easy",
+            difficulty,
             tested,
             picture,
             publishedAt ?? Published,
-            publishedAt ?? Published);
+            publishedAt ?? Published,
+            dietTags,
+            allergenTags);
+
+    /// <summary>
+    /// A recipe's tags as Recipes computes them (RP.1.16): every diet and all nine allergens, always, each in its own
+    /// state. <paramref name="suitable"/> names the diets it suits and <paramref name="freeOf"/> the allergens it is
+    /// confirmed not to contain; everything else is not confirmed, which is what an unanswered tag reads as.
+    /// </summary>
+    public static (IReadOnlyList<PublishedRecipeTagV1> Diets, IReadOnlyList<PublishedRecipeTagV1> Allergens) Tags(
+        IReadOnlyList<string>? suitable = null, IReadOnlyList<string>? freeOf = null)
+    {
+        const string notConfirmed = "not-confirmed";
+
+        return (
+            [.. SearchDietFacet.Keys.Select(key => new PublishedRecipeTagV1(
+                key, suitable?.Contains(key, StringComparer.Ordinal) == true ? "suitable" : notConfirmed))],
+            [.. SearchAllergenFacet.Keys.Select(key => new PublishedRecipeTagV1(
+                key, freeOf?.Contains(key, StringComparer.Ordinal) == true ? "does-not-contain" : notConfirmed))]);
+    }
 
     public static string Slug(string title) =>
         string.Join('-', title.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));

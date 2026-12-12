@@ -41,6 +41,8 @@ internal sealed class RecipeDocumentConfiguration : IEntityTypeConfiguration<Rec
         builder.Property(document => document.Source).IsRequired().HasMaxLength(ProjectionLengths.Code);
         builder.Property(document => document.Difficulty).HasMaxLength(ProjectionLengths.Code);
         builder.Property(document => document.IngredientLines).IsRequired();
+        builder.Property(document => document.DietTags).IsRequired();
+        builder.Property(document => document.AllergenTags).IsRequired();
 
         builder.HasMany(document => document.Terms).WithOne()
             .HasForeignKey(term => term.RecipeId)

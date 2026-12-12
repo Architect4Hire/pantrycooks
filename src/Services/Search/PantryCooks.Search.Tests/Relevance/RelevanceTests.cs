@@ -14,7 +14,8 @@ namespace PantryCooks.Search.Tests.Relevance;
 /// The relevance fixtures (RP.1.13, SR-01): a small, versioned set of recipes, Catalog words and queries, run through
 /// Search's own consumers and Worker into a <b>real</b> engine, and answered through its own facade. Typos and synonyms
 /// are the engine's, so only the engine can be held to them; the fake index answers the rest of the tests. Version 2
-/// adds a search's ingredients in and out (RP.1.15), whose filter the engine answers too.
+/// adds a search's ingredients in and out (RP.1.15), whose filter the engine answers too, and version 3 the facets
+/// (RP.1.16) — each recipe's time, difficulty, diet tags, allergen flags and terms, and the counts the engine gives.
 /// </summary>
 /// <remarks>
 /// Skipped unless <c>PANTRYCOOKS_SEARCH_ENGINE</c> names a throwaway engine — its <c>recipes</c> index is deleted first:
@@ -55,10 +56,37 @@ public sealed class RelevanceTests
 
         await using var search = keys.Host;
         var answer = await search.SearchAsync(
-            query.Q, limit: 20, include: query.Ingredients?.Include, exclude: query.Ingredients?.Exclude);
+            query.Q,
+            limit: 20,
+            include: query.Ingredients?.Include,
+            exclude: query.Ingredients?.Exclude,
+            time: query.Facets?.Time,
+            diet: query.Facets?.Diet,
+            without: query.Facets?.Without,
+            cuisine: query.Facets?.Cuisine,
+            course: query.Facets?.Course,
+            equipment: query.Facets?.Equipment,
+            difficulty: query.Facets?.Difficulty);
         Assert.True(answer.Succeeded, answer.Error?.Code);
         var found = answer.Value!.Results.Select(result => keys.ById[result.Id]).ToList();
         var said = $"'{query.Label}' ({query.Why}) found [{string.Join(", ", found)}]";
+
+        // The counts the engine gives, held to the fixture's own figures: "facet:value" to how many recipes it would
+        // give (RP.1.16). Only the values the fixture names are checked, so a count it says nothing about is free.
+        foreach (var (name, expected) in query.Counts ?? new Dictionary<string, int>(StringComparer.Ordinal))
+        {
+            var parts = name.Split(':', 2);
+            var facet = Assert.Single(answer.Value.Facets, candidate => candidate.Facet == parts[0]);
+            var value = Assert.Single(facet.Values, candidate => candidate.Value == parts[1]);
+            Assert.Equal(expected, value.Count);
+        }
+
+        foreach (var name in query.NoValue ?? [])
+        {
+            var parts = name.Split(':', 2);
+            var facet = Assert.Single(answer.Value.Facets, candidate => candidate.Facet == parts[0]);
+            Assert.DoesNotContain(facet.Values, candidate => candidate.Value == parts[1]);
+        }
 
         if (query.Exactly is { } exactly)
         {
@@ -113,7 +141,7 @@ public sealed class RelevanceTests
         var terms = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (var term in fixture.Terms)
         {
-            var message = Term(term.Facet, term.Key, term.Name);
+            var message = Term(term.Facet, term.Key, term.Name, state: term.State ?? TaxonomyTermStates.Active);
             terms[term.Key] = message.TermId;
             await search.DeliverAsync(message);
         }
@@ -121,12 +149,22 @@ public sealed class RelevanceTests
         var ids = new Dictionary<Guid, string>();
         foreach (var recipe in fixture.Recipes)
         {
+            // A recipe the fixture gives no diets or allergens is one whose producer carried none: nothing known, so it
+            // answers no diet facet and is free of nothing (RP.1.16).
+            var (diets, allergens) = recipe.Suitable is null && recipe.FreeOf is null
+                ? (null, null)
+                : Tags(recipe.Suitable ?? [], recipe.FreeOf ?? []);
+
             var message = Recipe(
                 recipe.Title,
                 slug: recipe.Key,
                 lines: recipe.Lines,
                 terms: [.. (recipe.Terms ?? []).Select(key => terms[key])],
-                source: recipe.Source ?? "editorial");
+                source: recipe.Source ?? "editorial",
+                totalMinutes: recipe.TotalMinutes,
+                difficulty: recipe.Difficulty,
+                dietTags: diets,
+                allergenTags: allergens);
             ids[message.RecipeId] = recipe.Key;
             await search.DeliverAsync(message);
         }
@@ -148,26 +186,71 @@ public sealed class RelevanceTests
 
     private sealed record FixtureIngredient(string Key, IReadOnlyList<string> Words, string? State);
 
-    private sealed record FixtureTerm(string Facet, string Key, string Name);
+    private sealed record FixtureTerm(string Facet, string Key, string Name, string? State);
 
-    private sealed record FixtureRecipe(string Key, string Title, IReadOnlyList<string> Lines, IReadOnlyList<string>? Terms, string? Source);
+    private sealed record FixtureRecipe(
+        string Key,
+        string Title,
+        IReadOnlyList<string> Lines,
+        IReadOnlyList<string>? Terms,
+        string? Source,
+        int? TotalMinutes,
+        string? Difficulty,
+        /// <summary>The diets Recipes says it suits; null for a recipe whose producer carried no tags at all.</summary>
+        IReadOnlyList<string>? Suitable,
+        /// <summary>The allergens Recipes says it does not contain; null likewise.</summary>
+        IReadOnlyList<string>? FreeOf);
 
     private sealed record FixtureQuery(
         string Q,
         FixtureIngredients? Ingredients,
+        FixtureFacets? Facets,
         string Why,
         IReadOnlyList<string>? Exactly,
         IReadOnlyList<string>? Top,
         [property: JsonPropertyName("topAnyOf")] FixtureAnyOf? TopAnyOf,
         IReadOnlyList<string>? Includes,
         IReadOnlyList<string>? Excludes,
-        IReadOnlyList<IReadOnlyList<string>>? Before)
+        IReadOnlyList<IReadOnlyList<string>>? Before,
+        /// <summary>"facet:value" to the count the answer must carry for it (RP.1.16).</summary>
+        IReadOnlyDictionary<string, int>? Counts,
+        /// <summary>"facet:value" the answer must not offer at all — a retired term.</summary>
+        IReadOnlyList<string>? NoValue)
     {
-        /// <summary>What names the query among the theory's cases: its words, and its ingredients in and out.</summary>
-        public string Label =>
-            Ingredients is null
-                ? Q
-                : $"{Q} +[{string.Join(", ", Ingredients.Include ?? [])}] -[{string.Join(", ", Ingredients.Exclude ?? [])}]";
+        /// <summary>What names the query among the theory's cases: its words, its ingredients and its facets.</summary>
+        public string Label
+        {
+            get
+            {
+                var label = Ingredients is null
+                    ? Q
+                    : $"{Q} +[{string.Join(", ", Ingredients.Include ?? [])}] -[{string.Join(", ", Ingredients.Exclude ?? [])}]";
+
+                return Facets is null ? label : $"{label} {Facets.Label}";
+            }
+        }
+    }
+
+    /// <summary>A query's facets (RP.1.16), as the request's own parameters.</summary>
+    private sealed record FixtureFacets(
+        string? Time,
+        IReadOnlyList<string?>? Diet,
+        IReadOnlyList<string?>? Without,
+        string? Cuisine,
+        string? Course,
+        string? Equipment,
+        string? Difficulty)
+    {
+        public string Label => "{" + string.Join(", ", new[]
+        {
+            Time is null ? null : $"time={Time}",
+            Diet is null ? null : $"diet={string.Join('+', Diet)}",
+            Without is null ? null : $"without={string.Join('+', Without)}",
+            Cuisine is null ? null : $"cuisine={Cuisine}",
+            Course is null ? null : $"course={Course}",
+            Equipment is null ? null : $"equipment={Equipment}",
+            Difficulty is null ? null : $"difficulty={Difficulty}",
+        }.OfType<string>()) + "}";
     }
 
     /// <summary>A query's ingredients in and out (RP.1.15), as the request's <c>include</c> and <c>exclude</c>.</summary>

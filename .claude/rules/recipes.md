@@ -107,6 +107,13 @@ structured, traceable and stable.
   for that ingredient. Anything else — an unparsed or waiting line, a line confirmed as naming no ingredient, an
   unanswered ingredient — makes the recipe **not confirmed** for that tag, never "free of" or "suitable"; a recipe with
   no lines is not confirmed for anything. Excluding an allergen in search also excludes not-confirmed recipes.
+- The tags in effect travel on `RecipeVersionPublished` as optional `dietTags`/`allergenTags` (RP.1.16, PC-196),
+  computed by the same code the public page uses, so the event never says more than the page. Because they are
+  computed and stored nowhere, **three** things publish a recipe again: a change to its lines, parses or publication;
+  a moderator setting or clearing an override; and a Catalog answer that moves — the last through
+  `recipes.RecipeTagRefreshes`, written in the projection's own transaction and worked through by
+  `TagRefreshSweep` a page of recipes at a time (PC-197). A consumer that went on saying a recipe is free of an
+  allergen after Catalog said otherwise is the staleness these exist to prevent.
 - A moderator override carries a reason and is recorded, append-only, with who and when (PC-151, PC-152). An override
   that tells a cook they may go ahead — free of an allergen, suited to a diet — is refused over what the ingredients
   are known to contain or not to suit, and over a diet the allergens contradict; it holds only for the lines and the

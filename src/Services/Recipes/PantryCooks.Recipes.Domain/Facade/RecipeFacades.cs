@@ -102,6 +102,13 @@ public interface IRecipeTagFacade
         Guid recipeId, string tag, SetRecipeTagViewModel input, CancellationToken cancellationToken);
 
     Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Publishes again every published recipe whose diet tags or allergen flags a changed Catalog answer may have
+    /// moved (RP.1.16, PC-197). Called by <c>TagRefreshSweep</c> and by nothing else; no caller's account is involved.
+    /// </summary>
+    /// <returns>How many recipes were published again.</returns>
+    Task<int> SweepTagRefreshesAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -234,7 +241,8 @@ internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes, ICurrentCa
         recipes.ReviewQueueAsync(cursor, limit, cancellationToken);
 }
 
-internal sealed class RecipeTagFacade(IRecipeTagBusiness tags, ICurrentCaller caller) : IRecipeTagFacade
+internal sealed class RecipeTagFacade(
+    IRecipeTagBusiness tags, ITagRefreshSweepBusiness refreshes, ICurrentCaller caller) : IRecipeTagFacade
 {
     public Task<OperationResult<AdminRecipeServiceModel>> SetAsync(
         Guid recipeId, string tag, SetRecipeTagViewModel input, CancellationToken cancellationToken) =>
@@ -242,6 +250,9 @@ internal sealed class RecipeTagFacade(IRecipeTagBusiness tags, ICurrentCaller ca
 
     public Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
         tags.AuditAsync(recipeId, cancellationToken);
+
+    public Task<int> SweepTagRefreshesAsync(CancellationToken cancellationToken) =>
+        refreshes.SweepAsync(cancellationToken);
 }
 
 internal sealed class RecipePictureFacade(IRecipePictureProjectionBusiness pictures) : IRecipePictureFacade

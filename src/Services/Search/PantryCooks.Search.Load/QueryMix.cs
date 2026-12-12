@@ -1,3 +1,4 @@
+using System.Globalization;
 using PantryCooks.Search.Domain.Managers.Querying;
 
 namespace PantryCooks.Search.Load;
@@ -14,6 +15,9 @@ internal sealed record LoadQuery(string Kind, string Words, string Sort, int Off
 
     /// <summary>The ingredients no recipe has: the <c>exclude</c> parameters.</summary>
     public IReadOnlyList<string> Exclude { get; init; } = [];
+
+    /// <summary>The facets narrowed by (RP.1.16): each facet's parameter name and its chosen values.</summary>
+    public IReadOnlyList<FacetSelection> Facets { get; init; } = [];
 
     /// <summary>The query string Search's API is sent, a deep page's cursor written as the API writes one.</summary>
     public string PathAndQuery()
@@ -36,20 +40,30 @@ internal sealed record LoadQuery(string Kind, string Words, string Sort, int Off
 
         parameters.AddRange(Include.Select(word => $"include={Uri.EscapeDataString(word)}"));
         parameters.AddRange(Exclude.Select(word => $"exclude={Uri.EscapeDataString(word)}"));
+        parameters.AddRange(Facets.SelectMany(facet =>
+            facet.Values.Select(value => $"{facet.Facet}={Uri.EscapeDataString(value)}")));
 
         return parameters.Count == 0 ? "/api/v1/search/recipes" : $"/api/v1/search/recipes?{string.Join('&', parameters)}";
     }
 }
 
 /// <summary>
-/// The approved query mix (RP.1.13 PC-183, RP.1.14 PC-184, RP.1.15), drawn from the corpus' own vocabulary from a fixed
-/// seed: 32% one common word, 20% two, 10% a typo, 10% a synonym, 8% three to five words, 8% ingredients in and out, 5%
-/// nothing matches, 4% no words at all, 3% a deep page; 80% best match, 10% quickest, 10% newest. Twenty-four results a
-/// page.
+/// The approved query mix (RP.1.13 PC-183, RP.1.14 PC-184, RP.1.15, RP.1.16), drawn from the corpus' own vocabulary from
+/// a fixed seed: 22% one common word, 20% two, 10% a typo, 10% a synonym, 10% facets, 8% three to five words, 8%
+/// ingredients in and out, 5% nothing matches, 4% no words at all, 3% a deep page; 80% best match, 10% quickest, 10%
+/// newest. Twenty-four results a page.
 /// </summary>
 /// <remarks>
+/// <para>
 /// RP.1.15 took its 8% from the one-word share: a common ingredient included, with no words half the time and a common
 /// word the other half, and half the time another ingredient — named by a synonym where it has one — left out.
+/// </para>
+/// <para>
+/// RP.1.16 took its 10% from the same share. <b>Every</b> search in the mix now carries the facets' counts, because
+/// every first page does; the 10% is for the extra engine queries a chosen facet costs — one per facet narrowed by,
+/// with its own choice dropped — which is what the panel's honest counts are paid for with. A facet query names one
+/// facet half the time and two or three the rest, which is a filters panel in use.
+/// </para>
 /// </remarks>
 internal sealed class QueryMix(SyntheticCorpus corpus, int seed)
 {
@@ -78,7 +92,8 @@ internal sealed class QueryMix(SyntheticCorpus corpus, int seed)
 
         return roll switch
         {
-            < 32 => new("one-word", CommonWord(), sort, 0),
+            < 22 => new("one-word", CommonWord(), sort, 0),
+            < 32 => Facets(sort),
             < 40 => Ingredients(sort),
             < 60 => new("two-words", $"{CommonWord()} {CommonWord()}", sort, 0),
             < 70 => new("typo", Typo(), sort, 0),
@@ -109,9 +124,42 @@ internal sealed class QueryMix(SyntheticCorpus corpus, int seed)
     }
 
     /// <summary>
-    /// The engine's filter for <paramref name="query"/>'s ingredients, resolved from the corpus' words by Search's own
-    /// rule, for the stage that asks the engine directly.
+    /// A facets search (RP.1.16): a cook narrowing the library from the filters panel. One facet half the time, two or
+    /// three the rest, with a common word about half the time — each value one the corpus really holds, so the answer
+    /// is a page of recipes rather than an empty one.
     /// </summary>
+    private LoadQuery Facets(string sort)
+    {
+        var choices = new List<FacetSelection>();
+        var wanted = random.Next(2) == 0 ? 1 : 2 + random.Next(2);
+
+        foreach (var facet in Pickable.OrderBy(_ => random.Next()).Take(wanted))
+        {
+            choices.Add(facet switch
+            {
+                SearchFacets.Time => new FacetSelection(facet, [Pick(SearchTimeFacet.Bands).ToString(CultureInfo.InvariantCulture)]),
+                SearchFacets.Diet => new FacetSelection(facet, [Pick(SearchDietFacet.Keys)]),
+                SearchFacets.Without => new FacetSelection(facet, [Pick(SearchAllergenFacet.Keys)]),
+                SearchFacets.Difficulty => new FacetSelection(facet, [Pick(SearchDifficultyFacet.Keys)]),
+                _ => new FacetSelection(facet, [Pick(corpus.TermKeysOf(SearchFacets.TaxonomyFacetOf[facet]))]),
+            });
+        }
+
+        var words = random.Next(2) == 0 ? string.Empty : CommonWord();
+        return new("facets", words, sort, 0) { Facets = choices };
+    }
+
+    /// <summary>The facets a load query may narrow by: every one the panel offers.</summary>
+    private static readonly string[] Pickable = [.. SearchFacets.All];
+
+    private T Pick<T>(IReadOnlyList<T> values) => values[random.Next(values.Count)];
+
+    /// <summary>
+    /// The engine's filter for <paramref name="query"/>'s ingredients and facets, resolved from the corpus' words and
+    /// terms by Search's own rules, for the stage that asks the engine directly.
+    /// </summary>
+    public IReadOnlyList<FacetFilter> FacetFilters(LoadQuery query) => FacetSelections.Resolve(query.Facets);
+
     public IReadOnlyList<IngredientFilter> Filters(LoadQuery query)
     {
         var (tokens, _, _) = IngredientTokens.Read(query.Include, query.Exclude);
