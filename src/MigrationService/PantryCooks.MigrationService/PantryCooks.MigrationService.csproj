@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\Services\Identity\PantryCooks.Identity.Domain\PantryCooks.Identity.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Media\PantryCooks.Media.Domain\PantryCooks.Media.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Recipes\PantryCooks.Recipes.Domain\PantryCooks.Recipes.Domain.csproj" />
+    <ProjectReference Include="..\..\Services\Search\PantryCooks.Search.Domain\PantryCooks.Search.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -4,6 +4,7 @@ using PantryCooks.Identity.Domain;
 using PantryCooks.Media.Domain;
 using PantryCooks.MigrationService;
 using PantryCooks.Recipes.Domain;
+using PantryCooks.Search.Domain;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -26,6 +27,9 @@ migrations.Add<MediaDbContext>(MediaDbContext.SchemaName);
 
 builder.AddMigrationTarget<RecipesDbContext, HostApplicationBuilder>();
 migrations.Add<RecipesDbContext>(RecipesDbContext.SchemaName);
+
+builder.AddMigrationTarget<SearchDbContext, HostApplicationBuilder>();
+migrations.Add<SearchDbContext>(SearchDbContext.SchemaName);
 
 builder.Services.AddSingleton(migrations);
 builder.Services.AddHostedService<MigrationRunner>();

@@ -146,23 +146,24 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     }
 
     [Fact]
-    public void The_ssr_host_reads_recipes_directly_and_does_not_wait_for_it()
+    public void The_ssr_host_reads_recipes_and_search_directly_and_waits_for_neither()
     {
         // The recipe page (RP.1.10) renders from Recipes' anonymous public read, found by service discovery and
         // called directly, not back through the gateway (.claude/rules/seo-ssr.md). A reference only: no service
         // credential, so the host never mints or holds a token, and no wait, because a page whose service is down
         // is a 503 rather than a host that will not start (.claude/rules/services.md, "Operation"). A page that
-        // renders another service's read adds that service here in its own prompt.
+        // renders another service's read adds that service here in its own prompt: the search page (RP.1.13) reads
+        // Search's.
         var parameters = model.NamesOf<ParameterResource>();
         Assert.Equal(
-            ["recipes-api"],
+            ["recipes-api", "search-api"],
             model.ReferencesOf("ssr").Except(parameters, StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(
             model.ReferencesOf("ssr"),
             name => name.StartsWith("service-credential-", StringComparison.Ordinal));
-        Assert.DoesNotContain(
-            "recipes-api",
-            model.Resource("ssr").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name));
+        var waits = model.Resource("ssr").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ToList();
+        Assert.DoesNotContain("recipes-api", waits);
+        Assert.DoesNotContain("search-api", waits);
     }
 
     [Fact]
@@ -283,8 +284,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        // One: Recipes reads Catalog's taxonomy once when it starts, to backfill its projection (RP.1.6, PC-130).
-        Assert.Equal(["recipes->catalog"], allowed);
+        // Recipes reads Catalog's taxonomy and ingredients when it starts, to backfill its projections (RP.1.6, PC-130);
+        // Search reads Catalog's for the same reason, and Recipes' published recipes while its copy is empty (RP.1.13,
+        // PC-179).
+        Assert.Equal(["recipes->catalog", "search->catalog", "search->recipes"], allowed);
         Assert.Equal(allowed, referenced);
     }
 
@@ -382,10 +385,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         Assert.Equal(
             [
-                "catalog-events/recipes",
+                "catalog-events/recipes", "catalog-events/search",
                 "identity-events/media", "identity-events/recipes",
                 "media-events/identity", "media-events/recipes",
-                "recipes-events/identity",
+                "recipes-events/identity", "recipes-events/search",
             ],
             subscriptions);
 
@@ -404,6 +407,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // Catalog's first subscriber: Recipes' projections of the managed taxonomy (RP.1.6) and of the canonical
             // ingredients its parser matches against (RP.1.8, PC-141). One correlation rule per type, ORed.
             ("catalog-events", "recipes", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
+
+            // Search's index (RP.1.13): every published recipe as it now stands (PC-178), and Catalog's terms (a recipe's
+            // tags) and ingredients (the synonyms, PC-180).
+            ("recipes-events", "search", ["Recipes.RecipeVersionPublished.v1"]),
+            ("catalog-events", "search", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
         })
         {
             var subscription = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
@@ -537,13 +545,17 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // given. A recipe's pictures are Media's bytes, named by id.
             "recipes-api", "service-credential-recipes",
 
+            // Search (RP.1.13): its Api, its Worker, its credential, and the engine only it is given, with the master key
+            // its two hosts authenticate with (PC-176).
+            "search-api", "search-worker", "service-credential-search", "search-index", "search-index-master-key",
+
             // Four topics, each with its first subscription (PC-18): an account's deletion, which Media and
             // Recipes both erase for and both answer (PC-53, PC-101), Recipes' own subscription for a finished
             // picture (RP.1.2), and Catalog's taxonomy, which Recipes projects (RP.1.6).
             "identity-events", "identity-events-media", "identity-events-recipes",
             "media-events", "media-events-identity", "media-events-recipes",
-            "recipes-events", "recipes-events-identity",
-            "catalog-events", "catalog-events-recipes",
+            "recipes-events", "recipes-events-identity", "recipes-events-search",
+            "catalog-events", "catalog-events-recipes", "catalog-events-search",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

@@ -165,6 +165,22 @@ internal interface IRecipeRepository
     /// <returns>How many pictures went.</returns>
     Task<int> ErasePicturesAsync(
         IReadOnlyList<Guid> assetIds, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Raises a published recipe's <c>PublicRevision</c> by one and answers the new value, or null when the recipe is
+    /// not published or not from a public source (PC-178). Run inside the caller's transaction: the row stays locked
+    /// until it commits, so a later revision is always the later commit.
+    /// </summary>
+    Task<long?> AdvancePublicRevisionAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    /// <summary>The published recipes whose hero picture is one of <paramref name="assetIds"/>.</summary>
+    Task<List<Guid>> ListPublishedShowingAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken);
+
+    /// <summary>The recipe an ingredient line belongs to, or null when there is no such line.</summary>
+    Task<Guid?> RecipeOfLineAsync(Guid lineId, CancellationToken cancellationToken);
+
+    /// <summary>A page of published recipes from public sources, by id after <paramref name="after"/>, with their revisions.</summary>
+    Task<List<(Guid Id, long Revision)>> ListPublishedRevisionsAsync(Guid? after, int take, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeRepository
@@ -775,6 +791,61 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return pictures.Count;
+    }
+
+    public async Task<long?> AdvancePublicRevisionAsync(Guid recipeId, CancellationToken cancellationToken)
+    {
+        var advanced = await context.Recipes
+            .Where(recipe => recipe.Id == recipeId && recipe.Status == RecipeStatuses.Published
+                && PublishableSources.Contains(recipe.Source))
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(recipe => recipe.PublicRevision, recipe => recipe.PublicRevision + 1),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (advanced == 0)
+        {
+            return null;
+        }
+
+        return await context.Recipes.AsNoTracking()
+            .Where(recipe => recipe.Id == recipeId)
+            .Select(recipe => recipe.PublicRevision)
+            .SingleAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<List<Guid>> ListPublishedShowingAsync(
+        IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken) =>
+        context.Recipes.AsNoTracking()
+            .Where(recipe => recipe.Status == RecipeStatuses.Published && PublishableSources.Contains(recipe.Source)
+                && recipe.HeroPictureAssetId != null && assetIds.Contains(recipe.HeroPictureAssetId.Value))
+            .Select(recipe => recipe.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<Guid?> RecipeOfLineAsync(Guid lineId, CancellationToken cancellationToken) =>
+        await context.RecipeIngredientLines.AsNoTracking()
+            .Where(line => line.Id == lineId)
+            .Select(line => (Guid?)line.RecipeId)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<List<(Guid Id, long Revision)>> ListPublishedRevisionsAsync(
+        Guid? after, int take, CancellationToken cancellationToken)
+    {
+        var published = context.Recipes.AsNoTracking()
+            .Where(recipe => recipe.Status == RecipeStatuses.Published && PublishableSources.Contains(recipe.Source));
+
+        if (after is { } afterId)
+        {
+            published = published.Where(recipe => recipe.Id.CompareTo(afterId) > 0);
+        }
+
+        var rows = await published
+            .OrderBy(recipe => recipe.Id)
+            .Take(take)
+            .Select(recipe => new { recipe.Id, recipe.PublicRevision })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return [.. rows.Select(row => (row.Id, row.PublicRevision))];
     }
 
     /// <summary>

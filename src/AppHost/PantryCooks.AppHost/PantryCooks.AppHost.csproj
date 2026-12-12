@@ -9,6 +9,8 @@
     <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
     <!-- Mailpit, the local mail server Identity sends account email to (PC-33). Development only. -->
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.MailPit" Version="17.0.0" />
+    <!-- Meilisearch, the search engine (RP.1.13, PC-176). -->
+    <PackageReference Include="CommunityToolkit.Aspire.Hosting.Meilisearch" Version="17.0.0" />
     <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
     <PackageReference Include="Aspire.Hosting.Azure.Storage" Version="17.0.0" />
     <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />

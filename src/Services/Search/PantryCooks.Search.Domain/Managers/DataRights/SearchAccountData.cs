@@ -1,0 +1,28 @@
+using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
+
+namespace PantryCooks.Search.Domain.Managers.DataRights;
+
+/// <summary>
+/// Every table in the <c>search</c> schema, with what an account's deletion does to it (RP.0.8). Search holds published
+/// content and platform reference data and nothing about any account: Recipes sends no author (PC-181), so Search is not
+/// a participant in an account's deletion (PC-53). The prompt that indexes a byline (RP.4.3) or a saved search (SR-06)
+/// joins it, in that same change. <c>AccountDataCoverageTests</c> fails on a table left off, and on one listed here
+/// that gains an account key.
+/// </summary>
+public static class SearchAccountData
+{
+    public static IReadOnlyList<AccountDataTable> Tables { get; } =
+    [
+        new("RecipeDocuments", AccountErasure.NotAccountData,
+            "Published content: Search's copy of a published recipe as Recipes describes it, with no author (RP.1.13)."),
+        new("RecipeDocumentTerms", AccountErasure.NotAccountData, "Which taxonomy terms a published recipe is described by."),
+        new("Ingredients", AccountErasure.NotAccountData,
+            "Platform reference data: Search's copy of Catalog's canonical ingredients and their words (RP.0.9)."),
+        new("TaxonomyTerms", AccountErasure.NotAccountData,
+            "Platform reference data: Search's copy of Catalog's managed taxonomy terms (RP.1.6)."),
+        new("BackfillProgress", AccountErasure.NotAccountData, "How far Search's fill of its copy from Recipes has read (PC-179)."),
+        .. TransportDataErasure.Tables,
+        .. AnalyticsDataErasure.Tables,
+    ];
+}

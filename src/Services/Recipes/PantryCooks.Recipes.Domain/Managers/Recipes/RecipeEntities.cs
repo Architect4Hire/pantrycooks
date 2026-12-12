@@ -196,6 +196,13 @@ public sealed class Recipe
     /// <summary>The optimistic-concurrency token every change names (<c>.claude/rules/api-contract.md</c>).</summary>
     public int Version { get; set; }
 
+    /// <summary>
+    /// The revision of the last <c>Recipes.RecipeVersionPublished.v1</c> written about it, or 0 before the first
+    /// (RP.1.13, PC-178). Not <see cref="Version"/>: a re-swept parse or an erased picture changes what the public is
+    /// shown without an editor's version moving, and every such change must order after the one before it.
+    /// </summary>
+    public long PublicRevision { get; set; }
+
     public ICollection<RecipeGalleryItem> Gallery { get; } = [];
 
     public ICollection<RecipeSlug> Slugs { get; } = [];

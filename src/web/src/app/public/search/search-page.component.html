@@ -1,0 +1,91 @@
+<div class="search">
+  <!-- No breadcrumb: search sits under no other page (DESIGN-SYSTEM.md, "The page head"). -->
+  <pc-page-head
+    [heading]="heading()"
+    lede="Search every published recipe by its name, its ingredients or its cuisine."
+  />
+
+  <!-- A plain GET with JavaScript off; within the app with it. -->
+  <form role="search" action="/search" method="get" (submit)="submit($event, words.value, order.value)">
+    <pc-toolbar ariaLabel="Search recipes">
+      <pc-search-field pcToolbarSearch label="Search recipes">
+        <input
+          #words
+          type="search"
+          name="q"
+          maxlength="200"
+          placeholder="Chicken, courgette, Italian…"
+          [value]="request().q"
+        />
+      </pc-search-field>
+      <pc-select-field pcToolbarFilters label="Sort">
+        <select #order name="sort" (change)="sortChanged(order.value)">
+          @for (option of sorts; track option.value) {
+            <option [value]="option.value" [selected]="option.value === request().sort">{{ option.label }}</option>
+          }
+        </select>
+      </pc-select-field>
+      <button pcToolbarActions pcButton size="sm" type="submit" [busy]="searching()">Search</button>
+    </pc-toolbar>
+  </form>
+
+  @if (request().q) {
+    <div class="active" role="group" aria-label="Current search">
+      <pc-token-chip
+        [label]="'Search: ' + request().q"
+        [removeLabel]="'Remove search: ' + request().q"
+        (removed)="clearWords()"
+      />
+    </div>
+  }
+
+  <pc-list-shell [heading]="summary()" [state]="shellState()" [errorMessage]="errorMessage()" loadingLayout="cards">
+    <pc-empty-state
+      pcListShellEmpty
+      variant="no-results"
+      illustration="search"
+      [title]="request().q ? 'No recipes match that search' : 'No recipes yet'"
+      [description]="
+        request().q
+          ? 'Try fewer words, or another name for an ingredient.'
+          : 'Recipes appear here once they are published.'
+      "
+    />
+    <ul pcCardGrid aria-label="Recipes">
+      @for (result of results(); track result.id) {
+        <li>
+          <pc-recipe-card
+            [title]="result.title"
+            [tested]="result.tested"
+            [time]="result.totalMinutes === null ? '' : minutesWords(result.totalMinutes)"
+            [level]="result.difficulty ? difficultyWords[result.difficulty] : ''"
+          >
+            @if (result.picture; as picture) {
+              <pc-recipe-picture pcRecipeCardPicture [picture]="picture" sizes="(min-width: 40rem) 20rem, 100vw" />
+            }
+            <a pcRecipeCardTitle #cardTitle [routerLink]="['/recipes', result.slug]">{{ result.title }}</a>
+            <dl pcFacts layout="inline">
+              <div pcFact label="From">{{ result.byline }}</div>
+            </dl>
+          </pc-recipe-card>
+        </li>
+      }
+    </ul>
+    <div pcListShellPagination class="pager">
+      <p class="shown" role="status" aria-live="polite">{{ shown() }}</p>
+      @if (nextHref(); as href) {
+        <a pcButton variant="secondary" [href]="href" [busy]="loadingMore()" (click)="loadMore($event)">
+          Load more recipes
+        </a>
+      }
+      @if (outcome().kind === 'unavailable' && !searching()) {
+        <a pcButton variant="secondary" [href]="againHref()">Try again</a>
+      }
+      @if (moreFailed()) {
+        <pc-notice tone="error" role="alert">
+          More recipes couldn’t be loaded just now. The ones above are still here; try again in a moment.
+        </pc-notice>
+      }
+    </div>
+  </pc-list-shell>
+</div>

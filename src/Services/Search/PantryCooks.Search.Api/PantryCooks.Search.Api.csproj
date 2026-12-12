@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <!-- The engine's client, its health check and its telemetry, from the `search-index` connection (PC-176). -->
+    <PackageReference Include="CommunityToolkit.Aspire.Meilisearch" Version="17.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\PantryCooks.Search.Domain\PantryCooks.Search.Domain.csproj" />
+    <!-- Search projects Recipes' published recipes, backfilled through Recipes' typed internal client (RP.1.13). -->
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+    <!-- And Catalog's ingredients and taxonomy terms, backfilled through Catalog's typed internal client. -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Search.Tests" />
+  </ItemGroup>
+
+</Project>

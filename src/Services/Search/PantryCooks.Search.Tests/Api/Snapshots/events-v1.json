@@ -1,0 +1,30 @@
+[
+  {
+    "eventType": "Search.IndexRecipes.v1",
+    "kind": "command",
+    "destination": "search-indexing",
+    "type": "PantryCooks.Search.Contracts.IndexRecipesV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "recipeIds",
+        "type": "IReadOnlyList\u003CGuid\u003E",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Search.SyncSynonyms.v1",
+    "kind": "command",
+    "destination": "search-indexing",
+    "type": "PantryCooks.Search.Contracts.SyncSynonymsV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "requestedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "about": "RP.1.13 relevance fixtures: typos, Catalog's synonyms, tags, bylines and field weight, against the real engine.",
+  "ingredients": [
+    { "key": "zucchini", "words": ["zucchini", "zucchinis", "courgette", "courgettes"] },
+    { "key": "eggplant", "words": ["eggplant", "eggplants", "aubergine", "aubergines"] },
+    { "key": "cilantro", "words": ["cilantro", "coriander leaves", "fresh coriander"] },
+    { "key": "scallion", "words": ["scallion", "scallions", "green onion", "green onions", "spring onion", "spring onions"] },
+    { "key": "chickpea", "words": ["chickpea", "chickpeas", "garbanzo bean", "garbanzo beans"] },
+    { "key": "chicken", "words": ["chicken"] },
+    { "key": "retired-lard", "state": "retired", "words": ["lard", "banana"] }
+  ],
+  "terms": [
+    { "facet": "cuisine", "key": "italian", "name": "Italian" },
+    { "facet": "cuisine", "key": "indian", "name": "Indian" },
+    { "facet": "course", "key": "dessert", "name": "Dessert" }
+  ],
+  "recipes": [
+    { "key": "zucchini-fritters", "title": "Zucchini Fritters", "lines": ["2 zucchini, grated", "1 egg", "1/2 cup flour"] },
+    { "key": "chicken-tikka", "title": "Weeknight Chicken Tikka Masala", "terms": ["indian"], "lines": ["1 1/2 lb chicken thighs", "1 cup yogurt", "2 tsp garam masala"] },
+    { "key": "lemon-chicken", "title": "Lemon-Garlic Sheet-Pan Chicken", "lines": ["4 chicken thighs", "1 lemon", "6 cloves garlic"] },
+    { "key": "burrito-bowls", "title": "Burrito Bowls", "lines": ["2 cups cooked rice", "1 lb chicken breast", "1 can black beans"] },
+    { "key": "eggplant-parmesan", "title": "Eggplant Parmesan", "terms": ["italian"], "lines": ["2 eggplants", "8 oz mozzarella", "2 cups marinara"] },
+    { "key": "cilantro-rice", "title": "Cilantro Lime Rice", "lines": ["1 cup long-grain rice", "1/2 cup chopped cilantro", "1 lime"] },
+    { "key": "pasta-limone", "title": "Pasta al Limone", "terms": ["italian"], "lines": ["12 oz spaghetti", "2 lemons", "1 cup grated parmesan"] },
+    { "key": "tortilla-soup", "title": "Chicken Tortilla Soup", "source": "pantrypress", "lines": ["1 lb chicken breast", "4 corn tortillas", "1 quart stock"] },
+    { "key": "roasted-carrots", "title": "Honey Roasted Carrots", "source": "community", "lines": ["1 lb carrots", "2 tbsp honey"] },
+    { "key": "mushroom-risotto", "title": "Mushroom Risotto", "terms": ["italian"], "lines": ["1 1/2 cups arborio rice", "8 oz mushrooms", "1 shallot"] },
+    { "key": "thai-basil-chicken", "title": "Thai Basil Chicken", "source": "creatorpantry", "lines": ["1 lb ground chicken", "1 cup basil leaves"] },
+    { "key": "scallion-pancakes", "title": "Scallion Pancakes", "lines": ["2 cups flour", "6 scallions, sliced"] },
+    { "key": "chana-masala", "title": "Chana Masala", "terms": ["indian"], "lines": ["2 cans chickpeas", "1 onion", "1 tbsp garam masala"] },
+    { "key": "banana-bread", "title": "Banana Bread", "terms": ["dessert"], "lines": ["3 ripe bananas", "1/3 cup melted butter"] }
+  ],
+  "queries": [
+    { "q": "zuchini", "why": "one typo in an eight-letter word", "top": ["zucchini-fritters"] },
+    { "q": "courgette", "why": "Catalog's synonym", "top": ["zucchini-fritters"] },
+    { "q": "courgettes", "why": "Catalog's plural synonym", "top": ["zucchini-fritters"] },
+    { "q": "aubergine", "why": "a synonym where the title has the other word", "top": ["eggplant-parmesan"] },
+    { "q": "coriander leaves", "why": "a two-word synonym", "top": ["cilantro-rice"] },
+    { "q": "garbanzo beans", "why": "a two-word synonym of a line's word", "top": ["chana-masala"] },
+    { "q": "green onion", "why": "a synonym of a word in a line", "top": ["scallion-pancakes"] },
+    { "q": "banana bred", "why": "a typo beside an exact word", "top": ["banana-bread"] },
+    { "q": "chiken", "why": "one typo, five recipes that use chicken", "topAnyOf": { "count": 4, "of": ["chicken-tikka", "lemon-chicken", "tortilla-soup", "thai-basil-chicken"] } },
+    { "q": "chicken", "why": "a word in the title outranks the same word in an ingredient line", "before": [["chicken-tikka", "burrito-bowls"], ["lemon-chicken", "burrito-bowls"], ["tortilla-soup", "burrito-bowls"], ["thai-basil-chicken", "burrito-bowls"]], "includes": ["burrito-bowls"] },
+    { "q": "italian", "why": "a taxonomy term's name is a tag", "includes": ["eggplant-parmesan", "pasta-limone", "mushroom-risotto"], "excludes": ["banana-bread", "chicken-tikka"] },
+    { "q": "dessert", "why": "a course is a tag too", "top": ["banana-bread"] },
+    { "q": "pantrypress", "why": "the source's byline (PC-181)", "top": ["tortilla-soup"] },
+    { "q": "risotto mushroom", "why": "word order does not matter", "top": ["mushroom-risotto"] },
+    { "q": "lard", "why": "a retired ingredient's words mean nothing, and no recipe says lard", "excludes": ["banana-bread"] }
+  ]
+}

@@ -33,6 +33,13 @@
     <Project Path="src/Services/Recipes/PantryCooks.Recipes.Domain/PantryCooks.Recipes.Domain.csproj" />
     <Project Path="src/Services/Recipes/PantryCooks.Recipes.Tests/PantryCooks.Recipes.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Search/">
+    <Project Path="src/Services/Search/PantryCooks.Search.Api/PantryCooks.Search.Api.csproj" />
+    <Project Path="src/Services/Search/PantryCooks.Search.Contracts/PantryCooks.Search.Contracts.csproj" />
+    <Project Path="src/Services/Search/PantryCooks.Search.Domain/PantryCooks.Search.Domain.csproj" />
+    <Project Path="src/Services/Search/PantryCooks.Search.Tests/PantryCooks.Search.Tests.csproj" />
+    <Project Path="src/Services/Search/PantryCooks.Search.Worker/PantryCooks.Search.Worker.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Identity/">
     <Project Path="src/Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj" />
     <Project Path="src/Services/Identity/PantryCooks.Identity.Contracts/PantryCooks.Identity.Contracts.csproj" />

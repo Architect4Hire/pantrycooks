@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    What the rest of PantryCooks may know about Recipes: its name, which is its token audience. It publishes no
-    event yet — RecipeSubmitted, RecipeVersionPublished and RecipeHidden arrive with their first subscribers
-    (Community's moderation, Search's index), because a topic is declared with a subscription (PC-18) and an event
-    no one reads is dead code.
+    What the rest of PantryCooks may know about Recipes: its name, which is its token audience; AccountDataErased,
+    its answer to an account's deletion; RecipeVersionPublished, which Search indexes (RP.1.13), and the internal
+    read and typed client that index is filled from. RecipeSubmitted and RecipeHidden arrive with their first
+    subscribers, because a topic is declared with a subscription (PC-18) and an event no one reads is dead code.
   -->
 
   <ItemGroup>

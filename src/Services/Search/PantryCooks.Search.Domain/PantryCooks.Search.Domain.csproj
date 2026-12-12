@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Search service's domain (RP.1.13, SR-01): Search's own copy of every published recipe, fed by Recipes'
+    RecipeVersionPublished; its copies of Catalog's ingredient words (the synonyms) and taxonomy terms (the tags); and
+    the Meilisearch index built from them by the Worker. Published content and platform reference data only: nothing
+    here belongs to an account or a household.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- The engine's .NET client (MIT), named only by the index Gateway (PC-176). -->
+    <PackageReference Include="MeiliSearch" Version="0.20.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Search.Contracts\PantryCooks.Search.Contracts.csproj" />
+    <!-- Recipes' event and the typed client the copy is backfilled through; only Recipes' Contracts crosses. -->
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+    <!-- Catalog's ingredient and taxonomy events and their typed client; only Catalog's Contracts crosses. -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
+    <!-- A rendition's URL, MediaRoutes.RenditionUrl; only Media's Contracts crosses. -->
+    <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Search.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Search.Worker" />
+    <InternalsVisibleTo Include="PantryCooks.Search.Tests" />
+  </ItemGroup>
+
+</Project>

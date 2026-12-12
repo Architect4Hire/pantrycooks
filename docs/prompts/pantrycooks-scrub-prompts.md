@@ -2159,7 +2159,7 @@ verify with tests that private content is excluded; report anything that differs
     - Search Console, which needs the registered domain;
     - a load test of the index at a million recipes.
 
-## RP.1.13 Full-text search with typos and synonyms — MVP
+## RP.1.13 Full-text search with typos and synonyms — MVP — done
 
 ```text
 SCOPE: First prompt in the Search service: create it with the add-service skill (projects, schema, topology,
@@ -2174,6 +2174,56 @@ UTILIZATION: architecture-reviewer and design-review after implementation.
 BEHAVIOR: Inspect what exists; show the engine choice with its cost, and the index schema; wait for approval;
 implement; verify with relevance fixtures and the page specs; report anything that differs from what was asked.
 ```
+
+- Delivered: the Search service, PantryCooks' first full-text search, and the search page. The decisions are in
+  `docs/architecture-decisions/rp-1-13-search.md` (PC-176..PC-183). The owner approved the engine, its cost and the
+  index schema before implementation, and chose on three questions: Meilisearch (PC-176), the source's label as the
+  byline until bylines exist (PC-181), and no filters panel yet (PC-182).
+
+  ```text
+  Recipes   Recipes.RecipeVersionPublished.v1 from the outbox on every change to a published recipe's public face
+            Recipe.PublicRevision · GET /internal/v1/recipes/published (service tokens; Search's backfill)
+  Search    Api: copies of published recipes, Catalog ingredients (synonyms) and terms (tags) in `search`;
+                 commands Search.IndexRecipes / Search.SyncSynonyms on search-indexing; GET /api/v1/search/recipes
+            Worker: writes Meilisearch from the copy; at start creates, configures, syncs synonyms, rebuilds if empty
+  AppHost   search-index (Meilisearch v1.60.1), search-index-master-key; search-api, search-worker; two subscriptions,
+            two internal-call edges; ssr references search-api
+  Gateway   /api/v1/search → Search, public-read limit
+  Web       /search (library: toolbar, the search as a token, count, recipe cards, Load more; 400/503; noindex);
+            a search form on the home page
+  ```
+
+  What differs from what was asked:
+  - **"Authors" is the source's label** — "PantryCooks editors", "PantryPress" — the owner's choice (PC-181). No author's
+    name is public yet, so Search holds no account and is not in the deletion workflow.
+  - **Synonyms are Catalog's ingredient words** (PC-180), not a list of Search's own: courgette = zucchini comes from the
+    starter catalogue.
+  - **Recipes' new event needed a revision of its own** (`PublicRevision`, PC-178): a re-swept parse or an erased
+    picture changes the public face without moving the editors' `Version`.
+  - **The search page has no filters panel** (PC-182): ingredients, facets and pantry ranking are RP.1.15, RP.1.16 and
+    RP.6.x. Sort is Best match, Quickest and Newest; Top rated and Most made wait for RP.3.7 and RP.3.8. Every search
+    page is `noindex`.
+  - **No `RecipeHidden` yet**: no recipe can leave the public until RP.3.2, which publishes it and has Search remove the
+    document.
+  - **Paging stops at the engine's 1,000 hits** (PC-183).
+  - **No new error code in Recipes** and **no `[OperationLimit]`**, as every prompt since RP.0.8 has recorded. Search's
+    codes are `search.query.invalid`, `search.cursor.invalid` and `search.index.unavailable`.
+- Review: `@architecture-reviewer` raised one blocker (a backfill stopped part-way would be taken for finished), fixed
+  with a resumable progress row and a test, and five warnings, three of them fixed. `@design-review` raised no blocker and
+  four warnings, all fixed, and ten suggestions, five taken. The record's "Review" says what was declined and why.
+- Verification:
+  - Search: **45 tests pass**, and the **15 relevance fixtures** (`Relevance/Fixtures/relevance-v1.json`) passed against
+    a real `getmeili/meilisearch:v1.60.1`, before and after the review's fixes: a typo, one- and two-word synonyms from
+    Catalog's words, tags, the byline, a title outranking an ingredient line, word order, a retired ingredient's words.
+    They skip unless `PANTRYCOOKS_SEARCH_ENGINE` names an engine; the test class says how to run one.
+  - Recipes: **613 tests pass** (up from 599), the event on every staging path and none elsewhere included. Snapshots
+    regenerated: events-v1 adds the event, openapi-v1 the internal route; both additive.
+  - Platform: **198 tests pass**: the application model, subscriptions, internal-call edges, the SSR references.
+  - Web: `npm run build` is clean; `npm test` passes: the page contract (3 public pages, 0 exemptions), **609 library**
+    and **167 app** specs (up 19). The prompt's files pass Prettier.
+  - `dotnet format --verify-no-changes` is clean on every project touched except the AppHost, which reports whitespace in
+    the SSR block RP.1.12 wrote, unchanged here.
+  - **Not run:** the whole system under `aspire run`; Lighthouse for the search page; a load test (RP.1.14).
 
 ## RP.1.14 Search performance budget — MVP
 

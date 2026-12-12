@@ -1,0 +1,209 @@
+using Microsoft.EntityFrameworkCore;
+using PantryCooks.BuildingBlocks.Persistence.Outbox;
+using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Search.Contracts;
+using PantryCooks.Search.Domain.Gateways;
+using PantryCooks.Search.Domain.Managers.Documents;
+using PantryCooks.Search.Domain.Managers.Projection;
+using PantryCooks.Search.Domain.Managers.Querying;
+
+namespace PantryCooks.Search.Domain.Data;
+
+internal interface ISearchDataLayer
+{
+    /// <summary>
+    /// Writes each newer copy and, in the same transaction, the command to index the recipes that changed (PC-177).
+    /// Answers how many changed.
+    /// </summary>
+    Task<int> ApplyRecipesAsync(IReadOnlyList<RecipeUpdate> updates, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One page of the recipe backfill (PC-179): its copies, their indexing command and how far the fill has read, in one
+    /// transaction, so a fill that stops part-way resumes after the last page it committed.
+    /// </summary>
+    Task<int> ApplyBackfillPageAsync(
+        IReadOnlyList<RecipeUpdate> updates, Guid? resumeAfter, bool completed, CancellationToken cancellationToken);
+
+    Task<BackfillProgress?> RecipesBackfillAsync(CancellationToken cancellationToken);
+
+    /// <summary>Writes each newer ingredient and, when any word changed, the command to replace the synonyms (PC-180).</summary>
+    Task<int> ApplyIngredientsAsync(IReadOnlyList<IngredientUpdate> updates, CancellationToken cancellationToken);
+
+    /// <summary>Writes each newer term and, for one whose name or state changed, the command to index again every recipe naming it.</summary>
+    Task<int> ApplyTermsAsync(IReadOnlyList<TermUpdate> updates, CancellationToken cancellationToken);
+
+    Task<int> RecipeCountAsync(CancellationToken cancellationToken);
+
+    Task<List<Guid>> RecipeIdsAfterAsync(Guid? after, int take, CancellationToken cancellationToken);
+
+    Task<List<DocumentSource>> DocumentSourcesAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken);
+
+    Task<List<IngredientWords>> IngredientWordsAsync(CancellationToken cancellationToken);
+
+    Task<(IReadOnlyList<RecipeUpdate> Recipes, Guid? NextAfter)> PublishedRecipesPageAsync(Guid? after, CancellationToken cancellationToken);
+
+    Task<(IReadOnlyList<IngredientUpdate> Ingredients, string? NextAfter)> CatalogIngredientsPageAsync(string? afterKey, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TermUpdate>> CatalogTermsAsync(CancellationToken cancellationToken);
+
+    Task EnsureIndexAsync(CancellationToken cancellationToken);
+
+    Task<int> IndexDocumentCountAsync(CancellationToken cancellationToken);
+
+    Task IndexAsync(IReadOnlyList<IndexedRecipe> documents, CancellationToken cancellationToken);
+
+    Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken);
+
+    Task<IndexAnswer?> SearchAsync(IndexQuery query, CancellationToken cancellationToken);
+}
+
+internal sealed class SearchDataLayer(
+    ISearchProjectionRepository projection,
+    ISearchIndexGateway index,
+    IRecipesPublicationGateway recipes,
+    ICatalogReferenceGateway catalog,
+    SearchDbContext context,
+    IOutbox outbox,
+    IClock clock) : ISearchDataLayer
+{
+    /// <summary>How many recipes one index command names: enough to batch, small enough to retry cheaply.</summary>
+    public const int RecipesPerCommand = 200;
+
+    public Task<int> ApplyRecipesAsync(IReadOnlyList<RecipeUpdate> updates, CancellationToken cancellationToken) =>
+        InTransactionAsync(async ct =>
+        {
+            var changed = new List<Guid>();
+            foreach (var update in updates)
+            {
+                if (await projection.UpsertRecipeAsync(update, clock.UtcNow, ct).ConfigureAwait(false))
+                {
+                    changed.Add(update.RecipeId);
+                }
+            }
+
+            await EnqueueIndexingAsync(changed, ct).ConfigureAwait(false);
+            return changed.Count;
+        }, cancellationToken);
+
+    public Task<int> ApplyBackfillPageAsync(
+        IReadOnlyList<RecipeUpdate> updates, Guid? resumeAfter, bool completed, CancellationToken cancellationToken) =>
+        InTransactionAsync(async ct =>
+        {
+            var written = await ApplyRecipesAsync(updates, ct).ConfigureAwait(false);
+            await projection.RecordBackfillAsync(BackfillProgress.RecipesBackfill, resumeAfter, completed, clock.UtcNow, ct)
+                .ConfigureAwait(false);
+            return written;
+        }, cancellationToken);
+
+    public Task<BackfillProgress?> RecipesBackfillAsync(CancellationToken cancellationToken) =>
+        projection.BackfillProgressAsync(BackfillProgress.RecipesBackfill, cancellationToken);
+
+    public Task<int> ApplyIngredientsAsync(IReadOnlyList<IngredientUpdate> updates, CancellationToken cancellationToken) =>
+        InTransactionAsync(async ct =>
+        {
+            var changed = 0;
+            foreach (var update in updates)
+            {
+                if (await projection.UpsertIngredientAsync(update, ct).ConfigureAwait(false))
+                {
+                    changed++;
+                }
+            }
+
+            if (changed > 0)
+            {
+                outbox.Enqueue(new SyncSynonymsV1(clock.UtcNow));
+                await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            }
+
+            return changed;
+        }, cancellationToken);
+
+    public Task<int> ApplyTermsAsync(IReadOnlyList<TermUpdate> updates, CancellationToken cancellationToken) =>
+        InTransactionAsync(async ct =>
+        {
+            var changed = 0;
+            var recipesToIndex = new HashSet<Guid>();
+            foreach (var update in updates)
+            {
+                if (await projection.UpsertTermAsync(update, ct).ConfigureAwait(false))
+                {
+                    changed++;
+                    recipesToIndex.UnionWith(await projection.RecipesNamingTermAsync(update.TermId, ct).ConfigureAwait(false));
+                }
+            }
+
+            await EnqueueIndexingAsync([.. recipesToIndex], ct).ConfigureAwait(false);
+            return changed;
+        }, cancellationToken);
+
+    public Task<int> RecipeCountAsync(CancellationToken cancellationToken) => projection.RecipeCountAsync(cancellationToken);
+
+    public Task<List<Guid>> RecipeIdsAfterAsync(Guid? after, int take, CancellationToken cancellationToken) =>
+        projection.RecipeIdsAfterAsync(after, take, cancellationToken);
+
+    public Task<List<DocumentSource>> DocumentSourcesAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken) =>
+        projection.DocumentSourcesAsync(recipeIds, cancellationToken);
+
+    public Task<List<IngredientWords>> IngredientWordsAsync(CancellationToken cancellationToken) =>
+        projection.IngredientWordsAsync(cancellationToken);
+
+    public Task<(IReadOnlyList<RecipeUpdate> Recipes, Guid? NextAfter)> PublishedRecipesPageAsync(
+        Guid? after, CancellationToken cancellationToken) => recipes.ListPageAsync(after, cancellationToken);
+
+    public Task<(IReadOnlyList<IngredientUpdate> Ingredients, string? NextAfter)> CatalogIngredientsPageAsync(
+        string? afterKey, CancellationToken cancellationToken) => catalog.ListIngredientsAsync(afterKey, cancellationToken);
+
+    public Task<IReadOnlyList<TermUpdate>> CatalogTermsAsync(CancellationToken cancellationToken) => catalog.ListTermsAsync(cancellationToken);
+
+    public Task EnsureIndexAsync(CancellationToken cancellationToken) => index.EnsureIndexAsync(cancellationToken);
+
+    public Task<int> IndexDocumentCountAsync(CancellationToken cancellationToken) => index.DocumentCountAsync(cancellationToken);
+
+    public Task IndexAsync(IReadOnlyList<IndexedRecipe> documents, CancellationToken cancellationToken) =>
+        index.UpsertAsync(documents, cancellationToken);
+
+    public Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken) =>
+        index.ReplaceSynonymsAsync(synonyms, cancellationToken);
+
+    public Task<IndexAnswer?> SearchAsync(IndexQuery query, CancellationToken cancellationToken) =>
+        index.SearchAsync(query, cancellationToken);
+
+    /// <summary>The command to index <paramref name="recipeIds"/>, in batches, into the outbox and saved with the change.</summary>
+    private async Task EnqueueIndexingAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken)
+    {
+        if (recipeIds.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var batch in recipeIds.Chunk(RecipesPerCommand))
+        {
+            outbox.Enqueue(new IndexRecipesV1(batch));
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// One transaction around a unit of copy writes and their commands, under the context's execution strategy; begun
+    /// only when there is none already, because a message handler brings its own (<c>BuildingBlocks.Messaging</c>).
+    /// </summary>
+    private Task<int> InTransactionAsync(Func<CancellationToken, Task<int>> work, CancellationToken cancellationToken)
+    {
+        if (context.Database.CurrentTransaction is not null)
+        {
+            return work(cancellationToken);
+        }
+
+        var strategy = context.Database.CreateExecutionStrategy();
+        return strategy.ExecuteAsync(async ct =>
+        {
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+            var result = await work(ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            return result;
+        }, cancellationToken);
+    }
+}

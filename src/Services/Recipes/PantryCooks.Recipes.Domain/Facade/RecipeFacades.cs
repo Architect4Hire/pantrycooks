@@ -2,6 +2,7 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
@@ -35,6 +36,16 @@ public interface IRecipeSitemapFacade
 
     /// <summary>One page of it, from 1; a page past the last is not found.</summary>
     Task<OperationResult<RecipeSitemapPageServiceModel>> GetPageAsync(int page, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The published recipes as another service's copy of them is filled from (RP.1.13, PC-179): Recipes' internal read,
+/// service tokens only. Everything in it is already public.
+/// </summary>
+public interface IRecipePublicationFacade
+{
+    /// <summary>The page of published recipes after <paramref name="after"/>, or the first page.</summary>
+    Task<PublishedRecipesPageV1> PublishedForServicesAsync(Guid? after, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -169,6 +180,12 @@ internal sealed class RecipeSitemapFacade(IRecipeSitemapBusiness sitemap) : IRec
 
     public Task<OperationResult<RecipeSitemapPageServiceModel>> GetPageAsync(int page, CancellationToken cancellationToken) =>
         sitemap.GetPageAsync(page, cancellationToken);
+}
+
+internal sealed class RecipePublicationFacade(IRecipePublicationBusiness publications) : IRecipePublicationFacade
+{
+    public Task<PublishedRecipesPageV1> PublishedForServicesAsync(Guid? after, CancellationToken cancellationToken) =>
+        publications.ListAsync(after, cancellationToken);
 }
 
 internal sealed class RecipeFacade(IRecipeReadBusiness recipes) : IRecipeFacade

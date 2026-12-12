@@ -475,6 +475,9 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.Property<int?>("PrepMinutes")
                         .HasColumnType("int");
 
+                    b.Property<long>("PublicRevision")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
 

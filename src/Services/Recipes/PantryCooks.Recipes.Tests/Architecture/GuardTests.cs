@@ -52,8 +52,9 @@ public class EventContractTests
     public void Every_event_it_publishes_has_a_topic_with_a_subscriber()
     {
         // The emulator refuses a topic with no subscription (PC-18), so an event and its first subscriber move
-        // together. Recipes publishes one — its answer to an account's deletion (PC-101) — and RecipeSubmitted,
-        // RecipeVersionPublished and RecipeHidden arrive with theirs.
+        // together. Recipes publishes two — its answer to an account's deletion (PC-101), which Identity reads, and
+        // RecipeVersionPublished, which Search indexes (RP.1.13) — and RecipeSubmitted and RecipeHidden arrive with
+        // theirs.
         var declared = JsonSerializer.Deserialize<JsonElement>(
             SourceTree.Read("src/Services/Recipes/PantryCooks.Recipes.Tests/Api/Snapshots/events-v1.json"));
 
@@ -62,7 +63,7 @@ public class EventContractTests
             .Select(message => message.GetProperty("eventType").GetString())
             .ToList();
 
-        Assert.Equal(["Recipes.AccountDataErased.v1"], events);
+        Assert.Equal(["Recipes.AccountDataErased.v1", "Recipes.RecipeVersionPublished.v1"], events.Order(StringComparer.Ordinal));
 
         var appHost = string.Join(
             '\n',
@@ -70,9 +71,14 @@ public class EventContractTests
                 .Split('\n')
                 .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
 
-        // The topic is declared, and with a subscriber: `AddEventTopic` takes one and cannot be called without.
-        Assert.Contains("AddEventTopic(\"recipes\"", appHost, StringComparison.Ordinal);
-        Assert.Contains("firstSubscriber: \"identity\"", appHost, StringComparison.Ordinal);
+        // The topic is declared, and with a subscriber: `AddEventTopic` takes one and cannot be called without. Each
+        // event is on the filter of a subscriber that handles it. Whitespace aside, so a line break moves nothing.
+        var compact = string.Concat(appHost.Where(character => !char.IsWhiteSpace(character)));
+        Assert.Contains(
+            "AddEventTopic(\"recipes\",firstSubscriber:\"identity\",ordered:false,\"Recipes.AccountDataErased.v1\")",
+            compact,
+            StringComparison.Ordinal);
+        Assert.Contains("AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\")", compact, StringComparison.Ordinal);
     }
 }
 

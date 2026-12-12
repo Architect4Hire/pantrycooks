@@ -29,7 +29,9 @@ infrastructure in manual setup scripts or developer-specific configuration.
   With `Media:Scanner:Enabled` false, Media registers a gateway that says so and refuses every upload; it never
   reports clean without looking.
 - Configured chat and embedding model resources (Microsoft Foundry; Foundry Local in development).
-- The search index resource, once RP.1.x selects the engine.
+- The search index: Meilisearch (`search-index`, `getmeili/meilisearch` on a pinned tag, a data volume), given to
+  Search's Api and Worker only (RP.1.13, PC-176). It is disposable: Search's Worker rebuilds it from Search's own copy
+  in SQL when it finds it empty, so a lost volume costs a rebuild, not data.
 - Angular development server through `AddJavaScriptApp` or the selected Aspire integration.
 
 ## Dependency order
@@ -65,7 +67,7 @@ empty data volume. A project that works only when services are started manually 
 
 Generated once per machine and persisted to that machine's user secrets on first `aspire run`, with no prompt:
 `sql-password`, `redis-password`, `idempotency-fingerprint-key`, `internal-token-signing-key` (a matched ECDSA
-P-256 pair) and one `service-credential-<service>` per service (its identity at the gateway's internal token
+P-256 pair), `search-index-master-key` (the search engine's, RP.1.13) and one `service-credential-<service>` per service (its identity at the gateway's internal token
 endpoint). The Service Bus emulator needs Docker and its own SQL Edge container, both started by Aspire. If the dashboard ever prompts for one, the machine's parameter store was reset.
 
 Real Azure values each developer supplies for themselves — prompted on first run when `Foundry:Azure` is `true` (the

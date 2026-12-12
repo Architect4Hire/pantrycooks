@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    Search's indexing host (RP.1.13; .claude/rules/services.md: a Worker only where long-running work needs its own
+    host). It consumes Search.IndexRecipes and Search.SyncSynonyms from `search-indexing` and writes the engine, so an
+    index update never runs on a request thread, and a burst of publications never competes with a visitor's search.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Aspire.Meilisearch" Version="17.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\PantryCooks.Search.Domain\PantryCooks.Search.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Search.Tests" />
+  </ItemGroup>
+
+</Project>

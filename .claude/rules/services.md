@@ -10,8 +10,8 @@ table or a domain assembly.
 |---|---|---|---|
 | **Identity** | `identity` | accounts, ASP.NET Identity, platform roles, preferences (diets, allergens, units), consent, data-rights orchestration | `AccountDeletionRequested` (RP.1.1); `AccountRegistered`, `AccountPreferencesChanged` with their first subscriber |
 | **Catalog** | `catalog` | ingredients, aliases, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition source data | `TaxonomyTermChanged` (RP.1.6), `IngredientChanged` (RP.1.8); `IngredientsMerged` with its first subscriber |
-| **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `AccountDataErased` (RP.1.2); `RecipeSubmitted`, `RecipeVersionPublished`, `RecipeHidden`, `RecipeSaved` with their first subscribers |
-| **Search** | `search` | the search index, queries and facets, saved searches and alerts, recommendations, trending and the home feed | `SavedSearchMatched` |
+| **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `AccountDataErased` (RP.1.2), `RecipeVersionPublished` (RP.1.13, Search); `RecipeSubmitted`, `RecipeHidden`, `RecipeSaved` with their first subscribers |
+| **Search** | `search` | the search index (Meilisearch, built from Search's own copy of the published recipes, RP.1.13), queries and facets, saved searches and alerts, recommendations, trending and the home feed | commands on `search-indexing` (RP.1.13); `SavedSearchMatched` with its first subscriber |
 | **Community** | `community` | ratings, reviews, tweaks, made-its, Q&A, comments, profiles, follows, collections, badges, reports, the moderation queue | `ReviewPublished`, `RatingChanged`, `ModerationDecided`, `ProfileVisibilityChanged` |
 | **Editorial** | `editorial` | CMS workflow, articles, test-kitchen status, curated menus, seasonal hubs, hub copy, newsletter content | `ArticlePublished`, `RecipeTested`, `MenuPublished` |
 | **Household** | `household` | households and membership, household profile, pantry, pantry match, shopping lists, meal plans, real-time sync, calendar feeds | `HouseholdMembershipChanged`, `PantryChanged`, `ShoppingListChanged`, `MealPlanChanged` |
@@ -83,7 +83,8 @@ tests/
   policy. Examples: Search asking Household for a household's pantry ingredient set while ranking; the AI service
   reading a recipe for the kitchen assistant; Recipes reading every taxonomy term (RP.1.6, the first such call) and
   every canonical ingredient, a page at a time (RP.1.8), from Catalog when it starts, to backfill the projections
-  their events keep. Each is an edge in the AppHost's
+  their events keep; Search reading the same from Catalog, and Recipes' published recipes while its copy is empty
+  (RP.1.13, PC-179). Each is an edge in the AppHost's
   `internalCalls`, which is what lets the gateway mint the caller a token for the callee.
 - **No synchronous chains.** A request may make at most one synchronous hop to another service; a call that needs a
   second hop is redesigned as a projection or an event.

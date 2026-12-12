@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { PcButtonComponent, PcSearchFieldComponent } from '@pantry-cooks/ui';
 
 /**
  * The public home page's shell. The home feed (BR-01), editorial rows and seasonal hubs arrive with their own
@@ -8,6 +9,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 @Component({
   selector: 'pc-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PcButtonComponent, PcSearchFieldComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })

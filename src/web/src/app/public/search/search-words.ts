@@ -1,0 +1,27 @@
+import { SearchPage, SearchSort } from '../../models/search.models';
+
+/** The orders a search page offers, in the words its select shows (RP.1.13). Top rated and Most made wait for RP.3.7/3.8. */
+export const SORT_OPTIONS: readonly { readonly value: SearchSort; readonly label: string }[] = [
+  { value: 'relevance', label: 'Best match' },
+  { value: 'quickest', label: 'Quickest' },
+  { value: 'newest', label: 'Newest' },
+];
+
+const COUNT = new Intl.NumberFormat('en-US');
+
+/** "1 recipe", "248 recipes", "About 25,000 recipes": the server's figure in words, nothing worked out. */
+export function totalWords(page: SearchPage): string {
+  if (page.total === 0) return 'No recipes';
+  const count = COUNT.format(page.total);
+  const noun = page.total === 1 ? 'recipe' : 'recipes';
+  return page.totalIsEstimate ? `About ${count} ${noun}` : `${count} ${noun}`;
+}
+
+/** What the pager says, politely announced: how many cards are on screen out of the server's total. */
+export function shownWords(shown: number, page: SearchPage): string {
+  if (page.total === 0) return '';
+  const total = COUNT.format(page.total);
+  return page.totalIsEstimate
+    ? `Showing ${COUNT.format(shown)} of about ${total}`
+    : `Showing ${COUNT.format(shown)} of ${total}`;
+}

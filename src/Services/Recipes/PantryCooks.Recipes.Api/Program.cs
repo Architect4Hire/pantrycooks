@@ -14,10 +14,11 @@ using PantryCooks.Recipes.Domain;
 // public read is a recipe page's one required call; the editors' routes are behind the Editor platform role until
 // the community submission prompt (CM-01).
 //
-// It publishes one event: Recipes.AccountDataErased, its answer to Identity's AccountDeletionRequested (PC-53,
-// PC-101). RecipeSubmitted, RecipeVersionPublished and RecipeHidden arrive with their first subscribers (Community's
-// moderation, Search's index), because a topic is declared with a subscription (PC-18) and an event no one reads is
-// dead code.
+// It publishes two events: Recipes.AccountDataErased, its answer to Identity's AccountDeletionRequested (PC-53,
+// PC-101), and Recipes.RecipeVersionPublished, what a published recipe now shows the public, which Search indexes
+// (RP.1.13, PC-178). RecipeSubmitted and RecipeHidden arrive with their first subscribers, because a topic is declared
+// with a subscription (PC-18) and an event no one reads is dead code. Its internal read of every published recipe is
+// what Search fills an empty index from (PC-179).
 //
 // It consumes four: Media.MediaReady, into the projection a recipe page draws its photographs from;
 // Catalog.TaxonomyTermChanged, into the projection a recipe's terms are checked against and drawn from;

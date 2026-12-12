@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { recipePageResolver } from './public/recipe/recipe-page.resolver';
+import { searchPageResolver } from './public/search/search-page.resolver';
 
 /**
  * The public, server-rendered half: home, recipe (RP.1.10), article, hub, search, profile and collection
@@ -23,6 +24,14 @@ export const routes: Routes = [
     resolve: { page: recipePageResolver },
     runGuardsAndResolvers: 'paramsChange',
     loadComponent: () => import('./public/recipe/recipe-page.component').then((m) => m.RecipePageComponent),
+  },
+  {
+    // Search (RP.1.13): read before the page renders, which also sets the response's 400 or 503. A new search, a new
+    // order or a later page is a change of query, and reads again.
+    path: 'search',
+    resolve: { search: searchPageResolver },
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+    loadComponent: () => import('./public/search/search-page.component').then((m) => m.SearchPageComponent),
   },
   {
     // The design-system showcase (RP.0.4): every part of @pantry-cooks/ui, server-rendered so each is proven safe

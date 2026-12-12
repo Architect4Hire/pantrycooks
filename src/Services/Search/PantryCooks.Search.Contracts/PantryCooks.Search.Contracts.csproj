@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What the rest of PantryCooks may know about Search (RP.1.13): its name, which is its token audience, and the two
+    commands on its own `search-indexing` queue, which only Search writes and only Search's Worker reads. It publishes
+    no event yet: SavedSearchMatched arrives with its first subscriber (PC-18).
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

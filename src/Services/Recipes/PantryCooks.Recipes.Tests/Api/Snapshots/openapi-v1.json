@@ -5,6 +5,45 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/internal/v1/recipes/published": {
+      "get": {
+        "tags": [
+          "InternalPublishedRecipes"
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedRecipesPageV1"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedRecipesPageV1"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedRecipesPageV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/recipes": {
       "get": {
         "tags": [
@@ -1637,6 +1676,129 @@
           }
         }
       },
+      "PublishedIngredientLineV1": {
+        "required": [
+          "text",
+          "ingredientId"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "ingredientId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "PublishedPictureV1": {
+        "required": [
+          "assetId",
+          "width",
+          "height",
+          "altText",
+          "renditions"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "altText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "renditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedRenditionV1"
+            }
+          }
+        }
+      },
+      "PublishedRecipesPageV1": {
+        "required": [
+          "recipes",
+          "nextAfter"
+        ],
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeVersionPublishedV1"
+            }
+          },
+          "nextAfter": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "PublishedRenditionV1": {
+        "required": [
+          "id",
+          "format",
+          "mediaType",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "PublishRecipeViewModel": {
         "required": [
           "version"
@@ -2856,6 +3018,103 @@
           }
         }
       },
+      "RecipeVersionPublishedV1": {
+        "required": [
+          "recipeId",
+          "revision",
+          "slug",
+          "title",
+          "summary",
+          "source",
+          "ingredientLines",
+          "taxonomyTermIds",
+          "totalMinutes",
+          "difficulty",
+          "tested",
+          "heroPicture",
+          "publishedAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "ingredientLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedIngredientLineV1"
+            }
+          },
+          "taxonomyTermIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "difficulty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tested": {
+            "type": "boolean"
+          },
+          "heroPicture": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublishedPictureV1"
+              }
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "RecipeWarningServiceModel": {
         "required": [
           "path",
@@ -3193,6 +3452,9 @@
     }
   },
   "tags": [
+    {
+      "name": "InternalPublishedRecipes"
+    },
     {
       "name": "RecipesAdmin"
     },

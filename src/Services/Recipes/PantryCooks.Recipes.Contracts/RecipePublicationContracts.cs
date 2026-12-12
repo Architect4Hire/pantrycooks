@@ -1,0 +1,124 @@
+using System.Net.Http.Json;
+using PantryCooks.BuildingBlocks.Messages;
+
+namespace PantryCooks.Recipes.Contracts;
+
+/// <summary>
+/// What a published recipe now shows the public, every time that changes (RP.1.13, PC-178): written to Recipes' outbox
+/// in the same transaction as the change — a publication, an editor's save of a published recipe, the test kitchen's
+/// mark, a line's confirmed or re-swept parse, a picture taken off with its account — so a consumer's copy is written
+/// from this message alone. Search's index is the first consumer; Household's pantry match (RP.6.x) and Community
+/// follow.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Published content only. A draft, and an imported or AI-adapted recipe, is never the subject of this event, whatever
+/// its state (RC-10, PC-136): the consumer may index everything it is sent.
+/// </para>
+/// <para>
+/// There are no versions of a recipe yet (RC-11 is RP.10.13's; PC-108), so "version" is the recipe as it stands.
+/// <paramref name="Revision"/> rises with every message about the recipe, so a consumer applies one only when it is
+/// newer than what it holds, in whatever order deliveries arrive; the internal read
+/// (<see cref="RecipesInternalRoutes.PublishedRecipes"/>) carries the same revision and is applied by the same rule.
+/// </para>
+/// <para>
+/// Facts, not the aggregate: the author's own text of each ingredient line with the canonical ingredient its trusted
+/// parse names, the taxonomy term ids (names and states are Catalog's, which a consumer projects itself), and what a
+/// card draws. No author: there is no public byline until RP.4.3, and an author's account id is not a public fact.
+/// Diet and allergen tags are worked out on every read and are not here; the facet prompt (RP.1.16) adds what it
+/// needs as an optional field.
+/// </para>
+/// </remarks>
+/// <param name="RecipeId">The recipe.</param>
+/// <param name="Revision">This message's place in the recipe's sequence; higher is newer.</param>
+/// <param name="Slug">The slug it is read by now.</param>
+/// <param name="Title">The author's title.</param>
+/// <param name="Summary">The sentence or two under it, or null.</param>
+/// <param name="Source">One of Recipes' public sources: <c>editorial</c>, <c>community</c>, <c>pantrypress</c>, <c>creatorpantry</c>.</param>
+/// <param name="IngredientLines">Every ingredient line in the author's order, across its groups.</param>
+/// <param name="TaxonomyTermIds">Catalog's ids of every term the recipe is described by, retired ones included.</param>
+/// <param name="TotalMinutes">Total time, the sum of the parts entered, or null when none was (PC-122).</param>
+/// <param name="Difficulty"><c>easy</c>, <c>medium</c>, <c>hard</c>, or null.</param>
+/// <param name="Tested">Whether the test kitchen has marked it tested.</param>
+/// <param name="HeroPicture">The picture at the top of its page, or null.</param>
+/// <param name="PublishedAt">When it first became public.</param>
+/// <param name="UpdatedAt">When it last changed.</param>
+[IntegrationEvent("Recipes.RecipeVersionPublished", 1)]
+public sealed record RecipeVersionPublishedV1(
+    Guid RecipeId,
+    long Revision,
+    string Slug,
+    string Title,
+    string? Summary,
+    string Source,
+    IReadOnlyList<PublishedIngredientLineV1> IngredientLines,
+    IReadOnlyList<Guid> TaxonomyTermIds,
+    int? TotalMinutes,
+    string? Difficulty,
+    bool Tested,
+    PublishedPictureV1? HeroPicture,
+    DateTimeOffset PublishedAt,
+    DateTimeOffset UpdatedAt) : IIntegrationEvent;
+
+/// <summary>One ingredient line of a published recipe.</summary>
+/// <param name="Text">The line as its author wrote it: "2 courgettes, sliced".</param>
+/// <param name="IngredientId">
+/// Catalog's ingredient the line's parse names, when that parse is one used without a person (<c>parsed</c> or
+/// <c>confirmed</c>, PC-145); null otherwise. Never a guess.
+/// </param>
+public sealed record PublishedIngredientLineV1(string Text, Guid? IngredientId);
+
+/// <summary>A published picture: what a card needs to draw it, and nothing about who took it.</summary>
+/// <param name="AssetId">Media's asset id.</param>
+/// <param name="Width">The intrinsic width.</param>
+/// <param name="Height">The intrinsic height.</param>
+/// <param name="AltText">What is visible in it, in the uploader's words, or null.</param>
+/// <param name="Renditions">Every rendition Media made; its URL is <c>MediaRoutes.RenditionUrl(id)</c>.</param>
+public sealed record PublishedPictureV1(
+    Guid AssetId, int Width, int Height, string? AltText, IReadOnlyList<PublishedRenditionV1> Renditions);
+
+/// <summary>One rendition of a published picture.</summary>
+public sealed record PublishedRenditionV1(Guid Id, string Format, string MediaType, int Width, int Height);
+
+/// <summary>One page of every published recipe, each as <see cref="RecipeVersionPublishedV1"/> would carry it.</summary>
+/// <param name="Recipes">The recipes on this page, in id order.</param>
+/// <param name="NextAfter">The id to ask after for the next page, or null on the last.</param>
+public sealed record PublishedRecipesPageV1(IReadOnlyList<RecipeVersionPublishedV1> Recipes, Guid? NextAfter);
+
+/// <summary>Recipes' internal routes (<c>/internal/v1/...</c>): service tokens only, never routed from a browser.</summary>
+public static class RecipesInternalRoutes
+{
+    /// <summary>
+    /// Every published recipe, a page of <see cref="MaxPublishedPage"/> at a time in id order (RP.1.13, PC-179): what a
+    /// consumer of <see cref="RecipeVersionPublishedV1"/> fills an empty copy from. <c>?after={id}</c> asks for the page
+    /// after that recipe. One synchronous read, made by a service for itself and never inside a user's request.
+    /// </summary>
+    public const string PublishedRecipes = "internal/v1/recipes/published";
+
+    /// <summary>How many recipes one page of <see cref="PublishedRecipes"/> holds.</summary>
+    public const int MaxPublishedPage = 100;
+}
+
+/// <summary>
+/// The typed client for Recipes' internal API. Registered by the caller's Api with
+/// <c>AddInternalServiceClient&lt;RecipesInternalClient&gt;</c> and used only from a Gateway class
+/// (<c>.claude/rules/backend.md</c>, "Repository and Gateway").
+/// </summary>
+public sealed class RecipesInternalClient(HttpClient http)
+{
+    /// <summary>The Aspire resource the client is pointed at.</summary>
+    public const string Resource = RecipesService.Name + "-api";
+
+    /// <summary>One page of every published recipe, after <paramref name="after"/> in id order.</summary>
+    /// <exception cref="HttpRequestException">Recipes answered with anything but success.</exception>
+    public async Task<PublishedRecipesPageV1> GetPublishedRecipesAsync(Guid? after, CancellationToken cancellationToken)
+    {
+        var route = after is { } id
+            ? $"{RecipesInternalRoutes.PublishedRecipes}?after={id:D}"
+            : RecipesInternalRoutes.PublishedRecipes;
+
+        var page = await http.GetFromJsonAsync<PublishedRecipesPageV1>(route, cancellationToken).ConfigureAwait(false);
+
+        return page ?? throw new HttpRequestException("Recipes answered the published-recipe read with no body.");
+    }
+}

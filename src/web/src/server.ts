@@ -79,6 +79,7 @@ function serviceOrigin(resource: string): string | null {
 }
 
 const recipesApiOrigin = serviceOrigin('recipes-api');
+const searchApiOrigin = serviceOrigin('search-api');
 
 /**
  * The one origin every canonical URL is written on (RP.1.12, PC-171): `SSR_CANONICAL_ORIGIN`, which the AppHost sets
@@ -267,7 +268,7 @@ const WELL_FORMED_NONCE = /^[A-Za-z0-9+/]{22}==$/;
 app.use((req, res, next) => {
   const sent = req.headers[NONCE_HEADER];
   const cspNonce = typeof sent === 'string' && WELL_FORMED_NONCE.test(sent) ? sent : randomBytes(16).toString('base64');
-  const context: PageRequestContext = { cspNonce, recipesApiOrigin, canonicalOrigin };
+  const context: PageRequestContext = { cspNonce, recipesApiOrigin, searchApiOrigin, canonicalOrigin };
   angularApp
     .handle(req, context)
     .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))

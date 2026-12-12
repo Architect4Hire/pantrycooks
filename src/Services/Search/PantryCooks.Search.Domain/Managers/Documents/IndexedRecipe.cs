@@ -1,0 +1,70 @@
+using System.Text.Json.Serialization;
+
+namespace PantryCooks.Search.Domain.Managers.Documents;
+
+/// <summary>
+/// One recipe as the engine holds it (RP.1.13, PC-177): the words a search matches, in the order they weigh, and what a
+/// card draws. Built from Search's copy and nothing else, so the index can always be built again from it.
+/// </summary>
+/// <remarks>
+/// The fields a search matches are <see cref="SearchIndexSchema.Searchable"/>, title first. The ingredient ids and term
+/// keys are kept for RP.1.15 and RP.1.16 and are not filterable yet: a field is made filterable by the prompt that
+/// filters on it.
+/// </remarks>
+internal sealed record IndexedRecipe(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("slug")] string Slug,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("summary")] string? Summary,
+    [property: JsonPropertyName("ingredients")] IReadOnlyList<string> Ingredients,
+    [property: JsonPropertyName("tags")] IReadOnlyList<string> Tags,
+    [property: JsonPropertyName("byline")] string Byline,
+    [property: JsonPropertyName("source")] string Source,
+    [property: JsonPropertyName("ingredientIds")] IReadOnlyList<string> IngredientIds,
+    [property: JsonPropertyName("termKeys")] IReadOnlyList<string> TermKeys,
+    [property: JsonPropertyName("totalMinutes")] int? TotalMinutes,
+    [property: JsonPropertyName("difficulty")] string? Difficulty,
+    [property: JsonPropertyName("tested")] bool Tested,
+    [property: JsonPropertyName("publishedAt")] long PublishedAt,
+    [property: JsonPropertyName("picture")] IndexedPicture? Picture);
+
+/// <summary>A card's picture as the index holds it: already in the shape the search answer returns.</summary>
+internal sealed record IndexedPicture(
+    [property: JsonPropertyName("assetId")] Guid AssetId,
+    [property: JsonPropertyName("width")] int Width,
+    [property: JsonPropertyName("height")] int Height,
+    [property: JsonPropertyName("altText")] string? AltText,
+    [property: JsonPropertyName("sources")] IReadOnlyList<IndexedPictureSource> Sources);
+
+internal sealed record IndexedPictureSource(
+    [property: JsonPropertyName("format")] string Format,
+    [property: JsonPropertyName("mediaType")] string MediaType,
+    [property: JsonPropertyName("srcset")] string Srcset,
+    [property: JsonPropertyName("renditions")] IReadOnlyList<IndexedRendition> Renditions);
+
+internal sealed record IndexedRendition(
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("width")] int Width,
+    [property: JsonPropertyName("height")] int Height);
+
+/// <summary>The index's name and settings (PC-177): applied by the Worker when it starts, idempotently.</summary>
+internal static class SearchIndexSchema
+{
+    /// <summary>The engine's index of published recipes.</summary>
+    public const string RecipesIndex = "recipes";
+
+    public const string PrimaryKey = "id";
+
+    /// <summary>
+    /// What a search matches, heaviest first: a word in the title outranks one in an ingredient, which outranks a tag,
+    /// the byline and the summary.
+    /// </summary>
+    public static IReadOnlyList<string> Searchable { get; } = ["title", "ingredients", "tags", "byline", "summary"];
+
+    /// <summary>What a search can be ordered by: Quickest and Newest.</summary>
+    public static IReadOnlyList<string> Sortable { get; } = ["totalMinutes", "publishedAt"];
+
+    /// <summary>What a card is drawn from; the matching-only fields are left in the index and out of the answer.</summary>
+    public static IReadOnlyList<string> Retrieved { get; } =
+        ["id", "slug", "title", "summary", "byline", "tested", "totalMinutes", "difficulty", "picture"];
+}

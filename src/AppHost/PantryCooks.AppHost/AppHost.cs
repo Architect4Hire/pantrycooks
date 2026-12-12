@@ -23,6 +23,11 @@ var redisPassword = builder.AddParameter("redis-password", new GenerateParameter
 var signingKey = builder.AddParameter(
     "internal-token-signing-key", new EcdsaP256PrivateKeyDefault(), secret: true, persist: true);
 
+// The search engine's master key (RP.1.13, PC-176): what Search's Api and Worker authenticate to it with. Generated,
+// never typed, like every other local secret.
+var searchIndexKey = builder.AddParameter(
+    "search-index-master-key", new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
+
 // Keys the HMAC of an idempotent request's fingerprint (.claude/rules/api-contract.md). Base64, 32 bytes.
 var fingerprintKey = builder.AddParameter(
     "idempotency-fingerprint-key", new Base64KeyDefault(), secret: true, persist: true);
@@ -73,6 +78,15 @@ var blobs = storage.AddBlobs("blobs");
 var scanner = builder.AddContainer("clamav", "clamav/clamav", "1.5.5-debian13-slim")
     .WithLifetime(ContainerLifetime.Persistent)
     .WithEndpoint(targetPort: 3310, name: "clamd", scheme: "tcp");
+
+// The search engine (RP.1.13, PC-176): Meilisearch, MIT-licensed, with typo tolerance and synonyms built in. Only
+// Search is given it. Pinned, as every container here is: the Community Toolkit's own default is older. The index is
+// disposable — Search's Worker rebuilds it from Search's own copy in SQL when it finds it empty — so its volume is a
+// convenience, not a store of record. Production uses Meilisearch Cloud or the same image behind the internal network.
+var searchIndex = builder.AddMeilisearch("search-index", searchIndexKey)
+    .WithImageTag("v1.60.1")
+    .WithLifetime(ContainerLifetime.Persistent)
+    .WithDataVolume("pantrycooks-search-data");
 
 // Azure Service Bus, the emulator locally so development uses the same topology as Azure. One queue per
 // service that accepts commands, and one topic per publishing service, declared here and never created at
@@ -251,7 +265,23 @@ var recipes = builder.AddPantryService(
 // (a 503) rather than the host refusing to start (.claude/rules/services.md, "Operation").
 ssr.WithReference(recipes.Api);
 
-PantryService[] services = [identity, catalog, media, recipes];
+// Search (RP.1.13, SR-01): full-text search over the published recipes. Its Api answers a search and keeps Search's
+// copy of the recipes and of Catalog's words; its Worker writes the engine from that copy, from the commands on
+// `search-indexing`, so an index update never runs on a request thread. Both are given the engine and nothing else
+// beyond what every service is given.
+var search = builder.AddPantryService(
+    platform, "search", "../../Services/Search/PantryCooks.Search.Api/PantryCooks.Search.Api.csproj");
+search.Api.WithReference(searchIndex).WaitFor(searchIndex);
+
+var searchWorker = builder.AddPantryWorker(
+    platform, search, "../../Services/Search/PantryCooks.Search.Worker/PantryCooks.Search.Worker.csproj");
+searchWorker.WithReference(searchIndex).WaitFor(searchIndex);
+
+// The search page renders from Search's anonymous read, as the recipe page does from Recipes': a reference and nothing
+// else — no credential, and no WaitFor, so a search that cannot be answered is a 503 page, not a host that will not start.
+ssr.WithReference(search.Api);
+
+PantryService[] services = [identity, catalog, media, recipes, search];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -278,13 +308,22 @@ var mediaEvents = messaging.AddEventTopic(
 mediaEvents.AddSubscriber("recipes", ordered: false, "Media.MediaReady.v1");
 
 // And Recipes answers the deletion, which is what gives `recipes-events` its first subscriber.
-messaging.AddEventTopic("recipes", firstSubscriber: "identity", ordered: false, "Recipes.AccountDataErased.v1");
+var recipesEvents = messaging.AddEventTopic(
+    "recipes", firstSubscriber: "identity", ordered: false, "Recipes.AccountDataErased.v1");
+
+// Search copies every published recipe into its index (RP.1.13, PC-178). Unordered: each message is the recipe as it
+// stands with its revision, so Search's copy orders them.
+recipesEvents.AddSubscriber("search", ordered: false, "Recipes.RecipeVersionPublished.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).
 // Unordered: each message is the whole term or ingredient with its version, so the projection's guard orders them.
-messaging.AddEventTopic(
+var catalogEvents = messaging.AddEventTopic(
     "catalog", firstSubscriber: "recipes", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
+
+// Search projects the same two (RP.1.13): a term's name is a recipe's tag, and an ingredient's words are the index's
+// synonyms (PC-180).
+catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. The gateway's own calls to Identity's internal
@@ -294,6 +333,11 @@ messaging.AddEventTopic(
     // Recipes reads every taxonomy term (RP.1.6, PC-130) and every canonical ingredient (RP.1.8, PC-141) from Catalog
     // when it starts, to backfill its projections. Never inside a request, and never a second hop.
     (recipes, catalog),
+
+    // Search reads Recipes' published recipes while its copy is empty (PC-179), and Catalog's ingredients and terms, when
+    // it starts, to fill its copies. Never inside a request, and never a second hop.
+    (search, recipes),
+    (search, catalog),
 ];
 
 foreach (var service in services)

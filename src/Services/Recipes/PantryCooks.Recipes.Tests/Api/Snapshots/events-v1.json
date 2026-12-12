@@ -17,5 +17,150 @@
         "nullable": false
       }
     ]
+  },
+  {
+    "eventType": "Recipes.RecipeVersionPublished.v1",
+    "kind": "event",
+    "destination": "recipes-events",
+    "type": "PantryCooks.Recipes.Contracts.RecipeVersionPublishedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "Int64",
+        "nullable": false
+      },
+      {
+        "name": "slug",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "summary",
+        "type": "String",
+        "nullable": true
+      },
+      {
+        "name": "source",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "ingredientLines",
+        "type": "IReadOnlyList\u003CPublishedIngredientLineV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "text",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "ingredientId",
+            "type": "Guid",
+            "nullable": true
+          }
+        ]
+      },
+      {
+        "name": "taxonomyTermIds",
+        "type": "IReadOnlyList\u003CGuid\u003E",
+        "nullable": false
+      },
+      {
+        "name": "totalMinutes",
+        "type": "Int32",
+        "nullable": true
+      },
+      {
+        "name": "difficulty",
+        "type": "String",
+        "nullable": true
+      },
+      {
+        "name": "tested",
+        "type": "Boolean",
+        "nullable": false
+      },
+      {
+        "name": "heroPicture",
+        "type": "PublishedPictureV1",
+        "nullable": true,
+        "fields": [
+          {
+            "name": "assetId",
+            "type": "Guid",
+            "nullable": false
+          },
+          {
+            "name": "width",
+            "type": "Int32",
+            "nullable": false
+          },
+          {
+            "name": "height",
+            "type": "Int32",
+            "nullable": false
+          },
+          {
+            "name": "altText",
+            "type": "String",
+            "nullable": true
+          },
+          {
+            "name": "renditions",
+            "type": "IReadOnlyList\u003CPublishedRenditionV1\u003E",
+            "nullable": false,
+            "fields": [
+              {
+                "name": "id",
+                "type": "Guid",
+                "nullable": false
+              },
+              {
+                "name": "format",
+                "type": "String",
+                "nullable": false
+              },
+              {
+                "name": "mediaType",
+                "type": "String",
+                "nullable": false
+              },
+              {
+                "name": "width",
+                "type": "Int32",
+                "nullable": false
+              },
+              {
+                "name": "height",
+                "type": "Int32",
+                "nullable": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "publishedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      },
+      {
+        "name": "updatedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
   }
 ]

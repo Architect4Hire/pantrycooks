@@ -104,6 +104,10 @@ internal interface IRecipeDataLayer
     /// </summary>
     Task<bool> ProjectPictureAsync(PictureUpdate update, CancellationToken cancellationToken);
 
+    /// <summary>A page of published recipes, in id order after <paramref name="after"/>, each with its revision (PC-179).</summary>
+    Task<(List<(RecipeRecord Recipe, long Revision)> Recipes, int IdsRead, Guid? LastIdRead)> ListPublishedAsync(
+        Guid? after, int take, CancellationToken cancellationToken);
+
     /// <summary>
     /// Erases everything Recipes holds about an account — the projected pictures, and their place on the recipes
     /// that showed them, and its name as the author of the recipes it wrote (PC-137) — and publishes Recipes' answer
@@ -217,9 +221,26 @@ internal sealed class RecipeDataLayer(
     public Task<(Guid Id, string State)?> FindIngredientByKeyAsync(string key, CancellationToken cancellationToken) =>
         ingredients.FindByKeyAsync(key, cancellationToken);
 
-    public Task<LineWrite> ConfirmLineAsync(
-        Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken) =>
-        recipes.ConfirmLineAsync(recipeId, version, lineId, parse, Now(), cancellationToken);
+    public async Task<LineWrite> ConfirmLineAsync(
+        Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken)
+    {
+        var outcome = LineWrite.Stale;
+
+        await InTransactionAsync(async ct =>
+        {
+            outcome = await recipes.ConfirmLineAsync(recipeId, version, lineId, parse, Now(), ct).ConfigureAwait(false);
+            if (outcome != LineWrite.Written)
+            {
+                return false;
+            }
+
+            // A confirmed reading can change the ingredient a line names, which a search for it finds by (PC-178).
+            await StagePublicationAsync([recipeId], ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome;
+    }
 
     public Task<bool> SetTagOverrideAsync(
         Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, CancellationToken cancellationToken) =>
@@ -232,7 +253,22 @@ internal sealed class RecipeDataLayer(
         recipes.ListLinesToParseAsync(afterLineId, take, cancellationToken);
 
     public Task<bool> WriteSweptParseAsync(Guid lineId, string text, LineParse parse, CancellationToken cancellationToken) =>
-        recipes.WriteSweptParseAsync(lineId, text, parse, Now(), cancellationToken);
+        InTransactionAsync(async ct =>
+        {
+            if (!await recipes.WriteSweptParseAsync(lineId, text, parse, Now(), ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            // The sweep moves no editor's version, but a line that now names an ingredient is a change the public is
+            // shown, so its recipe's event goes with it (PC-178).
+            if (await recipes.RecipeOfLineAsync(lineId, ct).ConfigureAwait(false) is { } recipeId)
+            {
+                await StagePublicationAsync([recipeId], ct).ConfigureAwait(false);
+            }
+
+            return true;
+        }, cancellationToken);
 
     public Task<List<LineReviewRecord>> ListForReviewAsync(
         (DateTimeOffset ParsedAt, Guid LineId)? after, int take, CancellationToken cancellationToken) =>
@@ -299,6 +335,9 @@ internal sealed class RecipeDataLayer(
                     return false;
                 }
 
+                // A published recipe edited in place shows the public its new face at once (PC-108), so its event is
+                // written with the edit. A draft's save stages nothing: it is no one's to index.
+                await StagePublicationAsync([recipeId], ct).ConfigureAwait(false);
                 return true;
             }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
@@ -316,12 +355,33 @@ internal sealed class RecipeDataLayer(
     public Task<bool> MarkPublishedAsync(
         Guid recipeId, int version, DateTimeOffset publishedAt, CancellationToken cancellationToken) =>
         InTransactionAsync(
-            ct => recipes.MarkPublishedAsync(recipeId, version, publishedAt, Now(), ct), cancellationToken);
+            ct => WriteThenStageAsync(recipeId, () => recipes.MarkPublishedAsync(recipeId, version, publishedAt, Now(), ct), ct),
+            cancellationToken);
 
     public Task<bool> MarkTestedAsync(
         Guid recipeId, int version, DateTimeOffset? testedAt, CancellationToken cancellationToken) =>
         InTransactionAsync(
-            ct => recipes.MarkTestedAsync(recipeId, version, testedAt, Now(), ct), cancellationToken);
+            ct => WriteThenStageAsync(recipeId, () => recipes.MarkTestedAsync(recipeId, version, testedAt, Now(), ct), ct),
+            cancellationToken);
+
+    public async Task<(List<(RecipeRecord Recipe, long Revision)> Recipes, int IdsRead, Guid? LastIdRead)> ListPublishedAsync(
+        Guid? after, int take, CancellationToken cancellationToken)
+    {
+        var page = await recipes.ListPublishedRevisionsAsync(after, take, cancellationToken).ConfigureAwait(false);
+        var found = new List<(RecipeRecord, long)>(page.Count);
+
+        foreach (var (id, revision) in page)
+        {
+            // A recipe that left the public between the two reads is left off: the next event about it says so.
+            if (await recipes.FindPublishedByIdAsync(id, cancellationToken).ConfigureAwait(false) is { } recipe)
+            {
+                found.Add((recipe, revision));
+            }
+        }
+
+        // Paged on the ids read, not on the recipes kept, so one that left the public meanwhile never ends the sweep.
+        return (found, page.Count, page.Count == 0 ? null : page[^1].Id);
+    }
 
     public async Task<bool> ProjectPictureAsync(PictureUpdate update, CancellationToken cancellationToken)
     {
@@ -333,8 +393,15 @@ internal sealed class RecipeDataLayer(
             return false;
         }
 
-        await recipes.ProjectPictureAsync(update, cancellationToken).ConfigureAwait(false);
-        return true;
+        return await InTransactionAsync(async ct =>
+        {
+            await recipes.ProjectPictureAsync(update, ct).ConfigureAwait(false);
+
+            // A picture already on a published recipe can arrive again with new words beside it; a card draws them.
+            var showing = await recipes.ListPublishedShowingAsync([update.Picture.AssetId], ct).ConfigureAwait(false);
+            await StagePublicationAsync(showing, ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -366,7 +433,12 @@ internal sealed class RecipeDataLayer(
                 break;
             }
 
+            // The published recipes that showed one at the top lose it, and their card with it (PC-178).
+            var showing = await recipes.ListPublishedShowingAsync(assetIds, cancellationToken).ConfigureAwait(false);
+
             erased += await recipes.ErasePicturesAsync(assetIds, Now(), cancellationToken).ConfigureAwait(false);
+
+            await StagePublicationAsync(showing, cancellationToken).ConfigureAwait(false);
 
             if (pass == ErasurePasses - 1)
             {
@@ -395,6 +467,52 @@ internal sealed class RecipeDataLayer(
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return erased;
+    }
+
+    /// <summary>A write that answers whether it happened, followed by the recipe's event when it did.</summary>
+    private async Task<bool> WriteThenStageAsync(Guid recipeId, Func<Task<bool>> write, CancellationToken cancellationToken)
+    {
+        if (!await write().ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await StagePublicationAsync([recipeId], cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Writes <c>Recipes.RecipeVersionPublished.v1</c> for each of <paramref name="recipeIds"/> that is published,
+    /// into the outbox, in the caller's transaction (RP.1.13, PC-178): its revision advanced, and the recipe read back
+    /// as the public read now answers it. A recipe that is not published, or not from a public source, gets nothing.
+    /// </summary>
+    /// <remarks>
+    /// Read after the write, inside the same transaction, so the message is what was committed and never what was
+    /// about to be. Every path that changes what a published recipe shows calls this; a path that forgets is caught by
+    /// <c>RecipePublicationTests</c>, which drive each one.
+    /// </remarks>
+    private async Task StagePublicationAsync(IEnumerable<Guid> recipeIds, CancellationToken cancellationToken)
+    {
+        var staged = false;
+
+        foreach (var recipeId in recipeIds.Distinct())
+        {
+            if (await recipes.AdvancePublicRevisionAsync(recipeId, cancellationToken).ConfigureAwait(false) is not { } revision)
+            {
+                continue;
+            }
+
+            var recipe = await recipes.FindPublishedByIdAsync(recipeId, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("A published recipe could not be read back in its own transaction.");
+
+            outbox.Enqueue(RecipePublication.ToEvent(recipe, revision));
+            staged = true;
+        }
+
+        if (staged)
+        {
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>The instant a write records, so a test's clock is the one the rows carry.</summary>
