@@ -1,0 +1,82 @@
+name: Search load
+
+# The search performance budget (RP.1.14, NF-03): "search answers in under 300 ms at p95 on a 1M-recipe index".
+# src/Services/Search/PantryCooks.Search.Load builds a million synthetic recipes from a fixed seed into a real
+# Meilisearch, hosts Search's real Api against it, and sends the approved query mix at a fixed rate. The job fails when
+# the steady stage (20 requests a second for five minutes) misses p95 < 300 ms, has more than 0.1% errors, sends fewer
+# requests than it should, or finds nothing where it should have found recipes.
+#
+# On a schedule and by hand, never on a push or a pull request (the prompt's restriction): indexing a million recipes
+# takes a while, and the figure is a trend to watch, not a gate on every change. The report is the job summary and an
+# artifact.
+
+on:
+  schedule:
+    # Sundays, 03:00 UTC.
+    - cron: "0 3 * * 0"
+  # By hand, exactly as the schedule runs it: the gate's size and rate are the budget's and are not inputs (PC-185).
+  workflow_dispatch:
+
+concurrency:
+  group: search-load
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: Search p95 on a 1M-recipe index
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      # The image the AppHost pins (PC-176); ApplicationModelTests fails when the two differ.
+      MEILISEARCH_IMAGE: getmeili/meilisearch:v1.60.1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # On this machine only, with a key made here and masked: the runner has a public address, and the engine lives and
+      # dies with this job. Its indexing memory is capped so it cannot starve the harness sharing the runner's 4 cores.
+      - name: Start the engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$(openssl rand -hex 24)"
+          echo "::add-mask::$key"
+          echo "MEILI_KEY=$key" >> "$GITHUB_ENV"
+          docker run -d --name search-load -p 127.0.0.1:7700:7700 \
+            -e MEILI_MASTER_KEY="$key" -e MEILI_NO_ANALYTICS=true -e MEILI_MAX_INDEXING_MEMORY=6GiB "$MEILISEARCH_IMAGE"
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:7700/health | grep -q available; then
+              echo "Runner: $(nproc) cores, $(free -g | awk '/Mem:/ {print $2}') GB; load $(cut -d' ' -f1-3 /proc/loadavg)"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs search-load
+          exit 1
+
+      - run: dotnet build src/Services/Search/PantryCooks.Search.Load --configuration Release
+
+      - name: Run the load
+        env:
+          PANTRYCOOKS_SEARCH_ENGINE: Endpoint=http://127.0.0.1:7700;MasterKey=${{ env.MEILI_KEY }}
+        run: >
+          dotnet run --project src/Services/Search/PantryCooks.Search.Load --configuration Release --no-build --
+          --report artifacts/search-load
+
+      - name: Engine logs
+        if: failure()
+        run: docker logs --tail 200 search-load
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: search-load
+          path: artifacts/search-load
+          if-no-files-found: warn

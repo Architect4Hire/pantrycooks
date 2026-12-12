@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { SiteFrameComponent } from './core/frame/site-frame.component';
 import { recipePageResolver } from './public/recipe/recipe-page.resolver';
 import { searchPageResolver } from './public/search/search-page.resolver';
 
@@ -10,8 +11,11 @@ import { searchPageResolver } from './public/search/search-page.resolver';
  *
  * The signed-in half has its own table, `app.routes.app.ts`, which the `build-app` target swaps in: it is the
  * same application built for a different base href, so the two halves share components without sharing routes.
+ *
+ * Every page sits in `SiteFrameComponent` (the site header, the page, the footer). On a public page the frame draws
+ * no gutter or width of its own: each section frames itself from the public tokens.
  */
-export const routes: Routes = [
+const pages: Routes = [
   {
     path: '',
     pathMatch: 'full',
@@ -41,3 +45,5 @@ export const routes: Routes = [
     loadComponent: () => import('./showcase/showcase.component').then((m) => m.ShowcaseComponent),
   },
 ];
+
+export const routes: Routes = [{ path: '', component: SiteFrameComponent, data: { half: 'public' }, children: pages }];

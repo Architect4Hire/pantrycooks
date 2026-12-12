@@ -41,6 +41,7 @@
   --pc-space-6: 1.5rem;
   --pc-space-8: 2rem;
   --pc-space-10: 2.5rem;
+  --pc-space-12: 3rem;
   --pc-radius-sm: 0.5rem;
   --pc-radius-md: 0.75rem;
   --pc-radius-lg: 1rem;
@@ -69,20 +70,27 @@
   --pc-z-modal: 100;
   --pc-sidebar-width: 15rem;
   --pc-topbar-height: 4.25rem;
-  /* The page frame. One gutter and one of three widths, applied by the app shell and by nothing else: a
-     routed page that pads or caps its own host is a defect. The widths include the gutter. */
+  /* The page frame. One gutter and one of three widths, applied by the site frame and by nothing else: a
+     routed page that pads or caps its own host is a defect. The widths include the gutter. The site header,
+     the page and the footer share one centred column, so the wordmark, the page title and the footer all start
+     from the same edge (DESIGN-SYSTEM.md, "The frame"). */
   --pc-page-gutter: var(--pc-space-8);
   --pc-page-width-reading: 52rem;
   --pc-page-width-standard: 80rem;
   --pc-page-width-wide: 90rem;
-  /* The public page's frame. There is no shell outside the app, so each section of the landing page frames
-     itself — but from these and nothing else: one gutter, one rhythm between sections, and three widths (one
-     centred column; a section; the hero, whose copy sits beside its collage). The widths include the gutter. */
-  --pc-public-gutter: var(--pc-space-6);
-  --pc-public-section-space: var(--pc-space-10);
+  /* The space between the site header and a page's title, and below a page's last block. */
+  --pc-page-top: var(--pc-space-8);
+  --pc-page-bottom: var(--pc-space-12);
+  /* The space between a page's top-level blocks — its head, toolbar, list or form — in both halves. */
+  --pc-page-stack: var(--pc-space-6);
+  /* The public page's frame. Each public section frames itself, so a band can run the full width behind it —
+     but from these and nothing else. They are the app's own gutter and widths under public names, so a
+     visitor crossing from search to sign-in sees the header, the title and the content stay where they were. */
+  --pc-public-gutter: var(--pc-page-gutter);
+  --pc-public-section-space: var(--pc-space-12);
   --pc-public-width-narrow: 42rem;
-  --pc-public-width: 72rem;
-  --pc-public-width-wide: 76rem;
+  --pc-public-width: var(--pc-page-width-standard);
+  --pc-public-width-wide: var(--pc-page-width-wide);
   /* pc-drawer's two widths: a short form, and a comparison or a preview. At 40rem and narrower the drawer is
      a full-screen sheet and neither applies. */
   --pc-drawer-width: 30rem;
@@ -94,6 +102,8 @@
 @media (max-width: 40rem) {
   :root {
     --pc-page-gutter: var(--pc-space-4);
+    --pc-page-top: var(--pc-space-5);
+    --pc-page-bottom: var(--pc-space-10);
     /* On a phone the bar holds a menu button and a few icons, not the account as well (the menu does), so it
        gives the page back a little of the screen it has least of: height. */
     --pc-topbar-height: 3.5rem;

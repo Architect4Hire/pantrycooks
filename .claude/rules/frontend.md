@@ -42,9 +42,11 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 - A routed page is one of three shapes — library, detail or flow — and draws no header, gutter, grid, facts list,
   step list, chip or sliding panel of its own. `scripts/check-page-contract.mjs` fails `npm test` when one does; an
   exemption is a listed path with a reason in that script, and a check is never loosened to let a page through.
-- The shell's page frame owns the one gutter (`--pc-page-gutter`) and the page width; a routed component that sets
-  `padding` or `max-width` on its `:host` is a defect. A page that needs another width asks with
-  `data: { pageWidth: 'reading' | 'wide' }` on its route.
+- The site frame (`SiteFrameComponent`, `src/app/core/frame/`, the layout route of both halves) owns the header, the
+  footer, the one gutter (`--pc-page-gutter`), the page width and the space between a page's blocks; a routed
+  component that sets `padding` or `max-width` on its `:host` is a defect. A page that needs another width asks with
+  `data: { pageWidth: 'reading' | 'wide' }` on its route. A public page's sections frame themselves from the
+  `--pc-public-*` tokens, which are the app's gutter and widths under public names.
 - The frame owns an area's tone: a route declares `data: { tone: 'basil' | 'orange' | 'amber' | 'tomato' }`
   (Pantry, Shopping list and grocery, Meal plan, Cook mode) and the frame sets `data-pc-tone`. A feature that sets
   `data-pc-tone` or declares a `--pc-tone*` is a defect.

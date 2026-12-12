@@ -1,100 +1,98 @@
-<pc-account-frame>
-  <pc-page-head
-    heading="Ingredient catalogue"
-    lede="The canonical ingredients every recipe, pantry and shopping list points to. A change here reaches all of them."
-  >
-    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
-    <a pcPageHeadActions pcButton routerLink="new">New ingredient</a>
-  </pc-page-head>
+<pc-page-head
+  heading="Ingredient catalogue"
+  lede="The canonical ingredients every recipe, pantry and shopping list points to. A change here reaches all of them."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  <a pcPageHeadActions pcButton routerLink="new">New ingredient</a>
+</pc-page-head>
 
-  <pc-toolbar ariaLabel="Find ingredients" [loading]="state() === 'loading'">
-    <pc-search-field pcToolbarSearch label="Find an ingredient by any of its words or its key">
-      <input
-        type="search"
-        placeholder="Find an ingredient"
-        autocomplete="off"
-        [attr.maxlength]="reference()?.limits?.queryMaxLength ?? null"
-        [value]="query()"
-        (input)="query.set($any($event.target).value)"
-      />
-    </pc-search-field>
-    <div pcToolbarFilters pcChipGroup label="Show">
-      @for (filter of filters; track filter.value) {
-        <button pcChip type="button" [pressed]="status() === filter.value" (click)="filterBy(filter.value)">
-          {{ filter.label }}
+<pc-toolbar ariaLabel="Find ingredients" [loading]="state() === 'loading'">
+  <pc-search-field pcToolbarSearch label="Find an ingredient by any of its words or its key">
+    <input
+      type="search"
+      placeholder="Find an ingredient"
+      autocomplete="off"
+      [attr.maxlength]="reference()?.limits?.queryMaxLength ?? null"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  </pc-search-field>
+  <div pcToolbarFilters pcChipGroup label="Show">
+    @for (filter of filters; track filter.value) {
+      <button pcChip type="button" [pressed]="status() === filter.value" (click)="filterBy(filter.value)">
+        {{ filter.label }}
+      </button>
+    }
+  </div>
+</pc-toolbar>
+
+<pc-list-shell heading="Ingredients" loadingLayout="cards" [state]="state()" [errorMessage]="errorMessage()">
+  <ul pcCardGrid minColumn="18rem">
+    @for (ingredient of items(); track ingredient.id) {
+      <li>
+        <pc-card>
+          <article class="entry">
+            <h3 class="entry-title">
+              <a [routerLink]="ingredient.id">{{ ingredient.name }}</a>
+            </h3>
+            <div class="entry-badges">
+              @if (ingredient.status !== 'active') {
+                <pc-status-pill [tone]="statusTone(ingredient.status)">{{
+                  statusLabel(ingredient.status)
+                }}</pc-status-pill>
+              }
+              @if (aisleName(ingredient.aisle); as aisle) {
+                <pc-badge>{{ aisle }}</pc-badge>
+              }
+            </div>
+            <dl pcFacts layout="inline">
+              <div pcFact label="Key">{{ ingredient.key }}</div>
+            </dl>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  <div pcListShellEmpty>
+    @if (filtered()) {
+      <pc-empty-state
+        variant="no-results"
+        illustration="search"
+        title="No ingredient matches"
+        description="Try another word, or show every state."
+      >
+        <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="clearFilters()">
+          Clear filters
         </button>
-      }
-    </div>
-  </pc-toolbar>
+      </pc-empty-state>
+    } @else {
+      <pc-empty-state
+        illustration="pantry"
+        title="The catalogue is empty"
+        description="The starter catalogue loads when the Catalog service starts. Add an ingredient of your own meanwhile."
+      >
+        <a pcEmptyStateActions pcButton routerLink="new">New ingredient</a>
+      </pc-empty-state>
+    }
+  </div>
 
-  <pc-list-shell heading="Ingredients" loadingLayout="cards" [state]="state()" [errorMessage]="errorMessage()">
-    <ul pcCardGrid minColumn="18rem">
-      @for (ingredient of items(); track ingredient.id) {
-        <li>
-          <pc-card>
-            <article class="entry">
-              <h3 class="entry-title">
-                <a [routerLink]="ingredient.id">{{ ingredient.name }}</a>
-              </h3>
-              <div class="entry-badges">
-                @if (ingredient.status !== 'active') {
-                  <pc-status-pill [tone]="statusTone(ingredient.status)">{{
-                    statusLabel(ingredient.status)
-                  }}</pc-status-pill>
-                }
-                @if (aisleName(ingredient.aisle); as aisle) {
-                  <pc-badge>{{ aisle }}</pc-badge>
-                }
-              </div>
-              <dl pcFacts layout="inline">
-                <div pcFact label="Key">{{ ingredient.key }}</div>
-              </dl>
-            </article>
-          </pc-card>
-        </li>
-      }
-    </ul>
-
-    <div pcListShellEmpty>
-      @if (filtered()) {
-        <pc-empty-state
-          variant="no-results"
-          illustration="search"
-          title="No ingredient matches"
-          description="Try another word, or show every state."
-        >
-          <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="clearFilters()">
-            Clear filters
-          </button>
-        </pc-empty-state>
-      } @else {
-        <pc-empty-state
-          illustration="pantry"
-          title="The catalogue is empty"
-          description="The starter catalogue loads when the Catalog service starts. Add an ingredient of your own meanwhile."
-        >
-          <a pcEmptyStateActions pcButton routerLink="new">New ingredient</a>
-        </pc-empty-state>
-      }
-    </div>
-
-    <div pcListShellPagination class="pager">
-      <p class="pager-summary" role="status">{{ summary() }}</p>
-      @if (moreProblem(); as refused) {
-        <pc-notice tone="error" role="alert">{{ refused.title }}</pc-notice>
-      }
-      @if (nextCursor()) {
-        <button
-          pcButton
-          variant="secondary"
-          type="button"
-          [busy]="loadingMore()"
-          [attr.aria-disabled]="loadingMore() || null"
-          (click)="loadMore()"
-        >
-          {{ loadingMore() ? 'Loading more…' : 'Load more' }}
-        </button>
-      }
-    </div>
-  </pc-list-shell>
-</pc-account-frame>
+  <div pcListShellPagination class="pager">
+    <p class="pager-summary" role="status">{{ summary() }}</p>
+    @if (moreProblem(); as refused) {
+      <pc-notice tone="error" role="alert">{{ refused.title }}</pc-notice>
+    }
+    @if (nextCursor()) {
+      <button
+        pcButton
+        variant="secondary"
+        type="button"
+        [busy]="loadingMore()"
+        [attr.aria-disabled]="loadingMore() || null"
+        (click)="loadMore()"
+      >
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>

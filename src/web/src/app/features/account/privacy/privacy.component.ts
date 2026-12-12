@@ -26,7 +26,6 @@ import {
 import { ConsentApiService } from '../../../services/consent-api.service';
 import { SessionService } from '../../../services/session.service';
 import { ConsentService } from '../../../core/consent/consent.service';
-import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'deleted';
 
@@ -47,7 +46,6 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' });
   imports: [
     FormsModule,
     RouterLink,
-    AccountFrameComponent,
     PcBackLinkComponent,
     PcButtonComponent,
     PcCardComponent,

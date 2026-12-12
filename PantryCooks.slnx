@@ -37,6 +37,7 @@
     <Project Path="src/Services/Search/PantryCooks.Search.Api/PantryCooks.Search.Api.csproj" />
     <Project Path="src/Services/Search/PantryCooks.Search.Contracts/PantryCooks.Search.Contracts.csproj" />
     <Project Path="src/Services/Search/PantryCooks.Search.Domain/PantryCooks.Search.Domain.csproj" />
+    <Project Path="src/Services/Search/PantryCooks.Search.Load/PantryCooks.Search.Load.csproj" />
     <Project Path="src/Services/Search/PantryCooks.Search.Tests/PantryCooks.Search.Tests.csproj" />
     <Project Path="src/Services/Search/PantryCooks.Search.Worker/PantryCooks.Search.Worker.csproj" />
   </Folder>

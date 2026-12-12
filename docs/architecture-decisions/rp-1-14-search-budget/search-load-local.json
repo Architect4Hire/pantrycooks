@@ -1,0 +1,219 @@
+{
+  "corpusVersion": 2,
+  "recipes": 1000000,
+  "seed": 1314,
+  "isBudgetRun": true,
+  "indexingSeconds": 0,
+  "budgetMs": 300,
+  "gatedStage": "steady",
+  "passed": true,
+  "failures": [],
+  "ranAt": "2026-12-12T14:40:42.3645147+00:00",
+  "machine": "16 logical processors, Microsoft Windows NT 10.0.26300.0",
+  "stages": [
+    {
+      "name": "steady",
+      "ratePerSecond": 20,
+      "seconds": 300,
+      "expected": 6000,
+      "requests": 6000,
+      "errors": 0,
+      "p50": 14.1704,
+      "p95": 26.2307,
+      "p99": 39.1165,
+      "max": 214.3629,
+      "p95AllAttempts": 26.2307,
+      "emptyWhereResultsExpected": 14,
+      "resultsWhereNoneExpected": 0,
+      "maxSendLagMs": 21.7525,
+      "byKind": {
+        "browse": {
+          "requests": 246,
+          "empty": 0,
+          "p50": 9.9715,
+          "p95": 16.9717
+        },
+        "deep-page": {
+          "requests": 178,
+          "empty": 0,
+          "p50": 27.6904,
+          "p95": 65.5063
+        },
+        "no-match": {
+          "requests": 311,
+          "empty": 311,
+          "p50": 8.7147,
+          "p95": 15.7096
+        },
+        "one-word": {
+          "requests": 2389,
+          "empty": 0,
+          "p50": 12.8012,
+          "p95": 20.4512
+        },
+        "several-words": {
+          "requests": 475,
+          "empty": 0,
+          "p50": 18.5859,
+          "p95": 30.1945
+        },
+        "synonym": {
+          "requests": 590,
+          "empty": 0,
+          "p50": 14.9362,
+          "p95": 24.8779
+        },
+        "two-words": {
+          "requests": 1207,
+          "empty": 0,
+          "p50": 16.9431,
+          "p95": 28.1108
+        },
+        "typo": {
+          "requests": 604,
+          "empty": 14,
+          "p50": 10.9982,
+          "p95": 18.2347
+        }
+      },
+      "ErrorRate": 0,
+      "EmptyRate": 0.0024608894357532078
+    },
+    {
+      "name": "headroom",
+      "ratePerSecond": 50,
+      "seconds": 60,
+      "expected": 3000,
+      "requests": 3000,
+      "errors": 0,
+      "p50": 13.1027,
+      "p95": 22.4237,
+      "p99": 30.6911,
+      "max": 54.2669,
+      "p95AllAttempts": 22.4237,
+      "emptyWhereResultsExpected": 7,
+      "resultsWhereNoneExpected": 0,
+      "maxSendLagMs": 15.9899,
+      "byKind": {
+        "browse": {
+          "requests": 118,
+          "empty": 0,
+          "p50": 9.1787,
+          "p95": 16.9991
+        },
+        "deep-page": {
+          "requests": 90,
+          "empty": 0,
+          "p50": 24.4662,
+          "p95": 47.8831
+        },
+        "no-match": {
+          "requests": 153,
+          "empty": 153,
+          "p50": 8.1772,
+          "p95": 15.4708
+        },
+        "one-word": {
+          "requests": 1181,
+          "empty": 0,
+          "p50": 12.6082,
+          "p95": 20.0194
+        },
+        "several-words": {
+          "requests": 239,
+          "empty": 0,
+          "p50": 16.7859,
+          "p95": 24.4221
+        },
+        "synonym": {
+          "requests": 291,
+          "empty": 0,
+          "p50": 12.7853,
+          "p95": 21.1579
+        },
+        "two-words": {
+          "requests": 605,
+          "empty": 0,
+          "p50": 15.752,
+          "p95": 24.0566
+        },
+        "typo": {
+          "requests": 323,
+          "empty": 7,
+          "p50": 10.0047,
+          "p95": 17.5577
+        }
+      },
+      "ErrorRate": 0,
+      "EmptyRate": 0.0024587284861257463
+    },
+    {
+      "name": "engine-processing",
+      "ratePerSecond": 20,
+      "seconds": 60,
+      "expected": 1200,
+      "requests": 1200,
+      "errors": 0,
+      "p50": 3,
+      "p95": 15,
+      "p99": 35,
+      "max": 136,
+      "p95AllAttempts": 15,
+      "emptyWhereResultsExpected": 4,
+      "resultsWhereNoneExpected": 0,
+      "maxSendLagMs": 228.8201,
+      "byKind": {
+        "browse": {
+          "requests": 46,
+          "empty": 0,
+          "p50": 0,
+          "p95": 1
+        },
+        "deep-page": {
+          "requests": 31,
+          "empty": 0,
+          "p50": 20,
+          "p95": 91
+        },
+        "no-match": {
+          "requests": 52,
+          "empty": 52,
+          "p50": 0,
+          "p95": 1
+        },
+        "one-word": {
+          "requests": 464,
+          "empty": 0,
+          "p50": 3,
+          "p95": 7
+        },
+        "several-words": {
+          "requests": 99,
+          "empty": 0,
+          "p50": 8,
+          "p95": 23
+        },
+        "synonym": {
+          "requests": 133,
+          "empty": 0,
+          "p50": 3,
+          "p95": 8
+        },
+        "two-words": {
+          "requests": 240,
+          "empty": 0,
+          "p50": 7,
+          "p95": 21
+        },
+        "typo": {
+          "requests": 135,
+          "empty": 4,
+          "p50": 1,
+          "p95": 3
+        }
+      },
+      "ErrorRate": 0,
+      "EmptyRate": 0.003484320557491289
+    }
+  ]
+}

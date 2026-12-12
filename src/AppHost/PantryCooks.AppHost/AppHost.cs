@@ -84,7 +84,8 @@ var scanner = builder.AddContainer("clamav", "clamav/clamav", "1.5.5-debian13-sl
 // disposable — Search's Worker rebuilds it from Search's own copy in SQL when it finds it empty — so its volume is a
 // convenience, not a store of record. Production uses Meilisearch Cloud or the same image behind the internal network.
 var searchIndex = builder.AddMeilisearch("search-index", searchIndexKey)
-    .WithImageTag("v1.60.1")
+    // Image and tag both named, and the search load test's workflow runs the same one (ApplicationModelTests holds them).
+    .WithImage("getmeili/meilisearch", "v1.60.1")
     .WithLifetime(ContainerLifetime.Persistent)
     .WithDataVolume("pantrycooks-search-data");
 

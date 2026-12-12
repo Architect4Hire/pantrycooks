@@ -36,7 +36,6 @@ import {
   LocalizedTerm,
 } from '../../../../models/catalog.models';
 import { CatalogApiService } from '../../../../services/catalog-api.service';
-import { AccountFrameComponent } from '../../../../shared/account-frame/account-frame.component';
 import { CatalogNotices } from '../catalog-notices';
 import {
   ALLERGEN_SOURCE_WORDS,
@@ -89,7 +88,6 @@ const NO_DIET_ANSWER: DietDraft = { status: 'not-confirmed', citation: '' };
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    AccountFrameComponent,
     PcBackLinkComponent,
     PcButtonComponent,
     PcCardComponent,

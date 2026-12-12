@@ -12,7 +12,6 @@ import {
 import { AccountCodes, Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
 import { SessionService } from '../../../services/session.service';
-import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 import { AccountLink, takeAccountLink } from '../link-fragment';
 
 /**
@@ -25,7 +24,6 @@ import { AccountLink, takeAccountLink } from '../link-fragment';
   imports: [
     FormsModule,
     RouterLink,
-    AccountFrameComponent,
     PcButtonComponent,
     PcCardComponent,
     PcFieldComponent,

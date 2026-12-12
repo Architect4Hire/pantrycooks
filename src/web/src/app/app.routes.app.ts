@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { SiteFrameComponent } from './core/frame/site-frame.component';
 import { signedInGuard, signedOutGuard } from './core/session.guards';
 
 /**
@@ -11,18 +12,23 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
- * reset or changed — the account's preferences (RP.0.7), and its privacy choices, data export and deletion (RP.0.8). They sit outside the signed-in shell, in
- * `AccountFrameComponent`, until there is one.
+ * reset or changed — the account's preferences (RP.0.7), and its privacy choices, data export and deletion (RP.0.8).
+ * Each is one short form, so the reading width.
  * Confirming an address and resetting a password need no guard: the link in the email is what they act on.
+ *
+ * Every page sits in `SiteFrameComponent`, whose `<main>` is the page frame: the one gutter, the width the route
+ * asks for and the space between the page's blocks. A page frames nothing of its own.
  */
-export const routes: Routes = [
+const pages: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    data: { pageWidth: 'reading' },
     loadComponent: () => import('./features/start/start.component').then((m) => m.StartComponent),
   },
   {
     path: 'account',
+    data: { pageWidth: 'reading' },
     children: [
       {
         path: 'sign-in',
@@ -78,7 +84,7 @@ export const routes: Routes = [
   },
   {
     // The catalogue editors' pages (RP.0.9): the Editor role's alone, which the server decides on every request; the
-    // page says so when it refuses. In `AccountFrameComponent` until there is a signed-in shell.
+    // page says so when it refuses. The library is a grid of cards at the standard width; an ingredient is one form.
     path: 'admin/catalog/ingredients',
     canActivate: [signedInGuard],
     children: [
@@ -93,6 +99,7 @@ export const routes: Routes = [
       {
         path: 'new',
         title: 'New ingredient · PantryCooks',
+        data: { pageWidth: 'reading' },
         loadComponent: () =>
           import('./features/admin/catalog/ingredient-editor/ingredient-editor.component').then(
             (m) => m.IngredientEditorComponent,
@@ -101,6 +108,7 @@ export const routes: Routes = [
       {
         path: ':id',
         title: 'Ingredient · PantryCooks',
+        data: { pageWidth: 'reading' },
         loadComponent: () =>
           import('./features/admin/catalog/ingredient-editor/ingredient-editor.component').then(
             (m) => m.IngredientEditorComponent,
@@ -109,3 +117,5 @@ export const routes: Routes = [
     ],
   },
 ];
+
+export const routes: Routes = [{ path: '', component: SiteFrameComponent, data: { half: 'app' }, children: pages }];

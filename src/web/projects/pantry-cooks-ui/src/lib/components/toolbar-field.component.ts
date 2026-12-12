@@ -57,8 +57,13 @@ const SHARED_STYLES = `
   styles: [
     SHARED_STYLES,
     `
-      /* Wide enough to read a placeholder in; no wider than the toolbar at 320px. */
+      /* It fills the toolbar's search slot, which decides how wide a search is; wide enough to read a
+         placeholder in, and no wider than the toolbar at 320px. */
+      :host {
+        flex: 1 1 auto;
+      }
       :host ::ng-deep input {
+        width: 100%;
         min-width: min(14rem, 100%);
         max-width: 100%;
       }

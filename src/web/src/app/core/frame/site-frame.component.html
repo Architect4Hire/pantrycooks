@@ -1,0 +1,12 @@
+<a class="pc-skip-link" href="#main" (click)="skip($event)">Skip to content</a>
+<pc-site-header [half]="half" />
+<main #main id="main" class="pc-site-main" tabindex="-1" [attr.data-pc-tone]="half === 'app' ? frame().tone : null">
+  @if (half === 'app') {
+    <div class="pc-page">
+      <router-outlet />
+    </div>
+  } @else {
+    <router-outlet />
+  }
+</main>
+<pc-site-footer [half]="half" />

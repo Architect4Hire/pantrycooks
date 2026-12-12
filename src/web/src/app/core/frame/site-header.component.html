@@ -1,0 +1,46 @@
+@let current = account();
+
+<header class="bar">
+  <div class="inner">
+    @if (half() === 'public') {
+      <a class="brand" routerLink="/"> <span class="pantry">Pantry</span><span class="cooks">Cooks</span> </a>
+    } @else {
+      <a class="brand" href="/"> <span class="pantry">Pantry</span><span class="cooks">Cooks</span> </a>
+    }
+
+    <nav class="sections" aria-label="Main">
+      @if (half() === 'public') {
+        <a routerLink="/search" routerLinkActive="current" ariaCurrentWhenActive="page">Recipes</a>
+      } @else {
+        <a href="/search">Recipes</a>
+      }
+    </nav>
+
+    <div class="account">
+      @switch (current.kind) {
+        @case ('signed-in') {
+          @if (half() === 'app') {
+            <a class="who" routerLink="/" routerLinkActive="current" [routerLinkActiveOptions]="{ exact: true }">
+              <pc-avatar size="sm" [decorative]="true" [name]="current.name" />
+              <span class="who-name"><span class="pc-sr-only">Signed in as </span>{{ current.name }}</span>
+            </a>
+          } @else {
+            <a class="who" href="/app/">
+              <pc-avatar size="sm" [decorative]="true" [name]="current.name" />
+              <span class="who-name"><span class="pc-sr-only">Signed in as </span>{{ current.name }}</span>
+            </a>
+          }
+        }
+        @case ('signed-out') {
+          @if (half() === 'app') {
+            @if (!onAccountDoor()) {
+              <a pcButton variant="secondary" size="sm" routerLink="/account/sign-in">Sign in</a>
+            }
+          } @else {
+            <a pcButton variant="secondary" size="sm" href="/app/account/sign-in">Sign in</a>
+          }
+        }
+      }
+    </div>
+  </div>
+</header>

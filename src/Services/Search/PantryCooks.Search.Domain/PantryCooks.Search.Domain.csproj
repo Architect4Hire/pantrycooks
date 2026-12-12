@@ -31,6 +31,8 @@
     <InternalsVisibleTo Include="PantryCooks.Search.Api" />
     <InternalsVisibleTo Include="PantryCooks.Search.Worker" />
     <InternalsVisibleTo Include="PantryCooks.Search.Tests" />
+    <!-- The load test (RP.1.14) builds its synthetic index with the production document builder and gateway. -->
+    <InternalsVisibleTo Include="PantryCooks.Search.Load" />
   </ItemGroup>
 
 </Project>

@@ -510,6 +510,17 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     }
 
     [Fact]
+    public void The_search_load_test_runs_the_engine_the_app_host_pins()
+    {
+        // The budget (RP.1.14) is measured on the engine production runs: one image, named in two places, held equal.
+        var image = model.Resource("search-index").Annotations.OfType<ContainerImageAnnotation>().Single();
+        var workflow = Repository.Read(".github/workflows/search-load.yml");
+
+        Assert.Equal("getmeili/meilisearch", image.Image);
+        Assert.Contains($"MEILISEARCH_IMAGE: {image.Image}:{image.Tag}\n", workflow.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Nothing_is_declared_that_the_rules_do_not_name()
     {
         // The counterpart to the per-resource tests: a resource added without a prompt behind it shows up here.

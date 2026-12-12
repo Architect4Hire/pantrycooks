@@ -19,7 +19,9 @@
   }
 }
 
+// The footer lays its slot out at its end; the pager fills it, so its summary and button keep the page's left edge.
 .pager {
+  flex: 1;
   display: grid;
   gap: var(--pc-space-3);
   justify-items: start;

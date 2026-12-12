@@ -41,6 +41,7 @@ src/
 │   ├── PantryCooks.<Name>.Domain/             # Facade/Business/Data/Managers, <Name>DbContext, migrations
 │   ├── PantryCooks.<Name>.Contracts/          # integration events, internal API ServiceModels, typed internal client
 │   ├── PantryCooks.<Name>.Worker/             # only where long-running work needs its own host (AI, Media, Search, Notifications)
+│   ├── PantryCooks.<Name>.Load/               # only where a budget is load-tested on a schedule (Search, RP.1.14); not *.Tests
 │   └── PantryCooks.<Name>.Tests/
 ├── Gateway/PantryCooks.Gateway/
 ├── Web/PantryCooks.Web/

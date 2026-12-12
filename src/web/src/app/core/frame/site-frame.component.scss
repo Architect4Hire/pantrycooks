@@ -1,0 +1,93 @@
+// Unencapsulated (see the class): every selector starts at `pc-site-frame`.
+
+// The page fills the window, so a short page ends on the footer, not on empty cream.
+pc-site-frame {
+  --pc-frame-width: var(--pc-page-width-standard);
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+}
+
+// A wide page widens the whole column, header and footer included, so their edges stay the page's.
+pc-site-frame[data-page-width='wide'] {
+  --pc-frame-width: var(--pc-page-width-wide);
+}
+
+pc-site-frame .pc-site-main {
+  flex: 1 0 auto;
+  // Focus lands here from "Skip to content"; the ring would only outline the whole page.
+  outline: none;
+}
+
+// "Skip to content": the first stop on every page, out of sight until a keyboard reaches it.
+pc-site-frame .pc-skip-link {
+  position: absolute;
+  inset-block-start: var(--pc-space-2);
+  inset-inline-start: var(--pc-space-2);
+  z-index: var(--pc-z-modal);
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--pc-target-min);
+  padding-inline: var(--pc-space-4);
+  border-radius: var(--pc-radius-full);
+  background: var(--pc-primary);
+  color: var(--pc-primary-ink);
+  font-weight: 600;
+  text-decoration: none;
+  translate: 0 calc(-100% - var(--pc-space-4));
+
+  &:focus-visible {
+    translate: 0 0;
+  }
+}
+
+// ---- The app's page frame --------------------------------------------------------------------------------------
+
+// One centred column: the gutter at its sides, the page's space above and below.
+pc-site-frame[data-half='app'] .pc-site-main {
+  inline-size: 100%;
+  max-inline-size: var(--pc-frame-width);
+  margin-inline: auto;
+  padding: var(--pc-page-top) var(--pc-page-gutter) var(--pc-page-bottom);
+}
+
+// A reading page is a narrower column against the same left edge, never centred on its own.
+pc-site-frame[data-page-width='reading'] .pc-page {
+  max-inline-size: calc(var(--pc-page-width-reading) - 2 * var(--pc-page-gutter));
+}
+
+// The routed page: its top-level blocks — head, toolbar, list, form — one stack, evenly apart. A page that lays
+// itself out (a board, a detail page's columns) does so inside one of those blocks.
+pc-site-frame .pc-page > :not(router-outlet) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--pc-page-stack);
+}
+
+// The head's own margin is the stack's gap here; both would double it.
+pc-site-frame .pc-page > :not(router-outlet) > pc-page-head {
+  margin-block-end: 0;
+}
+
+// On paper the frame is nothing: the chrome goes and the page takes the sheet.
+@media print {
+  pc-site-frame {
+    display: block;
+    min-block-size: 0;
+  }
+
+  pc-site-frame .pc-skip-link {
+    display: none;
+  }
+
+  pc-site-frame[data-half='app'] .pc-site-main {
+    max-inline-size: none;
+    padding: 0;
+  }
+
+  pc-site-frame[data-page-width] .pc-page {
+    max-inline-size: none;
+  }
+}

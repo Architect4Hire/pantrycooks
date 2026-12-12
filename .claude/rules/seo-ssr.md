@@ -40,5 +40,8 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
 
 - Recipe pages meet Core Web Vitals "good" on mid-range mobile **with ads on**: LCP < 2.5 s, INP < 200 ms,
   CLS < 0.1. Ad slots and images reserve their space.
-- Search answers in under 300 ms at p95 on a 1M-recipe index; the load test runs on a schedule.
+- Search answers in under 300 ms at p95 on a 1M-recipe index; the load test runs on a schedule
+  (`src/Services/Search/PantryCooks.Search.Load`, `.github/workflows/search-load.yml`, RP.1.14), never on a push or a
+  pull request. A change to the index's settings, its documents or its synonyms is run against it by hand — the
+  workflow's manual run, or the harness on a local engine — and against the relevance fixtures, before it is merged.
 - A change to a public page reports Lighthouse figures before and after; `@seo-performance-reviewer` reviews it.

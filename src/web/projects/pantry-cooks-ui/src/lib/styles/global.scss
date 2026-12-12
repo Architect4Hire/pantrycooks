@@ -76,6 +76,14 @@ a {
   color: var(--pc-text-muted);
   font-size: var(--pc-font-size-sm);
 }
+/* A live region waiting for words. It stays in the accessibility tree, so what arrives in it is announced, but it
+   takes no row in a stack or a grid: there its gap opened a blank band above the first field of every form that
+   keeps its alert ahead of its fields. */
+[role='alert']:empty,
+[role='status']:empty,
+[aria-live]:empty {
+  position: absolute;
+}
 /* A row of buttons under the thing they act on. Wraps rather than overflowing a narrow card. */
 .pc-actions {
   display: flex;

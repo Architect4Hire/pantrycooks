@@ -49,6 +49,7 @@ public class ServiceBoundaryShapeTests
         "src/Services/Search/PantryCooks.Search.Api/PantryCooks.Search.Api.csproj",
         "src/Services/Search/PantryCooks.Search.Contracts/PantryCooks.Search.Contracts.csproj",
         "src/Services/Search/PantryCooks.Search.Domain/PantryCooks.Search.Domain.csproj",
+        "src/Services/Search/PantryCooks.Search.Load/PantryCooks.Search.Load.csproj",
         "src/Services/Search/PantryCooks.Search.Tests/PantryCooks.Search.Tests.csproj",
         "src/Services/Search/PantryCooks.Search.Worker/PantryCooks.Search.Worker.csproj",
 

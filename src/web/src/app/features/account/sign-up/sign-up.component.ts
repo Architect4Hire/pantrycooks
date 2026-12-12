@@ -12,7 +12,6 @@ import {
 
 import { Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
-import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 
 /**
  * Signing up (RP.0.5): a name, an address and a password. Identity answers the same whether or not the address has
@@ -25,7 +24,6 @@ import { AccountFrameComponent } from '../../../shared/account-frame/account-fra
   imports: [
     FormsModule,
     RouterLink,
-    AccountFrameComponent,
     PcButtonComponent,
     PcCardComponent,
     PcFieldComponent,

@@ -1,0 +1,20 @@
+<footer class="foot">
+  <div class="inner">
+    <div class="about">
+      <p class="word"><span class="pantry">Pantry</span><span class="cooks">Cooks</span></p>
+      <p class="pc-muted">Find a recipe, know what's in your pantry, plan the week, shop once, and cook.</p>
+    </div>
+    <nav class="links" aria-label="Site">
+      @if (half() === 'public') {
+        <a routerLink="/search">Recipes</a>
+      } @else {
+        <a href="/search">Recipes</a>
+      }
+      @if (half() === 'app') {
+        <a routerLink="/account/privacy">Privacy and your data</a>
+      } @else {
+        <a href="/app/account/privacy">Privacy and your data</a>
+      }
+    </nav>
+  </div>
+</footer>

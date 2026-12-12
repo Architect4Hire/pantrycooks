@@ -13,7 +13,6 @@ import {
 import { Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
 import { SessionService } from '../../../services/session.service';
-import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 
 /**
  * Changing the signed-in account's password (RP.0.5). It needs the current one, and ends every session the account
@@ -25,7 +24,6 @@ import { AccountFrameComponent } from '../../../shared/account-frame/account-fra
   imports: [
     FormsModule,
     RouterLink,
-    AccountFrameComponent,
     PcBackLinkComponent,
     PcButtonComponent,
     PcCardComponent,

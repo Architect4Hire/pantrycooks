@@ -36,7 +36,7 @@ neutral charcoal. In both, the food photography carries the strongest colour on 
 
 ## Layers
 
-1. Primitive tokens define scale: spacing, type, radii, motion (including the entrance, `--pc-duration-enter`, `--pc-enter-distance`, `--pc-enter-stagger`, the loading bar's and a skeleton's sweep, `--pc-duration-sweep`, and a busy button's spinner, `--pc-duration-spinner`), z-index (`--pc-z-topbar` < `--pc-z-sidebar` < `--pc-z-overlay` < `--pc-z-modal`), and the page frame (`--pc-page-gutter`; `--pc-page-width-reading`, `-standard`, `-wide`) — see "Composing a page" — the drawer's two widths (`--pc-drawer-width`, `--pc-drawer-width-wide`), and a sheet's inside edge (`--pc-card-padding`, `--pc-space-6`, `--pc-space-4` at `40rem` and narrower) — see "On a phone".
+1. Primitive tokens define scale: spacing, type, radii, motion (including the entrance, `--pc-duration-enter`, `--pc-enter-distance`, `--pc-enter-stagger`, the loading bar's and a skeleton's sweep, `--pc-duration-sweep`, and a busy button's spinner, `--pc-duration-spinner`), z-index (`--pc-z-topbar` < `--pc-z-sidebar` < `--pc-z-overlay` < `--pc-z-modal`), and the page frame (`--pc-page-gutter`; `--pc-page-width-reading`, `-standard`, `-wide`; `--pc-page-top`, `--pc-page-bottom`, `--pc-page-stack`; the public names for the same, `--pc-public-*`) — see "Composing a page" — the drawer's two widths (`--pc-drawer-width`, `--pc-drawer-width-wide`), and a sheet's inside edge (`--pc-card-padding`, `--pc-space-6`, `--pc-space-4` at `40rem` and narrower) — see "On a phone".
 2. Semantic theme tokens define intent: background, surface, text, border, primary, status, `--pc-ink-on-accent` (readable text/icon color for any solid accent background), `--pc-scrim` (modal backdrop), `--pc-ink-on-scrim` (text set over a photograph under the scrim), `--pc-border-control` and `--pc-field-bg` (a control's edge and a field's fill; the edge — of a field, a select, a checkbox's box, a radio's mark, a secondary button — holds 3:1 against the fill and every surface, WCAG 1.4.11, and specs check it as a token and as each control paints it), `--pc-card-edge` (the edge of a sheet — card, dialog, lightbox — a hairline in light and a stronger line in dark, where the sheet's fill barely stands off the page), `--pc-focus` (the focus ring — opaque, and held at 3:1 against every surface it is drawn over by the same rule and its own specs; see "The focus ring"), three shadows (`-sm` resting, `-md` lifted on hover, `-lg` floating), each accent as text and as the ink on its own fill (`--pc-orange-text`, `--pc-amber-text`, `--pc-basil-text`, `--pc-tomato-text` and their `-on` tokens, beside `--pc-primary-text` and `--pc-primary-ink`; amber takes dark ink in both themes), the four pantry statuses (`--pc-status-have*`, `-low*`, `-missing*`, `-always*`), `--pc-rating`, and a tool's tone (`--pc-tone`, `--pc-tone-soft`, `--pc-tone-text`, `--pc-tone-on`, selected by `data-pc-tone`; see "Warmth inside the app"), and a skeleton's resting shape and the band of shine that sweeps across it (`--pc-skeleton-base`, `--pc-skeleton-shine`), seen on the page and a sheet but held to no text ratio, since a skeleton is decorative.
 3. Angular primitives implement interaction and accessibility. A new one — and a new feature component — keeps its template and styles in their own files beside its class (`name.component.html` and `name.component.css`, through `templateUrl` and `styleUrl`), as `pc-field`, `pc-spinner` and `pc-loading-bar` do. A spec's test host may stay inline, and the older parts whose templates are inline are not moved for this alone.
 4. Feature compositions combine primitives for the recipe page, search, the pantry, shopping lists, meal plans, cook mode, community and the editorial CMS. They live in `src/app/public/` and `src/app/features/`, never in the library.
@@ -90,73 +90,82 @@ operator's to see, not the reader's.
 
 ### The frame
 
-Every signed-in page sits in one frame, and the app shell owns it. `AppShellComponent` wraps its router outlet in a single `.page-frame`, so every page — its title included — starts from the same left edge and none decides its own.
+Every page, in both halves, sits in one frame: `SiteFrameComponent` (`src/app/core/frame/`), the layout route of
+each half's table with `data: { half: 'public' | 'app' }`. From the top it draws a "Skip to content" link, the
+site header (the "Pantry"/"Cooks" wordmark, the sections that exist, the account), the page in the one `<main>`,
+and the site footer. The mockups' layout: one centred column that the header, the page and the footer share, so
+the wordmark, the page title and the footer all start from the same left edge on every page.
 
-- **The gutter is the shell's.** The frame pads itself with `--pc-page-gutter` on both sides and at the bottom: `--pc-space-8`, dropping to `--pc-space-4` at `40rem` and narrower. A routed page does not set `padding` on its `:host`. One that does puts a second gutter inside the first.
-- **The width is the shell's, in three steps.** `--pc-page-width-reading` (`52rem`) for a page that is one column of prose or one short form; `--pc-page-width-standard` (`80rem`), which is what a page gets by saying nothing; `--pc-page-width-wide` (`90rem`) for a page that lays tools or columns side by side — the recipe editor, the kitchen view, the concept studio and Image Studio. The widths include the gutter. A routed page does not set `max-width` on its `:host`; a measure inside the page (`--pc-measure-field`, `--pc-measure-prose`) is still the page's own.
-- **A route picks its width beside its title.** `data: { title: 'Edit recipe', pageWidth: 'wide' }`. The shell reads `pageWidth` from the deepest matched route that names one and ignores a value that is not one of the three steps. There is no fourth step and no per-page number: a page that seems to need one needs a different layout inside the frame.
-- **The frame is left-aligned.** A page keeps its edge against the sidebar at every window width; it is not centred in whatever is left over.
-- **A page may still be a container.** `container:` on a `:host` is the page measuring the space the frame gave it, and it stays. The editor, the kitchen view and the concept studio size themselves that way.
-- **On paper the frame is nothing.** Under `@media print` it gives up its padding and its width, as `<main>` gives up its own offsets, so a feature's print rules lay out the content and nothing else.
+- **The column is the frame's.** `--pc-frame-width`: `--pc-page-width-standard` (`80rem`), or
+  `--pc-page-width-wide` (`90rem`) when the page is wide, and the header and footer widen with it. It is centred in
+  the window, with `--pc-page-gutter` at its sides: `--pc-space-8`, dropping to `--pc-space-4` at `40rem` and
+  narrower. The widths include the gutter.
+- **In the app, `<main>` is the page frame.** It pads the page with the gutter, `--pc-page-top` above (the space
+  under the header) and `--pc-page-bottom` below. A routed page does not set `padding`, `margin`, `width` or
+  `max-width` on its `:host`; one that does puts a second gutter inside the first.
+- **A route picks its width.** `data: { pageWidth: 'reading' | 'standard' | 'wide' }`, standard by saying nothing.
+  `reading` (`52rem`) is one column of prose or one short form — the account pages, an ingredient; `wide` lays tools
+  or columns side by side. The deepest matched route that names one wins, and a value that is not one of the three
+  is ignored. There is no fourth step and no per-page number. A reading page is a narrower column **against the same
+  left edge**, never centred on its own, so its title still sits under the wordmark.
+- **The frame stacks the page.** A routed page's top-level blocks — its head, toolbar, list, form — are one grid,
+  `--pc-page-stack` (`--pc-space-6`) apart, and the page head's own margin is zeroed inside it so the two never
+  add up. A page that lays itself out (a board, a detail page's columns) does so inside one of those blocks.
+- **The frame sets an area's tone.** `data: { tone }` on the route becomes `data-pc-tone` on `<main>`; nothing else
+  sets it ("Warmth inside the app").
+- **The account in the header is the browser's to say.** The server knows nothing about a visitor, so a public page
+  is rendered with "Sign in" and the browser asks the gateway who is there once the page has rendered. In the app
+  nothing shows until the answer is in, and the sign-in and sign-up pages do not offer sign-in again.
+- **The two halves are one app at two base hrefs.** A link to the other half is a plain `href` and a full load; a
+  link within the half is a `routerLink`. "Skip to content" moves focus rather than following `#main`, which under
+  `/app/` would reload the app.
+- **A page may still be a container.** `container:` on a `:host` is the page measuring the space the frame gave it.
+- **On paper the frame is nothing.** Under `@media print` the header, footer and skip link go, and `<main>` gives up
+  its padding and width, so a page's print rules lay out the content and nothing else.
 
-`scripts/check-page-contract.mjs` runs first in `npm test`. Its `frame` rule follows every route the shell mounts to its component's stylesheet and fails when a `:host` rule sets `padding`, `margin`, `width` or `max-width`. Sign-in, sign-up and confirm-email sit outside the shell and are not in the frame; the public pages have a frame of their own ("The public page"). The rest of what it holds a page to is under "What the build checks".
+`scripts/check-page-contract.mjs` runs first in `npm test`. Its `frame` rule follows every route of
+`app.routes.app.ts` to its component's stylesheet and fails when a `:host` rule sets `padding`, `margin`, `width`
+or `max-width`; the frame itself is the one file the `tone` rule exempts. The public pages have their own rule
+("The public page"). The rest of what it holds a page to is under "What the build checks".
 
 ### On a phone
 
-A phone is not the main way PantryCooks is used, but everything a cook does at a desk must still be possible
-on one. The app adapts at two lines, and nothing else needs a phone layout of its own.
+A phone is not the main way PantryCooks is used, but everything a cook does at a desk must still be possible on one.
 
-- **At `900px` and narrower the sidebar is a menu.** The shell's `SHELL_COMPACT_QUERY` and its stylesheet share
-  that line. The menu slides in over the page behind a scrim, and while it is open the bar and the page are
-  `inert` and the page does not scroll. Choosing a section closes it (the page already showing included) and
-  focus goes to the page. Its close button, a tap on the scrim and Escape also close it, and focus then goes
-  back to the menu button. A closed menu is `visibility: hidden`, so its links are not in the Tab order. Its
-  links are 44px tall. Widening the window past the line closes it.
-- **The bar holds only the menu, "+" and the theme there.** The account — name, the AI allowance and Sign out —
-  moves to the foot of the menu. An allowance pill that needs attention stays in the bar.
-- **At `40rem` and narrower the frame tightens.** The gutter drops to `--pc-space-4`, the bar to `3.5rem`
-  (`--pc-topbar-height`, which every sticky offset already reads), the frame's top to `--pc-space-5`, and a
-  sheet's inside edge (`--pc-card-padding`, read by `pc-card`, `pc-topic-card` and `pc-dialog`) to
-  `--pc-space-4`. Cards nest in flows and forms, and the wider edge was being paid twice. A dialog keeps a
-  `--pc-space-3` margin and is held to the dynamic viewport height, and a toast spans the screen less a margin.
-- **A page does not add phone rules of its own** for the gutter, the bar or a card's padding. A page that does
-  not fit a phone usually has a row that should wrap, or a fixed width that should be a measure. Check it at
-  393px wide for sideways scrolling before reaching for a media query.
+- **At `40rem` and narrower the frame tightens.** The gutter drops to `--pc-space-4`, `--pc-page-top` to
+  `--pc-space-5`, `--pc-page-bottom` to `--pc-space-10`, the header to `3.5rem` (`--pc-topbar-height`), and a
+  sheet's inside edge (`--pc-card-padding`, read by `pc-card`, `pc-topic-card` and `pc-dialog`) to `--pc-space-4`.
+  Cards nest in flows and forms, and the wider edge was being paid twice. The header shows the account's avatar
+  without the name. A dialog keeps a `--pc-space-3` margin and is held to the dynamic viewport height, and a toast
+  spans the screen less a margin.
+- **A page does not add phone rules of its own** for the gutter, the header or a card's padding. A page that does
+  not fit a phone usually has a row that should wrap, or a fixed width that should be a measure. Check it at 393px
+  wide for sideways scrolling before reaching for a media query.
 
 ### The public page
 
-The landing page (`''` and `/pricing`) and the legal documents (`/privacy`, `/terms`, `/acceptable-use`) are read
-by people who have not signed in, so there is no shell around them to own a gutter, a width or a heading. A
-public page is not a fourth shape of signed-in page; it is the one shape outside the app, and it divides the
-work like this.
+The public pages (home, recipe, search, and the article, hub, profile and collection pages to come) are rendered
+on the server and read by people who have not signed in. They sit in the same frame and header as the app, but
+`<main>` frames nothing there: **each section frames itself**, so a band — a hero, a seasonal strip — can run the
+full width of the window behind its own column.
 
-**What a public page draws itself:**
+- **A section's frame comes from the public tokens and nothing else:** `--pc-public-gutter` at its sides,
+  `--pc-page-top` and `--pc-page-bottom` above and below the page (`--pc-public-section-space` between sections),
+  and one of three widths — `--pc-public-width-narrow` (one centred column), `--pc-public-width` (a section) or
+  `--pc-public-width-wide`. A document read as prose frames itself at `--pc-measure-prose`. The public gutter and
+  widths **are** the app's, under public names, so a visitor crossing from search to sign-in sees the wordmark,
+  the title and the content stay where they were. A section's `:host` sets no padding, margin or width.
+- **A section is a stack.** Its blocks sit `--pc-page-stack` apart in a grid, as a signed-in page's do, with the
+  page head's margin zeroed inside it.
+- **One headline per page**: the page's `pc-page-head`, or the hero's `h1`. Every section starts at `h2`.
+- **The hero** is the only part of a public page that may size its own parts with literal lengths.
 
-- **The hero.** The landing page's first screen is its own: the one `h1` at `--pc-font-size-display`, the lede,
-  the CTAs and the collage, sized however the composition needs. It is the only part of a public page that may
-  size its own parts with literal lengths (the lede's measure, the collage's box, the logo).
-- **Its sections.** Each section is a component under `features/landing/`, with its own `h2` at
-  `--pc-font-size-title`, its own intro and its own layout inside. The page draws the hairline between
-  sections once (`landing.component.css`), and a section that rendered nothing draws none.
-- **Its gutter and widths — but only from the public tokens.** With no shell, each section frames itself, and
-  every frame comes from the same five tokens in `tokens.scss`: `--pc-public-gutter` at the sides,
-  `--pc-public-section-space` above and below, and one of three widths — `--pc-public-width-narrow` (one
-  centred column: trust, the final CTA), `--pc-public-width` (a section) and `--pc-public-width-wide` (the hero,
-  whose copy sits beside its collage). A document read as prose, the FAQ or a legal page, frames itself at
-  `--pc-measure-prose` instead, and an intro inside a section is held to the same measure. The widths include
-  the gutter. A section's `:host` sets no padding, margin or width: the hairline is drawn against the host.
-- **One headline per page.** The landing hero's `h1`, or the legal document's title. Every section starts at
-  `h2`.
+**What a public page takes from the library**, exactly as a signed-in page does: every button is `pcButton` (on a
+`<button>` or an `<a>`); a surface is `pc-card`; a list of cards is `ul[pcCardGrid]`; a field is `pc-field`; colour,
+type, space, radius, shadow and motion are tokens. Every part rule in "What the build checks" applies to the public
+pages unchanged.
 
-**What a public page takes from the library**, exactly as a signed-in page does: every button is `pcButton`
-(on a `<button>` or an `<a>`); a surface is `pc-card`; a short status is `pc-badge`; a list of cards is
-`ul[pcCardGrid]`; a field is `pc-field`; a choice is `pc-choice-group`; tabs are `pc-tabs`; colour, type,
-space, radius, shadow and motion are tokens. Every part rule in "What the build checks" applies to the public
-pages unchanged, so a public section that calls something `.board` or `.steps` is renamed for what it is —
-the credit menu is `.menu`, how-it-works is `.sequence`.
-
-The typography and colour rules for a public page are under "Content hierarchy": one body size, paper, and a
-hairline between sections.
+The typography and colour rules for a public page are under "Content hierarchy".
 
 ### The page head
 

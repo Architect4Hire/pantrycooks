@@ -1,6 +1,19 @@
-.search {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pc-space-2);
-  align-items: center;
+:host {
+  display: block;
+}
+
+/* The page's one section, framed from the public tokens (DESIGN-SYSTEM.md, "The public page"); its blocks are the
+   same stack apart as a signed-in page's. */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-page-stack);
+  max-inline-size: var(--pc-public-width);
+  margin-inline: auto;
+  padding-inline: var(--pc-public-gutter);
+  padding-block: var(--pc-page-top) var(--pc-page-bottom);
+}
+
+.home > pc-page-head {
+  margin-block-end: 0;
 }

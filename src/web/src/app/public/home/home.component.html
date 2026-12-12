@@ -1,16 +1,18 @@
-<main>
-  <h1>PantryCooks</h1>
-  <p>Find a recipe, know what's in your pantry, plan the week, shop once, and cook.</p>
+<section class="home">
+  <pc-page-head heading="Find a recipe" lede="Know what's in your pantry, plan the week, shop once, and cook." />
+
   <!-- A plain GET to the search page (RP.1.13), with JavaScript or without: a full load of a public page. -->
-  <form class="search" role="search" action="/search" method="get">
-    <pc-search-field label="Search recipes">
-      <input type="search" name="q" maxlength="200" placeholder="Chicken, courgette, Italian…" />
-    </pc-search-field>
-    <button pcButton type="submit">Search</button>
+  <form role="search" action="/search" method="get">
+    <pc-toolbar ariaLabel="Search recipes">
+      <pc-search-field pcToolbarSearch label="Search recipes">
+        <input type="search" name="q" maxlength="200" placeholder="Chicken, courgette, Italian…" />
+      </pc-search-field>
+      <button pcToolbarActions pcButton type="submit">Search</button>
+    </pc-toolbar>
   </form>
-  <p>
-    This page is server-rendered by <code>PantryCooks.Ssr</code> and reached through the gateway. Its own rows arrive
-    with the home feed (RP.1.17); until then the <a href="/design-system">design system</a> shows every part the public
-    pages are built from.
+
+  <p class="pc-muted">
+    The home feed arrives with RP.1.17. Until then the <a href="/design-system">design system</a> shows every part the
+    public pages are built from.
   </p>
-</main>
+</section>

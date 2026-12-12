@@ -11,7 +11,6 @@ import {
 
 import { Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
-import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 
 /**
  * Asking for a reset link (RP.0.5). The answer never says whether the address has an account: a confirmed one is
@@ -23,7 +22,6 @@ import { AccountFrameComponent } from '../../../shared/account-frame/account-fra
   imports: [
     FormsModule,
     RouterLink,
-    AccountFrameComponent,
     PcButtonComponent,
     PcCardComponent,
     PcFieldComponent,

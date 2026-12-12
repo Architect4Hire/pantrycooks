@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The search performance budget (RP.1.14, NF-03): a 1M-recipe synthetic index in a real Meilisearch, and a fixed-rate
+    load against Search's real HTTP API, gated at p95 < 300 ms. Not named *.Tests, so the ordinary CI run never picks it
+    up (it is still built and format-checked): it runs weekly, and by hand, from .github/workflows/search-load.yml.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The library's vocabulary, copied from Catalog's starter (PC-187). -->
+    <None Include="starter-words.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Testing\PantryCooks.BuildingBlocks.Testing.csproj" />
+    <!-- Aliased: this harness's own top-level statements compile to a `Program` too. -->
+    <ProjectReference Include="..\PantryCooks.Search.Api\PantryCooks.Search.Api.csproj" Aliases="SearchApi" />
+  </ItemGroup>
+
+</Project>

@@ -1,11 +1,11 @@
-// The showcase frames itself: there is no shell around a public page. It uses the public tokens a public page's
-// section does, so it reads as the site will.
+// The showcase frames itself, as a public page's section does, from the same tokens, so it reads as the site will
+// and keeps the site header's edge.
 .showcase {
   display: grid;
   gap: var(--pc-space-8);
-  max-width: var(--pc-public-width-wide);
+  max-width: var(--pc-public-width);
   margin: 0 auto;
-  padding: var(--pc-public-section-space) var(--pc-public-gutter);
+  padding: var(--pc-page-top) var(--pc-public-gutter) var(--pc-page-bottom);
 }
 
 section {

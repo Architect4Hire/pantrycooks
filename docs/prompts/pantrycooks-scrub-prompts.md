@@ -2225,7 +2225,7 @@ implement; verify with relevance fixtures and the page specs; report anything th
     the SSR block RP.1.12 wrote, unchanged here.
   - **Not run:** the whole system under `aspire run`; Lighthouse for the search page; a load test (RP.1.14).
 
-## RP.1.14 Search performance budget — MVP
+## RP.1.14 Search performance budget — MVP — done
 
 ```text
 SCOPE: A load test of search on a 1M-recipe synthetic index and the tuning to hold p95 under 300 ms.
@@ -2235,6 +2235,57 @@ UTILIZATION: architecture-reviewer after implementation.
 BEHAVIOR: Inspect what exists; show the load profile; wait for approval; implement; verify with p50 and p95
 reported; report anything that differs from what was asked.
 ```
+
+- Delivered: a load test of search on a 1M-recipe synthetic index, run weekly and by hand, gated at p95 < 300 ms. The
+  decisions are in `docs/architecture-decisions/rp-1-14-search-budget.md` (PC-184..PC-188). The owner approved the load
+  profile before implementation, and chose on three questions: measure at Search's HTTP API (PC-184), gate at 20
+  requests a second (PC-185), and run weekly plus by hand (PC-186).
+
+  ```text
+  Search    src/Services/Search/PantryCooks.Search.Load   console, not *.Tests: built and format-checked by CI, never run by it
+              library v2: 1M recipes, seed 1314, Catalog's starter words (fixture), Search's own document builder
+              Search's real Api in-process against a real Meilisearch; open model, timed from when each request was due
+              warm-up 30 s · steady 20/s × 5 min (gated) · headroom 50/s × 1 min · engine processing 20/s × 1 min
+              report: search-load.json, search-load.md, the job summary; exit 1 when the gate fails or the run does not finish
+  CI        .github/workflows/search-load.yml   Sundays 03:00 UTC + workflow_dispatch; engine on 127.0.0.1, masked key
+  AppHost   search-index image named in full; ApplicationModelTests holds the workflow's image equal to it
+  ```
+
+  What differs from what was asked:
+  - **No tuning** (PC-188): the budget holds with Search's settings as RP.1.13 shipped them, with a wide margin. The
+    candidates are recorded for the day a run fails.
+  - **The gate is more than p95** (PC-185): every request sent, under 0.1% errors, results where they are expected, and
+    1,000,000 recipes. A search that answers fast with nothing has not met its budget, and a smaller run says it is not
+    the budget.
+  - **The gateway hop and the network are not measured** (PC-184): the owner chose Search's Api.
+  - **The harness lives in the Search service** (`PantryCooks.Search.Load`), not `tests/`: the boundary guard allows only
+    a service's own projects to reference its Api. `.claude/rules/services.md`'s layout now names a `Load` project.
+- Review: `@architecture-reviewer` raised three blockers, all fixed:
+  - a small or empty library could pass the gate;
+  - the queries were drawn from one generator on many threads;
+  - the library differed from run to run, because each recipe was seeded with `HashCode`, which .NET seeds afresh per
+    process.
+
+  Of its thirteen warnings, all but the actions' commit pins are taken; the record's "Review" says how.
+- Verification:
+  - **The budget held on a million recipes** on this machine (16 cores, Docker with 16 GB), library v2:
+
+    | Stage | Rate | Requests | p50 | p95 | p99 |
+    | --- | --- | --- | --- | --- | --- |
+    | steady (gated) | 20/s | 6,000 of 6,000, 0 errors | 14.2 ms | **26.2 ms** | 39.1 ms |
+    | headroom | 50/s | 3,000 | 13.1 ms | 22.4 ms | 30.7 ms |
+    | engine's own processing | 20/s | 1,200 | 3.0 ms | 15.0 ms | 35.0 ms |
+
+    Indexing the million took 1.1 minutes. The report is kept beside the record.
+  - **The first v2 run failed, rightly**: 122 typo searches found nothing, because the harness misspelled five-letter
+    words into four-letter ones the engine does not forgive. Typos are now made from words of six letters or more.
+  - **Two runs are discarded:** library v1's (12.5 ms, but a library no other run could build again), and that failed
+    first v2 run.
+  - Platform: **199 tests pass**, the new image check included. Search: 45 tests pass, and its relevance fixtures are
+    unchanged. `dotnet format --verify-no-changes` is clean on the harness.
+  - **Not run:** the scheduled job itself, so there is no figure from GitHub's 4-core runner yet. Its first run is the
+    calibration.
+  - The harness was built to a scratch output path, because an `aspire run` of the owner's held Search's binaries open.
 
 ## RP.1.15 Include and exclude ingredients — MVP
 

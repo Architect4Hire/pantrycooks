@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="PantryCooks.Search.Tests" />
+    <InternalsVisibleTo Include="PantryCooks.Search.Load" />
   </ItemGroup>
 
 </Project>

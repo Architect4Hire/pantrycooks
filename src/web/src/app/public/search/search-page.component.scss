@@ -2,26 +2,36 @@
   display: block;
 }
 
-/* The page's one frame: the public section width and gutter (DESIGN-SYSTEM.md, "The public page"). */
+/* The page's one frame: the public section width and gutter (DESIGN-SYSTEM.md, "The public page"). Its blocks — the
+   head, the search, the current search, the results — are one stack, the same distance apart as a signed-in page's. */
 .search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-page-stack);
   max-inline-size: var(--pc-public-width);
   margin-inline: auto;
   padding-inline: var(--pc-public-gutter);
-  padding-block: var(--pc-space-6) var(--pc-public-section-space);
+  padding-block: var(--pc-page-top) var(--pc-page-bottom);
+}
+
+/* The stack's gap is the space under the head; its own margin would double it. */
+.search > pc-page-head {
+  margin-block-end: 0;
 }
 
 .active {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pc-space-2);
-  margin-block-start: var(--pc-space-4);
 }
 
+/* The footer lays its slot out at its end; the pager fills it and keeps the page's left edge, under the message it
+   follows — "Try again" beside the sentence that asks for it, not adrift in the middle. */
 .pager {
+  flex: 1;
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: var(--pc-space-3);
-  margin-block-start: var(--pc-space-6);
 }
 
 .shown {

@@ -1,7 +1,7 @@
 // Fails when a page drifts from the page contract.
 //
-// `@pantry-cooks/ui` owns the parts every page is built from, the page head owns the one `h1`, and — once it
-// exists — the signed-in shell's page frame owns the one gutter and width (DESIGN-SYSTEM.md, "Composing a page").
+// `@pantry-cooks/ui` owns the parts every page is built from, the page head owns the one `h1`, and the site frame
+// (`core/frame/`) owns the one gutter, the width and the tone (DESIGN-SYSTEM.md, "Composing a page").
 // A page that pads its own host, prints its own header, or redraws a grid of cards, a facts list, a toolbar field,
 // a step list, a chip, a sliding panel, a pantry status or any other part the library draws is how a design
 // system comes apart one stylesheet at a time. Karma runs in a browser and cannot read a stylesheet from disk, so
@@ -10,8 +10,7 @@
 //
 // Three scopes.
 // - Signed-in pages: every `loadComponent` and `loadChildren` reachable from `app.routes.app.ts`. The `frame` and
-//   `page-head` rules judge them; until the shell lands they still may not frame themselves, because the shell
-//   will.
+//   `page-head` rules judge them; the site frame frames them, so they may not frame themselves.
 // - Public pages: everything under `src/app/public/`, server-rendered and outside any shell. They answer to every
 //   part rule, and to three of their own: one headline per routed page (an `h1`, or the `pc-page-head` that prints
 //   one); one gutter and three widths, all tokens; and controls from the library.
@@ -95,7 +94,14 @@ export const RULES = {
  * Every file excused from a rule, and why. `file` is relative to `src/web`, with forward slashes.
  * Granting one costs a line here that a reviewer reads.
  */
-export const EXEMPTIONS = [];
+export const EXEMPTIONS = [
+  {
+    file: 'src/app/core/frame/site-frame.component.html',
+    rule: 'tone',
+    reason:
+      "The site frame is the shell's page frame: the one place a route's `data: { tone }` becomes `data-pc-tone`, which is what this rule sends every feature to.",
+  },
+];
 
 const FRAME_PROPERTIES =
   /(?:^|[;{\s])((?:padding|margin)(?:-[a-z-]+)?|max-width|width|inline-size|max-inline-size)\s*:/g;
@@ -730,7 +736,7 @@ function run() {
   const report = (file, offset, found) =>
     failures.push(...found.map((f) => ({ ...f, file: name(file), line: f.line + offset })));
 
-  // Signed-in pages: the frame and the page head. Until the shell exists, nothing frames them but the shell will.
+  // Signed-in pages: the frame and the page head. The site frame frames them.
   const pages = [...new Set(routedComponents(signedInRoutes))].filter(
     (file) => existsSync(file) && !OUTSIDE.test(file),
   );

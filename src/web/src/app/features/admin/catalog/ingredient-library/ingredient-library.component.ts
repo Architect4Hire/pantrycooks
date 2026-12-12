@@ -26,7 +26,6 @@ import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
 import { Problem } from '../../../../models/account.models';
 import { CatalogReference, IngredientStatusFilter, IngredientSummary } from '../../../../models/catalog.models';
 import { CatalogApiService } from '../../../../services/catalog-api.service';
-import { AccountFrameComponent } from '../../../../shared/account-frame/account-frame.component';
 import { catalogRefusal, statusLabel, statusTone } from '../catalog-words';
 
 const FILTERS: readonly { readonly value: IngredientStatusFilter; readonly label: string }[] = [
@@ -48,7 +47,6 @@ const FILTERS: readonly { readonly value: IngredientStatusFilter; readonly label
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    AccountFrameComponent,
     PcBackLinkComponent,
     PcBadgeComponent,
     PcButtonComponent,

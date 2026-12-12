@@ -48,6 +48,17 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@
         min-width: 0;
         max-width: 100%;
       }
+      /* A slot given nothing takes no room, and no gap beside it. */
+      .group:empty {
+        display: none;
+      }
+      /* The search takes the room the line has, up to a field's measure: a search box is what a toolbar is for,
+       and one sized to its placeholder read as an afterthought beside its own button. It still wraps above the
+       filters when the line runs out. */
+      .group:first-child:not(:empty) {
+        flex: 1 1 18rem;
+        max-width: min(100%, var(--pc-measure-field));
+      }
       .overflow {
         position: relative;
       }

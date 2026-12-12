@@ -1,506 +1,501 @@
-<pc-account-frame>
-  <pc-page-head
-    [heading]="heading()"
-    [lede]="
-      creating()
-        ? 'A canonical ingredient: its name, the other words cooks use for it, where it is shelved, how heavy a cup of it is, and what is known about its allergens and the diets it suits.'
-        : ''
-    "
-  >
-    <a pcPageHeadBreadcrumb pcBackLink routerLink="/admin/catalog/ingredients">Ingredient catalogue</a>
-    @if (saved(); as ingredient) {
-      <pc-status-pill pcPageHeadBadges [tone]="statusTone(ingredient.status)">{{
-        statusLabel(ingredient.status)
-      }}</pc-status-pill>
-    }
-  </pc-page-head>
+<pc-page-head
+  [heading]="heading()"
+  [lede]="
+    creating()
+      ? 'A canonical ingredient: its name, the other words cooks use for it, where it is shelved, how heavy a cup of it is, and what is known about its allergens and the diets it suits.'
+      : ''
+  "
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/admin/catalog/ingredients">Ingredient catalogue</a>
+  @if (saved(); as ingredient) {
+    <pc-status-pill pcPageHeadBadges [tone]="statusTone(ingredient.status)">{{
+      statusLabel(ingredient.status)
+    }}</pc-status-pill>
+  }
+</pc-page-head>
 
-  <!-- The one fixed place for what is true of the whole page. -->
-  <pc-notice tone="neutral" role="status" [quiet]="!pageNotice()">{{ pageNotice() }}</pc-notice>
+<!-- The one fixed place for what is true of the whole page. -->
+<pc-notice tone="neutral" role="status" [quiet]="!pageNotice()">{{ pageNotice() }}</pc-notice>
 
-  <p class="pc-sr-only" role="status">{{ state() === 'loading' ? 'Getting the ingredient.' : '' }}</p>
+<p class="pc-sr-only" role="status">{{ state() === 'loading' ? 'Getting the ingredient.' : '' }}</p>
 
-  @switch (state()) {
-    @case ('loading') {
-      <pc-card aria-busy="true">
-        <pc-skeleton shape="line" [count]="10" />
-      </pc-card>
-    }
-    @case ('error') {
-      <pc-notice tone="error" role="alert">
-        {{ loadRefusal() }}
-        @if (loadProblem()?.status !== 403) {
-          <button pcButton type="button" variant="text" size="sm" (click)="open(ingredientId())">Try again</button>
-        }
-      </pc-notice>
-    }
-    @case ('not-found') {
-      <pc-topic-card heading="There is no such ingredient">
-        <p
-          >It may have been typed wrong. Ingredients are never deleted, so one that existed is still in the
-          catalogue.</p
-        >
-        <a pcTopicCardActions pcButton variant="secondary" routerLink="/admin/catalog/ingredients"
-          >Back to the catalogue</a
-        >
+@switch (state()) {
+  @case ('loading') {
+    <pc-card aria-busy="true">
+      <pc-skeleton shape="line" [count]="10" />
+    </pc-card>
+  }
+  @case ('error') {
+    <pc-notice tone="error" role="alert">
+      {{ loadRefusal() }}
+      @if (loadProblem()?.status !== 403) {
+        <button pcButton type="button" variant="text" size="sm" (click)="open(ingredientId())">Try again</button>
+      }
+    </pc-notice>
+  }
+  @case ('not-found') {
+    <pc-topic-card heading="There is no such ingredient">
+      <p>It may have been typed wrong. Ingredients are never deleted, so one that existed is still in the catalogue.</p>
+      <a pcTopicCardActions pcButton variant="secondary" routerLink="/admin/catalog/ingredients"
+        >Back to the catalogue</a
+      >
+    </pc-topic-card>
+  }
+  @default {
+    @if (saved()?.mergedInto; as survivor) {
+      <pc-topic-card heading="Merged into another ingredient" [featured]="true">
+        <p>
+          This ingredient answers as <strong>{{ survivor.name }}</strong> now: its words are that ingredient's synonyms,
+          and its key leads there. It is not changed here any more.
+        </p>
+        <a pcTopicCardActions pcButton [routerLink]="['/admin/catalog/ingredients', survivor.id]">
+          Open {{ survivor.name }}
+        </a>
       </pc-topic-card>
-    }
-    @default {
-      @if (saved()?.mergedInto; as survivor) {
-        <pc-topic-card heading="Merged into another ingredient" [featured]="true">
-          <p>
-            This ingredient answers as <strong>{{ survivor.name }}</strong> now: its words are that ingredient's
-            synonyms, and its key leads there. It is not changed here any more.
-          </p>
-          <a pcTopicCardActions pcButton [routerLink]="['/admin/catalog/ingredients', survivor.id]">
-            Open {{ survivor.name }}
-          </a>
-        </pc-topic-card>
-      } @else {
-        <pc-card>
-          <form class="ingredient-form" novalidate (submit)="$event.preventDefault(); save()">
-            @if (creating()) {
-              <pc-form-section
-                heading="Key"
-                intro="Chosen once and never changed: other services and products refer to the ingredient by it."
-              >
-                <pc-field
-                  label="Key"
-                  forId="ingredient-key"
-                  hint="Lower-case letters, digits and single hyphens, such as red-onion."
-                  [required]="true"
-                  [error]="fieldError('key')"
-                >
-                  <input
-                    id="ingredient-key"
-                    type="text"
-                    autocomplete="off"
-                    spellcheck="false"
-                    [attr.maxlength]="reference()?.limits?.keyMaxLength ?? null"
-                    [value]="key()"
-                    (input)="key.set($any($event.target).value); edited()"
-                  />
-                </pc-field>
-              </pc-form-section>
-            } @else if (saved(); as ingredient) {
-              <dl pcFacts layout="across">
-                <div pcFact label="Key">{{ ingredient.key }}</div>
-                @if (ingredient.density; as density) {
-                  <div pcFact label="Grams per milliliter">{{ density.gramsPerMillilitre }}</div>
-                }
-              </dl>
-            }
-
-            <pc-form-section heading="Name" [problem]="fieldError('names')">
-              <pc-field-row>
-                <pc-field
-                  label="Name"
-                  forId="ingredient-name"
-                  hint="As a cook says it, in the singular."
-                  [required]="true"
-                  [error]="fieldError('names[0].singular') || fieldError('names[0].locale')"
-                >
-                  <input
-                    id="ingredient-name"
-                    type="text"
-                    autocomplete="off"
-                    [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
-                    [value]="name().singular"
-                    (input)="setName({ singular: $any($event.target).value })"
-                  />
-                </pc-field>
-                <pc-field
-                  label="Plural"
-                  forId="ingredient-plural"
-                  hint="Leave it empty for a word with no plural, like flour."
-                  [error]="fieldError('names[0].plural')"
-                >
-                  <input
-                    id="ingredient-plural"
-                    type="text"
-                    autocomplete="off"
-                    [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
-                    [value]="name().plural"
-                    (input)="setName({ plural: $any($event.target).value })"
-                  />
-                </pc-field>
-              </pc-field-row>
-            </pc-form-section>
-
+    } @else {
+      <pc-card>
+        <form class="ingredient-form" novalidate (submit)="$event.preventDefault(); save()">
+          @if (creating()) {
             <pc-form-section
-              heading="Synonyms"
-              intro="Other words cooks type for it, such as courgette for zucchini. Each word belongs to one ingredient only."
-              [problem]="fieldError('synonyms')"
+              heading="Key"
+              intro="Chosen once and never changed: other services and products refer to the ingredient by it."
             >
-              @for (synonym of synonyms(); track $index; let index = $index) {
-                <div class="synonym">
-                  <pc-field-row>
-                    <pc-field
-                      [label]="'Synonym ' + (index + 1)"
-                      [forId]="'ingredient-synonym-' + index"
-                      [error]="
-                        fieldError('synonyms[' + index + '].singular') || fieldError('synonyms[' + index + '].locale')
-                      "
-                    >
-                      <input
-                        type="text"
-                        autocomplete="off"
-                        [id]="'ingredient-synonym-' + index"
-                        [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
-                        [value]="synonym.singular"
-                        (input)="setSynonym(index, { singular: $any($event.target).value })"
-                      />
-                    </pc-field>
-                    <pc-field
-                      [label]="'Plural of synonym ' + (index + 1)"
-                      [forId]="'ingredient-synonym-plural-' + index"
-                      [error]="fieldError('synonyms[' + index + '].plural')"
-                    >
-                      <input
-                        type="text"
-                        autocomplete="off"
-                        [id]="'ingredient-synonym-plural-' + index"
-                        [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
-                        [value]="synonym.plural"
-                        (input)="setSynonym(index, { plural: $any($event.target).value })"
-                      />
-                    </pc-field>
-                  </pc-field-row>
-                  <button
-                    pcButton
-                    type="button"
-                    variant="ghost"
-                    [attr.aria-label]="'Remove synonym ' + (synonym.singular || index + 1)"
-                    (click)="removeSynonym(index)"
-                  >
-                    <pc-icon name="trash" />
-                  </button>
-                </div>
-              }
-              <div class="pc-actions">
-                <button pcButton id="ingredient-add-synonym" type="button" variant="secondary" (click)="addSynonym()">
-                  Add synonym
-                </button>
-              </div>
-            </pc-form-section>
-
-            <pc-form-section heading="Shopping">
               <pc-field
-                label="Default aisle"
-                forId="ingredient-aisle"
-                hint="Where a shopping list puts it. With none, it goes to Other."
-                [error]="fieldError('aisle')"
-              >
-                <select id="ingredient-aisle" (change)="aisle.set($any($event.target).value); edited()">
-                  <option value="" [selected]="aisle() === ''">None</option>
-                  @for (option of reference()?.aisles ?? []; track option.key) {
-                    <option [value]="option.key" [selected]="aisle() === option.key">{{ option.name }}</option>
-                  }
-                </select>
-              </pc-field>
-            </pc-form-section>
-
-            <pc-form-section
-              heading="Density"
-              intro="How heavy a measured volume of it is, for converting cups to grams. Leave every field empty when it is not known: an ingredient with no density keeps its volume."
-              [problem]="fieldError('density')"
-            >
-              <pc-field-row>
-                <pc-field label="Grams" forId="ingredient-density-grams" [error]="fieldError('density.grams')">
-                  <input
-                    id="ingredient-density-grams"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    step="any"
-                    [value]="densityGrams()"
-                    (input)="densityGrams.set($any($event.target).value); edited()"
-                  />
-                </pc-field>
-                <pc-field
-                  label="For this amount"
-                  forId="ingredient-density-amount"
-                  [error]="fieldError('density.amount')"
-                >
-                  <input
-                    id="ingredient-density-amount"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    step="any"
-                    [value]="densityAmount()"
-                    (input)="densityAmount.set($any($event.target).value); edited()"
-                  />
-                </pc-field>
-                <pc-field label="Of this unit" forId="ingredient-density-unit" [error]="fieldError('density.unit')">
-                  <select id="ingredient-density-unit" (change)="densityUnit.set($any($event.target).value); edited()">
-                    @for (unit of volumeUnits(); track unit.key) {
-                      <option [value]="unit.key" [selected]="densityUnit() === unit.key">{{ unit.plural }}</option>
-                    }
-                  </select>
-                </pc-field>
-              </pc-field-row>
-              <pc-field
-                label="Where the figure comes from"
-                forId="ingredient-density-citation"
-                hint="A USDA FoodData Central food and portion, or how the test kitchen weighed it."
-                [error]="fieldError('density.citation')"
+                label="Key"
+                forId="ingredient-key"
+                hint="Lower-case letters, digits and single hyphens, such as red-onion."
+                [required]="true"
+                [error]="fieldError('key')"
               >
                 <input
-                  id="ingredient-density-citation"
+                  id="ingredient-key"
                   type="text"
                   autocomplete="off"
-                  [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
-                  [value]="densityCitation()"
-                  (input)="densityCitation.set($any($event.target).value); edited()"
+                  spellcheck="false"
+                  [attr.maxlength]="reference()?.limits?.keyMaxLength ?? null"
+                  [value]="key()"
+                  (input)="key.set($any($event.target).value); edited()"
                 />
               </pc-field>
             </pc-form-section>
-
-            <pc-form-section
-              heading="Allergens"
-              intro="The nine major food allergens. Not confirmed means nobody has said, and is never read as free of it. Every answer names its source."
-              [problem]="fieldError('allergens')"
-            >
-              @for (allergen of reference()?.allergens ?? []; track allergen.key) {
-                <fieldset class="allergen">
-                  <legend>{{ allergen.name }}</legend>
-                  <pc-field-row>
-                    <pc-field
-                      label="Answer"
-                      [forId]="'ingredient-allergen-' + allergen.key"
-                      [error]="allergenError(allergen.key, 'status') || allergenError(allergen.key, 'allergen')"
-                    >
-                      <select
-                        [id]="'ingredient-allergen-' + allergen.key"
-                        (change)="setAllergen(allergen.key, { status: $any($event.target).value })"
-                      >
-                        @for (answer of allergenAnswers; track answer) {
-                          <option [value]="answer" [selected]="allergenOf(allergen.key).status === answer">
-                            {{ allergenStatusWords[answer] }}
-                          </option>
-                        }
-                      </select>
-                    </pc-field>
-                    @if (allergenOf(allergen.key).status !== 'not-confirmed') {
-                      <pc-field
-                        label="Source"
-                        [forId]="'ingredient-allergen-source-' + allergen.key"
-                        [required]="true"
-                        [error]="allergenError(allergen.key, 'source')"
-                      >
-                        <select
-                          [id]="'ingredient-allergen-source-' + allergen.key"
-                          (change)="setAllergen(allergen.key, { source: $any($event.target).value })"
-                        >
-                          <option value="" [selected]="allergenOf(allergen.key).source === ''">Choose a source</option>
-                          @for (source of allergenSources; track source) {
-                            <option [value]="source" [selected]="allergenOf(allergen.key).source === source">
-                              {{ allergenSourceWords[source] }}
-                            </option>
-                          }
-                        </select>
-                      </pc-field>
-                    }
-                  </pc-field-row>
-                  @if (allergenOf(allergen.key).status !== 'not-confirmed') {
-                    <pc-field
-                      label="What it rests on"
-                      [forId]="'ingredient-allergen-citation-' + allergen.key"
-                      hint="The law, label or review this answer comes from."
-                      [required]="true"
-                      [error]="allergenError(allergen.key, 'citation')"
-                    >
-                      <input
-                        type="text"
-                        autocomplete="off"
-                        [id]="'ingredient-allergen-citation-' + allergen.key"
-                        [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
-                        [value]="allergenOf(allergen.key).citation"
-                        (input)="setAllergen(allergen.key, { citation: $any($event.target).value })"
-                      />
-                    </pc-field>
-                  }
-                </fieldset>
+          } @else if (saved(); as ingredient) {
+            <dl pcFacts layout="across">
+              <div pcFact label="Key">{{ ingredient.key }}</div>
+              @if (ingredient.density; as density) {
+                <div pcFact label="Grams per milliliter">{{ density.gramsPerMillilitre }}</div>
               }
-            </pc-form-section>
+            </dl>
+          }
 
-            <pc-form-section
-              heading="Diets"
-              intro="Whether it suits each diet, from an editor's review of what it is made from. Not confirmed means nobody has said, and is never read as suitable. Dairy-free is the milk allergen's answer."
-              [problem]="fieldError('diets')"
+          <pc-form-section heading="Name" [problem]="fieldError('names')">
+            <pc-field-row>
+              <pc-field
+                label="Name"
+                forId="ingredient-name"
+                hint="As a cook says it, in the singular."
+                [required]="true"
+                [error]="fieldError('names[0].singular') || fieldError('names[0].locale')"
+              >
+                <input
+                  id="ingredient-name"
+                  type="text"
+                  autocomplete="off"
+                  [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
+                  [value]="name().singular"
+                  (input)="setName({ singular: $any($event.target).value })"
+                />
+              </pc-field>
+              <pc-field
+                label="Plural"
+                forId="ingredient-plural"
+                hint="Leave it empty for a word with no plural, like flour."
+                [error]="fieldError('names[0].plural')"
+              >
+                <input
+                  id="ingredient-plural"
+                  type="text"
+                  autocomplete="off"
+                  [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
+                  [value]="name().plural"
+                  (input)="setName({ plural: $any($event.target).value })"
+                />
+              </pc-field>
+            </pc-field-row>
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Synonyms"
+            intro="Other words cooks type for it, such as courgette for zucchini. Each word belongs to one ingredient only."
+            [problem]="fieldError('synonyms')"
+          >
+            @for (synonym of synonyms(); track $index; let index = $index) {
+              <div class="synonym">
+                <pc-field-row>
+                  <pc-field
+                    [label]="'Synonym ' + (index + 1)"
+                    [forId]="'ingredient-synonym-' + index"
+                    [error]="
+                      fieldError('synonyms[' + index + '].singular') || fieldError('synonyms[' + index + '].locale')
+                    "
+                  >
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      [id]="'ingredient-synonym-' + index"
+                      [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
+                      [value]="synonym.singular"
+                      (input)="setSynonym(index, { singular: $any($event.target).value })"
+                    />
+                  </pc-field>
+                  <pc-field
+                    [label]="'Plural of synonym ' + (index + 1)"
+                    [forId]="'ingredient-synonym-plural-' + index"
+                    [error]="fieldError('synonyms[' + index + '].plural')"
+                  >
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      [id]="'ingredient-synonym-plural-' + index"
+                      [attr.maxlength]="reference()?.limits?.termMaxLength ?? null"
+                      [value]="synonym.plural"
+                      (input)="setSynonym(index, { plural: $any($event.target).value })"
+                    />
+                  </pc-field>
+                </pc-field-row>
+                <button
+                  pcButton
+                  type="button"
+                  variant="ghost"
+                  [attr.aria-label]="'Remove synonym ' + (synonym.singular || index + 1)"
+                  (click)="removeSynonym(index)"
+                >
+                  <pc-icon name="trash" />
+                </button>
+              </div>
+            }
+            <div class="pc-actions">
+              <button pcButton id="ingredient-add-synonym" type="button" variant="secondary" (click)="addSynonym()">
+                Add synonym
+              </button>
+            </div>
+          </pc-form-section>
+
+          <pc-form-section heading="Shopping">
+            <pc-field
+              label="Default aisle"
+              forId="ingredient-aisle"
+              hint="Where a shopping list puts it. With none, it goes to Other."
+              [error]="fieldError('aisle')"
             >
-              @for (diet of answerableDiets(); track diet.key) {
-                <fieldset class="allergen">
-                  <legend>{{ diet.name }}</legend>
+              <select id="ingredient-aisle" (change)="aisle.set($any($event.target).value); edited()">
+                <option value="" [selected]="aisle() === ''">None</option>
+                @for (option of reference()?.aisles ?? []; track option.key) {
+                  <option [value]="option.key" [selected]="aisle() === option.key">{{ option.name }}</option>
+                }
+              </select>
+            </pc-field>
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Density"
+            intro="How heavy a measured volume of it is, for converting cups to grams. Leave every field empty when it is not known: an ingredient with no density keeps its volume."
+            [problem]="fieldError('density')"
+          >
+            <pc-field-row>
+              <pc-field label="Grams" forId="ingredient-density-grams" [error]="fieldError('density.grams')">
+                <input
+                  id="ingredient-density-grams"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="any"
+                  [value]="densityGrams()"
+                  (input)="densityGrams.set($any($event.target).value); edited()"
+                />
+              </pc-field>
+              <pc-field
+                label="For this amount"
+                forId="ingredient-density-amount"
+                [error]="fieldError('density.amount')"
+              >
+                <input
+                  id="ingredient-density-amount"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="any"
+                  [value]="densityAmount()"
+                  (input)="densityAmount.set($any($event.target).value); edited()"
+                />
+              </pc-field>
+              <pc-field label="Of this unit" forId="ingredient-density-unit" [error]="fieldError('density.unit')">
+                <select id="ingredient-density-unit" (change)="densityUnit.set($any($event.target).value); edited()">
+                  @for (unit of volumeUnits(); track unit.key) {
+                    <option [value]="unit.key" [selected]="densityUnit() === unit.key">{{ unit.plural }}</option>
+                  }
+                </select>
+              </pc-field>
+            </pc-field-row>
+            <pc-field
+              label="Where the figure comes from"
+              forId="ingredient-density-citation"
+              hint="A USDA FoodData Central food and portion, or how the test kitchen weighed it."
+              [error]="fieldError('density.citation')"
+            >
+              <input
+                id="ingredient-density-citation"
+                type="text"
+                autocomplete="off"
+                [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
+                [value]="densityCitation()"
+                (input)="densityCitation.set($any($event.target).value); edited()"
+              />
+            </pc-field>
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Allergens"
+            intro="The nine major food allergens. Not confirmed means nobody has said, and is never read as free of it. Every answer names its source."
+            [problem]="fieldError('allergens')"
+          >
+            @for (allergen of reference()?.allergens ?? []; track allergen.key) {
+              <fieldset class="allergen">
+                <legend>{{ allergen.name }}</legend>
+                <pc-field-row>
                   <pc-field
                     label="Answer"
-                    [forId]="'ingredient-diet-' + diet.key"
-                    [error]="dietError(diet.key, 'status') || dietError(diet.key, 'diet')"
+                    [forId]="'ingredient-allergen-' + allergen.key"
+                    [error]="allergenError(allergen.key, 'status') || allergenError(allergen.key, 'allergen')"
                   >
                     <select
-                      [id]="'ingredient-diet-' + diet.key"
-                      (change)="setDiet(diet.key, { status: $any($event.target).value })"
+                      [id]="'ingredient-allergen-' + allergen.key"
+                      (change)="setAllergen(allergen.key, { status: $any($event.target).value })"
                     >
-                      @for (choice of dietChoices; track choice) {
-                        <option [value]="choice" [selected]="dietOf(diet.key).status === choice">
-                          {{ dietStatusWords[choice] }}
+                      @for (answer of allergenAnswers; track answer) {
+                        <option [value]="answer" [selected]="allergenOf(allergen.key).status === answer">
+                          {{ allergenStatusWords[answer] }}
                         </option>
                       }
                     </select>
                   </pc-field>
-                  @if (dietOf(diet.key).status !== 'not-confirmed') {
+                  @if (allergenOf(allergen.key).status !== 'not-confirmed') {
                     <pc-field
-                      label="What it rests on"
-                      [forId]="'ingredient-diet-citation-' + diet.key"
-                      hint="The review this answer comes from: what the food is made from."
+                      label="Source"
+                      [forId]="'ingredient-allergen-source-' + allergen.key"
                       [required]="true"
-                      [error]="dietError(diet.key, 'citation')"
+                      [error]="allergenError(allergen.key, 'source')"
                     >
-                      <input
-                        type="text"
-                        autocomplete="off"
-                        [id]="'ingredient-diet-citation-' + diet.key"
-                        [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
-                        [value]="dietOf(diet.key).citation"
-                        (input)="setDiet(diet.key, { citation: $any($event.target).value })"
-                      />
+                      <select
+                        [id]="'ingredient-allergen-source-' + allergen.key"
+                        (change)="setAllergen(allergen.key, { source: $any($event.target).value })"
+                      >
+                        <option value="" [selected]="allergenOf(allergen.key).source === ''">Choose a source</option>
+                        @for (source of allergenSources; track source) {
+                          <option [value]="source" [selected]="allergenOf(allergen.key).source === source">
+                            {{ allergenSourceWords[source] }}
+                          </option>
+                        }
+                      </select>
                     </pc-field>
                   }
-                </fieldset>
-              }
-            </pc-form-section>
-
-            <pc-form-section
-              heading="Nutrition"
-              intro="The food in USDA FoodData Central whose nutrition this ingredient takes."
-            >
-              <pc-field
-                label="FoodData Central id"
-                forId="ingredient-fdc"
-                hint="Digits only, such as 170000. Leave it empty when there is none."
-                [error]="
-                  fieldError('nutrition[0].externalId') || fieldError('nutrition[0].source') || fieldError('nutrition')
-                "
-              >
-                <input
-                  id="ingredient-fdc"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  [value]="fdcId()"
-                  (input)="fdcId.set($any($event.target).value); edited()"
-                />
-              </pc-field>
-            </pc-form-section>
-
-            <div class="pc-actions">
-              <button pcButton type="submit" [busy]="saving()" [attr.aria-disabled]="saving() || null">
-                {{ saving() ? 'Saving…' : creating() ? 'Create ingredient' : 'Save ingredient' }}
-              </button>
-            </div>
-
-            <!-- The form's own save state, beside its Save. -->
-            <div role="status">
-              @if (saveProblem()) {
-                <pc-notice tone="error">{{ saveRefusal() }}</pc-notice>
-              } @else if (savedJustNow()) {
-                <pc-notice tone="success">Saved.</pc-notice>
-              } @else if (unsaved()) {
-                <p class="save-state">Unsaved changes</p>
-              }
-            </div>
-          </form>
-        </pc-card>
-
-        @if (saved(); as ingredient) {
-          @if (ingredient.status === 'active') {
-            <pc-topic-card heading="Merge into another ingredient">
-              <p>
-                When this is the same food as another ingredient, merge it in. Its words become the other's synonyms,
-                the other takes any allergen answer, density or link it lacks, and this key answers as the other from
-                then on. Two that disagree about an allergen are not merged.
-              </p>
-              <button pcTopicCardActions pcButton type="button" variant="secondary" (click)="openMerge($event)">
-                Merge into…
-              </button>
-            </pc-topic-card>
-          }
-
-          <pc-topic-card [heading]="ingredient.status === 'retired' ? 'Reinstate' : 'Retire'">
-            @if (ingredient.status === 'retired') {
-              <p>Lookups and suggestions offer it again. Nothing else changes.</p>
-            } @else {
-              <p>
-                Lookups and suggestions stop offering it. Records that already point to it keep it, its words stay
-                reserved, and it can be reinstated. Ingredients are never deleted.
-              </p>
+                </pc-field-row>
+                @if (allergenOf(allergen.key).status !== 'not-confirmed') {
+                  <pc-field
+                    label="What it rests on"
+                    [forId]="'ingredient-allergen-citation-' + allergen.key"
+                    hint="The law, label or review this answer comes from."
+                    [required]="true"
+                    [error]="allergenError(allergen.key, 'citation')"
+                  >
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      [id]="'ingredient-allergen-citation-' + allergen.key"
+                      [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
+                      [value]="allergenOf(allergen.key).citation"
+                      (input)="setAllergen(allergen.key, { citation: $any($event.target).value })"
+                    />
+                  </pc-field>
+                }
+              </fieldset>
             }
-            @if (stateProblem()) {
-              <pc-notice tone="error" role="alert">{{ stateRefusal() }}</pc-notice>
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Diets"
+            intro="Whether it suits each diet, from an editor's review of what it is made from. Not confirmed means nobody has said, and is never read as suitable. Dairy-free is the milk allergen's answer."
+            [problem]="fieldError('diets')"
+          >
+            @for (diet of answerableDiets(); track diet.key) {
+              <fieldset class="allergen">
+                <legend>{{ diet.name }}</legend>
+                <pc-field
+                  label="Answer"
+                  [forId]="'ingredient-diet-' + diet.key"
+                  [error]="dietError(diet.key, 'status') || dietError(diet.key, 'diet')"
+                >
+                  <select
+                    [id]="'ingredient-diet-' + diet.key"
+                    (change)="setDiet(diet.key, { status: $any($event.target).value })"
+                  >
+                    @for (choice of dietChoices; track choice) {
+                      <option [value]="choice" [selected]="dietOf(diet.key).status === choice">
+                        {{ dietStatusWords[choice] }}
+                      </option>
+                    }
+                  </select>
+                </pc-field>
+                @if (dietOf(diet.key).status !== 'not-confirmed') {
+                  <pc-field
+                    label="What it rests on"
+                    [forId]="'ingredient-diet-citation-' + diet.key"
+                    hint="The review this answer comes from: what the food is made from."
+                    [required]="true"
+                    [error]="dietError(diet.key, 'citation')"
+                  >
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      [id]="'ingredient-diet-citation-' + diet.key"
+                      [attr.maxlength]="reference()?.limits?.citationMaxLength ?? null"
+                      [value]="dietOf(diet.key).citation"
+                      (input)="setDiet(diet.key, { citation: $any($event.target).value })"
+                    />
+                  </pc-field>
+                }
+              </fieldset>
             }
-            <button
-              pcTopicCardActions
-              pcButton
-              type="button"
-              [variant]="ingredient.status === 'retired' ? 'secondary' : 'danger'"
-              [busy]="changingState()"
-              [attr.aria-disabled]="changingState() || null"
-              (click)="setStatus(ingredient.status === 'retired' ? 'active' : 'retired')"
+          </pc-form-section>
+
+          <pc-form-section
+            heading="Nutrition"
+            intro="The food in USDA FoodData Central whose nutrition this ingredient takes."
+          >
+            <pc-field
+              label="FoodData Central id"
+              forId="ingredient-fdc"
+              hint="Digits only, such as 170000. Leave it empty when there is none."
+              [error]="
+                fieldError('nutrition[0].externalId') || fieldError('nutrition[0].source') || fieldError('nutrition')
+              "
             >
-              {{ ingredient.status === 'retired' ? 'Reinstate ingredient' : 'Retire ingredient' }}
+              <input
+                id="ingredient-fdc"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [value]="fdcId()"
+                (input)="fdcId.set($any($event.target).value); edited()"
+              />
+            </pc-field>
+          </pc-form-section>
+
+          <div class="pc-actions">
+            <button pcButton type="submit" [busy]="saving()" [attr.aria-disabled]="saving() || null">
+              {{ saving() ? 'Saving…' : creating() ? 'Create ingredient' : 'Save ingredient' }}
+            </button>
+          </div>
+
+          <!-- The form's own save state, beside its Save. -->
+          <div role="status">
+            @if (saveProblem()) {
+              <pc-notice tone="error">{{ saveRefusal() }}</pc-notice>
+            } @else if (savedJustNow()) {
+              <pc-notice tone="success">Saved.</pc-notice>
+            } @else if (unsaved()) {
+              <p class="save-state">Unsaved changes</p>
+            }
+          </div>
+        </form>
+      </pc-card>
+
+      @if (saved(); as ingredient) {
+        @if (ingredient.status === 'active') {
+          <pc-topic-card heading="Merge into another ingredient">
+            <p>
+              When this is the same food as another ingredient, merge it in. Its words become the other's synonyms, the
+              other takes any allergen answer, density or link it lacks, and this key answers as the other from then on.
+              Two that disagree about an allergen are not merged.
+            </p>
+            <button pcTopicCardActions pcButton type="button" variant="secondary" (click)="openMerge($event)">
+              Merge into…
             </button>
           </pc-topic-card>
         }
+
+        <pc-topic-card [heading]="ingredient.status === 'retired' ? 'Reinstate' : 'Retire'">
+          @if (ingredient.status === 'retired') {
+            <p>Lookups and suggestions offer it again. Nothing else changes.</p>
+          } @else {
+            <p>
+              Lookups and suggestions stop offering it. Records that already point to it keep it, its words stay
+              reserved, and it can be reinstated. Ingredients are never deleted.
+            </p>
+          }
+          @if (stateProblem()) {
+            <pc-notice tone="error" role="alert">{{ stateRefusal() }}</pc-notice>
+          }
+          <button
+            pcTopicCardActions
+            pcButton
+            type="button"
+            [variant]="ingredient.status === 'retired' ? 'secondary' : 'danger'"
+            [busy]="changingState()"
+            [attr.aria-disabled]="changingState() || null"
+            (click)="setStatus(ingredient.status === 'retired' ? 'active' : 'retired')"
+          >
+            {{ ingredient.status === 'retired' ? 'Reinstate ingredient' : 'Retire ingredient' }}
+          </button>
+        </pc-topic-card>
       }
     }
   }
+}
 
-  <pc-drawer
-    [open]="mergeOpen()"
-    [heading]="'Merge ' + (nameOf(saved()) ?? 'this ingredient') + ' into…'"
-    description="Choose the ingredient this one duplicates. It will answer for both."
-    (closeRequested)="closeMerge()"
-  >
-    <div class="merge">
-      <pc-field label="Merge into" forId="ingredient-merge-target" hint="Type its name or another word for it.">
-        <pc-combobox
-          inputId="ingredient-merge-target"
-          placeholder="Find an ingredient"
-          [filterLocally]="false"
-          [options]="mergeOptions()"
-          [value]="mergeQuery()"
-          (valueChange)="mergeQuery.set($event)"
-          [selected]="mergeChoice()"
-          (selectedChange)="chooseTarget($event)"
-        />
-      </pc-field>
+<pc-drawer
+  [open]="mergeOpen()"
+  [heading]="'Merge ' + (nameOf(saved()) ?? 'this ingredient') + ' into…'"
+  description="Choose the ingredient this one duplicates. It will answer for both."
+  (closeRequested)="closeMerge()"
+>
+  <div class="merge">
+    <pc-field label="Merge into" forId="ingredient-merge-target" hint="Type its name or another word for it.">
+      <pc-combobox
+        inputId="ingredient-merge-target"
+        placeholder="Find an ingredient"
+        [filterLocally]="false"
+        [options]="mergeOptions()"
+        [value]="mergeQuery()"
+        (valueChange)="mergeQuery.set($event)"
+        [selected]="mergeChoice()"
+        (selectedChange)="chooseTarget($event)"
+      />
+    </pc-field>
 
-      @if (mergeTarget(); as target) {
-        <p>
-          <strong>{{ nameOf(saved()) }}</strong> will become part of <strong>{{ nameOf(target) }}</strong> ({{
-            target.key
-          }}). Its words become synonyms there, and anything {{ nameOf(target) }} lacks — an allergen answer, a density,
-          a nutrition link — is taken from it with its source.
-        </p>
-      }
+    @if (mergeTarget(); as target) {
+      <p>
+        <strong>{{ nameOf(saved()) }}</strong> will become part of <strong>{{ nameOf(target) }}</strong> ({{
+          target.key
+        }}). Its words become synonyms there, and anything {{ nameOf(target) }} lacks — an allergen answer, a density, a
+        nutrition link — is taken from it with its source.
+      </p>
+    }
 
-      <pc-notice tone="error" role="alert" [quiet]="!mergeProblem()">{{
-        mergeProblem() ? mergeRefusal() : ''
-      }}</pc-notice>
-    </div>
+    <pc-notice tone="error" role="alert" [quiet]="!mergeProblem()">{{
+      mergeProblem() ? mergeRefusal() : ''
+    }}</pc-notice>
+  </div>
 
-    <div pcDrawerActions class="pc-actions">
-      <button
-        pcButton
-        type="button"
-        [busy]="merging()"
-        [attr.aria-disabled]="!mergeTarget() || merging() || null"
-        (click)="merge()"
-      >
-        {{ merging() ? 'Merging…' : 'Merge' }}
-      </button>
-      <button pcButton type="button" variant="text" (click)="closeMerge()">Cancel</button>
-    </div>
-  </pc-drawer>
-</pc-account-frame>
+  <div pcDrawerActions class="pc-actions">
+    <button
+      pcButton
+      type="button"
+      [busy]="merging()"
+      [attr.aria-disabled]="!mergeTarget() || merging() || null"
+      (click)="merge()"
+    >
+      {{ merging() ? 'Merging…' : 'Merge' }}
+    </button>
+    <button pcButton type="button" variant="text" (click)="closeMerge()">Cancel</button>
+  </div>
+</pc-drawer>

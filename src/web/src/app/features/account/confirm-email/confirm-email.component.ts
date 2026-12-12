@@ -12,7 +12,6 @@ import {
 
 import { AccountCodes, Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
-import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 import { takeAccountLink } from '../link-fragment';
 
 type ConfirmState = 'confirming' | 'confirmed' | 'invalid' | 'no-link' | 'unavailable';
@@ -27,7 +26,6 @@ type ConfirmState = 'confirming' | 'confirmed' | 'invalid' | 'no-link' | 'unavai
   imports: [
     FormsModule,
     RouterLink,
-    AccountFrameComponent,
     PcButtonComponent,
     PcCardComponent,
     PcFieldComponent,

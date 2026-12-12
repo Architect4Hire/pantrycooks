@@ -31,7 +31,6 @@ import { ConsentPurpose, ConsentPurposeKeys, DataRightsCodes } from '../../../mo
 import { PreferenceChoice, PreferenceChoices, Preferences, PreferencesCodes } from '../../../models/preferences.models';
 import { ConsentApiService } from '../../../services/consent-api.service';
 import { PreferencesApiService } from '../../../services/preferences-api.service';
-import { AccountFrameComponent } from '../../../shared/account-frame/account-frame.component';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -81,7 +80,6 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
   imports: [
     FormsModule,
     RouterLink,
-    AccountFrameComponent,
     PcBackLinkComponent,
     PcButtonComponent,
     PcCardComponent,

@@ -1,145 +1,137 @@
-<pc-account-frame>
-  <pc-page-head
-    heading="Privacy and your data"
-    lede="What you agree to, a copy of everything we hold about you, and deleting your account. We never sell your data."
-  >
-    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
-  </pc-page-head>
+<pc-page-head
+  heading="Privacy and your data"
+  lede="What you agree to, a copy of everything we hold about you, and deleting your account. We never sell your data."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+</pc-page-head>
 
-  <p class="pc-sr-only" role="status">{{ state() === 'loading' ? 'Getting your privacy choices.' : '' }}</p>
+<p class="pc-sr-only" role="status">{{ state() === 'loading' ? 'Getting your privacy choices.' : '' }}</p>
 
-  @switch (state()) {
-    @case ('loading') {
-      <pc-card aria-busy="true">
-        <pc-skeleton shape="line" [count]="6" />
-      </pc-card>
-    }
-    @case ('error') {
-      <pc-notice tone="error" role="alert">
-        {{ loadProblem()?.title ?? 'Your privacy choices could not be loaded.' }}
-        <button pcButton type="button" variant="text" size="sm" (click)="load()">Try again</button>
-      </pc-notice>
-    }
-    @case ('deleted') {
-      <pc-notice tone="success" role="status">
-        Your account and everything PantryCooks held about it are deleted. You are signed out.
-      </pc-notice>
-      <div class="pc-actions">
-        <a pcButton variant="secondary" href="/">Go to PantryCooks</a>
-      </div>
-    }
-    @default {
-      <pc-card>
-        <form class="privacy-form" novalidate (submit)="$event.preventDefault(); saveChoices()">
-          <pc-form-section
-            heading="What you agree to"
-            intro="Each is off until you turn it on. PantryCooks always keeps what it needs to work: your sign-in, its security checks and these choices."
-          >
-            @for (purpose of bannerPurposes(); track purpose.key) {
-              <pc-switch
-                [label]="purpose.label"
-                [description]="purpose.description"
-                [checked]="choices()[purpose.key] ?? false"
-                (checkedChange)="toggle(purpose.key, $event)"
-              />
-            }
-            <p>
-              Keep my diets and allergies: <strong>{{ keepsSensitive() ? 'yes' : 'no' }}</strong>.
-              <a routerLink="/account/preferences">Change it on your preferences page</a>, where they are.
-            </p>
-          </pc-form-section>
+@switch (state()) {
+  @case ('loading') {
+    <pc-card aria-busy="true">
+      <pc-skeleton shape="line" [count]="6" />
+    </pc-card>
+  }
+  @case ('error') {
+    <pc-notice tone="error" role="alert">
+      {{ loadProblem()?.title ?? 'Your privacy choices could not be loaded.' }}
+      <button pcButton type="button" variant="text" size="sm" (click)="load()">Try again</button>
+    </pc-notice>
+  }
+  @case ('deleted') {
+    <pc-notice tone="success" role="status">
+      Your account and everything PantryCooks held about it are deleted. You are signed out.
+    </pc-notice>
+    <div class="pc-actions">
+      <a pcButton variant="secondary" href="/">Go to PantryCooks</a>
+    </div>
+  }
+  @default {
+    <pc-card>
+      <form class="privacy-form" novalidate (submit)="$event.preventDefault(); saveChoices()">
+        <pc-form-section
+          heading="What you agree to"
+          intro="Each is off until you turn it on. PantryCooks always keeps what it needs to work: your sign-in, its security checks and these choices."
+        >
+          @for (purpose of bannerPurposes(); track purpose.key) {
+            <pc-switch
+              [label]="purpose.label"
+              [description]="purpose.description"
+              [checked]="choices()[purpose.key] ?? false"
+              (checkedChange)="toggle(purpose.key, $event)"
+            />
+          }
+          <p>
+            Keep my diets and allergies: <strong>{{ keepsSensitive() ? 'yes' : 'no' }}</strong>.
+            <a routerLink="/account/preferences">Change it on your preferences page</a>, where they are.
+          </p>
+        </pc-form-section>
 
-          <div class="pc-actions">
-            <button pcButton type="submit" [busy]="savingChoices()" [attr.aria-disabled]="savingChoices() || null">
-              {{ savingChoices() ? 'Saving…' : 'Save my choices' }}
-            </button>
-          </div>
+        <div class="pc-actions">
+          <button pcButton type="submit" [busy]="savingChoices()" [attr.aria-disabled]="savingChoices() || null">
+            {{ savingChoices() ? 'Saving…' : 'Save my choices' }}
+          </button>
+        </div>
 
-          <div role="status">
-            @if (choicesProblem(); as refused) {
-              <pc-notice tone="error">{{ refused.title }}</pc-notice>
-            } @else if (choicesSaved()) {
-              <pc-notice tone="success">Saved.</pc-notice>
-            }
-          </div>
-        </form>
-      </pc-card>
-
-      <pc-topic-card heading="A copy of your data">
-        <p>
-          One zip file of everything PantryCooks holds about your account: your details, your preferences and every
-          privacy choice you have made. Each copy can be downloaded for 7 days.
-        </p>
-        @if (downloadable(); as ready) {
-          <p>Your copy from {{ date(ready.requestedAt) }} can be downloaded until {{ date(ready.expiresAt) }}.</p>
-        }
         <div role="status">
-          @if (exportProblem(); as refused) {
+          @if (choicesProblem(); as refused) {
+            <pc-notice tone="error">{{ refused.title }}</pc-notice>
+          } @else if (choicesSaved()) {
+            <pc-notice tone="success">Saved.</pc-notice>
+          }
+        </div>
+      </form>
+    </pc-card>
+
+    <pc-topic-card heading="A copy of your data">
+      <p>
+        One zip file of everything PantryCooks holds about your account: your details, your preferences and every
+        privacy choice you have made. Each copy can be downloaded for 7 days.
+      </p>
+      @if (downloadable(); as ready) {
+        <p>Your copy from {{ date(ready.requestedAt) }} can be downloaded until {{ date(ready.expiresAt) }}.</p>
+      }
+      <div role="status">
+        @if (exportProblem(); as refused) {
+          <pc-notice tone="error">{{ refused.title }}</pc-notice>
+        }
+      </div>
+      <div pcTopicCardActions class="pc-actions">
+        @if (downloadable(); as ready) {
+          <a pcButton [href]="archiveUrl(ready.id)" download>Download your data</a>
+        } @else {
+          <button
+            pcButton
+            type="button"
+            [busy]="exporting()"
+            [attr.aria-disabled]="exporting() || null"
+            (click)="requestExport()"
+          >
+            {{ exporting() ? 'Getting it ready…' : 'Get a copy of your data' }}
+          </button>
+        }
+      </div>
+    </pc-topic-card>
+
+    <pc-topic-card heading="Delete your account">
+      <p>
+        This erases your account, your preferences and every privacy choice at once, and signs you out everywhere. It
+        cannot be undone. Download a copy first if you want one.
+      </p>
+      <form class="delete-form" novalidate (submit)="$event.preventDefault(); deleteAccount()">
+        <div role="alert">
+          @if (deleteProblem(); as refused) {
             <pc-notice tone="error">{{ refused.title }}</pc-notice>
           }
         </div>
-        <div pcTopicCardActions class="pc-actions">
-          @if (downloadable(); as ready) {
-            <a pcButton [href]="archiveUrl(ready.id)" download>Download your data</a>
-          } @else {
-            <button
-              pcButton
-              type="button"
-              [busy]="exporting()"
-              [attr.aria-disabled]="exporting() || null"
-              (click)="requestExport()"
-            >
-              {{ exporting() ? 'Getting it ready…' : 'Get a copy of your data' }}
-            </button>
+        <pc-field label="Your password" forId="privacy-delete-password" [required]="true" [error]="passwordError()">
+          <input
+            id="privacy-delete-password"
+            type="password"
+            name="currentPassword"
+            autocomplete="current-password"
+            [ngModel]="password()"
+            (ngModelChange)="password.set($event)"
+          />
+        </pc-field>
+        <pc-checkbox
+          label="I understand my account is deleted for good"
+          inputId="privacy-delete-understood"
+          [checked]="understood()"
+          (checkedChange)="understood.set($event)"
+        />
+        <div role="alert">
+          @if (understoodError(); as said) {
+            <pc-notice tone="error">{{ said }}</pc-notice>
           }
         </div>
-      </pc-topic-card>
-
-      <pc-topic-card heading="Delete your account">
-        <p>
-          This erases your account, your preferences and every privacy choice at once, and signs you out everywhere. It
-          cannot be undone. Download a copy first if you want one.
-        </p>
-        <form class="delete-form" novalidate (submit)="$event.preventDefault(); deleteAccount()">
-          <div role="alert">
-            @if (deleteProblem(); as refused) {
-              <pc-notice tone="error">{{ refused.title }}</pc-notice>
-            }
-          </div>
-          <pc-field label="Your password" forId="privacy-delete-password" [required]="true" [error]="passwordError()">
-            <input
-              id="privacy-delete-password"
-              type="password"
-              name="currentPassword"
-              autocomplete="current-password"
-              [ngModel]="password()"
-              (ngModelChange)="password.set($event)"
-            />
-          </pc-field>
-          <pc-checkbox
-            label="I understand my account is deleted for good"
-            inputId="privacy-delete-understood"
-            [checked]="understood()"
-            (checkedChange)="understood.set($event)"
-          />
-          <div role="alert">
-            @if (understoodError(); as said) {
-              <pc-notice tone="error">{{ said }}</pc-notice>
-            }
-          </div>
-          <div class="pc-actions">
-            <button
-              pcButton
-              type="submit"
-              variant="danger"
-              [busy]="deleting()"
-              [attr.aria-disabled]="deleting() || null"
-            >
-              {{ deleting() ? 'Deleting…' : 'Delete my account' }}
-            </button>
-          </div>
-        </form>
-      </pc-topic-card>
-    }
+        <div class="pc-actions">
+          <button pcButton type="submit" variant="danger" [busy]="deleting()" [attr.aria-disabled]="deleting() || null">
+            {{ deleting() ? 'Deleting…' : 'Delete my account' }}
+          </button>
+        </div>
+      </form>
+    </pc-topic-card>
   }
-</pc-account-frame>
+}

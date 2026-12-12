@@ -155,7 +155,8 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
         }
     }
 
-    private static IEnumerable<string>? SortFor(string sort) => sort switch
+    /// <summary>The engine's sort for one of <see cref="SearchSorts"/>; the load test asks the engine the same way.</summary>
+    internal static IEnumerable<string>? SortFor(string sort) => sort switch
     {
         SearchSorts.Quickest => ["totalMinutes:asc"],
         SearchSorts.Newest => ["publishedAt:desc"],

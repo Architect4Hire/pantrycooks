@@ -1,64 +1,60 @@
-<pc-account-frame>
-  <pc-page-head heading="Confirm your email address" />
+<pc-page-head heading="Confirm your email address" />
 
-  <p class="pc-sr-only" role="status">{{ state() === 'confirming' ? 'Confirming your email address.' : '' }}</p>
+<p class="pc-sr-only" role="status">{{ state() === 'confirming' ? 'Confirming your email address.' : '' }}</p>
 
-  @switch (state()) {
-    @case ('confirming') {
-      <pc-card aria-busy="true">
-        <pc-skeleton shape="line" [count]="2" />
-      </pc-card>
-    }
-    @case ('confirmed') {
-      <pc-notice tone="success" role="status">{{ email() }} is confirmed. You can sign in now.</pc-notice>
-      <div class="pc-actions">
-        <a pcButton routerLink="/account/sign-in" [queryParams]="{ reason: 'email-confirmed' }">Sign in</a>
-      </div>
-    }
-    @case ('unavailable') {
-      <pc-notice tone="error" role="alert">
-        PantryCooks could not be reached, so your address is not confirmed yet.
-        <button pcButton type="button" variant="text" size="sm" (click)="confirm()">Try again</button>
-      </pc-notice>
-    }
-    @default {
-      <pc-notice tone="error" role="alert">
-        {{
-          state() === 'invalid'
-            ? 'This confirmation link is invalid or has expired. Links work once, for one hour.'
-            : 'This page needs the link from your confirmation email. Open it from the email, or ask for a new one.'
-        }}
-      </pc-notice>
-      <pc-card>
-        <form class="account-form" novalidate (submit)="$event.preventDefault(); resend()">
-          <pc-field label="Email address" forId="confirm-email-address" [required]="true">
-            <input
-              id="confirm-email-address"
-              type="email"
-              name="email"
-              autocomplete="email"
-              inputmode="email"
-              [ngModel]="email()"
-              (ngModelChange)="email.set($event)"
-            />
-          </pc-field>
-          <div role="status">
-            @if (resent()) {
-              <pc-notice tone="success"
-                >If that address is waiting to be confirmed, a new link is on its way.</pc-notice
-              >
-            }
-          </div>
-          <div role="alert">
-            @if (resendProblem(); as refused) {
-              <pc-notice tone="error">{{ refused.fieldErrors['email']?.[0] ?? refused.title }}</pc-notice>
-            }
-          </div>
-          <div class="pc-actions">
-            <button pcButton type="submit" [busy]="resending()">Send a new link</button>
-          </div>
-        </form>
-      </pc-card>
-    }
+@switch (state()) {
+  @case ('confirming') {
+    <pc-card aria-busy="true">
+      <pc-skeleton shape="line" [count]="2" />
+    </pc-card>
   }
-</pc-account-frame>
+  @case ('confirmed') {
+    <pc-notice tone="success" role="status">{{ email() }} is confirmed. You can sign in now.</pc-notice>
+    <div class="pc-actions">
+      <a pcButton routerLink="/account/sign-in" [queryParams]="{ reason: 'email-confirmed' }">Sign in</a>
+    </div>
+  }
+  @case ('unavailable') {
+    <pc-notice tone="error" role="alert">
+      PantryCooks could not be reached, so your address is not confirmed yet.
+      <button pcButton type="button" variant="text" size="sm" (click)="confirm()">Try again</button>
+    </pc-notice>
+  }
+  @default {
+    <pc-notice tone="error" role="alert">
+      {{
+        state() === 'invalid'
+          ? 'This confirmation link is invalid or has expired. Links work once, for one hour.'
+          : 'This page needs the link from your confirmation email. Open it from the email, or ask for a new one.'
+      }}
+    </pc-notice>
+    <pc-card>
+      <form class="account-form" novalidate (submit)="$event.preventDefault(); resend()">
+        <pc-field label="Email address" forId="confirm-email-address" [required]="true">
+          <input
+            id="confirm-email-address"
+            type="email"
+            name="email"
+            autocomplete="email"
+            inputmode="email"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+          />
+        </pc-field>
+        <div role="status">
+          @if (resent()) {
+            <pc-notice tone="success">If that address is waiting to be confirmed, a new link is on its way.</pc-notice>
+          }
+        </div>
+        <div role="alert">
+          @if (resendProblem(); as refused) {
+            <pc-notice tone="error">{{ refused.fieldErrors['email']?.[0] ?? refused.title }}</pc-notice>
+          }
+        </div>
+        <div class="pc-actions">
+          <button pcButton type="submit" [busy]="resending()">Send a new link</button>
+        </div>
+      </form>
+    </pc-card>
+  }
+}

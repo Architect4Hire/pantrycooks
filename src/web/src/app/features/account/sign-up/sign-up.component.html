@@ -1,96 +1,91 @@
-<pc-account-frame>
-  <pc-page-head
-    heading="Create your account"
-    lede="Keep your pantry, share shopping lists and plan the week's meals."
-  />
+<pc-page-head heading="Create your account" lede="Keep your pantry, share shopping lists and plan the week's meals." />
 
-  @if (!sent()) {
-    <pc-card>
-      <form class="account-form" novalidate (submit)="$event.preventDefault(); submit()">
-        <div role="alert">
-          @if (problem(); as refused) {
-            <pc-notice tone="error">{{ refused.title }}</pc-notice>
-          }
-        </div>
-
-        <pc-field
-          label="Your name"
-          forId="sign-up-name"
-          hint="What we greet you by."
-          [required]="true"
-          [error]="fieldError('displayName')"
-        >
-          <input
-            id="sign-up-name"
-            type="text"
-            name="displayName"
-            autocomplete="name"
-            maxlength="100"
-            [ngModel]="displayName()"
-            (ngModelChange)="edit('displayName', $event)"
-          />
-        </pc-field>
-
-        <pc-field label="Email address" forId="sign-up-email" [required]="true" [error]="fieldError('email')">
-          <input
-            id="sign-up-email"
-            type="email"
-            name="email"
-            autocomplete="email"
-            inputmode="email"
-            [ngModel]="email()"
-            (ngModelChange)="edit('email', $event)"
-          />
-        </pc-field>
-
-        <pc-field
-          label="Password"
-          forId="sign-up-password"
-          hint="At least 12 characters. A few words strung together works well."
-          [required]="true"
-          [error]="fieldError('password')"
-        >
-          <input
-            id="sign-up-password"
-            type="password"
-            name="password"
-            autocomplete="new-password"
-            [ngModel]="password()"
-            (ngModelChange)="edit('password', $event)"
-          />
-        </pc-field>
-
-        <div class="pc-actions">
-          <button pcButton type="submit" [busy]="submitting()" [attr.aria-disabled]="submitting() || null">
-            {{ submitting() ? 'Creating your account…' : 'Create account' }}
-          </button>
-        </div>
-      </form>
-    </pc-card>
-
-    <p class="pc-muted">Already have an account? <a routerLink="/account/sign-in">Sign in</a></p>
-  } @else {
-    <pc-topic-card heading="Check your email" headingId="sign-up-sent">
-      <p #sentHeading tabindex="-1" class="sent-lead">
-        If {{ email() }} is new to PantryCooks, we have sent it a link to confirm the address. It works for one hour.
-      </p>
-      <p class="pc-muted">Open the link on this device, then sign in. Nothing arrived? Check your spam folder first.</p>
-      <div role="status">
-        @if (resent()) {
-          <pc-notice tone="success">Sent again.</pc-notice>
-        }
-      </div>
+@if (!sent()) {
+  <pc-card>
+    <form class="account-form" novalidate (submit)="$event.preventDefault(); submit()">
       <div role="alert">
         @if (problem(); as refused) {
           <pc-notice tone="error">{{ refused.title }}</pc-notice>
         }
       </div>
+
+      <pc-field
+        label="Your name"
+        forId="sign-up-name"
+        hint="What we greet you by."
+        [required]="true"
+        [error]="fieldError('displayName')"
+      >
+        <input
+          id="sign-up-name"
+          type="text"
+          name="displayName"
+          autocomplete="name"
+          maxlength="100"
+          [ngModel]="displayName()"
+          (ngModelChange)="edit('displayName', $event)"
+        />
+      </pc-field>
+
+      <pc-field label="Email address" forId="sign-up-email" [required]="true" [error]="fieldError('email')">
+        <input
+          id="sign-up-email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          inputmode="email"
+          [ngModel]="email()"
+          (ngModelChange)="edit('email', $event)"
+        />
+      </pc-field>
+
+      <pc-field
+        label="Password"
+        forId="sign-up-password"
+        hint="At least 12 characters. A few words strung together works well."
+        [required]="true"
+        [error]="fieldError('password')"
+      >
+        <input
+          id="sign-up-password"
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          [ngModel]="password()"
+          (ngModelChange)="edit('password', $event)"
+        />
+      </pc-field>
+
       <div class="pc-actions">
-        <a pcButton routerLink="/account/sign-in">Go to sign in</a>
-        <button pcButton type="button" variant="secondary" [busy]="resending()" (click)="resend()">
-          Send the link again
+        <button pcButton type="submit" [busy]="submitting()" [attr.aria-disabled]="submitting() || null">
+          {{ submitting() ? 'Creating your account…' : 'Create account' }}
         </button>
       </div>
-    </pc-topic-card>
-  }
-</pc-account-frame>
+    </form>
+  </pc-card>
+
+  <p class="pc-muted">Already have an account? <a routerLink="/account/sign-in">Sign in</a></p>
+} @else {
+  <pc-topic-card heading="Check your email" headingId="sign-up-sent">
+    <p #sentHeading tabindex="-1" class="sent-lead">
+      If {{ email() }} is new to PantryCooks, we have sent it a link to confirm the address. It works for one hour.
+    </p>
+    <p class="pc-muted">Open the link on this device, then sign in. Nothing arrived? Check your spam folder first.</p>
+    <div role="status">
+      @if (resent()) {
+        <pc-notice tone="success">Sent again.</pc-notice>
+      }
+    </div>
+    <div role="alert">
+      @if (problem(); as refused) {
+        <pc-notice tone="error">{{ refused.title }}</pc-notice>
+      }
+    </div>
+    <div class="pc-actions">
+      <a pcButton routerLink="/account/sign-in">Go to sign in</a>
+      <button pcButton type="button" variant="secondary" [busy]="resending()" (click)="resend()">
+        Send the link again
+      </button>
+    </div>
+  </pc-topic-card>
+}

@@ -1,0 +1,131 @@
+// The site's top bar: a white sheet with a hairline under it, its contents held to the page's own column.
+:host {
+  display: block;
+}
+
+.bar {
+  background: var(--pc-surface);
+  border-block-end: 1px solid var(--pc-border);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2) var(--pc-space-6);
+  min-block-size: var(--pc-topbar-height);
+  max-inline-size: var(--pc-frame-width, var(--pc-page-width-standard));
+  margin-inline: auto;
+  padding: var(--pc-space-2) var(--pc-page-gutter);
+}
+
+// The logo's own wordmark: "Pantry" in teal, "Cooks" in orange, set in the display face.
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--pc-target-min);
+  border-radius: var(--pc-radius-sm);
+  font: 600 1.375rem / 1 var(--pc-font-display);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pantry {
+  color: var(--pc-primary-text);
+}
+
+.cooks {
+  color: var(--pc-orange-text);
+}
+
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-1);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--pc-target-min);
+    padding-inline: var(--pc-space-4);
+    border-radius: var(--pc-radius-full);
+    color: var(--pc-text-muted);
+    font-size: var(--pc-font-size-control);
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color var(--pc-duration-fast) var(--pc-ease);
+
+    &:hover {
+      background: var(--pc-surface-subtle);
+      color: var(--pc-text);
+    }
+
+    &.current {
+      background: var(--pc-primary-soft);
+      color: var(--pc-primary-text);
+    }
+  }
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  min-block-size: var(--pc-target-min);
+  padding-inline: var(--pc-space-1) var(--pc-space-3);
+  border-radius: var(--pc-radius-full);
+  color: var(--pc-text);
+  font-size: var(--pc-font-size-control);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover,
+  &.current {
+    background: var(--pc-surface-subtle);
+    color: var(--pc-text);
+  }
+}
+
+// A long name never pushes the bar into a second row.
+.who-name {
+  max-inline-size: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .brand {
+    font-size: 1.25rem;
+  }
+
+  .sections a {
+    padding-inline: var(--pc-space-3);
+  }
+
+  // On a phone the avatar says who; the name would crowd out the sections.
+  .who-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .who {
+    padding-inline: var(--pc-space-1);
+  }
+}
+
+@media print {
+  :host {
+    display: none;
+  }
+}
