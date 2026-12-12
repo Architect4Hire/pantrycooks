@@ -1,9 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
-using PantryCooks.Recipes.Domain.Managers.Samples;
 using PantryCooks.Recipes.Domain.Managers.Scaling;
 using PantryCooks.Recipes.Tests.Support;
 
@@ -27,7 +25,7 @@ namespace PantryCooks.Recipes.Tests.Scaling;
 /// page says.
 /// </para>
 /// </remarks>
-public sealed partial class ScalingFixtureTests
+public sealed class ScalingFixtureTests
 {
     private const string FixturePath = "src/Services/Recipes/PantryCooks.Recipes.Tests/Scaling/Fixtures/seed-recipes-scaled.json";
 
@@ -84,7 +82,7 @@ public sealed partial class ScalingFixtureTests
     [Fact]
     public void The_fixture_holds_every_seed_recipe_and_a_recipe_with_no_serving_count_is_never_scaled()
     {
-        var recipes = SeedRecipes();
+        var recipes = SeedRecipes.All();
 
         Assert.Equal(9, recipes.Count);
         Assert.True(recipes.Sum(recipe => recipe.Lines.Count) >= 60, "the seed recipes' lines");
@@ -97,7 +95,7 @@ public sealed partial class ScalingFixtureTests
     [Fact]
     public void No_scaled_seed_line_reads_a_fraction_of_a_count_below_one_half_or_a_unit_below_its_smallest_step()
     {
-        foreach (var recipe in SeedRecipes().Where(recipe => recipe.Servings is not null))
+        foreach (var recipe in SeedRecipes.All().Where(recipe => recipe.Servings is not null))
         {
             foreach (var text in recipe.Lines)
             {
@@ -139,7 +137,7 @@ public sealed partial class ScalingFixtureTests
     {
         var recipes = new JsonArray();
 
-        foreach (var recipe in SeedRecipes())
+        foreach (var recipe in SeedRecipes.All())
         {
             var lines = new JsonArray();
             foreach (var text in recipe.Lines)
@@ -180,49 +178,4 @@ public sealed partial class ScalingFixtureTests
     private static LineParse Parse(string text) =>
         IngredientLineParser.Complete(IngredientLineGrammar.Read(text), Catalogue.Value.Hits);
 
-    private sealed record SeedRecipe(string Title, string Source, int? Servings, IReadOnlyList<string> Lines);
-
-    /// <summary>
-    /// The page seed's three recipes, read from the seed script itself so the fixture follows it, and the six
-    /// development samples.
-    /// </summary>
-    private static List<SeedRecipe> SeedRecipes()
-    {
-        var recipes = new List<SeedRecipe>();
-        var script = SourceTree.Read("tools/recipe-seed/recipes.mjs");
-
-        foreach (var block in script.Split("request: {", StringSplitOptions.None).Skip(1))
-        {
-            var title = TitlePattern().Match(block).Groups["title"].Value;
-            var servings = ServingsPattern().Match(block) is { Success: true } match ? int.Parse(match.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture) : (int?)null;
-            var lines = LinesPattern().Matches(block)
-                .SelectMany(list => QuotedPattern().Matches(list.Groups["lines"].Value).Select(quoted => quoted.Groups["text"].Value))
-                .ToList();
-
-            recipes.Add(new SeedRecipe(title, "tools/recipe-seed/recipes.mjs", servings, lines));
-        }
-
-        foreach (var sample in SampleRecipes.All)
-        {
-            recipes.Add(new SeedRecipe(
-                sample.Title,
-                "SampleRecipes",
-                sample.Create.Yield?.Servings,
-                [.. (sample.Create.IngredientGroups ?? []).SelectMany(group => group!.Lines ?? []).Select(line => line!.Text!)]));
-        }
-
-        return recipes;
-    }
-
-    [GeneratedRegex(@"title: '(?<title>[^']+)'")]
-    private static partial Regex TitlePattern();
-
-    [GeneratedRegex(@"servings: (?<n>\d+)")]
-    private static partial Regex ServingsPattern();
-
-    [GeneratedRegex(@"lines: \[(?<lines>.*?)\]\.map", RegexOptions.Singleline)]
-    private static partial Regex LinesPattern();
-
-    [GeneratedRegex(@"'(?<text>[^']*)'")]
-    private static partial Regex QuotedPattern();
 }

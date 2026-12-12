@@ -32,8 +32,8 @@ internal sealed record RoundedAmount(string? UnitKey, Exact Low, Exact? High, bo
 ///                           2 oz – under 1 lb    oz     nearest ½            (16 oz is 1 lb)
 ///                           1 lb and up          lb     nearest ¼
 /// Metric, in g or ml        under 10             g, ml  nearest 1, never below 1
-///                           10 – 99              g, ml  nearest 5
-///                           100 – 999            g, ml  nearest 10
+///                           10 – 499             g, ml  nearest 5            (kitchen-v2; v1 rounded 100–499 to 10)
+///                           500 – 999            g, ml  nearest 10
 ///                           1000 and up          kg, L  nearest 0.05
 /// Counts                    under 3                     nearest ½, never below ½   ("No 0.33 eggs", PC-226)
 ///                           3 and up                    whole
@@ -46,7 +46,11 @@ internal sealed record RoundedAmount(string? UnitKey, Exact Low, Exact? High, bo
 public static class KitchenRounding
 {
     /// <summary>The table's version, named on every scaled read so a client can tell which figures it was given.</summary>
-    public const string Version = "kitchen-v1";
+    /// <remarks>
+    /// <c>kitchen-v2</c> (RP.2.2, PC-237) rounds 100–499 g or ml to the nearest 5 rather than 10, so a cup of flour is
+    /// the 125 g its citation says rather than 130 g; nothing else moved.
+    /// </remarks>
+    public const string Version = "kitchen-v2";
 
     /// <summary>An amount shown further than this from the exact one says so: "about ½ egg".</summary>
     public const decimal AboutBeyond = 0.10m;
@@ -213,7 +217,7 @@ public static class KitchenRounding
         "cup" => NearestCup(amount),
         "pint" or "quart" or "gallon" or "lb" => amount.Nearest(Quarter),
         "oz" => amount.Nearest(amount < Exact.Whole(2) ? Quarter : Half),
-        "g" or "ml" => amount.Nearest(Exact.Whole(amount < Exact.Whole(10) ? 1 : amount < Exact.Whole(100) ? 5 : 10)),
+        "g" or "ml" => amount.Nearest(Exact.Whole(amount < Exact.Whole(10) ? 1 : amount < Exact.Whole(500) ? 5 : 10)),
         "kg" or "l" => amount.Nearest(Twentieth),
         _ => amount.Nearest(amount < Exact.Whole(3) ? Half : Exact.One),
     };

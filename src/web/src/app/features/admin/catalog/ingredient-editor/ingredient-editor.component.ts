@@ -34,6 +34,7 @@ import {
   CatalogReference,
   IngredientFields,
   LocalizedTerm,
+  MeasureAnswer,
 } from '../../../../models/catalog.models';
 import { CatalogApiService } from '../../../../services/catalog-api.service';
 import { CatalogNotices } from '../catalog-notices';
@@ -138,6 +139,14 @@ export class IngredientEditorComponent {
   protected readonly densityAmount = signal('');
   protected readonly densityUnit = signal('cup');
   protected readonly densityCitation = signal('');
+  /** How a recipe measures it (RP.2.2): '' for no answer. */
+  protected readonly measure = signal('');
+  protected readonly measures: readonly { readonly value: string; readonly label: string }[] = [
+    { value: '', label: 'No answer' },
+    { value: 'weighed', label: 'Weighed: grams in metric, cups in US units' },
+    { value: 'by-volume', label: 'By volume: millilitres in metric, cups in US units' },
+    { value: 'poured', label: 'Poured, a liquid: millilitres in metric, cups in US units' },
+  ];
   protected readonly allergens = signal<Readonly<Record<string, AllergenDraft>>>({});
   protected readonly diets = signal<Readonly<Record<string, DietDraft>>>({});
 
@@ -541,6 +550,7 @@ export class IngredientEditorComponent {
       density,
       allergens,
       diets,
+      measure: (this.measure() || 'unanswered') as MeasureAnswer | 'unanswered',
       nutrition: [
         ...(this.fdcId().trim() ? [{ source: FDC, externalId: this.fdcId().trim() }] : []),
         ...(saved?.nutrition.filter((link) => link.source !== FDC) ?? []),
@@ -572,6 +582,7 @@ export class IngredientEditorComponent {
       diets: ANSWERABLE_DIETS.map((key) => ingredient.diets.find((answer) => answer.diet === key)).filter(
         (answer) => answer !== undefined,
       ),
+      measure: ingredient.measure ?? 'unanswered',
       nutrition: [
         ...ingredient.nutrition.filter((link) => link.source === FDC),
         ...ingredient.nutrition.filter((link) => link.source !== FDC),
@@ -594,6 +605,7 @@ export class IngredientEditorComponent {
     this.densityAmount.set(ingredient?.density ? String(ingredient.density.amount) : '');
     this.densityUnit.set(ingredient?.density?.unit ?? 'cup');
     this.densityCitation.set(ingredient?.density?.citation ?? '');
+    this.measure.set(ingredient?.measure ?? '');
     this.allergens.set(
       Object.fromEntries(
         (ingredient?.allergens ?? []).map((flag) => [

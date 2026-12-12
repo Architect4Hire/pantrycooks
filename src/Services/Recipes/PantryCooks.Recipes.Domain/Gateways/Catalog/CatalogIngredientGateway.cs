@@ -40,7 +40,10 @@ internal static class IngredientUpdates
         [.. (ingredient.Names ?? []).Select(name => new IngredientNameUpdate(name?.Locale ?? string.Empty, name?.Singular ?? string.Empty, name?.Plural))],
         [.. (ingredient.Words ?? []).Select(word => new IngredientWordUpdate(word?.Locale ?? string.Empty, word?.Form ?? string.Empty, word?.Kind ?? string.Empty))],
         ingredient.Allergens is null ? null : [.. ingredient.Allergens.Select(flag => (flag?.Allergen ?? string.Empty, flag?.Status ?? string.Empty))],
-        ingredient.Diets is null ? null : [.. ingredient.Diets.Select(answer => (answer?.Diet ?? string.Empty, answer?.Status ?? string.Empty))]);
+        ingredient.Diets is null ? null : [.. ingredient.Diets.Select(answer => (answer?.Diet ?? string.Empty, answer?.Status ?? string.Empty))],
+        ingredient.Measures is not { } measures
+            ? null
+            : new IngredientMeasuresUpdate(measures.Density?.Grams, measures.Density?.Amount, measures.Density?.Unit, measures.Measure));
 
     public static IngredientUpdate From(IngredientChangedV1 ingredient) => From(new IngredientV1(
         ingredient.IngredientId,
@@ -51,5 +54,6 @@ internal static class IngredientUpdates
         ingredient.Names,
         ingredient.Words,
         ingredient.Allergens,
-        ingredient.Diets));
+        ingredient.Diets,
+        ingredient.Measures));
 }

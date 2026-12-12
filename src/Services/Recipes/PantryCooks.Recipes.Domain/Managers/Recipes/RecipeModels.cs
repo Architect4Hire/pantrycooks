@@ -385,6 +385,10 @@ public sealed record RecipeYieldServiceModel(string? Text, int? Servings, Recipe
 /// How this read was scaled (RP.2.1), when it asked for a serving count and the recipe says how many it serves; null
 /// otherwise. Only the ingredient lines' <c>scaled</c> parts change: the method, the times and the yield are as written.
 /// </param>
+/// <param name="Units">
+/// The measuring system the recipe is written in and the one the read asked for (RP.2.2): always present on a public
+/// read. A line's <c>scaled</c> part is the line in the system asked for, as well as at the count asked for.
+/// </param>
 public sealed record RecipeServiceModel(
     Guid Id,
     string Slug,
@@ -404,7 +408,8 @@ public sealed record RecipeServiceModel(
     DateTimeOffset? PublishedAt,
     DateTimeOffset UpdatedAt,
     RecipeTagsServiceModel Tags,
-    RecipeScalingServiceModel? Scaling = null);
+    RecipeScalingServiceModel? Scaling = null,
+    RecipeUnitsServiceModel? Units = null);
 
 /// <summary>
 /// One ingredient group as its editors see it: the name as it was typed, whether or not a page would draw it.

@@ -4,6 +4,7 @@ using PantryCooks.Catalog.Contracts;
 using PantryCooks.Recipes.Domain.Gateways.Catalog;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 
 namespace PantryCooks.Recipes.Tests.Support;
 
@@ -149,11 +150,21 @@ public static class TestIngredients
 /// </summary>
 public sealed class StarterCatalogue
 {
-    private StarterCatalogue(IReadOnlyDictionary<string, IReadOnlyList<WordHit>> hits, IReadOnlyDictionary<Guid, string> keys)
+    private StarterCatalogue(
+        IReadOnlyDictionary<string, IReadOnlyList<WordHit>> hits,
+        IReadOnlyDictionary<Guid, string> keys,
+        IReadOnlyDictionary<Guid, IngredientMeasureFacts> measures)
     {
         Hits = hits;
         Keys = keys;
+        Measures = measures;
     }
+
+    /// <summary>
+    /// Each ingredient's density and measure answer (RP.2.2), as Catalog publishes them from its starter catalogue and
+    /// its starter measure review, by the id it was given here.
+    /// </summary>
+    internal IReadOnlyDictionary<Guid, IngredientMeasureFacts> Measures { get; }
 
     /// <summary>Every word form of every ingredient, and what it means.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<WordHit>> Hits { get; }
@@ -166,13 +177,23 @@ public sealed class StarterCatalogue
         var document = JsonNode.Parse(SourceTree.Read(
             "src/Services/Catalog/PantryCooks.Catalog.Domain/Managers/Starter/starter-catalogue.json"))!;
 
+        var answers = JsonNode.Parse(SourceTree.Read(
+                "src/Services/Catalog/PantryCooks.Catalog.Domain/Managers/Starter/starter-measures.json"))!["ingredients"]!.AsArray()
+            .ToDictionary(entry => entry!["key"]!.GetValue<string>(), entry => entry!["measure"]!.GetValue<string>(), StringComparer.Ordinal);
+
         var hits = new Dictionary<string, List<WordHit>>(StringComparer.Ordinal);
         var keys = new Dictionary<Guid, string>();
+        var measures = new Dictionary<Guid, IngredientMeasureFacts>();
 
         foreach (var entry in document["ingredients"]!.AsArray())
         {
             var id = Guid.CreateVersion7();
             keys[id] = entry!["key"]!.GetValue<string>();
+            measures[id] = new IngredientMeasureFacts(
+                entry["density"] is JsonObject density
+                    ? new DensityFact(density["grams"]!.GetValue<decimal>(), density["amount"]!.GetValue<decimal>(), density["unit"]!.GetValue<string>())
+                    : null,
+                answers.GetValueOrDefault(keys[id]));
 
             var name = entry["names"]!.AsArray()[0]!;
             var synonyms = (entry["synonyms"]?.AsArray() ?? [])
@@ -194,6 +215,7 @@ public sealed class StarterCatalogue
 
         return new StarterCatalogue(
             hits.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<WordHit>)pair.Value, StringComparer.Ordinal),
-            keys);
+            keys,
+            measures);
     }
 }

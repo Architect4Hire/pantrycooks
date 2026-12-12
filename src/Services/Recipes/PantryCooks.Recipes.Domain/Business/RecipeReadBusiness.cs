@@ -11,13 +11,14 @@ namespace PantryCooks.Recipes.Domain.Business;
 /// </summary>
 internal interface IRecipeReadBusiness
 {
-    Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, int? servings, CancellationToken cancellationToken);
+    Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
+        string? slug, int? servings, string? units, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeReadBusiness(IRecipeDataLayer recipes) : IRecipeReadBusiness
 {
     public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
-        string? slug, int? servings, CancellationToken cancellationToken)
+        string? slug, int? servings, string? units, CancellationToken cancellationToken)
     {
         var asked = slug?.Trim().ToLowerInvariant();
 
@@ -43,7 +44,7 @@ internal sealed class RecipeReadBusiness(IRecipeDataLayer recipes) : IRecipeRead
         // probe for what is being written (.claude/rules/tenancy.md, "Resolution").
         return recipe is null
             ? NotFound()
-            : RecipeMapping.ToPublicModel(recipe, redirectedFromSlug: owner.IsCurrent ? null : asked, servings);
+            : RecipeMapping.ToPublicModel(recipe, redirectedFromSlug: owner.IsCurrent ? null : asked, servings, units);
     }
 
     private static OperationError NotFound() =>

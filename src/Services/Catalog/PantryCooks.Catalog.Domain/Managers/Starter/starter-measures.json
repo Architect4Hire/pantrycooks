@@ -1,0 +1,510 @@
+{
+  "version": "measures-2026.12.1",
+  "citation": "PantryCooks starter measure review (2026-12): how US and metric recipes conventionally measure the ingredient.",
+  "ingredients": [
+    {
+      "key": "milk",
+      "measure": "poured"
+    },
+    {
+      "key": "skim-milk",
+      "measure": "poured"
+    },
+    {
+      "key": "buttermilk",
+      "measure": "poured"
+    },
+    {
+      "key": "heavy-cream",
+      "measure": "poured"
+    },
+    {
+      "key": "half-and-half",
+      "measure": "poured"
+    },
+    {
+      "key": "butter",
+      "measure": "by-volume"
+    },
+    {
+      "key": "unsalted-butter",
+      "measure": "by-volume"
+    },
+    {
+      "key": "sour-cream",
+      "measure": "by-volume"
+    },
+    {
+      "key": "plain-yogurt",
+      "measure": "by-volume"
+    },
+    {
+      "key": "greek-yogurt",
+      "measure": "by-volume"
+    },
+    {
+      "key": "ricotta",
+      "measure": "by-volume"
+    },
+    {
+      "key": "cottage-cheese",
+      "measure": "by-volume"
+    },
+    {
+      "key": "mascarpone",
+      "measure": "by-volume"
+    },
+    {
+      "key": "breadcrumbs",
+      "measure": "by-volume"
+    },
+    {
+      "key": "panko",
+      "measure": "by-volume"
+    },
+    {
+      "key": "all-purpose-flour",
+      "measure": "weighed"
+    },
+    {
+      "key": "bread-flour",
+      "measure": "weighed"
+    },
+    {
+      "key": "whole-wheat-flour",
+      "measure": "weighed"
+    },
+    {
+      "key": "cake-flour",
+      "measure": "weighed"
+    },
+    {
+      "key": "self-rising-flour",
+      "measure": "weighed"
+    },
+    {
+      "key": "cornmeal",
+      "measure": "weighed"
+    },
+    {
+      "key": "cornstarch",
+      "measure": "weighed"
+    },
+    {
+      "key": "almond-flour",
+      "measure": "weighed"
+    },
+    {
+      "key": "sugar",
+      "measure": "weighed"
+    },
+    {
+      "key": "brown-sugar",
+      "measure": "weighed"
+    },
+    {
+      "key": "powdered-sugar",
+      "measure": "weighed"
+    },
+    {
+      "key": "honey",
+      "measure": "poured"
+    },
+    {
+      "key": "maple-syrup",
+      "measure": "poured"
+    },
+    {
+      "key": "molasses",
+      "measure": "poured"
+    },
+    {
+      "key": "corn-syrup",
+      "measure": "poured"
+    },
+    {
+      "key": "baking-powder",
+      "measure": "weighed"
+    },
+    {
+      "key": "baking-soda",
+      "measure": "weighed"
+    },
+    {
+      "key": "yeast",
+      "measure": "weighed"
+    },
+    {
+      "key": "vanilla-extract",
+      "measure": "poured"
+    },
+    {
+      "key": "cocoa-powder",
+      "measure": "weighed"
+    },
+    {
+      "key": "chocolate-chips",
+      "measure": "weighed"
+    },
+    {
+      "key": "dark-chocolate",
+      "measure": "weighed"
+    },
+    {
+      "key": "gelatin",
+      "measure": "weighed"
+    },
+    {
+      "key": "sweetened-condensed-milk",
+      "measure": "poured"
+    },
+    {
+      "key": "evaporated-milk",
+      "measure": "poured"
+    },
+    {
+      "key": "shredded-coconut",
+      "measure": "weighed"
+    },
+    {
+      "key": "olive-oil",
+      "measure": "poured"
+    },
+    {
+      "key": "vegetable-oil",
+      "measure": "poured"
+    },
+    {
+      "key": "canola-oil",
+      "measure": "poured"
+    },
+    {
+      "key": "coconut-oil",
+      "measure": "by-volume"
+    },
+    {
+      "key": "sesame-oil",
+      "measure": "poured"
+    },
+    {
+      "key": "peanut-oil",
+      "measure": "poured"
+    },
+    {
+      "key": "white-vinegar",
+      "measure": "poured"
+    },
+    {
+      "key": "apple-cider-vinegar",
+      "measure": "poured"
+    },
+    {
+      "key": "red-wine-vinegar",
+      "measure": "poured"
+    },
+    {
+      "key": "balsamic-vinegar",
+      "measure": "poured"
+    },
+    {
+      "key": "rice-vinegar",
+      "measure": "poured"
+    },
+    {
+      "key": "soy-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "fish-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "worcestershire-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "hot-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "sriracha",
+      "measure": "poured"
+    },
+    {
+      "key": "ketchup",
+      "measure": "by-volume"
+    },
+    {
+      "key": "yellow-mustard",
+      "measure": "by-volume"
+    },
+    {
+      "key": "dijon-mustard",
+      "measure": "by-volume"
+    },
+    {
+      "key": "mayonnaise",
+      "measure": "by-volume"
+    },
+    {
+      "key": "barbecue-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "hoisin-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "oyster-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "salsa",
+      "measure": "by-volume"
+    },
+    {
+      "key": "pesto",
+      "measure": "by-volume"
+    },
+    {
+      "key": "peanut-butter",
+      "measure": "by-volume"
+    },
+    {
+      "key": "tahini",
+      "measure": "by-volume"
+    },
+    {
+      "key": "jam",
+      "measure": "by-volume"
+    },
+    {
+      "key": "tomato-paste",
+      "measure": "by-volume"
+    },
+    {
+      "key": "tomato-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "marinara-sauce",
+      "measure": "poured"
+    },
+    {
+      "key": "chicken-broth",
+      "measure": "poured"
+    },
+    {
+      "key": "beef-broth",
+      "measure": "poured"
+    },
+    {
+      "key": "vegetable-broth",
+      "measure": "poured"
+    },
+    {
+      "key": "coconut-milk",
+      "measure": "poured"
+    },
+    {
+      "key": "refried-beans",
+      "measure": "by-volume"
+    },
+    {
+      "key": "pumpkin-puree",
+      "measure": "by-volume"
+    },
+    {
+      "key": "couscous",
+      "measure": "by-volume"
+    },
+    {
+      "key": "white-rice",
+      "measure": "by-volume"
+    },
+    {
+      "key": "brown-rice",
+      "measure": "by-volume"
+    },
+    {
+      "key": "jasmine-rice",
+      "measure": "by-volume"
+    },
+    {
+      "key": "basmati-rice",
+      "measure": "by-volume"
+    },
+    {
+      "key": "arborio-rice",
+      "measure": "by-volume"
+    },
+    {
+      "key": "quinoa",
+      "measure": "by-volume"
+    },
+    {
+      "key": "rolled-oats",
+      "measure": "by-volume"
+    },
+    {
+      "key": "steel-cut-oats",
+      "measure": "by-volume"
+    },
+    {
+      "key": "barley",
+      "measure": "by-volume"
+    },
+    {
+      "key": "bulgur",
+      "measure": "by-volume"
+    },
+    {
+      "key": "farro",
+      "measure": "by-volume"
+    },
+    {
+      "key": "lentils",
+      "measure": "by-volume"
+    },
+    {
+      "key": "red-lentils",
+      "measure": "by-volume"
+    },
+    {
+      "key": "split-peas",
+      "measure": "by-volume"
+    },
+    {
+      "key": "dried-black-beans",
+      "measure": "by-volume"
+    },
+    {
+      "key": "almonds",
+      "measure": "by-volume"
+    },
+    {
+      "key": "walnuts",
+      "measure": "by-volume"
+    },
+    {
+      "key": "pecans",
+      "measure": "by-volume"
+    },
+    {
+      "key": "cashews",
+      "measure": "by-volume"
+    },
+    {
+      "key": "pistachios",
+      "measure": "by-volume"
+    },
+    {
+      "key": "hazelnuts",
+      "measure": "by-volume"
+    },
+    {
+      "key": "macadamia-nuts",
+      "measure": "by-volume"
+    },
+    {
+      "key": "pine-nuts",
+      "measure": "by-volume"
+    },
+    {
+      "key": "peanuts",
+      "measure": "by-volume"
+    },
+    {
+      "key": "sesame-seeds",
+      "measure": "by-volume"
+    },
+    {
+      "key": "sunflower-seeds",
+      "measure": "by-volume"
+    },
+    {
+      "key": "pumpkin-seeds",
+      "measure": "by-volume"
+    },
+    {
+      "key": "chia-seeds",
+      "measure": "by-volume"
+    },
+    {
+      "key": "flaxseed",
+      "measure": "by-volume"
+    },
+    {
+      "key": "raisins",
+      "measure": "by-volume"
+    },
+    {
+      "key": "dried-cranberries",
+      "measure": "by-volume"
+    },
+    {
+      "key": "dates",
+      "measure": "by-volume"
+    },
+    {
+      "key": "dried-apricots",
+      "measure": "by-volume"
+    },
+    {
+      "key": "frozen-peas",
+      "measure": "by-volume"
+    },
+    {
+      "key": "frozen-corn",
+      "measure": "by-volume"
+    },
+    {
+      "key": "frozen-mixed-vegetables",
+      "measure": "by-volume"
+    },
+    {
+      "key": "frozen-berries",
+      "measure": "by-volume"
+    },
+    {
+      "key": "dry-white-wine",
+      "measure": "poured"
+    },
+    {
+      "key": "dry-red-wine",
+      "measure": "poured"
+    },
+    {
+      "key": "beer",
+      "measure": "poured"
+    },
+    {
+      "key": "orange-juice",
+      "measure": "poured"
+    },
+    {
+      "key": "apple-juice",
+      "measure": "poured"
+    },
+    {
+      "key": "coffee",
+      "measure": "poured"
+    },
+    {
+      "key": "almond-milk",
+      "measure": "poured"
+    },
+    {
+      "key": "soy-milk",
+      "measure": "poured"
+    },
+    {
+      "key": "miso",
+      "measure": "by-volume"
+    },
+    {
+      "key": "water",
+      "measure": "poured"
+    }
+  ]
+}

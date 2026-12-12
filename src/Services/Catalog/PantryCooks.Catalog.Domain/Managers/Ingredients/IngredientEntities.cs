@@ -41,6 +41,12 @@ internal sealed class Ingredient
 
     public IngredientDensity? Density { get; set; }
 
+    /// <summary>
+    /// How a recipe measures it (RP.2.2, PC-235): one of <c>IngredientMeasures</c> — weighed, by volume or poured — or
+    /// null for no answer, which is measured by volume in metric and stays a weight in US units.
+    /// </summary>
+    public string? Measure { get; set; }
+
     public List<IngredientNutritionReference> NutritionReferences { get; set; } = [];
 }
 

@@ -29,14 +29,36 @@ internal static class RecipeMapping
     /// The count the recipe already serves is not scaled at all: its author's text is right as it stands, and
     /// rounding it would only move "1 1/2 lb" to some other figure for nothing (PC-231).
     /// </remarks>
-    public static RecipeServiceModel ToPublicModel(RecipeRecord recipe, string? redirectedFromSlug, int? servings = null)
+    /// <remarks>
+    /// Given <paramref name="units"/>, every line written in the other measuring system is shown in that one (RP.2.2);
+    /// a line already in it, a spoon in metric and a count are left as written.
+    /// </remarks>
+    public static RecipeServiceModel ToPublicModel(
+        RecipeRecord recipe, string? redirectedFromSlug, int? servings = null, string? units = null)
     {
         var scaling = Scaling(recipe.Facts.Servings, servings);
-        Exact? factor = scaling is null || scaling.Servings == scaling.RecipeServings
-            ? null
+        var factor = scaling is null || scaling.Servings == scaling.RecipeServings
+            ? Exact.One
             : RecipeScaler.Factor(scaling.Servings, scaling.RecipeServings);
 
-        return PublicModel(recipe, redirectedFromSlug, scaling, factor);
+        return PublicModel(recipe, redirectedFromSlug, scaling, factor, new RecipeUnitsServiceModel(Written(recipe), units, MeasureConversion.Version));
+    }
+
+    /// <summary>
+    /// The system most of the recipe's measured lines are written in (RP.2.2): metric when more of its trusted lines are
+    /// in grams, kilograms, millilitres or litres than in US units; otherwise US — the launch market (NF-12) — which is
+    /// also the answer for a recipe of spoons and counts, which belong to both.
+    /// </summary>
+    private static string Written(RecipeRecord recipe)
+    {
+        var systems = recipe.Lines
+            .Where(line => line.Parse is { } parse && ParseStatuses.IsTrusted(parse.Parse.Status))
+            .Select(line => MeasureConversion.SystemOf(line.Parse!.Parse.UnitKey))
+            .ToList();
+
+        return systems.Count(system => system == MeasuringSystems.Metric) > systems.Count(system => system == MeasuringSystems.Us)
+            ? MeasuringSystems.Metric
+            : MeasuringSystems.Us;
     }
 
     private static RecipeScalingServiceModel? Scaling(int? recipeServings, int? servings)
@@ -52,7 +74,11 @@ internal static class RecipeMapping
     }
 
     private static RecipeServiceModel PublicModel(
-        RecipeRecord recipe, string? redirectedFromSlug, RecipeScalingServiceModel? scaling, Exact? factor) => new(
+        RecipeRecord recipe,
+        string? redirectedFromSlug,
+        RecipeScalingServiceModel? scaling,
+        Exact factor,
+        RecipeUnitsServiceModel units) => new(
         recipe.Id,
         recipe.Slug,
         redirectedFromSlug,
@@ -67,13 +93,14 @@ internal static class RecipeMapping
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select((group, index) => new RecipeIngredientGroupServiceModel(
-            group.Id, Heading(group.Name, recipe.IngredientGroups.Count), Lines(group.Lines, factor)))],
+            group.Id, Heading(group.Name, recipe.IngredientGroups.Count), Lines(group.Lines, factor, units.Asked, recipe.IngredientFacts)))],
         [.. Numbered(recipe.StepGroups).Select(numbered => new RecipeStepGroupServiceModel(
             numbered.Group.Id, Heading(numbered.Group.Name, recipe.StepGroups.Count), numbered.Steps))],
         recipe.PublishedAt,
         recipe.UpdatedAt,
         PublicTags(recipe),
-        scaling);
+        scaling,
+        units);
 
     public static AdminRecipeSummaryServiceModel ToSummaryModel(RecipeSummaryRecord recipe) => new(
         recipe.Id, recipe.Slug, recipe.Title, recipe.Status, recipe.HasHeroPicture, recipe.UpdatedAt);
@@ -319,13 +346,21 @@ internal static class RecipeMapping
     }
 
     private static IReadOnlyList<RecipeIngredientLineServiceModel> Lines(
-        IReadOnlyList<RecipeIngredientLineRecord> lines, Exact? factor) =>
+        IReadOnlyList<RecipeIngredientLineRecord> lines,
+        Exact factor,
+        string? system,
+        IReadOnlyDictionary<Guid, IngredientFactsRecord>? facts) =>
     [
         .. lines.Select(line => new RecipeIngredientLineServiceModel(
             line.Id,
             line.Text,
             PublicStructure(line.Parse),
-            factor is { } by ? RecipeScaler.Scale(line.Text, line.Parse?.Parse, by) : null)),
+            RecipeScaler.Line(
+                line.Text,
+                line.Parse?.Parse,
+                factor,
+                system,
+                line.Parse?.Parse.IngredientId is { } ingredient && facts?.GetValueOrDefault(ingredient) is { } known ? known.Measures : null))),
     ];
 
     /// <summary>

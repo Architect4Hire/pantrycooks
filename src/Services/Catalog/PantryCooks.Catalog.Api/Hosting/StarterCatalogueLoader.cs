@@ -29,6 +29,9 @@ internal sealed partial class StarterCatalogueLoader(
                 // The diet review answers the starter ingredients, so it follows them (RP.1.9).
                 await starter.ImportStarterDietsAsync(stoppingToken).ConfigureAwait(false);
 
+                // So does the measure review (RP.2.2).
+                await starter.ImportStarterMeasuresAsync(stoppingToken).ConfigureAwait(false);
+
                 // Each is loaded once per version and finds itself loaded on a retry, so a failure in the second
                 // retries both without doing the first twice.
                 await starter.ImportStarterTaxonomyAsync(stoppingToken).ConfigureAwait(false);

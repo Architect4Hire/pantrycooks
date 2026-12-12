@@ -43,6 +43,24 @@ public sealed class CatalogIngredient
     /// </summary>
     public bool HasFacts { get; set; }
 
+    /// <summary>
+    /// Whether the row holds Catalog's measures — density and measure answer — at all (RP.2.2, PC-236). False for a row
+    /// written before them; a later copy of the same version that carries them is applied, as <see cref="HasFacts"/> is.
+    /// </summary>
+    public bool HasMeasures { get; set; }
+
+    /// <summary>The density's grams, as Catalog's editor entered it ("125 g per 1 cup"), or null when it has none.</summary>
+    public decimal? DensityGrams { get; set; }
+
+    /// <summary>The density's amount of <see cref="DensityUnit"/>, or null.</summary>
+    public decimal? DensityAmount { get; set; }
+
+    /// <summary>The density's volume unit — Catalog's unit key — or null.</summary>
+    public string? DensityUnit { get; set; }
+
+    /// <summary>How a recipe measures it: one of <c>IngredientMeasures</c>, or null for no answer.</summary>
+    public string? Measure { get; set; }
+
     public ICollection<CatalogIngredientName> Names { get; } = [];
 
     public ICollection<CatalogIngredientWord> Words { get; } = [];
@@ -121,6 +139,9 @@ internal static class IngredientProjectionLengths
 
     /// <summary>An allergen's or a diet's key: Catalog's vocabulary keys are at most 40 characters.</summary>
     public const int FactKey = 40;
+
+    /// <summary>A measure answer or a density's unit key (RP.2.2).</summary>
+    public const int Measure = 20;
 }
 
 internal sealed class CatalogIngredientConfiguration : IEntityTypeConfiguration<CatalogIngredient>
@@ -150,6 +171,11 @@ internal sealed class CatalogIngredientConfiguration : IEntityTypeConfiguration<
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Property(ingredient => ingredient.HasFacts).IsRequired();
+        builder.Property(ingredient => ingredient.HasMeasures).IsRequired();
+        builder.Property(ingredient => ingredient.DensityGrams).HasPrecision(12, 4);
+        builder.Property(ingredient => ingredient.DensityAmount).HasPrecision(12, 4);
+        builder.Property(ingredient => ingredient.DensityUnit).HasMaxLength(IngredientProjectionLengths.Measure);
+        builder.Property(ingredient => ingredient.Measure).HasMaxLength(IngredientProjectionLengths.Measure);
 
         builder.HasMany(ingredient => ingredient.Allergens).WithOne()
             .HasForeignKey(allergen => allergen.IngredientId)
@@ -224,11 +250,21 @@ internal sealed record IngredientUpdate(
     IReadOnlyList<IngredientNameUpdate> Names,
     IReadOnlyList<IngredientWordUpdate> Words,
     IReadOnlyList<(string Allergen, string Status)>? Allergens = null,
-    IReadOnlyList<(string Diet, string Status)>? Diets = null)
+    IReadOnlyList<(string Diet, string Status)>? Diets = null,
+    IngredientMeasuresUpdate? Measures = null)
 {
     /// <summary>Whether the message carried Catalog's answers at all.</summary>
     public bool HasFacts => Allergens is not null && Diets is not null;
+
+    /// <summary>Whether the message carried Catalog's measures at all (RP.2.2).</summary>
+    public bool HasMeasures => Measures is not null;
 }
+
+/// <summary>
+/// An ingredient's density as Catalog's editor entered it, and how a recipe measures it (RP.2.2): any part null when
+/// Catalog has none.
+/// </summary>
+internal sealed record IngredientMeasuresUpdate(decimal? DensityGrams, decimal? DensityAmount, string? DensityUnit, string? Measure);
 
 internal sealed record IngredientNameUpdate(string Locale, string Singular, string? Plural);
 

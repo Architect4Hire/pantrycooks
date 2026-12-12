@@ -81,28 +81,37 @@
 
         <div class="lists on-paper">
           <pc-topic-card heading="Ingredients" wide>
-            <!-- The servings stepper (RP.2.1), for a recipe that says how many it serves. It counts; the server
-                 scales. Off paper: a printed copy says which count it is for in the note below. -->
-            @if (baseServings() !== null && hasIngredients()) {
+            <!-- The servings stepper (RP.2.1), for a recipe that says how many it serves, and US / Metric (RP.2.2) for
+                 any recipe with ingredients. Both ask the server; neither works anything out. Off paper: a printed copy
+                 says which count and which system it is in, in the note below. -->
+            @if (hasIngredients()) {
               <div class="servings screen-only">
-                <pc-servings-stepper
-                  [value]="servings() ?? 1"
-                  (valueChange)="scaleTo($event)"
-                  [min]="minServings"
-                  [max]="maxServings"
-                />
+                @if (baseServings() !== null) {
+                  <pc-servings-stepper
+                    [value]="servings() ?? 1"
+                    (valueChange)="scaleTo($event)"
+                    [min]="minServings"
+                    [max]="maxServings"
+                  />
+                }
+                <pc-segmented label="Units" [options]="systems" [value]="system()" (valueChange)="showIn($event)" />
               </div>
             }
-            @if (scaled()) {
+            @if (scaled() || converted()) {
               <p class="scaled-note">
-                Scaled from {{ baseServings() }} to {{ servingsWords(shownServings() ?? 1) }}. Amounts are rounded to
-                kitchen measures; the method’s amounts, times and pan size are as written.
+                @if (scaled()) {
+                  Scaled from {{ baseServings() }} to {{ servingsWords(shownServings() ?? 1) }}.
+                }
+                @if (converted()) {
+                  {{ conversionWords(shownSystem()) }}
+                }
+                Amounts are rounded to kitchen measures; the method’s amounts, times and pan size are as written.
               </p>
             }
             @if (scalingFailed()) {
               <pc-notice class="screen-only" tone="error" role="alert">
-                We couldn’t change the servings just now. The amounts shown are for
-                {{ servingsWords(shownServings() ?? 1) }}; try again in a moment.
+                We couldn’t change the amounts just now. They’re shown for {{ servingsWords(shownServings() ?? 1) }} in
+                {{ shownSystem() === 'metric' ? 'metric' : 'US units' }}; try again in a moment.
               </pc-notice>
             }
             <pc-sheet class="ingredients" [attr.aria-busy]="scaling() || null">
@@ -115,16 +124,20 @@
                     <ul pcRuledList>
                       @for (line of group.lines; track line.id) {
                         <li>
-                          @if (scaled() && line.scaled?.state === 'scaled' ? line.scaled : null; as scaledLine) {
+                          @if (line.scaled?.state === 'scaled' ? line.scaled : null; as scaledLine) {
                             <strong class="amount">{{ scaledAmountWords(scaledLine) }}</strong> {{ scaledLine.rest }}
                             @for (note of scaledNoteWords(scaledLine); track note) {
                               <span class="line-note">({{ note }})</span>
                             }
                           } @else {
                             {{ line.text }}
-                            @if (scaled() && line.scaled?.state === 'not-scaled') {
+                            @if (line.scaled?.state === 'not-scaled') {
                               <span class="line-note"
-                                >(not scaled: adjust it for {{ servingsWords(shownServings() ?? 1) }})</span
+                                >({{
+                                  scaled()
+                                    ? 'not scaled: adjust it for ' + servingsWords(shownServings() ?? 1)
+                                    : notConvertedWords(shownSystem())
+                                }})</span
                               >
                             }
                           }

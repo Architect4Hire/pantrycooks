@@ -20,7 +20,9 @@ import {
   RecipesApiService,
   SERVER_READ_TIMEOUT_MS,
   servingsParam,
+  unitsParam,
 } from '../../services/recipes-api.service';
+import { PreferencesApiService } from '../../services/preferences-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
 import { STRUCTURED_DATA_ID } from './recipe-head';
 import { RecipePage, recipePageKey, recipePageResolver } from './recipe-page.resolver';
@@ -224,6 +226,16 @@ describe('decodeRecipe', () => {
     expect(decoded.ingredientGroups[0].lines[1].scaled!.state).toBe('as-written');
     expect(recipe().scaling).toBeNull();
     expect(recipe().ingredientGroups[0].lines[0].scaled).toBeNull();
+  });
+
+  it('reads which system a recipe is written and shown in, and an older answer as written in US units (RP.2.2)', () => {
+    expect(recipe().units).toEqual({ written: 'us', asked: null });
+    expect(recipe({ units: { written: 'metric', asked: 'us', conversions: 'units-v1' } }).units).toEqual({
+      written: 'metric',
+      asked: 'us',
+    });
+    expect(decodeRecipe(wire({ units: { written: 'imperial', asked: null } }))).toBeNull();
+    expect(decodeRecipe(wire({ units: { written: 'us', asked: 'cups' } }))).toBeNull();
   });
 
   it('refuses a scaled line it could not draw, and a scaling it cannot read', () => {
@@ -434,6 +446,22 @@ describe('RecipesApiService', () => {
     for (const refused of [null, '', '0', '101', '6.5', '-1', 'six', '06x']) expect(servingsParam(refused)).toBeNull();
   });
 
+  it('asks for a measuring system beside a count, and reads the page’s system as the server would take it', async () => {
+    const { api, http } = setUp('browser', null);
+    const answer = api.getRecipe('weeknight-chicken-traybake', 6, 'metric');
+
+    http.expectOne('/api/v1/recipes/weeknight-chicken-traybake?servings=6&units=metric').flush(wire());
+    expect((await answer).ok).toBeTrue();
+    const alone = api.getRecipe('weeknight-chicken-traybake', null, 'us');
+    http.expectOne('/api/v1/recipes/weeknight-chicken-traybake?units=us').flush(wire());
+    expect((await alone).ok).toBeTrue();
+    http.verify();
+
+    expect(unitsParam('metric')).toBe('metric');
+    expect(unitsParam('us')).toBe('us');
+    for (const refused of [null, '', 'Metric', 'imperial']) expect(unitsParam(refused)).toBeNull();
+  });
+
   it('reads Recipes directly on the server, at the origin service discovery gave, with no token', async () => {
     const { api, http } = setUp('server', 'http://recipes-api:5341');
     const answer = api.getRecipe('weeknight-chicken-traybake');
@@ -503,8 +531,14 @@ describe('recipePageResolver', () => {
         {
           provide: RecipesApiService,
           useValue: {
-            getRecipe: (slug: string, servings: number | null = null) => {
-              calls.push(servings === null ? slug : `${slug}?servings=${servings}`);
+            getRecipe: (slug: string, servings: number | null = null, units: string | null = null) => {
+              const query = [
+                servings === null ? null : `servings=${servings}`,
+                units === null ? null : `units=${units}`,
+              ]
+                .filter((part) => part !== null)
+                .join('&');
+              calls.push(query ? `${slug}?${query}` : slug);
               return Promise.resolve(answers[slug] ?? problem(404));
             },
           },
@@ -600,6 +634,26 @@ describe('recipePageResolver', () => {
     expect(response.status).toBe(200);
   });
 
+  it('reads a page opened in a measuring system in it, under its own key, keeping it through a 301 (RP.2.2)', async () => {
+    answers['old-traybake'] = { ok: true, value: recipe({ redirectedFromSlug: 'old-traybake' }) };
+    setUp('server');
+
+    expect(((await resolve('weeknight-chicken-traybake', { units: 'metric' })) as RecipePage).kind).toBe('ready');
+    expect(
+      TestBed.inject(TransferState).hasKey(recipePageKey('weeknight-chicken-traybake', null, 'metric')),
+    ).toBeTrue();
+
+    const redirect = await resolve('old-traybake', { servings: '6', units: 'metric' });
+    expect(TestBed.inject(Router).serializeUrl((redirect as RedirectCommand).redirectTo as never)).toBe(
+      '/recipes/weeknight-chicken-traybake?servings=6&units=metric',
+    );
+    expect(calls).toEqual(['weeknight-chicken-traybake?units=metric', 'old-traybake?servings=6&units=metric']);
+
+    // A system the server would refuse is no system.
+    expect(((await resolve('weeknight-chicken-traybake', { units: 'imperial' })) as RecipePage).kind).toBe('ready');
+    expect(calls.at(-1)).toBe('weeknight-chicken-traybake');
+  });
+
   it('keeps the serving count through a retired slug’s 301', async () => {
     answers['old-traybake'] = { ok: true, value: recipe({ redirectedFromSlug: 'old-traybake' }) };
     setUp('server');
@@ -644,11 +698,24 @@ describe('RecipePageComponent', () => {
   let session: ReturnType<typeof signal<SessionState>>;
   let harness: RouterTestingHarness;
   let doc: Document;
-  /** The stepper's reads, in order, each with the answer the spec gives it when it chooses. */
-  let reads: { slug: string; servings: number | null; answer: (outcome: Outcome<Recipe>) => void }[];
+  /** The stepper's and the toggle's reads, in order, each with the answer the spec gives it when it chooses. */
+  let reads: {
+    slug: string;
+    servings: number | null;
+    units: string | null;
+    answer: (outcome: Outcome<Recipe>) => void;
+  }[];
+  /** Who the session says the visitor is, and the system their account prefers (RP.0.7). */
+  let startSession: SessionState;
+  let preferredUnits: string;
+
+  beforeEach(() => {
+    startSession = { status: 'signed-out' };
+    preferredUnits = 'us';
+  });
 
   async function open(at = '/recipes/weeknight-chicken-traybake'): Promise<HTMLElement> {
-    session = signal<SessionState>({ status: 'signed-out' });
+    session = signal<SessionState>(startSession);
     reads = [];
     TestBed.configureTestingModule({
       providers: [
@@ -657,8 +724,26 @@ describe('RecipePageComponent', () => {
         {
           provide: RecipesApiService,
           useValue: {
-            getRecipe: (slug: string, servings: number | null = null) =>
-              new Promise<Outcome<Recipe>>((answer) => reads.push({ slug, servings, answer })),
+            getRecipe: (slug: string, servings: number | null = null, units: string | null = null) =>
+              new Promise<Outcome<Recipe>>((answer) => reads.push({ slug, servings, units, answer })),
+          },
+        },
+        {
+          provide: PreferencesApiService,
+          useValue: {
+            getPreferences: () =>
+              Promise.resolve({
+                ok: true,
+                value: {
+                  version: 1,
+                  diets: [],
+                  allergens: [],
+                  dislikes: [],
+                  skillLevel: null,
+                  unitSystem: preferredUnits,
+                  householdSize: null,
+                },
+              }),
           },
         },
       ],
@@ -1149,7 +1234,7 @@ describe('RecipePageComponent', () => {
       expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
       const notice = el.querySelector('pc-topic-card pc-notice')!;
       expect(notice.getAttribute('role')).toBe('alert');
-      expect(text(notice)).toContain('The amounts shown are for 4 servings');
+      expect(text(notice)).toContain('They’re shown for 4 servings in US units');
       expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake');
 
       // The next press tries again, and the notice goes.
@@ -1190,6 +1275,207 @@ describe('RecipePageComponent', () => {
       const data = JSON.parse(structuredData()!.textContent!);
       expect(data.recipeIngredient).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
       expect(doc.head.querySelector('link[rel="canonical"]')!.getAttribute('href')).not.toContain('servings');
+    });
+  });
+
+  describe('measuring systems (RP.2.2)', () => {
+    const scaled = (amount: string, rest: string, notes: string[] = []) => ({
+      state: 'scaled',
+      amount,
+      rest,
+      quantity: null,
+      unit: null,
+      notes,
+    });
+    const notConverted = { state: 'not-scaled', amount: null, rest: null, quantity: null, unit: null, notes: [] };
+
+    /** The public read in `asked`, as Recipes answers it: each line with the server's `scaled`, or null when as written. */
+    const shownIn = (
+      asked: 'us' | 'metric',
+      lines: (Record<string, unknown> | null)[],
+      servings: number | null = null,
+    ) =>
+      recipe({
+        units: { written: 'us', asked, conversions: 'units-v1' },
+        scaling:
+          servings === null
+            ? null
+            : { servings, recipeServings: 4, factor: { numerator: servings, denominator: 4 }, rounding: 'kitchen-v2' },
+        ingredientGroups: [
+          {
+            id: 'g1',
+            heading: 'For the tray',
+            lines: [
+              { id: 'l1', text: '8 chicken thighs', structure: null, scaled: lines[0] },
+              { id: 'l2', text: '2 peppers', structure: null, scaled: lines[1] },
+            ],
+          },
+          {
+            id: 'g2',
+            heading: 'For the sauce',
+            lines: [{ id: 'l3', text: '1 cup almond flour', structure: null, scaled: lines[2] }],
+          },
+        ],
+      });
+
+    const inMetric = shownIn('metric', [null, notConverted, scaled('235 ml', 'almond flour', ['no-weight'])]);
+
+    const lines = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('pc-topic-card')[1].querySelectorAll('ul[pcRuledList] > li')).map(text);
+    const pressed = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('pc-segmented button[aria-pressed="true"]')).map(text);
+    const choose = (el: HTMLElement, label: 'US' | 'Metric') => {
+      Array.from(el.querySelectorAll<HTMLButtonElement>('pc-segmented button'))
+        .find((button) => text(button) === label)!
+        .click();
+      harness.fixture.detectChanges();
+    };
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+    };
+
+    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' }));
+
+    it('starts on the system the recipe is written in, beside the stepper, and asks for nothing', async () => {
+      const el = await open();
+      await settle();
+
+      const row = el.querySelectorAll('pc-topic-card')[1].querySelector('.servings')!;
+      expect(row.querySelector('pc-servings-stepper')).not.toBeNull();
+      expect(
+        row.querySelector('pc-segmented')!.querySelector('[role="group"]')?.getAttribute('aria-label') ?? 'Units',
+      ).toBe('Units');
+      expect(pressed(el)).toEqual(['US']);
+      expect(reads).toEqual([]);
+    });
+
+    it('shows the server’s amounts in metric, says how they were converted, and keeps the choice in the address', async () => {
+      const el = await open();
+      choose(el, 'Metric');
+
+      expect(reads.map((read) => [read.servings, read.units])).toEqual([[4, 'metric']]);
+      expect(pressed(el)).toEqual(['Metric']);
+
+      reads[0].answer({ ok: true, value: inMetric });
+      await settle();
+
+      expect(lines(el)).toEqual([
+        '8 chicken thighs',
+        '2 peppers (not converted to metric)',
+        '235 ml almond flour (no weight is known for it, so it’s measured by volume)',
+      ]);
+      expect(text(el.querySelector('.scaled-note'))).toBe(
+        'Shown in metric: weighed ingredients in grams, the rest in millilitres, and small amounts in teaspoons and tablespoons. Amounts are rounded to kitchen measures; the method’s amounts, times and pan size are as written.',
+      );
+      expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake?units=metric');
+    });
+
+    it('goes back to the author’s text, and drops the system from the address, at the written system', async () => {
+      const el = await open();
+      choose(el, 'Metric');
+      reads[0].answer({ ok: true, value: inMetric });
+      await settle();
+
+      choose(el, 'US');
+      expect(reads[1].units).toBe('us');
+      reads[1].answer({ ok: true, value: shownIn('us', [null, null, null]) });
+      await settle();
+
+      expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '1 cup almond flour']);
+      expect(el.querySelector('.scaled-note')).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake');
+    });
+
+    it('converts at the count on the stepper, and says both', async () => {
+      const el = await open();
+      el.querySelector<HTMLButtonElement>('pc-servings-stepper button[aria-label="More servings"]')!.click();
+      harness.fixture.detectChanges();
+      reads[0].answer({
+        ok: true,
+        value: shownIn(
+          'us',
+          [scaled('10', 'chicken thighs'), scaled('2 1/2', 'peppers', ['about']), scaled('1 1/4 cups', 'almond flour')],
+          5,
+        ),
+      });
+      await settle();
+
+      choose(el, 'Metric');
+      expect(reads[1].servings).toBe(5);
+      reads[1].answer({
+        ok: true,
+        value: shownIn(
+          'metric',
+          [
+            scaled('10', 'chicken thighs'),
+            scaled('2 1/2', 'peppers', ['about']),
+            scaled('295 ml', 'almond flour', ['no-weight']),
+          ],
+          5,
+        ),
+      });
+      await settle();
+
+      expect(text(el.querySelector('.scaled-note'))).toContain('Scaled from 4 to 5 servings. Shown in metric');
+      expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake?servings=5&units=metric');
+    });
+
+    it('offers the toggle for a recipe with no serving count, and converts it as written', async () => {
+      page = {
+        kind: 'ready',
+        recipe: recipe({ yield: { text: 'About 24 cookies', servings: null, batch: null } }),
+        readAt: '2026-12-11T15:30:00Z',
+      };
+      const el = await open();
+
+      expect(el.querySelector('pc-servings-stepper')).toBeNull();
+      choose(el, 'Metric');
+
+      expect(reads.map((read) => [read.servings, read.units])).toEqual([[null, 'metric']]);
+    });
+
+    it('puts the toggle back and says so when the server does not answer', async () => {
+      const el = await open();
+      choose(el, 'Metric');
+      reads[0].answer({ ok: false, problem: NO_ANSWER });
+      await settle();
+
+      expect(pressed(el)).toEqual(['US']);
+      expect(text(el.querySelector('pc-topic-card pc-notice'))).toContain('in US units');
+      expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+    });
+
+    it('switches a signed-in cook who prefers metric once the page has loaded, without touching the address', async () => {
+      startSession = { status: 'signed-in', displayName: 'Ada' };
+      preferredUnits = 'metric';
+      const el = await open();
+      await settle();
+
+      expect(reads.map((read) => [read.servings, read.units])).toEqual([[4, 'metric']]);
+      reads[0].answer({ ok: true, value: inMetric });
+      await settle();
+
+      expect(pressed(el)).toEqual(['Metric']);
+      expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake');
+    });
+
+    it('leaves a signed-in cook on the system the address chose, and a visitor on the written one', async () => {
+      startSession = { status: 'signed-in', displayName: 'Ada' };
+      preferredUnits = 'metric';
+      page = { kind: 'ready', recipe: shownIn('us', [null, null, null]), readAt: '2026-12-11T15:30:00Z' };
+      await open('/recipes/weeknight-chicken-traybake?units=us');
+      await settle();
+      expect(reads).toEqual([]);
+
+      harness.fixture.destroy();
+      TestBed.resetTestingModule();
+      startSession = { status: 'signed-out' };
+      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' };
+      await open();
+      await settle();
+      expect(reads).toEqual([]);
     });
   });
 

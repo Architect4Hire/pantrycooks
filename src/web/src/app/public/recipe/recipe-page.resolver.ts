@@ -2,8 +2,8 @@ import { isPlatformServer } from '@angular/common';
 import { PLATFORM_ID, RESPONSE_INIT, TransferState, inject, makeStateKey } from '@angular/core';
 import { RedirectCommand, ResolveFn, Router } from '@angular/router';
 
-import { Recipe } from '../../models/recipe.models';
-import { RecipesApiService, servingsParam } from '../../services/recipes-api.service';
+import { MeasuringSystem, Recipe } from '../../models/recipe.models';
+import { RecipesApiService, servingsParam, unitsParam } from '../../services/recipes-api.service';
 
 /** What the recipe page shows: the recipe, or why there is none. */
 export type RecipePage =
@@ -31,8 +31,10 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * The key the server hands a page's outcome to the browser under, so hydration never reads Recipes a second time. A
  * scaled page (`?servings=6`, RP.2.1) is a different answer, so it is a different key.
  */
-export const recipePageKey = (slug: string, servings: number | null = null) =>
-  makeStateKey<RecipePage>(`pc-recipe-page:${slug}${servings === null ? '' : `:${servings}`}`);
+export const recipePageKey = (slug: string, servings: number | null = null, units: MeasuringSystem | null = null) =>
+  makeStateKey<RecipePage>(
+    `pc-recipe-page:${slug}${servings === null ? '' : `:${servings}`}${units === null ? '' : `:${units}`}`,
+  );
 
 /**
  * Reads the recipe before the page renders, on the server and in the browser alike, so the page is never drawn
@@ -56,12 +58,13 @@ export const recipePageKey = (slug: string, servings: number | null = null) =>
 export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
   const slug = route.paramMap.get('slug') ?? '';
   const servings = servingsParam(route.queryParamMap.get('servings'));
+  const units = unitsParam(route.queryParamMap.get('units'));
   const server = isPlatformServer(inject(PLATFORM_ID));
   const transfer = inject(TransferState);
   const response = inject(RESPONSE_INIT, { optional: true });
   const router = inject(Router);
   const api = inject(RecipesApiService);
-  const key = recipePageKey(slug, servings);
+  const key = recipePageKey(slug, servings, units);
 
   let page: RecipePage;
   const handed = transfer.get(key, null);
@@ -71,7 +74,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
     if (!server) transfer.remove(key);
     page = handed;
   } else {
-    const answer = await api.getRecipe(slug, servings);
+    const answer = await api.getRecipe(slug, servings, units);
     page = answer.ok
       ? { kind: 'ready', recipe: answer.value, readAt: new Date().toISOString() }
       : answer.problem.status === 404 || answer.problem.status === 400
@@ -82,13 +85,13 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
   if (page.kind === 'ready' && page.recipe.redirectedFromSlug !== null) {
     // The router navigates to the canonical slug next and this resolver runs again for it: leave it the recipe in
     // hand, so Recipes is read once, and leave the status alone there, so the response stays a 301.
-    transfer.set(recipePageKey(page.recipe.slug, servings), {
+    transfer.set(recipePageKey(page.recipe.slug, servings, units), {
       kind: 'ready',
       recipe: { ...page.recipe, redirectedFromSlug: null },
       readAt: page.readAt,
     });
     if (response) response.status = 301;
-    const queryParams = servings === null ? {} : { servings };
+    const queryParams = { ...(servings === null ? {} : { servings }), ...(units === null ? {} : { units }) };
     return new RedirectCommand(router.createUrlTree(['/recipes', page.recipe.slug], { queryParams }), {
       replaceUrl: true,
     });

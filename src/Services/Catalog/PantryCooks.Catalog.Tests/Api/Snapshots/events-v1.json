@@ -108,6 +108,45 @@
             "nullable": false
           }
         ]
+      },
+      {
+        "name": "measures",
+        "type": "IngredientMeasuresV1",
+        "nullable": true,
+        "fields": [
+          {
+            "name": "density",
+            "type": "IngredientDensityV1",
+            "nullable": true,
+            "fields": [
+              {
+                "name": "grams",
+                "type": "Decimal",
+                "nullable": false
+              },
+              {
+                "name": "amount",
+                "type": "Decimal",
+                "nullable": false
+              },
+              {
+                "name": "unit",
+                "type": "String",
+                "nullable": false
+              },
+              {
+                "name": "gramsPerMillilitre",
+                "type": "Decimal",
+                "nullable": false
+              }
+            ]
+          },
+          {
+            "name": "measure",
+            "type": "String",
+            "nullable": true
+          }
+        ]
       }
     ]
   },

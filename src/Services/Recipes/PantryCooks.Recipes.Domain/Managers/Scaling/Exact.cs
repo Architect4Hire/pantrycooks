@@ -47,6 +47,22 @@ internal readonly record struct Exact : IComparable<Exact>
 
     public static Exact From(Rational value) => Of(value.Numerator, value.Denominator);
 
+    /// <summary>
+    /// A decimal exactly — Catalog's "4.6 g per 1 tsp" is 46/10 — to at most nine places, rounded there, which is far
+    /// finer than any kitchen figure. Null for a value that is negative or too large to hold.
+    /// </summary>
+    public static Exact? FromDecimal(decimal value)
+    {
+        if (value < 0 || value > 1_000_000_000m)
+        {
+            return null;
+        }
+
+        var places = Math.Min((int)value.Scale, 9);
+        var denominator = (long)Math.Pow(10, places);
+        return Of((long)decimal.Round(value * denominator, 0, MidpointRounding.AwayFromZero), denominator);
+    }
+
     public static Exact operator *(Exact left, Exact right)
     {
         var first = Gcd(left.Numerator, right.Denominator);

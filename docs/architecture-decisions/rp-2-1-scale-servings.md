@@ -43,6 +43,9 @@ chose halves over whole items only, which would have made a quarter of a lemon a
 
 ## PC-227 One rounding table, on the server
 
+*Later:* RP.2.2 moved the table to `kitchen-v2`, rounding 100–499 g or ml to the nearest 5, and two of the fixture's
+figures with it (`rp-2-2-units.md`, PC-237).
+
 `KitchenRounding` is the table, in code, with its version (`kitchen-v1`) named on every scaled read. The arithmetic is
 exact (`Exact`, a rational) until the table rounds once; an amount exactly halfway goes up. The unit is chosen from the
 exact amount, within the author's own system — a US measure stays US and a metric one metric, because changing system

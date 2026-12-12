@@ -75,7 +75,9 @@ public sealed class KitchenRoundingTests
     [InlineData("g", 1, 2, "1/1 g smallest")]
     [InlineData("g", 15, 2, "8/1 g")]
     [InlineData("g", 125, 4, "30/1 g")] // 10–99: fives
-    [InlineData("g", 125, 1, "130/1 g")] // 100–999: tens, halfway up
+    [InlineData("g", 125, 1, "125/1 g")] // 100–499: fives (kitchen-v2; v1 made it 130 g)
+    [InlineData("g", 1131, 4, "285/1 g")] // 282.75 g
+    [InlineData("g", 1010, 2, "510/1 g")] // 500–999: tens, halfway up
     [InlineData("g", 1800, 1, "9/5 kg")]
     [InlineData("kg", 1, 4, "250/1 g")]
     [InlineData("kg", 1, 1, "1/1 kg")]
@@ -117,7 +119,7 @@ public sealed class KitchenRoundingTests
     [Fact]
     public void The_table_has_a_version_a_change_to_it_must_move()
     {
-        Assert.Equal("kitchen-v1", KitchenRounding.Version);
+        Assert.Equal("kitchen-v2", KitchenRounding.Version);
         Assert.Equal(0.10m, KitchenRounding.AboutBeyond);
         Assert.Equal(0.05m, KitchenRounding.CupWithin);
     }

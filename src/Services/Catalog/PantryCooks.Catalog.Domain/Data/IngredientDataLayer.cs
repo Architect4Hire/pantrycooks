@@ -23,6 +23,9 @@ internal interface IIngredientDataLayer
         string version, IReadOnlyList<(Guid Id, int Version, IReadOnlyList<DietAnswerRecord> Diets)> answers, DateTimeOffset now,
         CancellationToken cancellationToken);
 
+    Task<StarterImportResult> ImportStarterMeasuresAsync(
+        string version, IReadOnlyList<(Guid Id, int Version, string Measure)> answers, DateTimeOffset now, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<LookupHitRecord>> FindWordsAsync(string locale, IReadOnlyList<string> normalized, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<LookupHitRecord>> SuggestAsync(string locale, string prefix, int take, CancellationToken cancellationToken);
@@ -61,6 +64,10 @@ internal sealed class IngredientDataLayer(IIngredientRepository ingredients) : I
         string version, IReadOnlyList<(Guid Id, int Version, IReadOnlyList<DietAnswerRecord> Diets)> answers, DateTimeOffset now,
         CancellationToken cancellationToken) =>
         ingredients.ImportStarterDietsAsync(version, answers, now, cancellationToken);
+
+    public Task<StarterImportResult> ImportStarterMeasuresAsync(
+        string version, IReadOnlyList<(Guid Id, int Version, string Measure)> answers, DateTimeOffset now, CancellationToken cancellationToken) =>
+        ingredients.ImportStarterMeasuresAsync(version, answers, now, cancellationToken);
 
     public Task<IReadOnlyList<LookupHitRecord>> FindWordsAsync(string locale, IReadOnlyList<string> normalized, CancellationToken cancellationToken) =>
         ingredients.FindWordsAsync(locale, normalized, cancellationToken);

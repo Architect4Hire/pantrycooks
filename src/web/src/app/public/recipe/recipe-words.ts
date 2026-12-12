@@ -7,6 +7,7 @@ import {
   RecipeSource,
   RecipeTaxonomy,
   RecipeTerm,
+  MeasuringSystem,
   ScaledLine,
   ScaledLineNote,
 } from '../../models/recipe.models';
@@ -60,7 +61,24 @@ export function servingsWords(count: number): string {
 const SCALED_NOTE_WORDS: Readonly<Record<Exclude<ScaledLineNote, 'about'>, string>> = {
   smallest: 'rounded up to the smallest measure',
   'part-of-package': 'you’ll use part of it',
+  'no-weight': 'no weight is known for it, so it’s measured by volume',
+  'no-volume': 'no volume is known for it, so it stays a weight',
 };
+
+/**
+ * What the page says about amounts shown in the other system (RP.2.2): how the server converted them, in the words of
+ * the rules it applied (`units-v1`).
+ */
+export function conversionWords(system: MeasuringSystem): string {
+  return system === 'metric'
+    ? 'Shown in metric: weighed ingredients in grams, the rest in millilitres, and small amounts in teaspoons and tablespoons.'
+    : 'Shown in US units: teaspoons, tablespoons and cups, and ounces and pounds for what a recipe weighs.';
+}
+
+/** What a line left as written says when the read converted the rest (RP.2.2): "not converted to metric". */
+export function notConvertedWords(system: MeasuringSystem): string {
+  return system === 'metric' ? 'not converted to metric' : 'not converted to US units';
+}
 
 /**
  * A scaled line's amount as the page writes it (RP.2.1): the server's figure, with "about" before it when the server

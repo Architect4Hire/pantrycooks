@@ -1,5 +1,5 @@
 {
-  "rounding": "kitchen-v1",
+  "rounding": "kitchen-v2",
   "recipes": [
     {
       "title": "Lemony Chicken and Potato Traybake",
@@ -738,8 +738,8 @@
           "at": {
             "1": "40 ml red wine",
             "2": "85 ml red wine",
-            "3": "130 ml red wine",
-            "4": "170 ml red wine",
+            "3": "125 ml red wine",
+            "4": "165 ml red wine",
             "6": "as written",
             "12": "500 ml red wine"
           }

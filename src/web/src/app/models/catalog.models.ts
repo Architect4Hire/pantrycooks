@@ -11,6 +11,13 @@ export type AllergenSource = 'regulatory-list' | 'editor-review';
 export type DietStatus = 'suitable' | 'not-suitable';
 
 /**
+ * How a recipe measures an ingredient (RP.2.2): what decides whether an amount of it is a weight or a volume in the
+ * other measuring system. No answer is measured by volume in metric and stays a weight in US units.
+ */
+export type MeasureAnswer = 'weighed' | 'by-volume' | 'poured';
+const MEASURES: readonly string[] = ['weighed', 'by-volume', 'poured'];
+
+/**
  * The diets an ingredient is answered for (RP.1.9). Dairy-free is the milk allergen's answer, and low-carb, keto and
  * the rest depend on amounts rather than on what an ingredient is, so none of them is answered here.
  */
@@ -127,6 +134,8 @@ export interface AdminIngredient {
   readonly density: Density | null;
   readonly allergens: readonly AllergenFlag[];
   readonly diets: readonly DietAnswer[];
+  /** How a recipe measures it (RP.2.2), or null for no answer. */
+  readonly measure: MeasureAnswer | null;
   readonly nutrition: readonly NutritionLink[];
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -145,6 +154,8 @@ export interface IngredientFields {
   } | null;
   readonly allergens: readonly AllergenFlag[];
   readonly diets: readonly DietAnswer[];
+  /** Always sent, so a save says what it means: `unanswered` clears an answer (RP.2.2). */
+  readonly measure: MeasureAnswer | 'unanswered';
   readonly nutrition: readonly NutritionLink[];
 }
 
@@ -335,6 +346,10 @@ export function decodeAdminIngredient(value: unknown): AdminIngredient | null {
   const decodedDensity = densityBody === null ? null : density(densityBody);
   if (densityBody !== null && decodedDensity === null) return null;
 
+  // Absent from an answer older than RP.2.2: no answer.
+  const measure = body['measure'] ?? null;
+  if (measure !== null && !(text(measure) && MEASURES.includes(measure))) return null;
+
   return text(id) &&
     text(key) &&
     status(body['status']) &&
@@ -359,6 +374,7 @@ export function decodeAdminIngredient(value: unknown): AdminIngredient | null {
         density: decodedDensity,
         allergens,
         diets,
+        measure: measure as MeasureAnswer | null,
         nutrition,
         createdAt,
         updatedAt,

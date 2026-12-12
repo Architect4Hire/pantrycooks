@@ -1,3 +1,4 @@
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.BuildingBlocks.Text;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -13,7 +14,8 @@ internal sealed record IngredientInput(
     DensityViewModel? Density,
     IReadOnlyList<AllergenFlagViewModel?>? Allergens,
     IReadOnlyList<NutritionLinkViewModel?>? Nutrition,
-    IReadOnlyList<DietAnswerViewModel?>? Diets = null);
+    IReadOnlyList<DietAnswerViewModel?>? Diets = null,
+    string? Measure = null);
 
 /// <summary>
 /// What a valid ingredient is (RP.0.9): the rules every write — an editor's create or save, and the starter catalogue —
@@ -64,13 +66,35 @@ internal static partial class IngredientRules
         var allergens = Allergens(input.Allergens, errors);
         var nutrition = Nutrition(input.Nutrition, errors);
         var diets = Diets(input.Diets, errors);
+        var measure = Measure(input.Measure, errors);
 
         if (errors.Count == 0)
         {
             errors.AddRange(Contradictions(allergens, diets));
         }
 
-        return errors.Count > 0 ? null : new IngredientDraft(aisle, names, synonyms, allergens, density, nutrition, diets);
+        return errors.Count > 0 ? null : new IngredientDraft(aisle, names, synonyms, allergens, density, nutrition, diets, measure);
+    }
+
+    /// <summary>
+    /// How a recipe measures the ingredient (RP.2.2): one of <see cref="IngredientMeasures"/>, or null for no answer.
+    /// The request's <c>unanswered</c> has been turned into null before this, so it is never stored.
+    /// </summary>
+    private static string? Measure(string? given, List<(string Field, string Message)> errors)
+    {
+        if (string.IsNullOrWhiteSpace(given))
+        {
+            return null;
+        }
+
+        var measure = given.Trim();
+        if (!IngredientMeasures.All.Contains(measure, StringComparer.Ordinal))
+        {
+            errors.Add(("measure", $"Choose one of: {string.Join(", ", IngredientMeasures.All)}, or {IngredientMeasureRequests.Unanswered}."));
+            return null;
+        }
+
+        return measure;
     }
 
     /// <summary>

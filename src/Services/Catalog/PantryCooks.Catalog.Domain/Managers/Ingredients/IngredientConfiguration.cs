@@ -13,6 +13,9 @@ internal static class IngredientLimits
     public const int ExternalIdMaxLength = 40;
     public const int VocabularyKeyMaxLength = 40;
 
+    /// <summary>An ingredient's measure answer (RP.2.2): <c>weighed</c>, <c>by-volume</c> or <c>poured</c>.</summary>
+    public const int MeasureMaxLength = 20;
+
     /// <summary>The words a lookup key holds: a term, normalized, is never longer than the term.</summary>
     public const int NormalizedMaxLength = TermMaxLength;
 }
@@ -29,6 +32,7 @@ internal sealed class IngredientConfiguration : IEntityTypeConfiguration<Ingredi
         builder.Property(ingredient => ingredient.Status).HasMaxLength(20).IsRequired();
         builder.HasIndex(ingredient => ingredient.Status);
         builder.Property(ingredient => ingredient.AisleKey).HasMaxLength(IngredientLimits.VocabularyKeyMaxLength);
+        builder.Property(ingredient => ingredient.Measure).HasMaxLength(IngredientLimits.MeasureMaxLength);
         builder.Property(ingredient => ingredient.Version).IsConcurrencyToken();
 
         builder.HasOne<ReferenceAisle>().WithMany().HasForeignKey(ingredient => ingredient.AisleKey).OnDelete(DeleteBehavior.Restrict);

@@ -19,6 +19,40 @@ public static class IngredientStates
     public const string Merged = "merged";
 }
 
+/// <summary>
+/// How a recipe measures an ingredient (RP.2.2, PC-235): what decides whether an amount of it is shown as a weight or a
+/// volume in the other measuring system. An ingredient with no answer is measured by volume in metric and stays a
+/// weight in US units.
+/// </summary>
+public static class IngredientMeasures
+{
+    /// <summary>Weighed in metric — flour, sugar, cocoa — and measured in cups in US units.</summary>
+    public const string Weighed = "weighed";
+
+    /// <summary>Measured by volume in both systems — butter, oats, nuts, rice: millilitres in metric, cups in US units.</summary>
+    public const string ByVolume = "by-volume";
+
+    /// <summary>A liquid, poured and measured by volume — milk, oil, broth: millilitres in metric, cups in US units.</summary>
+    public const string Poured = "poured";
+
+    public static IReadOnlyList<string> All { get; } = [Weighed, ByVolume, Poured];
+}
+
+/// <summary>
+/// How heavy a volume of the ingredient is, as Catalog's editor entered it (PC-56): <paramref name="Grams"/> for
+/// <paramref name="Amount"/> of the volume unit <paramref name="Unit"/> — "125 g per 1 cup" — and the grams per
+/// millilitre worked out from it. A consumer converting by it uses the entered figures, so 1 cup of flour is exactly the
+/// 125 g the citation says.
+/// </summary>
+public sealed record IngredientDensityV1(decimal Grams, decimal Amount, string Unit, decimal GramsPerMillilitre);
+
+/// <summary>
+/// What a consumer needs to show an amount of the ingredient in the other measuring system (RP.2.2): its density, or
+/// null when Catalog has none, and how a recipe measures it — one of <see cref="IngredientMeasures"/>, or null for no
+/// answer.
+/// </summary>
+public sealed record IngredientMeasuresV1(IngredientDensityV1? Density, string? Measure);
+
 /// <summary>What one of an ingredient's words is to it, in the order a word is kept when two share a form.</summary>
 public static class IngredientWordKinds
 {
@@ -104,8 +138,9 @@ public sealed record IngredientWordV1(string Locale, string Form, string Kind);
 /// </para>
 /// <para>
 /// <paramref name="Allergens"/> and <paramref name="Diets"/> arrived with RP.1.9 as optional fields: a message without
-/// them (null) says nothing about them, which a consumer reads as nothing known. Density, aisle and nutrition links
-/// are not carried yet; RP.2.2's conversion adds what it needs the same way.
+/// them (null) says nothing about them, which a consumer reads as nothing known. <paramref name="Measures"/> arrived
+/// with RP.2.2 the same way: null from an older producer, and always an object, its parts null when unknown, from a
+/// newer one. Aisle and nutrition links are not carried yet.
 /// </para>
 /// <para>
 /// One word means one ingredient at most in Catalog at any instant, but a consumer applying two ingredients'
@@ -126,6 +161,7 @@ public sealed record IngredientWordV1(string Locale, string Form, string Kind);
 /// </param>
 /// <param name="Allergens">Every allergen answered for it (RP.1.9); one not listed is not confirmed. Null from an older producer.</param>
 /// <param name="Diets">Every diet answered for it (RP.1.9); one not listed is not confirmed. Null from an older producer.</param>
+/// <param name="Measures">Its density and how a recipe measures it (RP.2.2). Null from an older producer.</param>
 [IntegrationEvent("Catalog.IngredientChanged", 1)]
 public sealed record IngredientChangedV1(
     Guid IngredientId,
@@ -136,7 +172,8 @@ public sealed record IngredientChangedV1(
     IReadOnlyList<IngredientNameV1> Names,
     IReadOnlyList<IngredientWordV1> Words,
     IReadOnlyList<IngredientAllergenV1>? Allergens = null,
-    IReadOnlyList<IngredientDietV1>? Diets = null) : IIntegrationEvent;
+    IReadOnlyList<IngredientDietV1>? Diets = null,
+    IngredientMeasuresV1? Measures = null) : IIntegrationEvent;
 
 /// <summary>One ingredient as the internal read answers it: the same facts <see cref="IngredientChangedV1"/> carries.</summary>
 public sealed record IngredientV1(
@@ -148,7 +185,8 @@ public sealed record IngredientV1(
     IReadOnlyList<IngredientNameV1> Names,
     IReadOnlyList<IngredientWordV1> Words,
     IReadOnlyList<IngredientAllergenV1>? Allergens = null,
-    IReadOnlyList<IngredientDietV1>? Diets = null);
+    IReadOnlyList<IngredientDietV1>? Diets = null,
+    IngredientMeasuresV1? Measures = null);
 
 /// <summary>One page of every ingredient Catalog holds, in key order.</summary>
 /// <param name="Ingredients">The ingredients on this page, in every state.</param>

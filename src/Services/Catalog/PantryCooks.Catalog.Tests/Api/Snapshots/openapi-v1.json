@@ -1078,6 +1078,12 @@
             "items": {
               "$ref": "#/components/schemas/DietAnswerServiceModel"
             }
+          },
+          "measure": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1395,6 +1401,12 @@
             "items": {
               "$ref": "#/components/schemas/DietAnswerViewModel"
             }
+          },
+          "measure": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1587,6 +1599,44 @@
           }
         }
       },
+      "IngredientDensityV1": {
+        "required": [
+          "grams",
+          "amount",
+          "unit",
+          "gramsPerMillilitre"
+        ],
+        "type": "object",
+        "properties": {
+          "grams": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "gramsPerMillilitre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "IngredientDietV1": {
         "required": [
           "diet",
@@ -1660,6 +1710,31 @@
           },
           "matchedText": {
             "type": "string"
+          }
+        }
+      },
+      "IngredientMeasuresV1": {
+        "required": [
+          "density",
+          "measure"
+        ],
+        "type": "object",
+        "properties": {
+          "density": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IngredientDensityV1"
+              }
+            ]
+          },
+          "measure": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1774,6 +1849,12 @@
             "items": {
               "$ref": "#/components/schemas/DietStatusServiceModel"
             }
+          },
+          "measure": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1931,6 +2012,16 @@
             "items": {
               "$ref": "#/components/schemas/IngredientDietV1"
             }
+          },
+          "measures": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IngredientMeasuresV1"
+              }
+            ]
           }
         }
       },
@@ -2185,6 +2276,12 @@
             "items": {
               "$ref": "#/components/schemas/DietAnswerViewModel"
             }
+          },
+          "measure": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

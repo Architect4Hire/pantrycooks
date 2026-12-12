@@ -1,5 +1,14 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  afterNextRender,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -13,6 +22,8 @@ import {
   PcNoticeComponent,
   PcPageHeadComponent,
   PcRuledListComponent,
+  PcSegmentedComponent,
+  PcSegmentedOption,
   PcServingsStepperComponent,
   PcSheetComponent,
   PcTopicCardComponent,
@@ -20,8 +31,10 @@ import {
 import { map } from 'rxjs';
 
 import { injectPublicOrigin } from '../../core/public-origin';
-import { AllergenState, DietState, Recipe } from '../../models/recipe.models';
-import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService } from '../../services/recipes-api.service';
+import { AllergenState, DietState, MeasuringSystem, Recipe } from '../../models/recipe.models';
+import { PreferencesApiService } from '../../services/preferences-api.service';
+import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService, unitsParam } from '../../services/recipes-api.service';
+import { SessionService } from '../../services/session.service';
 import { KitchenPanelComponent } from './kitchen-panel.component';
 import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
 import { RecipeHead } from './recipe-head';
@@ -36,6 +49,8 @@ import {
   DIET_STATE_WORDS,
   DIFFICULTY_WORDS,
   SOURCE_WORDS,
+  conversionWords,
+  notConvertedWords,
   creditWords,
   minutesWords,
   scaledAmountWords,
@@ -68,6 +83,10 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
  * multiplies and rounds nothing — keeping the amounts on screen until they arrive, and putting the count back if the
  * read fails. The count is in the address (`?servings=6`), which the server renders scaled too.
  *
+ * Beside it, a US / Metric toggle (RP.2.2, CK-02) starts on the system the recipe is written in, reads it again in the
+ * other, and keeps the choice in the address (`?units=metric`). A signed-in cook whose account prefers the other system
+ * sees it switched once the page has loaded, unless the address already chose.
+ *
  * The recipe is read by {@link recipePageResolver} before the page renders, which also sets the response's status:
  * a 301 for a retired slug, a 404 for a recipe that is not public, a 503 when Recipes did not answer. One page head
  * serves all three, its heading saying which.
@@ -88,6 +107,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     PcNoticeComponent,
     PcPageHeadComponent,
     PcRuledListComponent,
+    PcSegmentedComponent,
     PcServingsStepperComponent,
     PcSheetComponent,
     PcTopicCardComponent,
@@ -106,6 +126,8 @@ export class RecipePageComponent {
   private readonly origin = injectPublicOrigin();
   private readonly router = inject(Router);
   private readonly recipes = inject(RecipesApiService);
+  private readonly session = inject(SessionService);
+  private readonly preferences = inject(PreferencesApiService);
 
   protected readonly page = toSignal(this.route.data.pipe(map((data) => data['page'] as RecipePage)), {
     requireSync: true,
@@ -137,6 +159,18 @@ export class RecipePageComponent {
   protected readonly servings = linkedSignal(() => this.shown()?.scaling?.servings ?? this.baseServings());
   /** The count the amounts on screen are for. */
   protected readonly shownServings = computed(() => this.shown()?.scaling?.servings ?? this.baseServings());
+  /** The system the recipe is written in: what the toggle starts on. */
+  protected readonly writtenSystem = computed<MeasuringSystem>(() => this.recipe()?.units.written ?? 'us');
+  /** The system the amounts on screen are in. */
+  protected readonly shownSystem = computed<MeasuringSystem>(() => this.shown()?.units.asked ?? this.writtenSystem());
+  /** The system on the toggle: the one asked for, ahead of the amounts while they are on their way. */
+  protected readonly system = linkedSignal<MeasuringSystem>(() => this.shownSystem());
+  /** Whether the amounts on screen were converted into the other system. */
+  protected readonly converted = computed(() => this.shownSystem() !== this.writtenSystem());
+  protected readonly systems: readonly PcSegmentedOption[] = [
+    { value: 'us', label: 'US' },
+    { value: 'metric', label: 'Metric' },
+  ];
   /** Whether the amounts on screen are for another count than the recipe's own. */
   protected readonly scaled = computed(() => {
     const shown = this.shownServings();
@@ -151,6 +185,8 @@ export class RecipePageComponent {
   protected readonly scaledAmountWords = scaledAmountWords;
   protected readonly scaledNoteWords = scaledNoteWords;
   protected readonly servingsWords = servingsWords;
+  protected readonly conversionWords = conversionWords;
+  protected readonly notConvertedWords = notConvertedWords;
   /** Which press the latest read answers, so an answer that arrives after a later press is dropped. */
   private press = 0;
 
@@ -206,6 +242,19 @@ export class RecipePageComponent {
       .pipe(takeUntilDestroyed())
       .subscribe((data) => this.head.show(data['page'] as RecipePage, this.origin));
     inject(DestroyRef).onDestroy(() => this.head.clear());
+
+    // A signed-in cook's own system (RP.0.7), applied once the page has loaded and only in the browser: the server's
+    // page is the same for every visitor. An address that already chose a system is the cook's latest word, and wins.
+    afterNextRender(async () => {
+      if (unitsParam(this.route.snapshot.queryParamMap.get('units')) !== null) return;
+      await this.session.ensureChecked();
+      if (this.session.session().status !== 'signed-in') return;
+      const answer = await this.preferences.getPreferences();
+      const preferred = answer.ok ? unitsParam(answer.value.unitSystem) : null;
+      if (preferred !== null && preferred !== this.shownSystem() && this.recipe()) {
+        await this.reread(this.servings(), preferred, { address: false });
+      }
+    });
   }
 
   /**
@@ -213,17 +262,33 @@ export class RecipePageComponent {
    * when it is the recipe's own, rather than reading the recipe as written: that read would count as another view of
    * the page (PC-232), and the server answers its own count with the author's text anyway.
    */
-  protected async scaleTo(count: number): Promise<void> {
+  protected scaleTo(count: number): Promise<void> {
+    return this.baseServings() === null ? Promise.resolve() : this.reread(count, this.system());
+  }
+
+  /** Reads the recipe again in `system` (RP.2.2), at the count on the stepper. */
+  protected showIn(system: string): Promise<void> {
+    const chosen = unitsParam(system);
+    return chosen === null ? Promise.resolve() : this.reread(this.servings(), chosen);
+  }
+
+  /**
+   * Reads the recipe scaled to `count` and shown in `system`, and shows its amounts when they arrive; the page
+   * multiplies and converts nothing itself. The system is always named, even the one the recipe is written in, and so
+   * is the recipe's own count: a read naming neither would count as another view of the page (PC-232). On a failure the
+   * stepper and the toggle go back to what the amounts on screen are for.
+   */
+  private async reread(count: number | null, system: MeasuringSystem, options = { address: true }): Promise<void> {
     const recipe = this.recipe();
-    const base = this.baseServings();
-    if (!recipe || base === null) return;
+    if (!recipe) return;
 
     const press = ++this.press;
     this.servings.set(count);
+    this.system.set(system);
     this.scaling.set(true);
     this.scalingFailed.set(false);
 
-    const answer = await this.recipes.getRecipe(recipe.slug, count);
+    const answer = await this.recipes.getRecipe(recipe.slug, count, system);
     // A later press, or another recipe, has taken over: this answer is for nothing on screen.
     if (press !== this.press || this.recipe()?.id !== recipe.id) return;
 
@@ -231,13 +296,19 @@ export class RecipePageComponent {
     if (!answer.ok || answer.value.id !== recipe.id) {
       this.scalingFailed.set(true);
       this.servings.set(this.shownServings());
+      this.system.set(this.shownSystem());
       return;
     }
 
     this.shown.set(answer.value);
+    if (!options.address) return;
+    const base = this.baseServings();
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { servings: count === base ? null : count },
+      queryParams: {
+        servings: count === null || count === base ? null : count,
+        units: system === this.writtenSystem() ? null : system,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

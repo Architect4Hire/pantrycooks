@@ -2726,7 +2726,7 @@ the seed recipes at 1, 2, 3, 4, 6 and 12 servings; report anything that differs 
     failure notice putting the count back, and no sideways scroll. The scaled page is in the server HTML.
   - **Not run: the live AppHost.** It was running on the earlier build, and restarting its resources was left to the
     owner. The recipe journey and Lighthouse were not run either.
-## RP.2.2 US and metric units — MVP
+## RP.2.2 US and metric units — MVP — done
 
 ```text
 SCOPE: A US / metric toggle on the recipe page, using weight for baking ingredients in metric.
@@ -2740,6 +2740,66 @@ BEHAVIOR: Inspect what exists; show the conversion rules; wait for approval; imp
 both systems; report anything that differs from what was asked.
 ```
 
+- done
+- Delivered: a US / Metric toggle beside the servings stepper, the public read converted by exact rules on the server
+  (`units-v1`), and the Catalog answer that decides grams or millilitres. The decisions are in
+  `docs/architecture-decisions/rp-2-2-units.md` (PC-233..PC-238). The owner approved the conversion rules and the move
+  to `kitchen-v2` before implementation, and chose on three questions:
+  - Catalog answers how a recipe measures each ingredient — weighed, by volume or poured — with butter, oats and nuts by
+    volume (PC-235);
+  - a metric weight becomes cups in US units only for ingredients a recipe measures by the cup; meat, fish, cheese and
+    produce stay weights (PC-234);
+  - a signed-in cook's saved system switches the page after it loads (PC-238).
+
+  ```text
+  Catalog  Ingredients + Measure; starter-measures.json (19 weighed, 62 by volume, 45 poured, 225 unanswered)
+           IngredientChanged.v1 + internal read + measures { density as entered, measure }    additions only
+           admin save + measure: left out keeps it, "unanswered" clears it; the editor page's "How a recipe measures it"
+  Recipes  projection + density as entered, measure, HasMeasures (caught up at the same version)
+           GET /api/v1/recipes/{slug}?units=us|metric   + units { written, asked, conversions: "units-v1" }
+           Managers/Scaling/MeasureConversion · KitchenRounding kitchen-v2 · RecipeScaler.Line
+  Web      pc-segmented US | Metric; ?units= in the address and the server's render; the account's system after load
+  ```
+
+  What differs from what was asked:
+  - **Two services and two pages, not one service.** Weight for baking turns on a fact Catalog did not hold, so
+    Catalog gained the measure answer, a starter review and an editor field, and publishes its densities, which RP.1.8
+    left out of the event (PC-235, PC-236).
+  - **Metric weighs only what a recipe weighs.** Butter, oats and nuts are millilitres in metric, as the owner chose,
+    and every unanswered ingredient is too; spoons stay spoons below ¼ cup.
+  - **`kitchen-v2`** rounds 100–499 g or ml to the nearest 5, so a cup of flour reads 125 g; two of RP.2.1's figures
+    moved with it (PC-237).
+  - **A weight with no density stays a weight in US units and says so** (`no-volume`), mirroring the restriction's
+    "keeps its volume and says so" in metric (`no-weight`) — the review's finding.
+  - **A read in a system is not a view** (PC-233); the toggle never inflates the trending row.
+  - **Not converted:** a container's size in brackets, the method's amounts and temperatures, and RP.2.1's
+    left-alone lines (waiting for review, a second measure, a judged amount). The toggle does not save a preference.
+- Review: `@test-gap-analyzer` ranked nine items. **Two were defects and are fixed**, each with a test shown to fail
+  without the fix: a blank `measure` silently cleared an answer, and a US weight kept for want of a density said
+  nothing. The page's conversion sentence is reworded to match the rules, and **two gaps are closed** (the ¼-cup
+  boundary; a line waiting for review on a units-only read). **Recorded in the record:** a later starter review cannot
+  tell an editor's cleared answer from none (as RP.1.9's diet review); no end-to-end journey; one extra read for a
+  signed-in cook who prefers the other system.
+- Verification:
+  - **The fixture in both systems: every line of the nine seed recipes** — the page seed's three, written in US units,
+    and the six development samples, in metric — in US units and in metric, at the recipe's own count and at one
+    serving, converted by the densities and answers Catalog publishes from its starter files. All 252 figures were read
+    by hand before becoming the expectation (`Scaling/Fixtures/seed-recipes-converted.json`). Among them: ¾ cup brown
+    sugar → 165 g, 1 cup flour → 125 g, ½ cup butter → 120 ml, 250 ml red wine → 1 cup, 600 g carrots → 1 1/4 lb,
+    30 g butter → 2 tbsp.
+  - Tests: **816 Recipes** (up from 794), **304 Catalog** (up from 291), **201 platform**. Web: `npm run build` is clean
+    and `npm test` passes — the page contract, 622 library specs and 310 app specs.
+  - `dotnet build PantryCooks.slnx` (Release, warnings as errors) and `dotnet format --verify-no-changes` on every
+    project touched are clean; Prettier passes on every web file touched.
+  - Snapshots regenerated and read, additions only: Catalog's `events-v1.json` (`measures`) and `openapi-v1.json`
+    (`measure`), Recipes' `openapi-v1.json` (`units`).
+  - Two migrations: Catalog adds one nullable column; Recipes adds four nullable columns and `HasMeasures` (default
+    false), which the next backfill catches up. Both were made with the Domain as the startup project, the one that
+    references EF's design tools.
+  - **The built SSR host behind a stand-in Recipes, in a browser** at 390px and 1440px, light and dark: the toggle
+    beside the stepper, converted amounts and their notes, the address following the choice, and the cookies (no
+    serving count) with a toggle and no stepper.
+  - **Not run:** the live AppHost (it runs the earlier build), the recipe journey, and Lighthouse.
 ## RP.2.3 Cook mode — MVP
 
 ```text

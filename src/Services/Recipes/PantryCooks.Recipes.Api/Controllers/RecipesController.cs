@@ -38,15 +38,26 @@ public sealed class RecipesController(IRecipeFacade recipes) : ControllerBase
     /// that does not say how many it serves is answered as written, with <c>scaling</c> null, and so is every line
     /// when <c>servings</c> is the count it already serves. A count outside 1–100 is a 400 under <c>servings</c>.
     /// </remarks>
+    /// <remarks>
+    /// Given <c>units</c> — <c>us</c> or <c>metric</c> — each line written in the other system is shown in that one, by
+    /// the conversion rules named in <c>units.conversions</c> (<c>units-v1</c>, RP.2.2, CK-02): in metric, weights become
+    /// grams, a cup or more of a weighed ingredient becomes grams by its density — or millilitres, noted
+    /// <c>no-weight</c>, when it has none — any other cup becomes millilitres, and spoons stay spoons; in US units,
+    /// millilitres become spoons and cups, and grams become cups for an ingredient a recipe measures by the cup, ounces
+    /// and pounds otherwise. <c>units.written</c> says which system the recipe is written in, on every read. Anything
+    /// else in <c>units</c> is a 400 under <c>units</c>.
+    /// </remarks>
     /// <param name="slug">The recipe's slug, current or retired.</param>
     /// <param name="servings">The serving count to scale the ingredients to, or none to read them as written.</param>
+    /// <param name="units">The measuring system to show the ingredients in, <c>us</c> or <c>metric</c>, or none.</param>
     /// <param name="cancellationToken">The request's cancellation.</param>
     [HttpGet("{slug}")]
     [ProducesResponseType<RecipeServiceModel>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-    public async Task<IActionResult> Get(string slug, [FromQuery] int? servings, CancellationToken cancellationToken) =>
-        Respond(await recipes.GetBySlugAsync(slug, servings, cancellationToken));
+    public async Task<IActionResult> Get(
+        string slug, [FromQuery] int? servings, [FromQuery] string? units, CancellationToken cancellationToken) =>
+        Respond(await recipes.GetBySlugAsync(slug, servings, units, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);

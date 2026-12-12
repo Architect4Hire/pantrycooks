@@ -54,6 +54,8 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
             .LoadAsync(cancellationToken).ConfigureAwait(false);
         await context.IngredientDiets.Where(answer => ids.Contains(answer.IngredientId))
             .LoadAsync(cancellationToken).ConfigureAwait(false);
+        await context.IngredientDensities.Where(density => ids.Contains(density.IngredientId))
+            .LoadAsync(cancellationToken).ConfigureAwait(false);
 
         var words = context.ChangeTracker.Entries<IngredientLookupKey>()
             .Where(entry => entry.State is not (EntityState.Deleted or EntityState.Detached))
@@ -75,9 +77,20 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
             .Select(entry => entry.Entity)
             .ToLookup(answer => answer.IngredientId);
 
+        var densities = context.ChangeTracker.Entries<IngredientDensity>()
+            .Where(entry => entry.State is not (EntityState.Deleted or EntityState.Detached))
+            .Select(entry => entry.Entity)
+            .ToDictionary(density => density.IngredientId);
+
         foreach (var ingredient in changed)
         {
-            outbox.Enqueue(ToEvent(ingredient, names[ingredient.Id], words[ingredient.Id], allergens[ingredient.Id], diets[ingredient.Id]));
+            outbox.Enqueue(ToEvent(
+                ingredient,
+                names[ingredient.Id],
+                words[ingredient.Id],
+                allergens[ingredient.Id],
+                diets[ingredient.Id],
+                densities.GetValueOrDefault(ingredient.Id)));
         }
     }
 
@@ -86,7 +99,8 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
         IEnumerable<IngredientName> names,
         IEnumerable<IngredientLookupKey> words,
         IEnumerable<IngredientAllergen> allergens,
-        IEnumerable<IngredientDiet> diets) => new(
+        IEnumerable<IngredientDiet> diets,
+        IngredientDensity? density = null) => new(
         ingredient.Id,
         ingredient.Key,
         ingredient.Status,
@@ -111,5 +125,13 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
         ingredient.Status == IngredientStatuses.Merged
             ? []
             : [.. diets.OrderBy(answer => IngredientFacts.Diets.ToList().IndexOf(answer.DietKey))
-                .Select(answer => new IngredientDietV1(answer.DietKey, answer.Status))]);
+                .Select(answer => new IngredientDietV1(answer.DietKey, answer.Status))],
+
+        // How an amount of it is shown in the other measuring system (RP.2.2): always an object, so a consumer can tell
+        // "nothing known" from a message that predates it. A merged ingredient's measures went to its survivor.
+        ingredient.Status == IngredientStatuses.Merged
+            ? new IngredientMeasuresV1(null, null)
+            : new IngredientMeasuresV1(
+                density is null ? null : new IngredientDensityV1(density.Grams, density.Amount, density.UnitKey, density.GramsPerMillilitre),
+                ingredient.Measure));
 }

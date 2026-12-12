@@ -33,6 +33,13 @@ public interface IRecipeFacade
     /// recipe that does not say how many it serves is answered as written, with no <c>scaling</c>.
     /// </summary>
     Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, int? servings, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The same recipe scaled to <paramref name="servings"/> and shown in <paramref name="units"/> — <c>us</c> or
+    /// <c>metric</c> — when either is given (RP.2.2, CK-02); null reads that part as written.
+    /// </summary>
+    Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
+        string? slug, int? servings, string? units, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -221,9 +228,22 @@ internal sealed class RecipeFacade(IRecipeReadBusiness recipes, IAnalyticsLog an
     public Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken) =>
         GetBySlugAsync(slug, servings: null, cancellationToken);
 
+    public Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
+        string? slug, int? servings, CancellationToken cancellationToken) =>
+        GetBySlugAsync(slug, servings, units: null, cancellationToken);
+
     public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
-        string? slug, int? servings, CancellationToken cancellationToken)
+        string? slug, int? servings, string? units, CancellationToken cancellationToken)
     {
+        if (units is not null && !MeasuringSystems.All.Contains(units, StringComparer.Ordinal))
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "The measuring system can't be used.",
+                "units",
+                $"Choose one of: {string.Join(", ", MeasuringSystems.All)}.");
+        }
+
         if (servings is < ScalingLimits.MinServings or > ScalingLimits.MaxServings)
         {
             return OperationError.ForField(
@@ -233,14 +253,15 @@ internal sealed class RecipeFacade(IRecipeReadBusiness recipes, IAnalyticsLog an
                 $"Choose a whole number of servings from {ScalingLimits.MinServings} to {ScalingLimits.MaxServings}.");
         }
 
-        var result = await recipes.GetBySlugAsync(slug, servings, cancellationToken).ConfigureAwait(false);
+        var result = await recipes.GetBySlugAsync(slug, servings, units, cancellationToken).ConfigureAwait(false);
 
         // One answered public read is one recipe page served, and so one view in the funnel (RP.0.11): which recipe
         // and where, never who, and never where the visitor came from — a referrer is a string no field may hold.
         // A refused read records nothing. This is the signal Search's trending row is ranked on (RP.1.17, PC-202).
         // A scaled read is not another view (PC-232): each press of the servings stepper reads the recipe again, and
-        // counting those would rank a recipe by how often one cook changed their mind.
-        if (result.Succeeded && servings is null)
+        // counting those would rank a recipe by how often one cook changed their mind. A read in another measuring system
+        // is the same page again too (RP.2.2): the toggle, and a signed-in cook's preference applied after load.
+        if (result.Succeeded && servings is null && units is null)
         {
             analytics.Record(AnalyticsEventNames.RecipeViewed, fields => fields
                 .Id(RecipeViews.RecipeIdField, result.Value.Id)

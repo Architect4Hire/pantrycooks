@@ -44,7 +44,8 @@ internal static class IngredientMapping
                         ? new DietStatusServiceModel(diet, name, answer.Status, answer.Source, answer.Citation)
                         : new DietStatusServiceModel(diet, name, DietStatuses.NotConfirmed, null, null);
                 }),
-            ]);
+            ],
+            record.Measure);
     }
 
     /// <summary>The editors' view: every locale, the stored flags only, and the version to save against.</summary>
@@ -64,7 +65,8 @@ internal static class IngredientMapping
         [.. record.Nutrition.Select(link => new NutritionLinkServiceModel(link.Source, link.ExternalId))],
         record.CreatedAt,
         record.UpdatedAt,
-        [.. record.DietAnswers.Select(answer => new DietAnswerServiceModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))]);
+        [.. record.DietAnswers.Select(answer => new DietAnswerServiceModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))],
+        record.Measure);
 
     public static IngredientMatchServiceModel ToMatch(LookupHitRecord hit, string? matchedBy = null) =>
         new(hit.IngredientId, hit.Key, hit.Name, hit.Plural, matchedBy ?? hit.Kind, hit.Text);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Tags;
 
 namespace PantryCooks.Recipes.Domain.Managers.Scaling;
 
@@ -31,19 +32,44 @@ internal static class RecipeScaler
     /// <summary>The factor that takes a recipe serving <paramref name="from"/> to <paramref name="to"/>.</summary>
     public static Exact Factor(int to, int from) => Exact.Of(to, from);
 
-    /// <summary>The line at <paramref name="factor"/> times the amounts its author wrote.</summary>
-    public static RecipeScaledLineServiceModel Scale(string text, LineParse? parse, Exact factor)
+    /// <summary>The line at <paramref name="factor"/> times the amounts its author wrote, in the author's own units.</summary>
+    public static RecipeScaledLineServiceModel Scale(string text, LineParse? parse, Exact factor) =>
+        Line(text, parse, factor, system: null, facts: null) ?? AsWritten;
+
+    /// <summary>
+    /// The line as a read asks for it (RP.2.1, RP.2.2): at <paramref name="factor"/> times the amounts its author wrote,
+    /// and in <paramref name="system"/> when one is asked for. Null when the author's text is already right for the read —
+    /// the recipe's own count and a line already in the system shown, or nothing to scale or convert.
+    /// </summary>
+    public static RecipeScaledLineServiceModel? Line(
+        string text, LineParse? parse, Exact factor, string? system, IngredientMeasureFacts? facts)
     {
         ArgumentNullException.ThrowIfNull(text);
 
+        var scaling = factor != Exact.One;
+        if (!scaling && system is null)
+        {
+            return null;
+        }
+
+        // What a line left as written answers: scaled, every line says what became of it (RP.2.1); converted only, a line
+        // says so only when it is written in the other system, which is the one thing a cook could misread (RP.2.2).
+        RecipeScaledLineServiceModel? LeftAlone(string? unitKey) =>
+            scaling ? NotScaled : MeasureConversion.IsOtherSystem(unitKey, system!) ? NotScaled : null;
+
         if (parse is null || !ParseStatuses.IsTrusted(parse.Status) || parse.Quantity is null)
         {
-            return HasAmount(text) ? NotScaled : AsWritten;
+            if (!HasAmount(text))
+            {
+                return scaling ? AsWritten : null;
+            }
+
+            return LeftAlone(IngredientLineGrammar.ReadMeasure(text)?.UnitKey);
         }
 
         if (parse.Quantity.Kind == QuantityKinds.ToTaste)
         {
-            return AsWritten;
+            return scaling ? AsWritten : null;
         }
 
         // The measure is read from the text itself, so it can be replaced in it; when it is not the measure the
@@ -52,13 +78,35 @@ internal static class RecipeScaler
         if (measure is null || measure.Quantity != parse.Quantity || measure.UnitKey != parse.UnitKey
             || measure.UnitText != parse.UnitText || IngredientUnits.IsJudged(measure.UnitWord) || measure.SecondMeasure)
         {
-            return NotScaled;
+            return LeftAlone(measure?.UnitKey ?? parse.UnitKey);
         }
 
-        var low = Exact.From(parse.Quantity.Low!.Value) * factor;
-        Exact? high = parse.Quantity.High is { } top ? Exact.From(top) * factor : null;
+        RoundedAmount rounded;
+        var noWeight = false;
+        var noVolume = false;
+        try
+        {
+            var low = Exact.From(parse.Quantity.Low!.Value) * factor;
+            Exact? high = parse.Quantity.High is { } top ? Exact.From(top) * factor : null;
 
-        var rounded = KitchenRounding.Round(measure.UnitKey, low, high);
+            var converted = system is null ? null : MeasureConversion.Convert(measure.UnitKey, low, high, system, facts);
+            if (!scaling && converted is null)
+            {
+                // Already in the system shown, a spoon in metric, or a count: the author's text is right.
+                return null;
+            }
+
+            rounded = converted is null
+                ? KitchenRounding.Round(measure.UnitKey, low, high)
+                : KitchenRounding.Round(converted.BaseKey, converted.Low, converted.High);
+            noWeight = converted?.NoWeight ?? false;
+            noVolume = converted?.NoVolume ?? false;
+        }
+        catch (OverflowException)
+        {
+            // An amount near the family schema's bound, multiplied past what can be held exactly: left as written.
+            return NotScaled;
+        }
 
         // An amount no recipe can hold — a stored figure near the family schema's bound, scaled up — is not scaled,
         // rather than failing the read for everyone who asks for that count.
@@ -66,6 +114,7 @@ internal static class RecipeScaler
         {
             return NotScaled;
         }
+
         var plural = EnglishCount.IsPlural(rounded.High ?? rounded.Low);
         var figure = Figure(rounded);
 
@@ -98,6 +147,16 @@ internal static class RecipeScaler
         if (IngredientLineGrammar.IsContainer(measure.UnitWord) && !(rounded.Low.IsWhole && (rounded.High?.IsWhole ?? true)))
         {
             notes.Add(ScaledLineNotes.PartOfPackage);
+        }
+
+        if (noWeight)
+        {
+            notes.Add(ScaledLineNotes.NoWeight);
+        }
+
+        if (noVolume)
+        {
+            notes.Add(ScaledLineNotes.NoVolume);
         }
 
         // A count has no Catalog unit to name, "each" included: its word, if any, is in the amount.

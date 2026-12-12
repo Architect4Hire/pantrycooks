@@ -59,7 +59,7 @@ public sealed class ScalingApiTests(RecipesApiFactory api) : IClassFixture<Recip
         Assert.Equal(4, scaling["recipeServings"]!.GetValue<int>());
         Assert.Equal(3, scaling["factor"]!["numerator"]!.GetValue<long>());
         Assert.Equal(1, scaling["factor"]!["denominator"]!.GetValue<long>());
-        Assert.Equal("kitchen-v1", scaling["rounding"]!.GetValue<string>());
+        Assert.Equal("kitchen-v2", scaling["rounding"]!.GetValue<string>());
 
         var lines = page["ingredientGroups"]![0]!["lines"]!.AsArray();
         var scaled = lines[0]!["scaled"]!;
@@ -75,6 +75,44 @@ public sealed class ScalingApiTests(RecipesApiFactory api) : IClassFixture<Recip
         var asWritten = JsonNode.Parse(await visitor.GetStringAsync($"/api/v1/recipes/{slug}", Cancel))!;
         Assert.Null(asWritten["scaling"]);
         Assert.Null(asWritten["ingredientGroups"]![0]!["lines"]![0]!["scaled"]);
+    }
+
+    [Fact]
+    public async Task A_visitor_reads_a_recipe_in_metric_under_the_names_a_page_binds_to()
+    {
+        var slug = await PublishedAsync();
+        using var visitor = api.Anonymous();
+
+        var page = JsonNode.Parse(await visitor.GetStringAsync($"/api/v1/recipes/{slug}?units=metric", Cancel))!;
+
+        var units = page["units"]!;
+        Assert.Equal("us", units["written"]!.GetValue<string>());
+        Assert.Equal("metric", units["asked"]!.GetValue<string>());
+        Assert.Equal("units-v1", units["conversions"]!.GetValue<string>());
+
+        // Spoons stay spoons in metric, so the author's text is right and the line carries nothing.
+        Assert.Null(page["ingredientGroups"]![0]!["lines"]![0]!["scaled"]);
+        Assert.Null(page["scaling"]);
+
+        // Every read says which system the recipe is written in.
+        var asWritten = JsonNode.Parse(await visitor.GetStringAsync($"/api/v1/recipes/{slug}", Cancel))!;
+        Assert.Equal("us", asWritten["units"]!["written"]!.GetValue<string>());
+        Assert.Null(asWritten["units"]!["asked"]);
+    }
+
+    [Theory]
+    [InlineData("imperial")]
+    [InlineData("METRIC")]
+    public async Task A_system_that_is_not_one_is_a_400_under_units(string units)
+    {
+        var slug = await PublishedAsync();
+        using var visitor = api.Anonymous();
+
+        using var response = await visitor.GetAsync($"/api/v1/recipes/{slug}?units={units}", Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync(Cancel))!;
+        Assert.NotNull(problem["errors"]!["units"]);
     }
 
     [Theory]

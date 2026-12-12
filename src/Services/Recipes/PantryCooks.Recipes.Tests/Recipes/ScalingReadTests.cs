@@ -46,7 +46,7 @@ public sealed class ScalingReadTests
         Assert.True(read.Succeeded, read.Error?.Code);
         var scaled = read.Value!;
 
-        Assert.Equal(new RecipeScalingServiceModel(8, 4, new RecipeRationalServiceModel(2, 1), "kitchen-v1"), scaled.Scaling);
+        Assert.Equal(new RecipeScalingServiceModel(8, 4, new RecipeRationalServiceModel(2, 1), "kitchen-v2"), scaled.Scaling);
 
         var lines = scaled.IngredientGroups[0].Lines;
         Assert.Equal(("1/4 cup", "olive oil"), (lines[0].Scaled!.Amount, lines[0].Scaled!.Rest));
@@ -77,7 +77,7 @@ public sealed class ScalingReadTests
 
         var read = (await recipes.Public(facade => facade.GetBySlugAsync("as-is", 4, None))).Value!;
 
-        Assert.Equal(new RecipeScalingServiceModel(4, 4, new RecipeRationalServiceModel(1, 1), "kitchen-v1"), read.Scaling);
+        Assert.Equal(new RecipeScalingServiceModel(4, 4, new RecipeRationalServiceModel(1, 1), "kitchen-v2"), read.Scaling);
         Assert.All(read.IngredientGroups[0].Lines, line => Assert.Null(line.Scaled));
     }
 

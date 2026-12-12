@@ -22,6 +22,12 @@ internal interface IStarterCatalogueBusiness
     /// is skipped and logged, never written.
     /// </summary>
     Task<StarterImportResult> ImportDietsAsync(StarterDiets review, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Loads the starter measure review (RP.2.2) once per version onto every listed ingredient no editor has answered,
+    /// each held to the editors' own rules.
+    /// </summary>
+    Task<StarterImportResult> ImportMeasuresAsync(StarterMeasures review, CancellationToken cancellationToken);
 }
 
 internal sealed class StarterCatalogueBusiness(
@@ -104,6 +110,49 @@ internal sealed class StarterCatalogueBusiness(
         }
 
         logger.LogInformation("Loaded starter diet review {Version}: {Added} answered, {Skipped} left to editors, {Refused} refused.",
+            review.Version, result.Added, result.Skipped, refused);
+        return result with { Skipped = result.Skipped + refused };
+    }
+
+    public async Task<StarterImportResult> ImportMeasuresAsync(StarterMeasures review, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+
+        var records = (await data.FindByKeysAsync([.. review.Ingredients.Select(entry => entry.Key)], cancellationToken).ConfigureAwait(false))
+            .ToDictionary(record => record.Key, StringComparer.Ordinal);
+
+        var answers = new List<(Guid Id, int Version, string Measure)>();
+        var refused = 0;
+
+        foreach (var entry in review.Ingredients)
+        {
+            // Gone, merged, or already answered by an editor: theirs stands, and the review says nothing about it.
+            if (!records.TryGetValue(entry.Key, out var record) || record.Status == IngredientStatuses.Merged || record.Measure is not null)
+            {
+                continue;
+            }
+
+            var errors = new List<(string Field, string Message)>();
+            if (IngredientRules.Check(record.ToInput() with { Measure = entry.Measure }, options.Value.SupportedLocales, errors) is not { } draft
+                || draft.Measure is null)
+            {
+                refused++;
+                logger.LogWarning("The starter measure answer for {IngredientKey} was refused: {Fields}.",
+                    entry.Key, string.Join(", ", errors.Select(error => error.Field).Distinct(StringComparer.Ordinal)));
+                continue;
+            }
+
+            answers.Add((record.Id, record.Version, draft.Measure));
+        }
+
+        var result = await data.ImportStarterMeasuresAsync(review.Version, answers, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        if (result.AlreadyApplied)
+        {
+            logger.LogInformation("Starter measure review {Version} is already loaded.", review.Version);
+            return result;
+        }
+
+        logger.LogInformation("Loaded starter measure review {Version}: {Added} answered, {Skipped} left to editors, {Refused} refused.",
             review.Version, result.Added, result.Skipped, refused);
         return result with { Skipped = result.Skipped + refused };
     }

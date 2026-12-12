@@ -67,7 +67,16 @@ internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<
                 ? []
                 : [.. row.Words.Select(word => new IngredientWordV1(word.Locale, word.Normalized, word.Kind))],
             row.Status == IngredientStatuses.Merged ? [] : [.. row.Allergens.Select(flag => new IngredientAllergenV1(flag.Allergen, flag.Status))],
-            row.Status == IngredientStatuses.Merged ? [] : [.. row.Diets.Select(answer => new IngredientDietV1(answer.Diet, answer.Status))])).ToList();
+            row.Status == IngredientStatuses.Merged ? [] : [.. row.Diets.Select(answer => new IngredientDietV1(answer.Diet, answer.Status))],
+
+            // As the event says it (IngredientEvents, RP.2.2).
+            row.Status == IngredientStatuses.Merged
+                ? new IngredientMeasuresV1(null, null)
+                : new IngredientMeasuresV1(
+                    row.Density is { } density
+                        ? new IngredientDensityV1(density.Grams, density.Amount, density.UnitKey, density.GramsPerMillilitre)
+                        : null,
+                    row.Measure))).ToList();
 
         return new IngredientsPageV1(page, rows.Count > take ? page[^1].Key : null);
     }

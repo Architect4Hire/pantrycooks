@@ -53,6 +53,7 @@ const BUTTER: AdminIngredient = {
   density: { grams: 227, amount: 1, unit: 'cup', gramsPerMillilitre: 0.959473, citation: 'USDA FDC 173410.' },
   allergens: [{ allergen: 'milk', status: 'contains', source: 'regulatory-list', citation: 'FD&C Act §201(qq).' }],
   diets: [{ diet: 'vegan', status: 'not-suitable', source: 'editor-review', citation: 'Made from milk.' }],
+  measure: 'by-volume',
   nutrition: [{ source: 'usda-fdc', externalId: '173410' }],
   createdAt: '2026-12-03T12:00:00Z',
   updatedAt: '2026-12-03T12:00:00Z',
@@ -240,6 +241,7 @@ describe('the ingredient catalogue pages (RP.0.9)', () => {
           },
         ],
         diets: [{ diet: 'vegan', status: 'suitable', source: 'editor-review', citation: 'A whole citrus fruit.' }],
+        measure: 'unanswered',
         nutrition: [{ source: 'usda-fdc', externalId: '12345' }],
       });
       expect(TestBed.inject(Router).url).toBe('/admin/catalog/ingredients/y1');
@@ -273,6 +275,23 @@ describe('the ingredient catalogue pages (RP.0.9)', () => {
       expect(sent.density).toEqual({ grams: 230, amount: 1, unit: 'cup', citation: 'USDA FDC 173410.' });
       expect(sent.diets).toEqual(BUTTER.diets);
       expect(text()).toContain('Saved.');
+    });
+
+    it('shows how a recipe measures it, sends a changed answer, and sends unanswered for none (RP.2.2)', async () => {
+      api.saveIngredient.and.callFake((_id, sent) =>
+        Promise.resolve(ok({ ...BUTTER, ...sent, version: 5 } as AdminIngredient)),
+      );
+      await open('/admin/catalog/ingredients/b1');
+
+      expect(control<HTMLSelectElement>('#ingredient-measure').value).toBe('by-volume');
+
+      await choose('#ingredient-measure', 'weighed');
+      await submit();
+      expect(api.saveIngredient.calls.mostRecent().args[1].measure).toBe('weighed');
+
+      await choose('#ingredient-measure', '');
+      await submit();
+      expect(api.saveIngredient.calls.mostRecent().args[1].measure).toBe('unanswered');
     });
 
     it('puts a refusal on the allergen it is about, by where that allergen sat in the list sent', async () => {
@@ -370,6 +389,10 @@ describe('the catalogue decoders (RP.0.9)', () => {
     expect(decodeAdminIngredient({ ...BUTTER, allergens: [{ ...BUTTER.allergens[0], source: 'a blog' }] })).toBeNull();
     expect(decodeAdminIngredient({ ...BUTTER, status: 'deleted' })).toBeNull();
     expect(decodeAdminIngredient({ ...BUTTER, diets: [{ ...BUTTER.diets[0], status: 'free-of' }] })).toBeNull();
+    // How a recipe measures it (RP.2.2): an older answer has none, and an answer the page does not know is refused.
+    const { measure: _measure, ...older } = BUTTER;
+    expect(decodeAdminIngredient(older)?.measure).toBeNull();
+    expect(decodeAdminIngredient({ ...BUTTER, measure: 'liquid' })).toBeNull();
     expect(decodeAdminIngredient({ ...BUTTER, mergedInto: { id: 'z1' } })).toBeNull();
   });
 

@@ -28,7 +28,8 @@ internal sealed record IngredientDraft(
     IReadOnlyList<AllergenFlagRecord> Allergens,
     DensityRecord? Density,
     IReadOnlyList<NutritionLinkRecord> Nutrition,
-    IReadOnlyList<DietAnswerRecord>? Diets = null)
+    IReadOnlyList<DietAnswerRecord>? Diets = null,
+    string? Measure = null)
 {
     public IReadOnlyList<LookupKeyRecord> LookupKeys { get; } = LookupKeysFor(Names, Synonyms);
 
@@ -87,12 +88,13 @@ internal sealed record IngredientRecord(
     IReadOnlyList<NutritionLinkRecord> Nutrition,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<DietAnswerRecord>? Diets = null)
+    IReadOnlyList<DietAnswerRecord>? Diets = null,
+    string? Measure = null)
 {
     /// <summary>The diet answers (RP.1.9).</summary>
     public IReadOnlyList<DietAnswerRecord> DietAnswers => Diets ?? [];
 
-    public IngredientDraft ToDraft() => new(AisleKey, Names, Synonyms, Allergens, Density, Nutrition, DietAnswers);
+    public IngredientDraft ToDraft() => new(AisleKey, Names, Synonyms, Allergens, Density, Nutrition, DietAnswers, Measure);
 
     /// <summary>The ingredient as an editor's request would send it back, to be held to the rules again.</summary>
     public IngredientInput ToInput() => new(
@@ -102,7 +104,8 @@ internal sealed record IngredientRecord(
         Density is { } density ? new DensityViewModel(density.Grams, density.Amount, density.UnitKey, density.Citation) : null,
         [.. Allergens.Select(flag => new AllergenFlagViewModel(flag.AllergenKey, flag.Status, flag.Source, flag.Citation))],
         [.. Nutrition.Select(link => new NutritionLinkViewModel(link.Source, link.ExternalId))],
-        [.. DietAnswers.Select(answer => new DietAnswerViewModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))]);
+        [.. DietAnswers.Select(answer => new DietAnswerViewModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))],
+        Measure);
 
     /// <summary>The name in <paramref name="locale"/>, or in the default locale when it has none there.</summary>
     public TermRecord NameIn(string locale) =>
@@ -128,7 +131,9 @@ internal sealed record IngredientForServicesRecord(
     IReadOnlyList<TermRecord> Names,
     IReadOnlyList<LookupKeyRecord> Words,
     IReadOnlyList<(string Allergen, string Status)> Allergens,
-    IReadOnlyList<(string Diet, string Status)> Diets);
+    IReadOnlyList<(string Diet, string Status)> Diets,
+    DensityRecord? Density = null,
+    string? Measure = null);
 
 /// <summary>A row of the editors' list.</summary>
 internal sealed record IngredientSummaryRecord(Guid Id, string Key, string Name, string Status, string? AisleKey, DateTimeOffset UpdatedAt);

@@ -72,7 +72,8 @@ export interface RecipeTaxonomy {
 }
 
 export type ScaledLineState = 'scaled' | 'as-written' | 'not-scaled';
-export type ScaledLineNote = 'about' | 'smallest' | 'part-of-package';
+export type ScaledLineNote = 'about' | 'smallest' | 'part-of-package' | 'no-weight' | 'no-volume';
+export type MeasuringSystem = 'us' | 'metric';
 
 /**
  * One line at the serving count a read asked for (RP.2.1). `scaled` has the measure (`amount`, "6 oz") and the rest of
@@ -92,6 +93,15 @@ export interface RecipeLine {
   readonly text: string;
   /** The line at the count asked for, or null when the read was not scaled. */
   readonly scaled: ScaledLine | null;
+}
+
+/**
+ * Which measuring system a read's amounts are in (RP.2.2): the one the recipe is written in, and the one the read asked
+ * for, or null when it asked for none and every line is as written.
+ */
+export interface RecipeUnits {
+  readonly written: MeasuringSystem;
+  readonly asked: MeasuringSystem | null;
 }
 
 /** How a read was scaled (RP.2.1): to how many servings, from how many. */
@@ -157,6 +167,8 @@ export interface Recipe {
   readonly allergens: readonly AllergenTag[];
   /** How the read was scaled, or null when it was read as written or the recipe says no serving count. */
   readonly scaling: RecipeScaling | null;
+  /** Which system it is written in and shown in (RP.2.2). */
+  readonly units: RecipeUnits;
 }
 
 const SOURCES: readonly string[] = ['community', 'editorial', 'pantrypress', 'creatorpantry'];
@@ -164,7 +176,19 @@ const DIFFICULTIES: readonly string[] = ['easy', 'medium', 'hard'];
 const ALLERGEN_STATES: readonly string[] = ['contains', 'does-not-contain', 'not-confirmed'];
 const DIET_STATES: readonly string[] = ['suitable', 'not-suitable', 'not-confirmed'];
 const SCALED_STATES: readonly string[] = ['scaled', 'as-written', 'not-scaled'];
-const SCALED_NOTES: readonly string[] = ['about', 'smallest', 'part-of-package'];
+const SCALED_NOTES: readonly string[] = ['about', 'smallest', 'part-of-package', 'no-weight', 'no-volume'];
+const SYSTEMS: readonly string[] = ['us', 'metric'];
+
+/** An older answer has no `units`: it was written in, and shown in, what the server then assumed — US units. */
+function units(value: unknown): RecipeUnits | null {
+  if (value === undefined || value === null) return { written: 'us', asked: null };
+  const body = record(value);
+  const written = body?.['written'];
+  const asked = orNull(body?.['asked']);
+  return text(written) && SYSTEMS.includes(written) && (asked === null || (text(asked) && SYSTEMS.includes(asked)))
+    ? { written: written as MeasuringSystem, asked: asked as MeasuringSystem | null }
+    : null;
+}
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -384,6 +408,7 @@ export function decodeRecipe(value: unknown): Recipe | null {
   const allergens = list(tags?.['allergens'], tag<AllergenState>(ALLERGEN_STATES));
   const rawScaling = orNull(body['scaling']);
   const decodedScaling = rawScaling === null ? null : scaling(rawScaling);
+  const decodedUnits = units(body['units']);
 
   if (
     !text(id) ||
@@ -406,7 +431,8 @@ export function decodeRecipe(value: unknown): Recipe | null {
     !text(updatedAt) ||
     !diets ||
     !allergens ||
-    (rawScaling !== null && decodedScaling === null)
+    (rawScaling !== null && decodedScaling === null) ||
+    !decodedUnits
   ) {
     return null;
   }
@@ -432,5 +458,6 @@ export function decodeRecipe(value: unknown): Recipe | null {
     diets,
     allergens,
     scaling: decodedScaling,
+    units: decodedUnits,
   };
 }

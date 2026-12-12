@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Catalog.Domain.Data;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Reference;
@@ -108,8 +109,10 @@ internal sealed class IngredientAdminBusiness(
             errors.Add(("key", $"Use 2 to {IngredientLimits.KeyMaxLength} lower-case letters, digits and single hyphens, such as \"red-onion\"."));
         }
 
+        RefuseBlankMeasure(input.Measure, errors);
         var ingredientInput = new IngredientInput(
-            input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition, input.Diets);
+            input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition, input.Diets,
+            MeasureAnswer(input.Measure));
         var draft = IngredientRules.Check(ingredientInput, options.Value.SupportedLocales, errors);
         if (errors.Count > 0 || draft is null)
         {
@@ -138,14 +141,19 @@ internal sealed class IngredientAdminBusiness(
 
         // Diets arrived after the editors' screen (RP.1.9): a save that leaves them out keeps the ingredient's own, so a
         // client that predates them cannot clear them. An empty list is what clears them.
+        // The measure arrived later still (RP.2.2), and is kept the same way: left out, the answer stands;
+        // `unanswered` is what clears it.
         var diets = input.Diets;
-        if (diets is null && await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } current)
+        RefuseBlankMeasure(input.Measure, errors);
+        var measure = MeasureAnswer(input.Measure);
+        if ((diets is null || input.Measure is null) && await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } current)
         {
-            diets = [.. current.DietAnswers.Select(answer => new DietAnswerViewModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))];
+            diets ??= [.. current.DietAnswers.Select(answer => new DietAnswerViewModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))];
+            measure = input.Measure is null ? current.Measure : measure;
         }
 
         var ingredientInput = new IngredientInput(
-            input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition, diets);
+            input.Names, input.Synonyms, input.Aisle, input.Density, input.Allergens, input.Nutrition, diets, measure);
         var draft = IngredientRules.Check(ingredientInput, options.Value.SupportedLocales, errors);
         if (errors.Count > 0 || draft is null)
         {
@@ -313,8 +321,28 @@ internal sealed class IngredientAdminBusiness(
             target.Density ?? source.Density,
             [.. target.Nutrition.Concat(source.Nutrition.Where(link => !target.Nutrition.Any(other => other.Source == link.Source)))],
             [.. target.DietAnswers.Concat(source.DietAnswers.Where(answer => !target.DietAnswers.Any(other => other.DietKey == answer.DietKey)))
-                .OrderBy(answer => DietStatuses.Answerable.ToList().IndexOf(answer.DietKey))]);
+                .OrderBy(answer => DietStatuses.Answerable.ToList().IndexOf(answer.DietKey))],
+            target.Measure ?? source.Measure);
     }
+
+    /// <summary>
+    /// A request's measure as the rules read it (RP.2.2): <c>unanswered</c> is no answer, and anything else is checked
+    /// as given.
+    /// </summary>
+    /// <summary>
+    /// A blank measure is neither of the two things a request may mean — left out keeps the answer, <c>unanswered</c>
+    /// clears it — so it is refused rather than read as either (the review's finding).
+    /// </summary>
+    private static void RefuseBlankMeasure(string? given, List<(string Field, string Message)> errors)
+    {
+        if (given is not null && string.IsNullOrWhiteSpace(given))
+        {
+            errors.Add(("measure", $"Choose one of: {string.Join(", ", IngredientMeasures.All)}, or {IngredientMeasureRequests.Unanswered}; leave it out to keep the answer."));
+        }
+    }
+
+    private static string? MeasureAnswer(string? given) =>
+        string.Equals(given?.Trim(), IngredientMeasureRequests.Unanswered, StringComparison.Ordinal) ? null : given;
 
     private async Task<OperationResult<AdminIngredientServiceModel>> RespondAsync(
         IngredientWriteResult result, IngredientInput? input, CancellationToken cancellationToken) => result.Status switch

@@ -49,6 +49,13 @@ not assessed.
 From the repository root: `node tools/catalog-starter/diets.mjs`. It needs no download. When the tables change, raise
 `VERSION` in `diets.mjs`.
 
+`measures.mjs` (RP.2.2) answers how a recipe measures each starter ingredient — **weighed** (grams in metric), **by
+volume** or **poured** (millilitres in metric; cups in US units for all three) — and deliberately leaves meat, fish,
+produce, cheese, bread and spices unanswered, so a weight of them stays a weight in US units. It writes
+`starter-measures.json`, which Catalog loads once per version onto every starter ingredient no editor has answered.
+Every starter key must be classified, or the run stops. From the repository root: `node tools/catalog-starter/measures.mjs`;
+when the tables change, raise `VERSION` in `measures.mjs`.
+
 ## Making it again
 
 1. Download the SR Legacy CSV files (`FoodData_Central_sr_legacy_food_csv_2018-04.zip`) from

@@ -21,6 +21,9 @@ internal interface IIngredientRepository
         string version, IReadOnlyList<(Guid Id, int Version, IReadOnlyList<DietAnswerRecord> Diets)> answers, DateTimeOffset now,
         CancellationToken cancellationToken);
 
+    Task<StarterImportResult> ImportStarterMeasuresAsync(
+        string version, IReadOnlyList<(Guid Id, int Version, string Measure)> answers, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>The words in <paramref name="normalized"/> the catalogue knows in <paramref name="locale"/>, whatever their ingredient's state.</summary>
     Task<IReadOnlyList<LookupHitRecord>> FindWordsAsync(string locale, IReadOnlyList<string> normalized, CancellationToken cancellationToken);
 
@@ -196,7 +199,7 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
         var ingredients = await query
             .OrderBy(ingredient => ingredient.Key)
             .Take(take)
-            .Select(ingredient => new { ingredient.Id, ingredient.Key, ingredient.Status, ingredient.MergedIntoId, ingredient.Version })
+            .Select(ingredient => new { ingredient.Id, ingredient.Key, ingredient.Status, ingredient.MergedIntoId, ingredient.Version, ingredient.Measure })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var ids = ingredients.Select(ingredient => ingredient.Id).ToList();
@@ -221,6 +224,10 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
                 .ToListAsync(cancellationToken).ConfigureAwait(false))
             .ToLookup(answer => answer.IngredientId);
 
+        var densities = await context.IngredientDensities.AsNoTracking()
+            .Where(density => ids.Contains(density.IngredientId))
+            .ToDictionaryAsync(density => density.IngredientId, cancellationToken).ConfigureAwait(false);
+
         return
         [
             .. ingredients.Select(ingredient => new IngredientForServicesRecord(
@@ -237,7 +244,11 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
                 [.. allergens[ingredient.Id].OrderBy(flag => CatalogVocabulary.Allergens.Select(term => term.Key).ToList().IndexOf(flag.AllergenKey))
                     .Select(flag => (flag.AllergenKey, flag.Status))],
                 [.. diets[ingredient.Id].OrderBy(answer => DietStatuses.Answerable.ToList().IndexOf(answer.DietKey))
-                    .Select(answer => (answer.DietKey, answer.Status))])),
+                    .Select(answer => (answer.DietKey, answer.Status))],
+                densities.TryGetValue(ingredient.Id, out var density)
+                    ? new DensityRecord(density.Grams, density.Amount, density.UnitKey, density.GramsPerMillilitre, density.Citation)
+                    : null,
+                ingredient.Measure)),
         ];
     }
 
@@ -386,6 +397,60 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return [.. entities.Select(ToRecord)];
+    }
+
+    public async Task<StarterImportResult> ImportStarterMeasuresAsync(
+        string version, IReadOnlyList<(Guid Id, int Version, string Measure)> answers, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await context.StarterImports.AnyAsync(import => import.Version == version, cancellationToken).ConfigureAwait(false))
+        {
+            return new StarterImportResult(AlreadyApplied: true, 0, 0);
+        }
+
+        var ids = answers.Select(answer => answer.Id).ToList();
+        var entities = await context.Ingredients
+            .Where(ingredient => ids.Contains(ingredient.Id))
+            .ToDictionaryAsync(ingredient => ingredient.Id, cancellationToken).ConfigureAwait(false);
+
+        var added = 0;
+        var skipped = 0;
+        foreach (var (id, expectedVersion, measure) in answers)
+        {
+            // Checked again inside the save: an editor who answered it, or changed the ingredient at all, since the review
+            // was held to the rules wins, and the review says nothing about it.
+            if (!entities.TryGetValue(id, out var entity) || entity.Version != expectedVersion || entity.Measure is not null
+                || entity.Status == IngredientStatuses.Merged)
+            {
+                skipped++;
+                continue;
+            }
+
+            entity.Measure = measure;
+            Touch(entity, expectedVersion, now);
+            added++;
+        }
+
+        context.StarterImports.Add(new StarterImport { Version = version, AppliedAt = now, Added = added, Skipped = skipped });
+
+        try
+        {
+            // Each answered ingredient with its event, in this one save (PC-141's hook).
+            await events.StageAsync(cancellationToken).ConfigureAwait(false);
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return new StarterImportResult(AlreadyApplied: false, added, skipped);
+        }
+        catch (DbUpdateException)
+        {
+            // Another instance loaded it, or an editor saved one of these ingredients, at the same moment: nothing of
+            // this save is kept, and the next start tries again or finds it loaded.
+            context.ChangeTracker.Clear();
+            if (await context.StarterImports.AnyAsync(import => import.Version == version, cancellationToken).ConfigureAwait(false))
+            {
+                return new StarterImportResult(AlreadyApplied: true, 0, 0);
+            }
+
+            throw;
+        }
     }
 
     public async Task<StarterImportResult> ImportStarterDietsAsync(
@@ -567,6 +632,7 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
     private void Apply(Ingredient entity, IngredientDraft draft, DateTimeOffset now)
     {
         entity.AisleKey = draft.AisleKey;
+        entity.Measure = draft.Measure;
 
         foreach (var name in entity.Names.Where(name => !draft.Names.Any(wanted => wanted.Locale == name.Locale)).ToList())
         {
@@ -825,5 +891,6 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
         entity.UpdatedAt,
         [.. entity.Diets
             .OrderBy(answer => DietStatuses.Answerable.ToList().IndexOf(answer.DietKey))
-            .Select(answer => new DietAnswerRecord(answer.DietKey, answer.Status, answer.Source, answer.Citation))]);
+            .Select(answer => new DietAnswerRecord(answer.DietKey, answer.Status, answer.Source, answer.Citation))],
+        entity.Measure);
 }

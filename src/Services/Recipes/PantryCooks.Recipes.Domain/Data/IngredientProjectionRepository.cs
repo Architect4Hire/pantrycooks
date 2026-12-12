@@ -98,7 +98,11 @@ internal sealed class IngredientProjectionRepository(RecipesDbContext context) :
         // Newer, or the same version now with Catalog's answers when the row was written without them (RP.1.9): a
         // message from before the answers, or a row this service held before it learned to keep them.
         var catchesUpOnFacts = existing is { HasFacts: false } && existing.Version == update.Version && update.HasFacts;
-        if (!ProjectionGuard.IsNewer(existing?.Version, update.Version) && !catchesUpOnFacts)
+
+        // And the same for the measures (RP.2.2, PC-236): a row written before Catalog published them takes them from a
+        // later copy of the same version, so a conversion does not wait for the ingredient's next change.
+        var catchesUpOnMeasures = existing is { HasMeasures: false } && existing.Version == update.Version && update.HasMeasures;
+        if (!ProjectionGuard.IsNewer(existing?.Version, update.Version) && !catchesUpOnFacts && !catchesUpOnMeasures)
         {
             return new IngredientStage(Applied: false, FactsChanged: false);
         }
@@ -121,6 +125,13 @@ internal sealed class IngredientProjectionRepository(RecipesDbContext context) :
         // A message that does not carry the answers leaves none: nothing known is not confirmed, which is safe, where
         // keeping an older version's answers could be wrong.
         existing.HasFacts = update.HasFacts;
+
+        // As with the answers: a message without measures leaves none, which converts nothing by a density it lacks.
+        existing.HasMeasures = update.HasMeasures;
+        existing.DensityGrams = update.Measures?.DensityGrams;
+        existing.DensityAmount = update.Measures?.DensityAmount;
+        existing.DensityUnit = update.Measures?.DensityUnit;
+        existing.Measure = update.Measures?.Measure;
 
         var allergens = (update.Allergens ?? []).ToDictionary(flag => flag.Allergen, flag => flag.Status, StringComparer.Ordinal);
         foreach (var allergen in existing.Allergens.ToList())
@@ -318,7 +329,12 @@ internal static class IngredientDescriptions
                 facts[id] = new IngredientFactsRecord(
                     row.HasFacts,
                     row.Allergens.ToDictionary(flag => flag.Allergen, flag => flag.Status, StringComparer.Ordinal),
-                    row.Diets.ToDictionary(answer => answer.Diet, answer => answer.Status, StringComparer.Ordinal));
+                    row.Diets.ToDictionary(answer => answer.Diet, answer => answer.Status, StringComparer.Ordinal),
+                    new IngredientMeasureFacts(
+                        row.DensityGrams is { } grams && row.DensityAmount is { } amount && row.DensityUnit is { } unit
+                            ? new DensityFact(grams, amount, unit)
+                            : null,
+                        row.Measure));
             }
         }
 

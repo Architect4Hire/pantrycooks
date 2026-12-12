@@ -85,7 +85,20 @@ internal sealed record ComputedTag(RecipeTag Tag, string State, IReadOnlyList<Gu
 /// <param name="Allergens">Each answered allergen's status.</param>
 /// <param name="Diets">Each answered diet's status.</param>
 internal sealed record IngredientFactsRecord(
-    bool HasFacts, IReadOnlyDictionary<string, string> Allergens, IReadOnlyDictionary<string, string> Diets);
+    bool HasFacts,
+    IReadOnlyDictionary<string, string> Allergens,
+    IReadOnlyDictionary<string, string> Diets,
+    IngredientMeasureFacts? Measures = null);
+
+/// <summary>
+/// What converting an amount of the ingredient needs (RP.2.2): its density as Catalog's editor entered it, or null,
+/// and how a recipe measures it — one of <c>IngredientMeasures</c>, or null for no answer. Not part of a tag's
+/// fingerprint: a density says nothing about allergens.
+/// </summary>
+internal sealed record IngredientMeasureFacts(DensityFact? Density, string? Measure);
+
+/// <summary>So many grams for an amount of a volume unit: "125 g per 1 cup".</summary>
+internal sealed record DensityFact(decimal Grams, decimal Amount, string Unit);
 
 /// <summary>
 /// A recipe's diet tags and allergen flags (RP.1.9, RC-07), worked out from its ingredients on every read and stored

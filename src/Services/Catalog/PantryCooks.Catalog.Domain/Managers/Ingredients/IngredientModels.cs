@@ -36,12 +36,14 @@ public sealed record CreateIngredientViewModel(
     DensityViewModel? Density,
     IReadOnlyList<AllergenFlagViewModel?>? Allergens,
     IReadOnlyList<NutritionLinkViewModel?>? Nutrition,
-    IReadOnlyList<DietAnswerViewModel?>? Diets = null);
+    IReadOnlyList<DietAnswerViewModel?>? Diets = null,
+    string? Measure = null);
 
 /// <summary>
 /// The whole ingredient, as the editor screen sends it, with the <see cref="Version"/> it was read at. Every list is
 /// sent, even empty — except <see cref="Diets"/>, which arrived later (RP.1.9): left out, the ingredient's diet answers
-/// are kept, so a client that predates them cannot clear them; an empty list clears them.
+/// are kept, so a client that predates them cannot clear them; an empty list clears them. <see cref="Measure"/> arrived
+/// later still (RP.2.2) and is kept the same way: left out, the ingredient's answer stands; <c>unanswered</c> clears it.
 /// </summary>
 public sealed record SaveIngredientViewModel(
     int? Version,
@@ -51,7 +53,8 @@ public sealed record SaveIngredientViewModel(
     DensityViewModel? Density,
     IReadOnlyList<AllergenFlagViewModel?>? Allergens,
     IReadOnlyList<NutritionLinkViewModel?>? Nutrition,
-    IReadOnlyList<DietAnswerViewModel?>? Diets = null);
+    IReadOnlyList<DietAnswerViewModel?>? Diets = null,
+    string? Measure = null);
 
 /// <summary>
 /// Merges this ingredient into <see cref="IntoIngredientId"/>, each named at the version it was read at. This one then
@@ -142,7 +145,8 @@ public sealed record IngredientServiceModel(
     IReadOnlyList<AllergenStatusServiceModel> Allergens,
     IReadOnlyList<NutritionLinkServiceModel> Nutrition,
     string? RedirectedFromKey,
-    IReadOnlyList<DietStatusServiceModel> Diets);
+    IReadOnlyList<DietStatusServiceModel> Diets,
+    string? Measure = null);
 
 /// <summary>One row of the editors' list.</summary>
 public sealed record AdminIngredientSummaryServiceModel(Guid Id, string Key, string Name, string Status, string? Aisle, DateTimeOffset UpdatedAt);
@@ -174,7 +178,17 @@ public sealed record AdminIngredientServiceModel(
     IReadOnlyList<NutritionLinkServiceModel> Nutrition,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<DietAnswerServiceModel> Diets);
+    IReadOnlyList<DietAnswerServiceModel> Diets,
+    string? Measure = null);
+
+/// <summary>
+/// The answers a request may give for an ingredient's measure (RP.2.2): one of <c>IngredientMeasures</c>, or
+/// <see cref="Unanswered"/> to clear it. A save that leaves it out keeps the ingredient's answer.
+/// </summary>
+public static class IngredientMeasureRequests
+{
+    public const string Unanswered = "unanswered";
+}
 
 public static class CatalogErrorCodes
 {

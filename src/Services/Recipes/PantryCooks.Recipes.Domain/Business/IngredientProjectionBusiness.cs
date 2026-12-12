@@ -110,8 +110,36 @@ internal sealed class IngredientProjectionBusiness(
             logger.LogWarning("An ingredient arrived with allergen or diet answers that cannot be kept; they are read as not confirmed.");
         }
 
-        return update with { Allergens = allergens, Diets = diets };
+        return update with { Allergens = allergens, Diets = diets, Measures = UsableMeasures(update.Measures) };
     }
+
+    /// <summary>
+    /// The measures with any part that cannot be used dropped (RP.2.2): an answer this service does not know, or a
+    /// density that is not a positive weight for a positive amount of a volume unit it can convert. A dropped density
+    /// reads as none — "no weight known" — and a dropped answer as unanswered, never as a guess.
+    /// </summary>
+    internal IngredientMeasuresUpdate? UsableMeasures(IngredientMeasuresUpdate? given)
+    {
+        if (given is null)
+        {
+            return null;
+        }
+
+        var measure = given.Measure is { } answer && IngredientMeasures.All.Contains(answer, StringComparer.Ordinal) ? answer : null;
+        var density = given is { DensityGrams: > 0, DensityAmount: > 0, DensityUnit: { } unit } && Volumes.Contains(unit, StringComparer.Ordinal);
+
+        if ((given.Measure is not null && measure is null) || (given.DensityUnit is not null && !density))
+        {
+            logger.LogWarning("An ingredient arrived with a measure or a density that cannot be used; it is read as unknown.");
+        }
+
+        return density
+            ? given with { Measure = measure }
+            : new IngredientMeasuresUpdate(null, null, null, measure);
+    }
+
+    /// <summary>The volume units a density may be given in: Catalog's.</summary>
+    private static readonly string[] Volumes = ["ml", "l", "tsp", "tbsp", "fl-oz", "cup", "pint", "quart", "gallon"];
 
     /// <summary>
     /// What makes an ingredient impossible to project, or null: an id, a key, a state and a positive version within

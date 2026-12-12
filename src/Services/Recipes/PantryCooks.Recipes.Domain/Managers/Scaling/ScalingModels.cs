@@ -39,7 +39,31 @@ public static class ScaledLineNotes
 
     /// <summary>A count of cans, jars or packages that is not whole: part of one is used, and its size never scales.</summary>
     public const string PartOfPackage = "part-of-package";
+
+    /// <summary>
+    /// A weighed ingredient Catalog has no density for, shown by volume in metric rather than weighed (RP.2.2): "no
+    /// weight known".
+    /// </summary>
+    public const string NoWeight = "no-weight";
+
+    /// <summary>
+    /// An ingredient a recipe measures by the cup that Catalog has no density for, kept as a weight in US units (RP.2.2):
+    /// "no volume known".
+    /// </summary>
+    public const string NoVolume = "no-volume";
 }
+
+/// <summary>
+/// Which measuring system a read's amounts are in (RP.2.2, CK-02): the one the recipe is written in, and the one the
+/// read asked for. Present on every read.
+/// </summary>
+/// <param name="Written">
+/// The system most of the recipe's measured lines are in — <c>us</c> or <c>metric</c> — read from its trusted lines;
+/// <c>us</c> when they say neither (spoons and counts belong to both).
+/// </param>
+/// <param name="Asked">The system the read asked for, or null when it asked for none and every line is as written.</param>
+/// <param name="Conversions">The conversion rules' version — <c>units-v1</c> — that converted every amount.</param>
+public sealed record RecipeUnitsServiceModel(string Written, string? Asked, string Conversions);
 
 /// <summary>
 /// How a read was scaled (RP.2.1, CK-01): to how many servings, from how many, by what factor and by which rounding
@@ -48,7 +72,7 @@ public static class ScaledLineNotes
 /// <param name="Servings">The serving count asked for.</param>
 /// <param name="RecipeServings">How many the recipe serves as written.</param>
 /// <param name="Factor">The one asked for over the one written, in lowest terms: 6 servings of a 4 is 3 over 2.</param>
-/// <param name="Rounding">The rounding table's version — <c>kitchen-v1</c> — that rounded every amount.</param>
+/// <param name="Rounding">The rounding table's version — <c>kitchen-v2</c> — that rounded every amount.</param>
 public sealed record RecipeScalingServiceModel(
     int Servings, int RecipeServings, RecipeRationalServiceModel Factor, string Rounding);
 

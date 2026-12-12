@@ -1405,6 +1405,13 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "units",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3551,6 +3558,16 @@
                 "$ref": "#/components/schemas/RecipeScalingServiceModel"
               }
             ]
+          },
+          "units": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeUnitsServiceModel"
+              }
+            ]
           }
         }
       },
@@ -4164,6 +4181,28 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "RecipeUnitsServiceModel": {
+        "required": [
+          "written",
+          "asked",
+          "conversions"
+        ],
+        "type": "object",
+        "properties": {
+          "written": {
+            "type": "string"
+          },
+          "asked": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "conversions": {
+            "type": "string"
           }
         }
       },

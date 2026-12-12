@@ -5,7 +5,7 @@ import { timeout } from 'rxjs';
 
 import { PageRequestContext } from '../core/csp-nonce';
 import { NO_ANSWER, Outcome } from '../models/account.models';
-import { Recipe, decodeRecipe } from '../models/recipe.models';
+import { MeasuringSystem, Recipe, decodeRecipe } from '../models/recipe.models';
 import { call } from './gateway-call';
 
 /**
@@ -25,6 +25,14 @@ export const BROWSER_READ_TIMEOUT_MS = 10000;
 /** The serving counts Recipes scales a recipe to (RP.2.1, `ScalingLimits`): outside them the read is a 400. */
 export const MIN_SERVINGS = 1;
 export const MAX_SERVINGS = 100;
+
+/**
+ * The measuring system a page's `?units=` asks for (RP.2.2), or null when it asks for none the server would take, so a
+ * mangled link reads the recipe as written rather than failing.
+ */
+export function unitsParam(value: string | null): MeasuringSystem | null {
+  return value === 'us' || value === 'metric' ? value : null;
+}
 
 /**
  * The serving count a page's `?servings=` asks for, or null when it asks for none the server would take — absent,
@@ -54,10 +62,18 @@ export class RecipesApiService {
   /**
    * One published recipe by its slug, or the problem: 404 for one that is not public, whatever the reason. Given a
    * serving count, its ingredient lines come back scaled to it by the server (RP.2.1); the count is the caller's to
-   * keep within {@link MIN_SERVINGS}–{@link MAX_SERVINGS}, outside which the read is a 400.
+   * keep within {@link MIN_SERVINGS}–{@link MAX_SERVINGS}, outside which the read is a 400. Given a measuring system,
+   * they come back in it (RP.2.2).
    */
-  getRecipe(slug: string, servings: number | null = null): Promise<Outcome<Recipe>> {
-    const query = servings === null ? '' : `?servings=${servings}`;
+  getRecipe(
+    slug: string,
+    servings: number | null = null,
+    units: MeasuringSystem | null = null,
+  ): Promise<Outcome<Recipe>> {
+    const parts = [servings === null ? null : `servings=${servings}`, units === null ? null : `units=${units}`].filter(
+      (part): part is string => part !== null,
+    );
+    const query = parts.length > 0 ? `?${parts.join('&')}` : '';
     const path = `/api/v1/recipes/${encodeURIComponent(slug)}${query}`;
     if (!this.server) {
       return call(

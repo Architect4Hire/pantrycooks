@@ -251,6 +251,18 @@
                 (input)="densityCitation.set($any($event.target).value); edited()"
               />
             </pc-field>
+            <pc-field
+              label="How a recipe measures it"
+              forId="ingredient-measure"
+              hint="Decides whether an amount is shown as a weight or a volume in the other measuring system. With no answer it is measured by volume in metric, and a weight of it stays a weight in US units."
+              [error]="fieldError('measure')"
+            >
+              <select id="ingredient-measure" (change)="measure.set($any($event.target).value); edited()">
+                @for (option of measures; track option.value) {
+                  <option [value]="option.value" [selected]="measure() === option.value">{{ option.label }}</option>
+                }
+              </select>
+            </pc-field>
           </pc-form-section>
 
           <pc-form-section
