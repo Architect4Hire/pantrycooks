@@ -20,7 +20,8 @@ import { SessionService, SessionState } from '../../services/session.service';
 import { STRUCTURED_DATA_ID } from './recipe-head';
 import { RecipePage, recipePageKey, recipePageResolver } from './recipe-page.resolver';
 import { RecipePageComponent } from './recipe-page.component';
-import { recipeStructuredData, serializeStructuredData } from './recipe-structured-data';
+import { serializeStructuredData } from '../../core/seo/structured-data';
+import { recipeStructuredData } from './recipe-structured-data';
 import { minutesWords, tagRows, timerWords, ALLERGEN_STATE_WORDS } from './recipe-words';
 
 /** A picture as Recipes answers one: three formats, two widths each, narrowest first. */

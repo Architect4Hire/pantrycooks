@@ -81,6 +81,8 @@ export const RULES = {
     'A routed public page has one `h1`, in its own template — an `<h1>`, or the `pc-page-head` that prints one. Every section and child component starts at `h2`.',
   'public-frame':
     "A public page frames each section from the public tokens: width `--pc-public-width`, `-narrow` or `-wide` (or `--pc-measure-prose`), gutter `--pc-public-gutter`. A section's `:host` sets no padding, margin or width, and a measure inside a section is a token, never a literal length. Only the hero sizes its own parts.",
+  'public-image':
+    "A picture on a public page binds `alt`, `width` and `height` (`alt`, `[alt]` or `[attr.alt]`, and the same for each), so the page reserves its space before the picture arrives (CLS) and a screen reader and a crawler get the uploader's words — or an empty `alt` where there are none, never words made up from the recipe (`.claude/rules/seo-ssr.md`, `media.md`).",
   'public-control':
     "A button on a public page is `pcButton` (`<button pcButton>` or `<a pcButton>`), or `button[pcChip]` for a filter, so its size, focus and states are the library's.",
   badge:
@@ -606,7 +608,13 @@ export function publicStylesheetViolations(css, { hero = false } = {}) {
   return found;
 }
 
-/** `public-h1` and `public-control`, for one public template. `headline` marks the template that owns the page's `h1`. */
+/** An `<img>` binds this attribute: written plainly, as a property or as an attribute binding. */
+const bindsAttribute = (tag, name) => new RegExp(`\\s(?:${name}|\\[${name}\\]|\\[attr\\.${name}\\])\\s*=`).test(tag);
+
+/**
+ * `public-h1`, `public-control` and `public-image`, for one public template. `headline` marks the template that owns
+ * the page's `h1`.
+ */
 export function publicTemplateViolations(html, { headline = false } = {}) {
   const found = [];
   const markup = html.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '));
@@ -626,6 +634,15 @@ export function publicTemplateViolations(html, { headline = false } = {}) {
         rule: 'public-control',
         line: lineAt(markup, m.index),
         what: 'renders a <button> that is not pcButton',
+      });
+  }
+  for (const m of markup.matchAll(/<img\b[^>]*>/g)) {
+    const missing = ['alt', 'width', 'height'].filter((name) => !bindsAttribute(m[0], name));
+    if (missing.length > 0)
+      found.push({
+        rule: 'public-image',
+        line: lineAt(markup, m.index),
+        what: `renders an <img> without ${missing.join(', ')}`,
       });
   }
   return found;

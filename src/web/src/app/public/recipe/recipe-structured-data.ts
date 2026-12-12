@@ -1,18 +1,9 @@
+import { canonicalUrl } from '../../core/seo/canonical';
+import { SITE_NAME, StructuredData, absoluteUrl } from '../../core/seo/structured-data';
 import { Recipe, RecipePicture, RecipeStep } from '../../models/recipe.models';
 
-/** A JSON-LD node: plain data, serialized by {@link serializeStructuredData}. */
-export type StructuredData = { readonly [key: string]: unknown };
-
-/** The product's own name, which an editorial recipe is credited to until bylines arrive (RP.4.3). */
-export const SITE_NAME = 'PantryCooks';
-
-/** The path a recipe's page is at; its canonical URL is this on the page's public origin. */
+/** The path a recipe's page is at; its canonical URL is this on the canonical origin (`canonicalUrl`). */
 export const recipePath = (slug: string) => `/recipes/${encodeURIComponent(slug)}`;
-
-/** A URL the server answered — relative to whoever served the page — made absolute on the public origin. */
-export function absoluteUrl(url: string, origin: string): string {
-  return new URL(url, `${origin}/`).href;
-}
 
 /**
  * A picture's renditions in the one format every crawler reads, widest first: the JPEG source when there is one,
@@ -38,7 +29,7 @@ export function crawlableRenditions(picture: RecipePicture): readonly { url: str
  *   it is shown beside.
  */
 export function recipeStructuredData(recipe: Recipe, origin: string): StructuredData {
-  const canonical = absoluteUrl(recipePath(recipe.slug), origin);
+  const canonical = canonicalUrl(recipePath(recipe.slug), origin);
   const data: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Recipe',
@@ -120,22 +111,4 @@ function recipeInstructions(recipe: Recipe, canonical: string, origin: string): 
         ? group.steps.map(howToStep)
         : [{ '@type': 'HowToSection', name: group.heading, itemListElement: group.steps.map(howToStep) }],
     );
-}
-
-/** U+2028 and U+2029, written by code point so no raw separator sits in this file. */
-const LINE_SEPARATOR = new RegExp(String.fromCharCode(0x2028), 'g');
-const PARAGRAPH_SEPARATOR = new RegExp(String.fromCharCode(0x2029), 'g');
-
-/**
- * JSON for a `<script type="application/ld+json">`, safe to put in one: `<`, `>` and `&` are escaped so no text in
- * a recipe can close the element or open a comment, and U+2028 and U+2029 so the result is also valid JavaScript.
- * The JSON parses to exactly the same data.
- */
-export function serializeStructuredData(data: StructuredData): string {
-  return JSON.stringify(data)
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026')
-    .replace(LINE_SEPARATOR, '\\u2028')
-    .replace(PARAGRAPH_SEPARATOR, '\\u2029');
 }

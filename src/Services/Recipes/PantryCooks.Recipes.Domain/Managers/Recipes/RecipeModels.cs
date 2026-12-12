@@ -510,6 +510,9 @@ public static class RecipeErrorCodes
     /// <summary>No recipe with that id or slug, or none this caller may see. The same answer either way.</summary>
     public const string RecipeNotFound = "recipes.recipe.not_found";
 
+    /// <summary>A page of the recipes' sitemap past the last one, or below the first (RP.1.12).</summary>
+    public const string SitemapPageNotFound = "recipes.sitemap_page.not_found";
+
     /// <summary>
     /// The slug belongs to another recipe, or to one that had it before: a slug is never reused, because the old
     /// link still has to lead to the recipe that earned it. A state conflict with no retry: choose another, and the

@@ -25,6 +25,19 @@ public interface IRecipeFacade
 }
 
 /// <summary>
+/// The recipes' sitemap (RP.1.12, NF-06): published recipes whose canonical page is PantryCooks', a page at a time,
+/// for the SSR host to write as sitemap files. Anonymous, like the recipe read.
+/// </summary>
+public interface IRecipeSitemapFacade
+{
+    /// <summary>How the sitemap is paged, and each page's latest change.</summary>
+    Task<OperationResult<RecipeSitemapIndexServiceModel>> GetIndexAsync(CancellationToken cancellationToken);
+
+    /// <summary>One page of it, from 1; a page past the last is not found.</summary>
+    Task<OperationResult<RecipeSitemapPageServiceModel>> GetPageAsync(int page, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// The editors' recipe routes (<c>/api/v1/admin/recipes</c>), behind the <c>Editor</c> platform role. There is no
 /// public way to write a recipe until the community submission prompt (CM-01).
 /// </summary>
@@ -147,6 +160,15 @@ public interface IRecipeErasureFacade
     /// </summary>
     /// <returns>How many pictures were erased.</returns>
     Task<int> EraseAccountAsync(string accountId, CancellationToken cancellationToken);
+}
+
+internal sealed class RecipeSitemapFacade(IRecipeSitemapBusiness sitemap) : IRecipeSitemapFacade
+{
+    public Task<OperationResult<RecipeSitemapIndexServiceModel>> GetIndexAsync(CancellationToken cancellationToken) =>
+        sitemap.GetIndexAsync(cancellationToken);
+
+    public Task<OperationResult<RecipeSitemapPageServiceModel>> GetPageAsync(int page, CancellationToken cancellationToken) =>
+        sitemap.GetPageAsync(page, cancellationToken);
 }
 
 internal sealed class RecipeFacade(IRecipeReadBusiness recipes) : IRecipeFacade

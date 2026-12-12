@@ -3,7 +3,8 @@
 Decisions taken while making the public recipe page print as a recipe card (RP.1.11, CK-09). They continue the
 numbering of [`rp-1-10-recipe-page.md`](rp-1-10-recipe-page.md). The owner approved the print layout before
 implementation and chose on one question: the allergen rows print with their caveat, and the diet labels do not
-(PC-167). After the review the printed labels also carry the date they were worked out on (PC-167).
+(PC-167). After the review the printed labels also carry the date they were worked out on. That was not in the
+approved layout, and it awaits the owner (PC-167).
 
 Date: 2026-12-11.
 
@@ -12,7 +13,7 @@ Date: 2026-12-11.
 | PC-164 | "Save as PDF" is the browser's print dialog, over one print stylesheet on the recipe page | Decided |
 | PC-165 | Paper shows only what the page marks `on-paper` | Decided |
 | PC-166 | On paper a library part is its content | Decided |
-| PC-167 | The allergen rows print with their caveat and their date; the diets stay on screen | Decided by the owner (the date after review) |
+| PC-167 | The allergen rows print with their caveat and their date; the diets stay on screen | Rows and diets decided by the owner; the date awaits the owner |
 | PC-168 | A printed copy names its source: the canonical address, written out in a footer on paper only | Decided |
 
 ```text
@@ -114,7 +115,8 @@ Diet and allergens card prints:
 - a line saying when they were worked out: "Worked out on {date}, when this copy was read. The page always has the
   latest labels."
 
-The date was added after the review. The labels are worked out on every read (PC-149), so a printout can outlive a
+The date was added after the review, and the owner has not yet ruled on it. Taking it out means removing the
+`.as-of` paragraph and its spec; `readAt` on the resolver's page can stay or go with it. The labels are worked out on every read (PC-149), so a printout can outlive a
 Catalog answer or a re-parse. Without a date, it would keep saying "Not in the listed ingredients: Milk" with nothing
 to show how old that is. The published date would be the wrong date, because the labels change without a new
 version. The right date is the read: the resolver records when Recipes answered (`readAt`), and hands it to the

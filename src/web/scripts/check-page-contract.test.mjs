@@ -557,6 +557,24 @@ test("public-control: a public page's buttons are the library's", () => {
   assert.deepEqual(rules(publicTemplateViolations('<button type="button" pcButtonish>x</button>')), ['public-control']);
 });
 
+test('public-image: a public picture binds its alt, width and height, however it writes them', () => {
+  assert.deepEqual(rules(publicTemplateViolations('<img src="a.jpg" alt="A tray" width="4" height="3">')), []);
+  assert.deepEqual(
+    publicTemplateViolations('<img [attr.src]="src()" [attr.alt]="alt" [attr.width]="w" [attr.height]="h" />'),
+    [],
+  );
+  assert.deepEqual(publicTemplateViolations('<img [src]="s" alt="" [width]="w" [height]="h">'), []);
+  const missing = publicTemplateViolations('<p>x</p>\n<img src="a.jpg" alt="A tray">');
+  assert.deepEqual(rules(missing), ['public-image']);
+  assert.equal(missing[0].line, 2);
+  assert.match(missing[0].what, /width, height/);
+  assert.deepEqual(rules(publicTemplateViolations('<img src="a.jpg" width="4" height="3">')), ['public-image']);
+  // A word that merely contains the attribute's name is not the attribute.
+  assert.deepEqual(rules(publicTemplateViolations('<img src="a.jpg" data-alt="x" width="4" height="3">')), [
+    'public-image',
+  ]);
+});
+
 test('badge: a feature draws no tag or verified badge of its own', () => {
   assert.deepEqual(rules(stylesheetViolations('.tag { padding: 0 0.5rem; }')), ['badge']);
   assert.deepEqual(rules(stylesheetViolations('.recipe .badge-tested { color: red; }')), ['badge']);

@@ -23,6 +23,42 @@ public sealed class RecipesApiTests(RecipesApiFactory api) : IClassFixture<Recip
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_visitor_reads_the_sitemap_which_lists_a_published_recipe_and_not_a_draft()
+    {
+        using var editor = api.AsEditor();
+        using var draft = await editor.PostAsJsonAsync(Admin, new { title = "Sitemap Draft Only" }, Cancel);
+        var unpublished = await draft.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel);
+        using var created = await editor.PostAsJsonAsync(Admin, new { title = "Sitemap Listed Recipe" }, Cancel);
+        var recipe = await created.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel);
+        using var published = await editor.PostAsJsonAsync(
+            $"{Admin}/{recipe!.Id}/publish", new { version = recipe.Version }, Cancel);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+
+        // Anyone's, signed in or not: the SSR host reads it with no token at all.
+        using var visitor = api.Anonymous();
+        var index = await visitor.GetFromJsonAsync<RecipeSitemapIndexServiceModel>("/api/v1/sitemaps/recipes", Json, Cancel);
+        Assert.Equal(RecipeSitemapPaging.ProtocolMaximum, index!.PageSize);
+        var first = Assert.Single(index.Pages);
+        Assert.Equal(1, first.Page);
+
+        var page = await visitor.GetFromJsonAsync<RecipeSitemapPageServiceModel>("/api/v1/sitemaps/recipes/1", Json, Cancel);
+        Assert.Contains(page!.Entries, entry => entry.Slug == recipe.Slug);
+        Assert.DoesNotContain(page.Entries, entry => entry.Slug == unpublished!.Slug);
+
+        // Past the last page, below the first, or not a number: not found, a problem with the sitemap's own code.
+        using var past = await visitor.GetAsync("/api/v1/sitemaps/recipes/2", Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, past.StatusCode);
+        var problem = await past.Content.ReadFromJsonAsync<JsonObject>(Json, Cancel);
+        Assert.Equal(RecipeErrorCodes.SitemapPageNotFound, problem!["code"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync("/api/v1/sitemaps/recipes/0", Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync("/api/v1/sitemaps/recipes/two", Cancel)).StatusCode);
+        // A page whose offset would overflow is past the last one, not a server error.
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await visitor.GetAsync($"/api/v1/sitemaps/recipes/{int.MaxValue}", Cancel)).StatusCode);
+    }
+
+    [Fact]
     public async Task An_editor_creates_a_recipe_publishes_it_and_a_visitor_reads_it()
     {
         var hero = await api.ReadyPictureAsync();

@@ -12,6 +12,12 @@ export interface PageRequestContext {
    * not back through the gateway (`.claude/rules/seo-ssr.md`); the browser calls the gateway (RP.1.10).
    */
   readonly recipesApiOrigin?: string | null;
+  /**
+   * The one origin every canonical URL is written on (`SSR_CANONICAL_ORIGIN`, from the AppHost's
+   * `Seo:CanonicalOrigin`), or null where none is configured and a page uses the address it was asked on (RP.1.12,
+   * PC-171).
+   */
+  readonly canonicalOrigin?: string | null;
 }
 
 /**

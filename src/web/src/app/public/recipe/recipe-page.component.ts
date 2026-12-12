@@ -24,7 +24,10 @@ import { KitchenPanelComponent } from './kitchen-panel.component';
 import { RecipeHead } from './recipe-head';
 import { RecipePage } from './recipe-page.resolver';
 import { RecipePictureComponent } from './recipe-picture.component';
-import { SITE_NAME, absoluteUrl, recipePath } from './recipe-structured-data';
+import { canonicalUrl } from '../../core/seo/canonical';
+import { PageHead } from '../../core/seo/page-head';
+import { SITE_NAME } from '../../core/seo/structured-data';
+import { recipePath } from './recipe-structured-data';
 import {
   ALLERGEN_STATE_WORDS,
   DIET_STATE_WORDS,
@@ -79,7 +82,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     KitchenPanelComponent,
     RecipePictureComponent,
   ],
-  providers: [RecipeHead],
+  providers: [PageHead, RecipeHead],
   templateUrl: './recipe-page.component.html',
   styleUrl: './recipe-page.component.scss',
 })
@@ -128,7 +131,7 @@ export class RecipePageComponent {
    */
   protected readonly source = computed(() => {
     const recipe = this.recipe();
-    return recipe ? `${SITE_NAME} · ${absoluteUrl(recipePath(recipe.slug), this.origin)}` : '';
+    return recipe ? `${SITE_NAME} · ${canonicalUrl(recipePath(recipe.slug), this.origin)}` : '';
   });
   /** When the labels this copy prints were worked out: the moment the page read the recipe (PC-167). */
   protected readonly readAt = computed(() => {

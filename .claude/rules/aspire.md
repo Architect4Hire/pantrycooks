@@ -89,6 +89,8 @@ half-made one reads "not configured", never a host that will not start:
 | `Stripe:Billing` | `stripe-secret-key`, `stripe-webhook-secret` | `billing-stripe` (Worker without the secret) | the premium prompt |
 | `Email:Sender` | `email-api-key` | `email-sender` | the notifications prompt |
 | `Ads:Network` | network ids (not secrets) | — | the display-ads prompt |
+| `Seo:Indexing` | none (not a secret) | — (`SSR_INDEXING` on the SSR host) | RP.1.12 |
+| `Seo:CanonicalOrigin` | the public origin, `https://pantrycooks.com` (not a secret) | — (`SSR_CANONICAL_ORIGIN`) | RP.1.12 |
 
 Stripe is **test mode only**: the API refuses a live key unless `Billing:Stripe:AllowLiveMode` is set, which is the
 owner's call. Webhooks reach a local run through the gateway (`stripe listen --forward-to

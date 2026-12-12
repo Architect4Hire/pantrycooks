@@ -157,6 +157,12 @@ var ssr = builder.AddNodeApp("ssr", "../../web", "dist/pantry-cooks/server/serve
     // check. Configuration, so a deployment names its own public hostnames (comma-separated) without a change
     // here; "localhost" is the default a local run wants.
     .WithEnvironment("SSR_ALLOWED_HOSTS", builder.Configuration.GetValue("Ssr:AllowedHosts", "localhost")!)
+    // Search engines (RP.1.12, PC-171, PC-172). The canonical origin is the one address every canonical link,
+    // og:url, structured-data URL and sitemap entry is written on (https://pantrycooks.com in production); unset, a
+    // page uses the address it was asked on, which is what a local run wants. Indexing is opt-in: off, robots.txt
+    // asks every crawler to stay out, so a staging deployment is never indexed by accident. Not secrets.
+    .WithEnvironment("SSR_CANONICAL_ORIGIN", builder.Configuration.GetValue("Seo:CanonicalOrigin", string.Empty)!)
+    .WithEnvironment("SSR_INDEXING", builder.Configuration.GetValue("Seo:Indexing", false) ? "allow" : "off")
     .WithHttpHealthCheck("/alive")
     .WaitForCompletion(webBuild);
 

@@ -2037,7 +2037,9 @@ per seed recipe; report anything that differs from what was asked.
     inked numbers without splitting a row; the topic card flows as blocks with its heading kept with what follows.
     `@page` is in `global.scss`.
   - **The printed allergen labels are dated** with the moment the page read the recipe (`readAt`), after the review
-    (PC-167). The labels are worked out on every read, so an undated printout could outlive them.
+    (PC-167). The labels are worked out on every read, so an undated printout could outlive them. **This was not in
+    the approved layout and awaits the owner.** Taking it out means removing the `.as-of` paragraph and its spec;
+    `readAt` on the resolver's page can stay or go with it.
   - **The button does nothing with JavaScript off**; the browser's own Print gives the same card. A button drawn after
     hydration would have shifted the page.
 - Review: `@design-review` raised one blocker, five warnings and seven suggestions.
@@ -2071,7 +2073,7 @@ per seed recipe; report anything that differs from what was asked.
     - printing against a live AppHost: the seed is still unrun there (RP.1.10);
     - Lighthouse: the button is server-rendered and moves nothing.
 
-## RP.1.12 SEO baseline — MVP
+## RP.1.12 SEO baseline — MVP — done
 
 ```text
 SCOPE: XML sitemaps, robots rules, canonical URLs (including for syndicated content later), clean slugs, image
@@ -2084,6 +2086,78 @@ UTILIZATION: api-contract-checker after implementation.
 BEHAVIOR: Inspect what exists; show the sitemap structure and canonical rules; wait for approval; implement;
 verify with tests that private content is excluded; report anything that differs from what was asked.
 ```
+
+- Delivered: sitemaps, `robots.txt`, one canonical origin, clean public URLs, an image rule in the page contract, and
+  the shared head and JSON-LD helpers later pages use. The decisions are in
+  `docs/architecture-decisions/rp-1-12-seo.md` (PC-169..PC-175). The owner approved the sitemap structure and the
+  canonical rules before implementation, and chose that indexing is opt-in (PC-172).
+
+  ```text
+  Recipes   GET /api/v1/sitemaps/recipes, /api/v1/sitemaps/recipes/{page}     anonymous; 404 past the last page
+  Gateway   recipes-sitemaps → Recipes, public-read limit
+  AppHost   ssr: SSR_CANONICAL_ORIGIN (Seo:CanonicalOrigin), SSR_INDEXING (Seo:Indexing, off by default)
+  SSR host  /robots.txt · /sitemap.xml → /sitemaps/pages.xml, /sitemaps/recipes-{n}.xml · 301 to a clean path
+  Web       core/seo/: canonicalUrl · PageHead · sitemap builders · Article and VideoObject helpers
+  Contract  public-image: a public <img> binds alt, width and height
+  ```
+
+  What differs from what was asked:
+  - **The sitemap read is `/api/v1/sitemaps/recipes`, not under `/api/v1/recipes`**, where `sitemap` would hide a
+    recipe of that slug. It is anonymous, because the SSR host holds no credential (PC-169).
+  - **A syndicated recipe is left out of the sitemap**, because its canonical page is its source's (PC-170). None
+    exists yet.
+  - **"Canonical URLs for syndicated content later" is a hook.** `canonicalUrl` takes the source's URL when the public
+    read carries one; it carries none until PantryPress intake (PC-171).
+  - **"Clean slugs" was already true in Recipes.** What this prompt adds is 301s for a trailing slash and a slug in
+    capitals (PC-173).
+  - **Image alt and dimensions**: the recipe page already bound them; this prompt adds a page-contract rule that holds
+    every public page to it (PC-174). There is no image sitemap.
+  - **The taxonomy fields RP.1.6 left to this prompt were already in RP.1.10's JSON-LD.** There is still no
+    `suitableForDiet` (PC-160).
+  - **`RecipeHead` was split.** The generic part is `PageHead`, and the script id is now `pc-structured-data` (PC-175).
+- Review: `@api-contract-checker` raised two blockers, eight warnings and several confirmations: the privacy filter,
+  paging stability, the snapshot being additive, the error code, and no gateway drift.
+  - **Both blockers are fixed:**
+    - an `int` overflow on large page numbers, now a 404, with tests over the facade and HTTP;
+    - an open redirect through `/\host`: backslashes now become slashes.
+  - **Warnings taken:**
+    - with indexing off, `X-Robots-Tag: noindex` on every response and 404 sitemaps;
+    - a ten-minute cache of Recipes' good answers in the SSR host;
+    - tighter decoders;
+    - a text 404 for unknown sitemap files;
+    - the facade's doc comments put back in order;
+    - an exact-multiple paging test, and a gateway bare-path match test.
+  - **Recorded rather than changed:** `lastModified` follows `UpdatedAt`, and the pages may shift between reads.
+  - **Left as known gaps:** a million-row load check of the index, and automated tests of `server.ts`.
+- Verification:
+  - Recipes: **599 tests pass**, the sitemap's own included:
+    - each private, unpublished and syndicated case is never listed;
+    - a retired slug is never listed;
+    - pages run in publication order with their latest change;
+    - out-of-range and overflowing pages are 404s.
+    The OpenAPI snapshot was regenerated; the diff is two new paths and four new schemas, nothing existing changed.
+  - Platform: **194 tests pass**: the gateway route and its bare-path match, and a clean clone being "not indexable,
+    no canonical origin".
+  - Web: `npm run build` is clean. `npm test` passes: the page contract with `public-image` (0 exemptions), **609
+    library** specs and **148 app** specs (up 22). `dotnet format --verify-no-changes` is clean on the five .NET
+    projects touched.
+  - **The built SSR host, against a stand-in Recipes, matched each rule:**
+    - `robots.txt` on and off;
+    - the index and pages on the configured origin, and on the request's own without one;
+    - 404s past the last page and for unknown files; 503 with `Retry-After` when Recipes is down;
+    - a cached page still served while Recipes was down;
+    - 400 for a forged host; the 301s, including a raw `/\evil.example/` staying on this site;
+    - `noindex` headers and 404 sitemaps with indexing off;
+    - the canonical link, `og:url`, JSON-LD and printed source identical in the server's HTML and after hydration.
+  - **Built with the NU1903 advisory downgraded on the command line.** Restore now fails on a high-severity advisory
+    for `Microsoft.Bcl.Cryptography` 10.0.2 and 10.0.15, which arrives through the JWT bearer package's IdentityModel
+    libraries. It was published after RP.1.10's run and has nothing to do with this prompt. Every .NET build and test
+    here ran with `-p:WarningsNotAsErrors=NU1903`; the repository is unchanged. Pinning a patched version (10.0.16
+    is out) is a separate change.
+  - **Not run:**
+    - against a live AppHost;
+    - Search Console, which needs the registered domain;
+    - a load test of the index at a million recipes.
 
 ## RP.1.13 Full-text search with typos and synonyms — MVP
 

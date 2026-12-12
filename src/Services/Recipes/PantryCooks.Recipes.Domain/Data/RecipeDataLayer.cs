@@ -21,6 +21,15 @@ internal interface IRecipeDataLayer
 {
     Task<SlugOwner?> FindSlugAsync(string slug, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The latest change on each page of the sitemap, first page to last, for pages of <paramref name="pageSize"/>
+    /// recipes; empty when the sitemap lists none (RP.1.12).
+    /// </summary>
+    Task<IReadOnlyList<DateTimeOffset>> ListSitemapPagesAsync(int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>The recipes on page <paramref name="page"/> (from 1) of the sitemap, in publication order.</summary>
+    Task<List<RecipeSitemapRow>> ListSitemapPageAsync(int page, int pageSize, CancellationToken cancellationToken);
+
     Task<RecipeRecord?> FindPublishedBySlugAsync(string slug, CancellationToken cancellationToken);
 
     Task<RecipeRecord?> FindPublishedByIdAsync(Guid recipeId, CancellationToken cancellationToken);
@@ -149,6 +158,30 @@ internal sealed class RecipeDataLayer(
     /// keep running.
     /// </summary>
     private const int ErasurePasses = 3;
+
+    public async Task<IReadOnlyList<DateTimeOffset>> ListSitemapPagesAsync(int pageSize, CancellationToken cancellationToken)
+    {
+        // One count and one seek per page: a page of 50,000 means a million recipes are twenty small reads, and no
+        // recipe's row leaves the database to work out a date.
+        var count = await recipes.CountSitemapAsync(cancellationToken).ConfigureAwait(false);
+        var pages = new List<DateTimeOffset>((count + pageSize - 1) / pageSize);
+        for (var skip = 0; skip < count; skip += pageSize)
+        {
+            var latest = await recipes.SitemapSliceLastModifiedAsync(skip, pageSize, cancellationToken).ConfigureAwait(false);
+            if (latest is null)
+            {
+                // Recipes left the sitemap between the count and this read: the pages end here.
+                break;
+            }
+
+            pages.Add(latest.Value);
+        }
+
+        return pages;
+    }
+
+    public Task<List<RecipeSitemapRow>> ListSitemapPageAsync(int page, int pageSize, CancellationToken cancellationToken) =>
+        recipes.ListSitemapSliceAsync(checked((page - 1) * pageSize), pageSize, cancellationToken);
 
     public Task<SlugOwner?> FindSlugAsync(string slug, CancellationToken cancellationToken) =>
         recipes.FindSlugAsync(slug, cancellationToken);

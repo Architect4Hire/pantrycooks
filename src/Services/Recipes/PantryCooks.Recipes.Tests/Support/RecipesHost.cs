@@ -51,7 +51,8 @@ public sealed class RecipesHost : IAsyncDisposable
     /// <summary>The account the host's requests come from by default.</summary>
     public Guid EditorAccountId { get; } = Guid.CreateVersion7();
 
-    public static async Task<RecipesHost> CreateAsync()
+    /// <param name="configure">Replaces a service after the shipped ones are registered, as a test needs.</param>
+    public static async Task<RecipesHost> CreateAsync(Action<IServiceCollection>? configure = null)
     {
         var catalog = new FakeCatalogTaxonomy();
         var ingredients = new FakeCatalogIngredients();
@@ -72,6 +73,8 @@ public sealed class RecipesHost : IAsyncDisposable
                     services.AddScoped<MediaReadyConsumer>();
                     services.AddScoped<TaxonomyTermChangedConsumer>();
                     services.AddScoped<IngredientChangedConsumer>();
+
+                    configure?.Invoke(services);
                 },
                 messaging => messaging
                     .Subscribe<MediaReadyV1, MediaReadyConsumer>()
@@ -224,6 +227,9 @@ public sealed class RecipesHost : IAsyncDisposable
 
     public Task<T> Public<T>(Func<IRecipeFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeFacade>()));
+
+    public Task<T> Sitemap<T>(Func<IRecipeSitemapFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeSitemapFacade>()));
 
     public Task<T> Editor<T>(Func<IRecipeAdminFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeAdminFacade>()));

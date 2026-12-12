@@ -165,6 +165,17 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             model.Resource("ssr").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name));
     }
 
+    [Fact]
+    public async Task A_clean_clone_is_not_indexable_and_names_no_canonical_origin()
+    {
+        // RP.1.12 (PC-171, PC-172): indexing is opt-in, so robots.txt asks every crawler to stay out of anything
+        // that has not turned it on, and with no canonical origin a page uses the address it was asked on.
+        var environment = await EnvironmentOf("ssr");
+
+        Assert.Equal("off", environment["SSR_INDEXING"]);
+        Assert.Equal(string.Empty, environment["SSR_CANONICAL_ORIGIN"]);
+    }
+
     /// <summary>Every service Api the AppHost declares, by the <c>-api</c> suffix every one carries.</summary>
     private IReadOnlyList<string> ServiceApis => model.Model.Resources
         .Select(resource => resource.Name)

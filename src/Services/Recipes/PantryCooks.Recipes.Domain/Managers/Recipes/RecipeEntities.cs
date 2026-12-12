@@ -74,6 +74,13 @@ public static class RecipeSources
     /// </summary>
     public static IReadOnlyList<string> Publishable { get; } = [Community, Editorial, PantryPress, CreatorPantry];
 
+    /// <summary>
+    /// The publishable sources whose canonical URL is PantryCooks' own page, and so the ones a sitemap lists
+    /// (RP.1.12, PC-170). A syndicated <see cref="PantryPress"/> recipe keeps its source's canonical URL
+    /// (<c>.claude/rules/recipes.md</c>), and a sitemap lists only URLs that are their own canonical.
+    /// </summary>
+    public static IReadOnlyList<string> OwnCanonical { get; } = [Community, Editorial, CreatorPantry];
+
     /// <summary>The one source the test kitchen may mark tested (ED-01; AI never passes for tested).</summary>
     public const string Testable = Editorial;
 }

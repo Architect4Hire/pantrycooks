@@ -672,6 +672,86 @@
         }
       }
     },
+    "/api/v1/sitemaps/recipes": {
+      "get": {
+        "tags": [
+          "RecipeSitemaps"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSitemapIndexServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSitemapIndexServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSitemapIndexServiceModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sitemaps/recipes/{page}": {
+      "get": {
+        "tags": [
+          "RecipeSitemaps"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSitemapPageServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSitemapPageServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSitemapPageServiceModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/recipes/{recipeId}/tags/{tag}": {
       "put": {
         "tags": [
@@ -2163,6 +2243,89 @@
           }
         }
       },
+      "RecipeSitemapEntryServiceModel": {
+        "required": [
+          "slug",
+          "lastModified"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "lastModified": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RecipeSitemapIndexServiceModel": {
+        "required": [
+          "pageSize",
+          "pages"
+        ],
+        "type": "object",
+        "properties": {
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeSitemapPageSummaryServiceModel"
+            }
+          }
+        }
+      },
+      "RecipeSitemapPageServiceModel": {
+        "required": [
+          "page",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeSitemapEntryServiceModel"
+            }
+          }
+        }
+      },
+      "RecipeSitemapPageSummaryServiceModel": {
+        "required": [
+          "page",
+          "lastModified"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastModified": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "RecipeSourceServiceModel": {
         "required": [
           "format",
@@ -3035,6 +3198,9 @@
     },
     {
       "name": "Recipes"
+    },
+    {
+      "name": "RecipeSitemaps"
     },
     {
       "name": "RecipeTagsAdmin"

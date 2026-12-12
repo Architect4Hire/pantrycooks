@@ -23,6 +23,15 @@ internal interface IRecipeRepository
     /// <summary>Which recipe a slug names, and whether it is the recipe's current one. Null for an unknown slug.</summary>
     Task<SlugOwner?> FindSlugAsync(string slug, CancellationToken cancellationToken);
 
+    /// <summary>How many recipes the sitemap lists (RP.1.12).</summary>
+    Task<int> CountSitemapAsync(CancellationToken cancellationToken);
+
+    /// <summary>The latest change to any recipe in the sitemap's slice <paramref name="skip"/>..+<paramref name="take"/>.</summary>
+    Task<DateTimeOffset?> SitemapSliceLastModifiedAsync(int skip, int take, CancellationToken cancellationToken);
+
+    /// <summary>The sitemap's slice <paramref name="skip"/>..+<paramref name="take"/>, in publication order.</summary>
+    Task<List<RecipeSitemapRow>> ListSitemapSliceAsync(int skip, int take, CancellationToken cancellationToken);
+
     /// <summary>
     /// The published recipe a slug names, with its pictures. Null for a draft, a hidden or a retired one, so a
     /// visitor cannot tell one from a recipe that does not exist.
@@ -166,6 +175,36 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     /// which no platform role may read (<c>.claude/rules/auth.md</c>), so the editors' reads leave it out too.
     /// </summary>
     private static readonly string[] PublishableSources = [.. RecipeSources.Publishable];
+
+    /// <summary>
+    /// What a sitemap lists (RP.1.12, PC-170): published recipes whose canonical URL is PantryCooks' own page — never
+    /// a draft, a submission, a hidden or a retired recipe, never a private copy (imported or AI-adapted) whatever
+    /// its row claims, and never a syndicated recipe, whose canonical URL is its source's. In publication order, then
+    /// by id, so a new recipe joins the last page and the pages before it keep their recipes.
+    /// </summary>
+    private static readonly string[] OwnCanonicalSources = [.. RecipeSources.OwnCanonical];
+
+    private IOrderedQueryable<Recipe> Sitemap() =>
+        context.Recipes.AsNoTracking()
+            .Where(recipe => recipe.Status == RecipeStatuses.Published && OwnCanonicalSources.Contains(recipe.Source))
+            .OrderBy(recipe => recipe.PublishedAt).ThenBy(recipe => recipe.Id);
+
+    public Task<int> CountSitemapAsync(CancellationToken cancellationToken) =>
+        context.Recipes.AsNoTracking()
+            .CountAsync(
+                recipe => recipe.Status == RecipeStatuses.Published && OwnCanonicalSources.Contains(recipe.Source),
+                cancellationToken);
+
+    public async Task<DateTimeOffset?> SitemapSliceLastModifiedAsync(int skip, int take, CancellationToken cancellationToken) =>
+        await Sitemap().Skip(skip).Take(take)
+            .OrderByDescending(recipe => recipe.UpdatedAt)
+            .Select(recipe => (DateTimeOffset?)recipe.UpdatedAt)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<List<RecipeSitemapRow>> ListSitemapSliceAsync(int skip, int take, CancellationToken cancellationToken) =>
+        Sitemap().Skip(skip).Take(take)
+            .Select(recipe => new RecipeSitemapRow(recipe.Slug, recipe.UpdatedAt))
+            .ToListAsync(cancellationToken);
 
     public async Task<SlugOwner?> FindSlugAsync(string slug, CancellationToken cancellationToken) =>
         await context.RecipeSlugs.AsNoTracking()

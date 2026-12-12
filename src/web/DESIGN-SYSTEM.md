@@ -652,6 +652,7 @@ Before anything else about a new page, say which of the three shapes it is — a
 | `public-h1` | a public page's headline template (the landing hero, the legal page) renders other than one `<h1>`, or any other public template renders one | the hero's `h1`, or the legal document's title; sections start at `h2` |
 | `public-frame` | a public rule that caps a width and pads its sides uses anything but a public width (or `--pc-measure-prose`) and `--pc-public-gutter`; a public `:host` sets `padding`, `margin` or `width`; outside the hero, a `max-width` or `max-inline-size` is a literal length. The size of a part — a column, a toggle, a marker — is not a measure and is not judged | the `--pc-public-*` tokens ("The public page") |
 | `public-control` | a public template renders a `<button>` without `pcButton` | `<button pcButton>` or `<a pcButton>` |
+| `public-image` | a public template renders an `<img>` that does not bind `alt`, `width` and `height` | each bound, plainly or as `[attr.…]`; an empty `alt` where the uploader wrote none |
 
 The class-name rules are by name on purpose: the names are the ones 94 stylesheets used for these parts, and a private rule under one of them is how each was redrawn. A thing that merely shares a name — a line of file details called `.facts` — is renamed for what it is.
 

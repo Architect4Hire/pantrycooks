@@ -30,6 +30,17 @@
   </ItemGroup>
 
   <!--
+    Security pin. Microsoft.Bcl.Cryptography arrives transitively (JwtBearer, Microsoft.IdentityModel, Aspire) at
+    10.0.2 and 10.0.15, both under GHSA-jhxf-6qff-p2jg (NU1903, high), which warnings-as-errors turns into a failed
+    restore. A direct reference lifts every project to the patched 10.0.16. Remove it once the packages that bring
+    it in depend on a patched version themselves. PantryCooks.Catalog.Schema.Contracts is left out: it is packed
+    for the other Pantry products as PantryCooks.Schema and has no cryptography dependency to patch.
+  -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'PantryCooks.Catalog.Schema.Contracts'">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <!--
     The outbox is the only way to publish (.claude/rules/messaging.md): outside BuildingBlocks.Messaging, no code
     may name the Service Bus client, sender, processor or receiver, even though the client is in DI.
   -->

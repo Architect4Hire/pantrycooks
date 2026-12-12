@@ -183,10 +183,12 @@ public class GatewayRouteTableTests
     [Theory]
     [InlineData("recipes", "/api/v1/recipes/{**catch-all}", "public-read")]
     [InlineData("recipes-admin", "/api/v1/admin/recipes/{**catch-all}", "account")]
+    [InlineData("recipes-sitemaps", "/api/v1/sitemaps/recipes/{**catch-all}", "public-read")]
     public void Recipes_routes_go_to_recipes_with_a_user_token_for_it(string routeName, string path, string limit)
     {
-        // .claude/rules/gateway.md: `/api/v1/recipes`, `/api/v1/admin/recipes` → Recipes (RP.1.2). A recipe page is
-        // a public read anyone makes; the editors' routes are on the account limit.
+        // .claude/rules/gateway.md: `/api/v1/recipes`, `/api/v1/admin/recipes`, `/api/v1/sitemaps/recipes` → Recipes
+        // (RP.1.2, RP.1.12). A recipe page and the recipes' sitemap are public reads anyone makes; the editors'
+        // routes are on the account limit.
         var route = ReverseProxy["Routes"]![routeName]!;
 
         Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
@@ -194,6 +196,21 @@ public class GatewayRouteTableTests
         Assert.Equal("recipes", route["Metadata"]!["Service"]!.GetValue<string>());
         Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
         Assert.Equal("https+http://recipes-api", ReverseProxy["Clusters"]!["recipes"]!["Destinations"]!["recipes"]!["Address"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("/api/v1/sitemaps/recipes")]
+    [InlineData("/api/v1/sitemaps/recipes/3")]
+    public void The_recipes_sitemap_route_takes_its_index_as_well_as_its_pages(string path)
+    {
+        // RP.1.12: the index has no segment after the prefix. A catch-all matches none, so the bare path is Recipes'
+        // too and never falls through to the SSR host's catch-all.
+        var template = ReverseProxy["Routes"]!["recipes-sitemaps"]!["Match"]!["Path"]!.GetValue<string>();
+        var matcher = new Microsoft.AspNetCore.Routing.Template.TemplateMatcher(
+            Microsoft.AspNetCore.Routing.Template.TemplateParser.Parse(template),
+            new Microsoft.AspNetCore.Routing.RouteValueDictionary());
+
+        Assert.True(matcher.TryMatch(path, new Microsoft.AspNetCore.Routing.RouteValueDictionary()));
     }
 
     [Fact]

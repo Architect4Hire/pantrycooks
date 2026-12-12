@@ -21,10 +21,20 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
   `recipeInstructions`, times, yield, nutrition when present); articles carry `Article`, videos `VideoObject`.
   Validate with Google's Rich Results test in the change that alters them.
 - Slugs are stable; renames redirect (301). Every page has one canonical URL; syndicated recipes point at the source.
+  A canonical URL is `canonicalUrl()`'s (`src/app/core/seo/`): the page's path on `Seo:CanonicalOrigin`, with no
+  query string or fragment, or the source's URL when the owning service answers one (RP.1.12).
+- A public URL has one clean form: the SSR host 301s a trailing slash and a recipe slug in capitals to it.
 - Sitemaps list published, visible content only. Drafts, hidden items, private recipes, imported and AI-adapted
-  recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all.
+  recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all. A sitemap lists only
+  URLs that are their own canonical, so a syndicated recipe is not in ours. Each owning service answers its part of
+  the sitemap anonymously (`/api/v1/sitemaps/<content>`), and the SSR host writes the files (RP.1.12).
+- Indexing is opt-in: until a deployment sets `Seo:Indexing`, `robots.txt` asks every crawler to stay out, every SSR
+  response carries `X-Robots-Tag: noindex`, and the sitemap files are 404s.
 - Hubs carry unique landing copy, never a bare list.
-- Images have alt text from known facts, explicit dimensions and responsive sources.
+- Images have alt text from known facts, explicit dimensions and responsive sources. The page contract's
+  `public-image` rule fails a public `<img>` that does not bind `alt`, `width` and `height`.
+- A page's head is written through `PageHead`, and its JSON-LD through the builders beside it (`Article`,
+  `VideoObject`), never a script of a page's own.
 
 ## Performance budget
 
