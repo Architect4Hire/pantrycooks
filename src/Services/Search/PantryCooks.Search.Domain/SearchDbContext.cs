@@ -31,6 +31,12 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
 
     internal DbSet<BackfillProgress> BackfillProgress => Set<BackfillProgress>();
 
+    internal DbSet<RecipeViewCount> RecipeViewCounts => Set<RecipeViewCount>();
+
+    internal DbSet<ViewRankingState> ViewRankingStates => Set<ViewRankingState>();
+
+    internal DbSet<TrendingRecipe> TrendingRecipes => Set<TrendingRecipe>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -41,6 +47,9 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
         modelBuilder.ApplyConfiguration(new SearchIngredientWordConfiguration());
         modelBuilder.ApplyConfiguration(new SearchTermConfiguration());
         modelBuilder.ApplyConfiguration(new BackfillProgressConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeViewCountConfiguration());
+        modelBuilder.ApplyConfiguration(new ViewRankingStateConfiguration());
+        modelBuilder.ApplyConfiguration(new TrendingRecipeConfiguration());
     }
 }
 

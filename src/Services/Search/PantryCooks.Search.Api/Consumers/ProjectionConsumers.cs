@@ -53,6 +53,26 @@ internal sealed class TaxonomyTermChangedConsumer(
     }
 }
 
+/// <summary>
+/// Recipes says how often each of the most-viewed published recipes was looked at over the last week (RP.1.17,
+/// PC-202): it replaces Search's copy of the leaderboard, which the Worker's trending pass ranks from.
+/// </summary>
+/// <remarks>
+/// A snapshot, so a duplicate or a late delivery leaves the same copy: one no newer than the copy was written from
+/// changes nothing. Nothing is indexed — a count does not change a recipe's document.
+/// </remarks>
+internal sealed class RecipeViewsRankedConsumer(
+    ISearchProjectionFacade projection, ILogger<RecipeViewsRankedConsumer> logger)
+    : IIntegrationMessageHandler<RecipeViewsRankedV1>
+{
+    public async Task HandleAsync(RecipeViewsRankedV1 message, MessageContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var (outcome, problem) = await projection.ApplyViewRankingAsync(message, cancellationToken).ConfigureAwait(false);
+        ProjectionOutcomes.Report(outcome, problem, logger, "view ranking");
+    }
+}
+
 internal static partial class ProjectionOutcomes
 {
     public static void Report(ProjectionOutcome outcome, string? problem, ILogger logger, string what)

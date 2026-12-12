@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Search.Contracts;
 using PantryCooks.Search.Domain.Gateways;
 using PantryCooks.Search.Domain.Managers.Documents;
+using PantryCooks.Search.Domain.Managers.Home;
 using PantryCooks.Search.Domain.Managers.Projection;
 using PantryCooks.Search.Domain.Managers.Querying;
 
@@ -71,6 +72,27 @@ internal interface ISearchDataLayer
     /// </summary>
     Task<IReadOnlyList<TaxonomyFacetValue>> ActiveTermsAsync(
         IReadOnlyCollection<string> facets, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces Search's copy of the view leaderboard with a snapshot of Recipes' (RP.1.17, PC-202), in one
+    /// transaction; answers whether it was newer than what the copy held.
+    /// </summary>
+    Task<bool> ApplyViewRankingAsync(ViewRankingUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One pass of the trending row (RP.1.17, PC-203): the leaderboard's recipes that Search's copy holds, scored and
+    /// written in their order, in one transaction. How many recipes the row holds.
+    /// </summary>
+    Task<int> RankTrendingAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>The trending row in its order, and when its pass ran.</summary>
+    Task<(List<Guid> RecipeIds, DateTimeOffset? AsOf)> TrendingRowAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>The published recipes carrying one of Catalog's active terms, in the seasonal row's order.</summary>
+    Task<List<Guid>> RecipesWithTermAsync(string facet, string key, int take, CancellationToken cancellationToken);
+
+    /// <summary>The tested recipes, then the editors' own, most recently published first.</summary>
+    Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchDataLayer(
@@ -199,6 +221,53 @@ internal sealed class SearchDataLayer(
 
     public Task RecordIndexRebuildAsync(int documentVersion, Guid? resumeAfter, bool completed, CancellationToken cancellationToken) =>
         projection.RecordBackfillAsync(BackfillProgress.IndexRebuild(documentVersion), resumeAfter, completed, clock.UtcNow, cancellationToken);
+
+    public async Task<bool> ApplyViewRankingAsync(ViewRankingUpdate update, CancellationToken cancellationToken)
+    {
+        // Nothing is indexed: the leaderboard is Search's own ordering of recipes already in the index, and the
+        // documents it names do not change because a count did.
+        var written = await InTransactionAsync(
+            async ct => await projection.ReplaceViewCountsAsync(update, ct).ConfigureAwait(false) ? 1 : 0,
+            cancellationToken).ConfigureAwait(false);
+
+        return written > 0;
+    }
+
+    public async Task<int> RankTrendingAsync(int take, CancellationToken cancellationToken)
+    {
+        var placed = 0;
+
+        await InTransactionAsync(async ct =>
+        {
+            var now = clock.UtcNow;
+            var candidates = await projection.TrendingCandidatesAsync(take, ct).ConfigureAwait(false);
+
+            // Scored in code, not in the database: the weighting is domain arithmetic, and one pass and the next put
+            // the same recipes in the same order (RP.1.17, PC-203).
+            var ranked = candidates
+                .Select(candidate => (candidate, Score: TrendingScore.Of(candidate.Views, candidate.PublishedAt, now)))
+                .OrderByDescending(entry => entry.Score)
+                .ThenByDescending(entry => entry.candidate.PublishedAt)
+                .ThenBy(entry => entry.candidate.RecipeId)
+                .Select((entry, index) => new TrendingPlace(entry.candidate.RecipeId, index + 1, entry.Score))
+                .ToList();
+
+            await projection.ReplaceTrendingAsync(ranked, now, ct).ConfigureAwait(false);
+            placed = ranked.Count;
+            return placed;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return placed;
+    }
+
+    public Task<(List<Guid> RecipeIds, DateTimeOffset? AsOf)> TrendingRowAsync(int take, CancellationToken cancellationToken) =>
+        projection.TrendingRowAsync(take, cancellationToken);
+
+    public Task<List<Guid>> RecipesWithTermAsync(string facet, string key, int take, CancellationToken cancellationToken) =>
+        projection.RecipesWithTermAsync(facet, key, take, cancellationToken);
+
+    public Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken) =>
+        projection.EditorialRecipesAsync(take, cancellationToken);
 
     /// <summary>The command to index <paramref name="recipeIds"/>, in batches, into the outbox and saved with the change.</summary>
     private async Task EnqueueIndexingAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken)

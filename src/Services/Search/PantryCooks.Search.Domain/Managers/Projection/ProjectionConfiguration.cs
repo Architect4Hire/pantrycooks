@@ -118,3 +118,50 @@ internal sealed class SearchTermConfiguration : IEntityTypeConfiguration<SearchT
         builder.Property(term => term.Name).HasMaxLength(ProjectionLengths.TermName);
     }
 }
+
+internal sealed class RecipeViewCountConfiguration : IEntityTypeConfiguration<RecipeViewCount>
+{
+    public void Configure(EntityTypeBuilder<RecipeViewCount> builder)
+    {
+        builder.ToTable("RecipeViewCounts");
+        builder.HasKey(count => count.RecipeId);
+        builder.Property(count => count.RecipeId).ValueGeneratedNever();
+
+        // The trending pass reads the leaderboard in this order, and nothing reads it in another.
+        builder.HasIndex(count => count.Views).HasDatabaseName("IX_RecipeViewCounts_Views");
+
+        // A recipe that leaves Search's copy takes its count with it: the leaderboard can never name a recipe the
+        // copy no longer holds, which is what the trending row is drawn from.
+        builder.HasOne<RecipeDocument>().WithMany()
+            .HasForeignKey(count => count.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ViewRankingStateConfiguration : IEntityTypeConfiguration<ViewRankingState>
+{
+    public void Configure(EntityTypeBuilder<ViewRankingState> builder)
+    {
+        builder.ToTable("ViewRankingState");
+        builder.HasKey(state => state.Name);
+        builder.Property(state => state.Name).HasMaxLength(ProjectionLengths.Code);
+    }
+}
+
+internal sealed class TrendingRecipeConfiguration : IEntityTypeConfiguration<TrendingRecipe>
+{
+    public void Configure(EntityTypeBuilder<TrendingRecipe> builder)
+    {
+        builder.ToTable("TrendingRecipes");
+        builder.HasKey(trending => trending.RecipeId);
+        builder.Property(trending => trending.RecipeId).ValueGeneratedNever();
+
+        // The home page's read: the row in its own order, a handful of rows at a time.
+        builder.HasIndex(trending => trending.Rank).HasDatabaseName("IX_TrendingRecipes_Rank");
+
+        // As above: a recipe Search's copy has dropped is never in the row a home page draws.
+        builder.HasOne<RecipeDocument>().WithMany()
+            .HasForeignKey(trending => trending.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

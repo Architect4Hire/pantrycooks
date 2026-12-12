@@ -341,6 +341,22 @@ namespace PantryCooks.Search.Domain.Migrations
                     b.ToTable("RecipeDocumentTerms", "search");
                 });
 
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.RecipeViewCount", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Views")
+                        .HasColumnType("int");
+
+                    b.HasKey("RecipeId");
+
+                    b.HasIndex("Views")
+                        .HasDatabaseName("IX_RecipeViewCounts_Views");
+
+                    b.ToTable("RecipeViewCounts", "search");
+                });
+
             modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.SearchIngredient", b =>
                 {
                     b.Property<Guid>("IngredientId")
@@ -421,10 +437,64 @@ namespace PantryCooks.Search.Domain.Migrations
                     b.ToTable("TaxonomyTerms", "search");
                 });
 
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.TrendingRecipe", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("int");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("float");
+
+                    b.HasKey("RecipeId");
+
+                    b.HasIndex("Rank")
+                        .HasDatabaseName("IX_TrendingRecipes_Rank");
+
+                    b.ToTable("TrendingRecipes", "search");
+                });
+
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.ViewRankingState", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("Partial")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("WindowEnd")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("WindowStart")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("ViewRankingState", "search");
+                });
+
             modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.RecipeDocumentTerm", b =>
                 {
                     b.HasOne("PantryCooks.Search.Domain.Managers.Projection.RecipeDocument", null)
                         .WithMany("Terms")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.RecipeViewCount", b =>
+                {
+                    b.HasOne("PantryCooks.Search.Domain.Managers.Projection.RecipeDocument", null)
+                        .WithMany()
                         .HasForeignKey("RecipeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -435,6 +505,15 @@ namespace PantryCooks.Search.Domain.Migrations
                     b.HasOne("PantryCooks.Search.Domain.Managers.Projection.SearchIngredient", null)
                         .WithMany()
                         .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.TrendingRecipe", b =>
+                {
+                    b.HasOne("PantryCooks.Search.Domain.Managers.Projection.RecipeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

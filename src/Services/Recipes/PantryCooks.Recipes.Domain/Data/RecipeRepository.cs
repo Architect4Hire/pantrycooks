@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using PantryCooks.BuildingBlocks.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
@@ -8,6 +10,7 @@ using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
+using PantryCooks.Recipes.Domain.Managers.Views;
 
 namespace PantryCooks.Recipes.Domain.Data;
 
@@ -203,6 +206,19 @@ internal interface IRecipeRepository
 
     /// <summary>Marks how far a pass has reached, or removes the row when it has finished. Staged, not saved.</summary>
     void StageTagRefreshProgress(RecipeTagRefresh refresh, Guid? resumeAfter, bool finished);
+
+    /// <summary>
+    /// The most-viewed recipes of a window, as Recipes' own funnel rows counted them (RP.1.17, PC-202): its own
+    /// schema's <c>AnalyticsEvents</c>, through the funnel's reader, and no other service's rows.
+    /// </summary>
+    Task<AnalyticsIdCounts> TopViewedAsync(
+        DateTimeOffset from, DateTimeOffset to, int top, int maxRows, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Which of <paramref name="recipeIds"/> are published from a public source now: a recipe viewed last Tuesday
+    /// and hidden since is not named in a snapshot a consumer would rank it from.
+    /// </summary>
+    Task<List<Guid>> ListPublishedAmongAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeRepository
@@ -919,6 +935,24 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         }
 
         refresh.ResumeAfterRecipeId = resumeAfter;
+    }
+
+    public Task<AnalyticsIdCounts> TopViewedAsync(
+        DateTimeOffset from, DateTimeOffset to, int top, int maxRows, CancellationToken cancellationToken) =>
+        AnalyticsFunnel.TopIdsAsync(
+            context, AnalyticsEventNames.RecipeViewed, RecipeViews.RecipeIdField, from, to, top, maxRows,
+            cancellationToken);
+
+    public Task<List<Guid>> ListPublishedAmongAsync(
+        IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken)
+    {
+        var wanted = recipeIds.ToList();
+        return context.Recipes.AsNoTracking()
+            .Where(recipe => wanted.Contains(recipe.Id)
+                && recipe.Status == RecipeStatuses.Published
+                && PublishableSources.Contains(recipe.Source))
+            .Select(recipe => recipe.Id)
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>

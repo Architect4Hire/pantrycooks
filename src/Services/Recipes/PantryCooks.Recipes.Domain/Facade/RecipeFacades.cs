@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
@@ -9,6 +10,7 @@ using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
+using PantryCooks.Recipes.Domain.Managers.Views;
 
 namespace PantryCooks.Recipes.Domain.Facade;
 
@@ -23,6 +25,17 @@ public interface IRecipeFacade
     /// that was asked for, so the page can redirect to the canonical one (RC-01).
     /// </summary>
     Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Publishing how often each of the most-viewed published recipes was looked at over the last week (RP.1.17,
+/// PC-202). Called by Recipes' own scheduled pass and by nothing else: there is no route, because it is not a
+/// question anyone may ask — a view count is a signal for Search's trending row, never a figure shown to a visitor.
+/// </summary>
+public interface IRecipeViewRankingFacade
+{
+    /// <summary>One pass. How many recipes the snapshot named, or 0 when none was published.</summary>
+    Task<int> PublishRankingAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -195,10 +208,29 @@ internal sealed class RecipePublicationFacade(IRecipePublicationBusiness publica
         publications.ListAsync(after, cancellationToken);
 }
 
-internal sealed class RecipeFacade(IRecipeReadBusiness recipes) : IRecipeFacade
+internal sealed class RecipeFacade(IRecipeReadBusiness recipes, IAnalyticsLog analytics) : IRecipeFacade
 {
-    public Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken) =>
-        recipes.GetBySlugAsync(slug, cancellationToken);
+    public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken)
+    {
+        var result = await recipes.GetBySlugAsync(slug, cancellationToken).ConfigureAwait(false);
+
+        // One answered public read is one recipe page served, and so one view in the funnel (RP.0.11): which recipe
+        // and where, never who, and never where the visitor came from — a referrer is a string no field may hold.
+        // A refused read records nothing. This is the signal Search's trending row is ranked on (RP.1.17, PC-202).
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.RecipeViewed, fields => fields
+                .Id(RecipeViews.RecipeIdField, result.Value.Id)
+                .Choice("surface", RecipeViews.Surface));
+        }
+
+        return result;
+    }
+}
+
+internal sealed class RecipeViewRankingFacade(IRecipeViewRankingBusiness ranking) : IRecipeViewRankingFacade
+{
+    public Task<int> PublishRankingAsync(CancellationToken cancellationToken) => ranking.PublishAsync(cancellationToken);
 }
 
 internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes, ICurrentCaller caller) : IRecipeAdminFacade

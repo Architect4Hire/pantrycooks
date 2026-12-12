@@ -16,9 +16,10 @@ using PantryCooks.Search.Domain;
 // its own `search-indexing` queue, from its outbox in the same transaction as its copy changed: Search.IndexRecipes and
 // Search.SyncSynonyms, which its Worker handles.
 //
-// It consumes three: Recipes.RecipeVersionPublished, into its copy of the published recipes; Catalog.IngredientChanged,
-// whose words are the index's synonyms (courgette = zucchini, PC-180); and Catalog.TaxonomyTermChanged, whose names are
-// a recipe's tags.
+// It consumes four: Recipes.RecipeVersionPublished, into its copy of the published recipes; Recipes.RecipeViewsRanked,
+// the week's most-viewed recipes as Recipes' own funnel counted them, which is the one signal the home page's trending
+// row is ranked on (RP.1.17, PC-202); Catalog.IngredientChanged, whose words are the index's synonyms
+// (courgette = zucchini, PC-180); and Catalog.TaxonomyTermChanged, whose names are a recipe's tags.
 //
 // And it makes three synchronous reads of other services, each when it starts and never inside a request: Recipes'
 // published recipes, only while its copy is empty (PC-179), and Catalog's ingredients and terms, as Recipes does.
@@ -30,6 +31,7 @@ builder.AddSearchDomain();
 builder.AddMeilisearchClient(SearchDomain.IndexConnectionName);
 builder.AddServiceMessaging(messaging => messaging
     .Subscribe<RecipeVersionPublishedV1, RecipeVersionPublishedConsumer>()
+    .Subscribe<RecipeViewsRankedV1, RecipeViewsRankedConsumer>()
     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>());
 builder.AddServiceApi(SearchService.Name);

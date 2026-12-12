@@ -46,11 +46,48 @@ internal interface ISearchProjectionRepository
     /// </summary>
     Task<IReadOnlyList<TaxonomyFacetValue>> ActiveTermsAsync(
         IReadOnlyCollection<string> facets, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces Search's copy of the view leaderboard with <paramref name="counts"/> and records the snapshot it came
+    /// from (RP.1.17, PC-202); answers false when what is held is already as new or newer. Staged in the caller's
+    /// transaction, saved by it.
+    /// </summary>
+    Task<bool> ReplaceViewCountsAsync(ViewRankingUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>The snapshot Search's leaderboard was last written from, or null before the first.</summary>
+    Task<ViewRankingState?> ViewRankingStateAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The week's views of each recipe Search's copy holds, with when it was published: what the trending pass
+    /// ranks (RP.1.17, PC-203). A recipe the leaderboard names and the copy does not is absent.
+    /// </summary>
+    Task<List<TrendingCandidate>> TrendingCandidatesAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the trending row with <paramref name="ranked"/>, in its own order.</summary>
+    Task ReplaceTrendingAsync(IReadOnlyList<TrendingPlace> ranked, DateTimeOffset computedAt, CancellationToken cancellationToken);
+
+    /// <summary>The trending row in its order, at most <paramref name="take"/> of it, and when its pass ran.</summary>
+    Task<(List<Guid> RecipeIds, DateTimeOffset? AsOf)> TrendingRowAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The published recipes carrying one of Catalog's active terms, most trending first and then most recently
+    /// published (RP.1.17): the seasonal row's order.
+    /// </summary>
+    Task<List<Guid>> RecipesWithTermAsync(string facet, string key, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The published recipes the test kitchen has tested, then the editors' own, most recently published first: the
+    /// editors' row until Editorial's curation exists (RP.10.23, AD-07).
+    /// </summary>
+    Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchProjectionRepository(SearchDbContext context) : ISearchProjectionRepository
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Recipes' editorial source, as its events spell it: the editors' own recipes.</summary>
+    private const string EditorialSource = "editorial";
 
     public async Task<bool> UpsertRecipeAsync(RecipeUpdate update, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -260,6 +297,128 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
             .Select(term => new TaxonomyFacetValue(term.Facet, term.Key, term.Name))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task<bool> ReplaceViewCountsAsync(ViewRankingUpdate update, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        var state = await context.ViewRankingStates
+            .SingleOrDefaultAsync(row => row.Name == ViewRankingState.Singleton, cancellationToken)
+            .ConfigureAwait(false);
+
+        // A snapshot no newer than the one the copy was written from changes nothing, whether it is a duplicate
+        // delivery or one that arrived late (.claude/rules/messaging.md, "Consuming").
+        if (state is not null && update.ComputedAt <= state.ComputedAt)
+        {
+            return false;
+        }
+
+        if (state is null)
+        {
+            state = new ViewRankingState { Name = ViewRankingState.Singleton };
+            context.ViewRankingStates.Add(state);
+        }
+
+        state.WindowStart = update.WindowStart;
+        state.WindowEnd = update.WindowEnd;
+        state.ComputedAt = update.ComputedAt;
+        state.Partial = update.Partial;
+
+        // The leaderboard is a snapshot, so it is replaced rather than added to; a recipe that has dropped out of
+        // the week's top is no longer in it.
+        await context.RecipeViewCounts.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+        // Only a recipe Search's own copy holds: the count's foreign key would refuse any other, and a recipe this
+        // service does not hold is one it could not draw a card for anyway.
+        var held = await context.RecipeDocuments.AsNoTracking()
+            .Where(document => update.Counts.Keys.Contains(document.RecipeId))
+            .Select(document => document.RecipeId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        context.RecipeViewCounts.AddRange(held
+            .Select(recipeId => new RecipeViewCount { RecipeId = recipeId, Views = update.Counts[recipeId] }));
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public Task<ViewRankingState?> ViewRankingStateAsync(CancellationToken cancellationToken) =>
+        context.ViewRankingStates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Name == ViewRankingState.Singleton, cancellationToken);
+
+    public async Task<List<TrendingCandidate>> TrendingCandidatesAsync(int take, CancellationToken cancellationToken) =>
+        [.. (await context.RecipeViewCounts.AsNoTracking()
+            .Join(context.RecipeDocuments.AsNoTracking(),
+                count => count.RecipeId, document => document.RecipeId,
+                (count, document) => new { count.RecipeId, count.Views, document.PublishedAt })
+            .OrderByDescending(row => row.Views)
+            .ThenBy(row => row.RecipeId)
+            .Take(take)
+            .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Select(row => new TrendingCandidate(row.RecipeId, row.Views, row.PublishedAt))];
+
+    public async Task ReplaceTrendingAsync(
+        IReadOnlyList<TrendingPlace> ranked, DateTimeOffset computedAt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ranked);
+
+        await context.TrendingRecipes.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        context.TrendingRecipes.AddRange(ranked.Select(place => new TrendingRecipe
+        {
+            RecipeId = place.RecipeId,
+            Rank = place.Rank,
+            Score = place.Score,
+            ComputedAt = computedAt,
+        }));
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<(List<Guid> RecipeIds, DateTimeOffset? AsOf)> TrendingRowAsync(int take, CancellationToken cancellationToken)
+    {
+        var row = await context.TrendingRecipes.AsNoTracking()
+            .OrderBy(trending => trending.Rank)
+            .Take(take)
+            .Select(trending => new { trending.RecipeId, trending.ComputedAt })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return ([.. row.Select(entry => entry.RecipeId)], row.Count == 0 ? null : row[0].ComputedAt);
+    }
+
+    public Task<List<Guid>> RecipesWithTermAsync(string facet, string key, int take, CancellationToken cancellationToken) =>
+        context.RecipeDocumentTerms.AsNoTracking()
+            .Join(context.TaxonomyTerms.AsNoTracking()
+                    .Where(term => term.Facet == facet && term.Key == key && term.State == TaxonomyTermStates.Active),
+                document => document.TermId, term => term.TermId, (document, _) => document.RecipeId)
+            .Join(context.RecipeDocuments.AsNoTracking(),
+                recipeId => recipeId, document => document.RecipeId, (recipeId, document) => new
+                {
+                    recipeId,
+                    document.PublishedAt,
+
+                    // Most trending first, and a recipe with no views at all still shows: a season's row is drawn
+                    // from the season, and the leaderboard only decides which of them leads it.
+                    Views = context.RecipeViewCounts
+                        .Where(count => count.RecipeId == document.RecipeId)
+                        .Select(count => (int?)count.Views)
+                        .FirstOrDefault() ?? 0,
+                })
+            .OrderByDescending(row => row.Views)
+            .ThenByDescending(row => row.PublishedAt)
+            .ThenBy(row => row.recipeId)
+            .Take(take)
+            .Select(row => row.recipeId)
+            .ToListAsync(cancellationToken);
+
+    public Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken) =>
+        context.RecipeDocuments.AsNoTracking()
+            .Where(document => document.Tested || document.Source == EditorialSource)
+            .OrderByDescending(document => document.Tested)
+            .ThenByDescending(document => document.PublishedAt)
+            .ThenBy(document => document.RecipeId)
+            .Take(take)
+            .Select(document => document.RecipeId)
+            .ToListAsync(cancellationToken);
 
     public async Task<List<IngredientMatch>> IngredientsNamedAsync(
         IReadOnlyCollection<string> words, CancellationToken cancellationToken)

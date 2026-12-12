@@ -58,7 +58,10 @@ public class EventContractTests
         Assert.Contains($"\"{SearchService.IndexingQueue}\"", compact, StringComparison.Ordinal);
 
         // A subscription on each topic it reads, filtered to exactly the events its Program subscribes to.
-        Assert.Contains("AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\")", compact, StringComparison.Ordinal);
+        Assert.Contains(
+            "AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\",\"Recipes.RecipeViewsRanked.v1\")",
+            compact,
+            StringComparison.Ordinal);
         Assert.Contains(
             "AddSubscriber(\"search\",ordered:false,\"Catalog.TaxonomyTermChanged.v1\",\"Catalog.IngredientChanged.v1\")",
             compact,
@@ -74,8 +77,56 @@ public class ProblemCatalogTests
         Assert.Empty(ProblemCatalog.UnclassifiedConflicts(typeof(SearchErrorCodes).Assembly, []));
 }
 
+/// <summary>
+/// Both of Search's hosts add the same domain, so both must be able to build it (RP.1.17).
+/// </summary>
+/// <remarks>
+/// <para>
+/// Search's data layer takes Recipes' and Catalog's typed internal clients, because the Api's backfills read through
+/// it (PC-179). Only the Api registered them, so in the **Worker** nothing in Search's domain could be resolved at
+/// all: <c>IndexBootstrap</c> failed on its first line, caught its own exception, and retried for ever — the index
+/// was never created and every search answered 503, from RP.1.13 until this was found.
+/// </para>
+/// <para>
+/// Nothing caught it because the tests compose the domain themselves and replace both gateways with fakes
+/// (<c>SearchHost</c>), so the graph a host really builds was never built in a test. This reads the two hosts
+/// instead: whatever internal clients one registers, the other registers too.
+/// </para>
+/// </remarks>
+public class HostCompositionTests
+{
+    [Fact]
+    public void Both_hosts_register_every_internal_client_the_domain_needs()
+    {
+        var api = Repository.Program("PantryCooks.Search.Api");
+        var worker = Repository.Program("PantryCooks.Search.Worker");
+
+        var clients = InternalClients(api);
+        Assert.NotEmpty(clients);
+        Assert.Equal(clients, InternalClients(worker));
+
+        // And the identity those clients are minted against, which both hosts are given by `AddPantryWorker`.
+        Assert.Contains("AddServiceIdentity", worker, StringComparison.Ordinal);
+    }
+
+    /// <summary>The typed internal clients a host registers, in order.</summary>
+    private static List<string> InternalClients(string program) =>
+        [.. System.Text.RegularExpressions.Regex
+            .Matches(program, @"AddInternalServiceClient<(?<client>\w+)>")
+            .Select(match => match.Groups["client"].Value)
+            .Order(StringComparer.Ordinal)];
+}
+
 internal static class Repository
 {
+    /// <summary>One host's <c>Program.cs</c>, comments left out.</summary>
+    public static string Program(string project) =>
+        string.Join(
+            '\n',
+            File.ReadAllText(Path.Combine(Root(), "src", "Services", "Search", project, "Program.cs"))
+                .Split('\n')
+                .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+
     public static string AppHostWithoutComments() =>
         string.Join(
             '\n',

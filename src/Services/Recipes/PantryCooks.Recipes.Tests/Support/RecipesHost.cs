@@ -225,6 +225,11 @@ public sealed class RecipesHost : IAsyncDisposable
         MediaReadyV1 picture, Action<BuildingBlocks.Testing.Envelope>? envelope = null, int deliveryCount = 1) =>
         Host.DeliverAsync(picture, envelope, deliveryCount);
 
+    /// <summary>One pass of the view-ranking sweep (RP.1.17). How many recipes the snapshot named.</summary>
+    public Task<int> PublishViewRankingAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeViewRankingFacade>()
+            .PublishRankingAsync(CancellationToken.None));
+
     public Task<T> Public<T>(Func<IRecipeFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeFacade>()));
 

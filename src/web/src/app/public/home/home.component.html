@@ -1,5 +1,5 @@
 <section class="home">
-  <pc-page-head heading="Find a recipe" lede="Know what's in your pantry, plan the week, shop once, and cook." />
+  <pc-page-head [heading]="title" [lede]="lede" />
 
   <!-- A plain GET to the search page (RP.1.13), with JavaScript or without: a full load of a public page. -->
   <form role="search" action="/search" method="get">
@@ -11,8 +11,65 @@
     </pc-toolbar>
   </form>
 
-  <p class="pc-muted">
-    The home feed arrives with RP.1.17. Until then the <a href="/design-system">design system</a> shows every part the
-    public pages are built from.
-  </p>
+  @if (unavailable()) {
+    <pc-list-shell
+      heading="Recipes"
+      state="error"
+      errorMessage="Recipes aren’t loading just now. Try again in a moment."
+    >
+      <a pcListShellErrorActions pcButton variant="secondary" size="sm" href="/">Try again</a>
+    </pc-list-shell>
+  } @else if (rows().length === 0) {
+    <!-- The feed loaded and had nothing in it: a new library, or an index still being built. -->
+    <pc-empty-state
+      variant="first-use"
+      illustration="recipe"
+      title="No recipes yet"
+      description="Recipes appear here once they are published. Search finds every one of them as soon as they are."
+    />
+  } @else {
+    @for (row of rows(); track row.key; let firstRow = $first) {
+      <pc-list-shell [heading]="row.heading">
+        @if (row.lede) {
+          <p class="row-lede">{{ row.lede }}</p>
+        }
+        <ul pcCardGrid>
+          @for (recipe of row.recipes; track recipe.id; let firstCard = $first) {
+            <li>
+              <pc-recipe-card
+                [title]="recipe.title"
+                [tested]="recipe.tested"
+                [time]="recipe.totalMinutes === null ? '' : minutesWords(recipe.totalMinutes)"
+                [level]="recipe.difficulty ? difficultyWords[recipe.difficulty] : ''"
+              >
+                @if (recipe.picture; as picture) {
+                  <pc-recipe-picture
+                    pcRecipeCardPicture
+                    [picture]="picture"
+                    [priority]="firstRow && firstCard"
+                    sizes="(min-width: 60rem) 20rem, (min-width: 40rem) 45vw, 100vw"
+                  />
+                }
+                <a pcRecipeCardTitle [routerLink]="['/recipes', recipe.slug]">{{ recipe.title }}</a>
+                <dl pcFacts layout="inline">
+                  <div pcFact label="From">{{ recipe.byline }}</div>
+                </dl>
+              </pc-recipe-card>
+            </li>
+          }
+        </ul>
+        @if (row.moreQuery) {
+          <a
+            pcListShellPagination
+            pcButton
+            variant="secondary"
+            size="sm"
+            [href]="'/search?' + row.moreQuery"
+            [attr.aria-label]="moreWords(row.heading)"
+            >See all</a
+          >
+        }
+      </pc-list-shell>
+    }
+  }
 </section>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PantryCooks.BuildingBlocks.Persistence;
@@ -7,6 +8,8 @@ using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Facade;
 using PantryCooks.Recipes.Domain.Gateways.Catalog;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Samples;
+using PantryCooks.Recipes.Domain.Managers.Views;
 
 namespace PantryCooks.Recipes.Domain;
 
@@ -23,6 +26,14 @@ public static class RecipesDomain
         builder.AddServiceDbContext<RecipesDbContext, TBuilder>(ServiceName);
 
         AddRecipes(builder.Services);
+
+        // How often the view-ranking pass runs, and what it counts (RP.1.17, PC-202).
+        builder.Services.AddOptions<RecipeViewRankingOptions>()
+            .Bind(builder.Configuration.GetSection(RecipeViewRankingOptions.SectionName));
+
+        // Whether a developer's empty library fills itself with sample recipes (RP.1.17). Off unless a host says so.
+        builder.Services.AddOptions<SampleRecipeOptions>()
+            .Bind(builder.Configuration.GetSection(SampleRecipeOptions.SectionName));
         return builder;
     }
 
@@ -30,6 +41,7 @@ public static class RecipesDomain
     internal static IServiceCollection AddRecipes(IServiceCollection services)
     {
         services.AddScoped<IRecipeFacade, RecipeFacade>();
+        services.AddScoped<IRecipeViewRankingFacade, RecipeViewRankingFacade>();
         services.AddScoped<IRecipeAdminFacade, RecipeAdminFacade>();
         services.AddScoped<IRecipePictureFacade, RecipePictureFacade>();
         services.AddScoped<IRecipeErasureFacade, RecipeErasureFacade>();
@@ -49,6 +61,16 @@ public static class RecipesDomain
         services.AddScoped<IIngredientProjectionBusiness, IngredientProjectionBusiness>();
         services.AddScoped<ILineParseSweepBusiness, LineParseSweepBusiness>();
         services.AddScoped<ITagRefreshSweepBusiness, TagRefreshSweepBusiness>();
+        services.AddScoped<IRecipeViewRankingBusiness, RecipeViewRankingBusiness>();
+
+        // Defaults without configuration, so a test host that calls only this still resolves them (RP.1.17).
+        services.AddOptions<RecipeViewRankingOptions>()
+            .Validate(options => options.FirstDelay > TimeSpan.Zero, $"{RecipeViewRankingOptions.SectionName}:FirstDelay must be positive.")
+            .Validate(options => options.Interval > TimeSpan.Zero, $"{RecipeViewRankingOptions.SectionName}:Interval must be positive.")
+            .Validate(options => options.Window > TimeSpan.Zero, $"{RecipeViewRankingOptions.SectionName}:Window must be positive.")
+            .Validate(options => options.TopRecipes > 0, $"{RecipeViewRankingOptions.SectionName}:TopRecipes must be positive.")
+            .Validate(options => options.MaxRowsRead > 0, $"{RecipeViewRankingOptions.SectionName}:MaxRowsRead must be positive.")
+            .ValidateOnStart();
         services.AddScoped<IRecipeTagBusiness, RecipeTagBusiness>();
 
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();

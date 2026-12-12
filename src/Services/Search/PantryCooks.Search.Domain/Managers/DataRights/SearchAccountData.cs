@@ -23,6 +23,15 @@ public static class SearchAccountData
             "Platform reference data: each Catalog ingredient word a row, what a search's ingredients are looked up by (RP.1.15)."),
         new("TaxonomyTerms", AccountErasure.NotAccountData,
             "Platform reference data: Search's copy of Catalog's managed taxonomy terms (RP.1.6)."),
+        new("RecipeViewCounts", AccountErasure.NotAccountData,
+            "Published content: how often each of the week's most-viewed published recipes was looked at, as Recipes' own "
+            + "funnel counted it and published it (RP.1.17, PC-202). A count of pages served, with no account, no "
+            + "household and nothing about any person in it."),
+        new("ViewRankingState", AccountErasure.NotAccountData,
+            "Which snapshot of that leaderboard Search's copy was written from: a window and an instant (RP.1.17)."),
+        new("TrendingRecipes", AccountErasure.NotAccountData,
+            "Published content: the order the home page's trending row is drawn in, as Search's Worker last worked it "
+            + "out from the leaderboard (RP.1.17, PC-203)."),
         new("BackfillProgress", AccountErasure.NotAccountData,
             "How far Search's fill of its copy from Recipes has read (PC-179), and the index's rebuild for a new document shape (RP.1.15)."),
         .. TransportDataErasure.Tables,

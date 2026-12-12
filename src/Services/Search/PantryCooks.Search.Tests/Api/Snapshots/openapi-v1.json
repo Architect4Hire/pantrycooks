@@ -5,6 +5,54 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1/search/home": {
+      "get": {
+        "tags": [
+          "Home"
+        ],
+        "parameters": [
+          {
+            "name": "forYou",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeFeedServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeFeedServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeFeedServiceModel"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/recipes": {
       "get": {
         "tags": [
@@ -167,6 +215,76 @@
   },
   "components": {
     "schemas": {
+      "HomeFeedRowServiceModel": {
+        "required": [
+          "key",
+          "heading",
+          "lede",
+          "moreQuery",
+          "fallbackOf",
+          "asOf",
+          "recipes"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "lede": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "moreQuery": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fallbackOf": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeSearchResultServiceModel"
+            }
+          }
+        }
+      },
+      "HomeFeedServiceModel": {
+        "required": [
+          "computedAt",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeFeedRowServiceModel"
+            }
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -487,6 +605,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Home"
+    },
     {
       "name": "Search"
     }

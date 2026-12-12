@@ -1,7 +1,11 @@
+using PantryCooks.BuildingBlocks.Analytics;
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Search.Domain.Business;
+using PantryCooks.Search.Domain.Managers.Analytics;
+using PantryCooks.Search.Domain.Managers.Home;
 using PantryCooks.Search.Domain.Managers.Projection;
 using PantryCooks.Search.Domain.Managers.Querying;
 
@@ -22,6 +26,27 @@ public interface IRecipeSearchFacade
         RecipeSearchViewModel asked, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The public home feed (<c>GET /api/v1/search/home</c>, RP.1.17, BR-01). Public: every row is published recipes out
+/// of Search's own copy, so there is nothing in an answer a visitor may not read.
+/// </summary>
+public interface IHomeFeedFacade
+{
+    /// <summary>
+    /// The feed's rows, in the page's order.
+    /// </summary>
+    /// <param name="asked">Whether the first row is to be the visitor's own.</param>
+    /// <param name="cancellationToken">The request's token.</param>
+    Task<OperationResult<HomeFeedServiceModel>> GetAsync(HomeFeedViewModel asked, CancellationToken cancellationToken);
+}
+
+/// <summary>Working out the trending row, which Search's Worker does on a schedule (RP.1.17, PC-203).</summary>
+public interface ITrendingFacade
+{
+    /// <summary>One pass. How many recipes the row now holds.</summary>
+    Task<int> RankAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>Search's copies, kept by the Api's consumers and its backfills when it starts.</summary>
 public interface ISearchProjectionFacade
 {
@@ -30,6 +55,8 @@ public interface ISearchProjectionFacade
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyIngredientAsync(IngredientChangedV1 message, CancellationToken cancellationToken);
 
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(TaxonomyTermChangedV1 message, CancellationToken cancellationToken);
+
+    Task<(ProjectionOutcome Outcome, string? Problem)> ApplyViewRankingAsync(RecipeViewsRankedV1 message, CancellationToken cancellationToken);
 
     Task<int> BackfillRecipesAsync(CancellationToken cancellationToken);
 
@@ -46,11 +73,55 @@ public interface ISearchIndexingFacade
     Task<int> BootstrapAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class RecipeSearchFacade(IRecipeSearchBusiness search) : IRecipeSearchFacade
+internal sealed class RecipeSearchFacade(IRecipeSearchBusiness search, IAnalyticsLog analytics) : IRecipeSearchFacade
 {
-    public Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        RecipeSearchViewModel asked, CancellationToken cancellationToken) =>
-        search.SearchAsync(asked, cancellationToken);
+    public async Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
+        RecipeSearchViewModel asked, CancellationToken cancellationToken)
+    {
+        var result = await search.SearchAsync(asked, cancellationToken).ConfigureAwait(false);
+
+        // An answered search is a search in the funnel (RP.0.11): how many words, how many filters, how many
+        // recipes and in which order — never the words, never which filters, and never the asker, because Search
+        // records anonymous counts only (PC-82).
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.SearchPerformed, fields =>
+            {
+                fields
+                    .Choice("surface", SearchFunnel.Surface)
+                    .Count("termCount", SearchFunnel.TermsIn(result.Value.Query))
+                    .Count("filterCount", SearchFunnel.FiltersIn(result.Value))
+                    .Count("resultCount", result.Value.Total);
+
+                if (SearchFunnel.SortOf(result.Value.Sort) is { } sort)
+                {
+                    fields.Choice("sort", sort);
+                }
+            });
+        }
+
+        return result;
+    }
+}
+
+internal sealed class HomeFeedFacade(IHomeFeedBusiness home, ICurrentCaller caller) : IHomeFeedFacade
+{
+    public Task<OperationResult<HomeFeedServiceModel>> GetAsync(
+        HomeFeedViewModel asked, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+
+        // Who is asking comes from the gateway's token and from nowhere else: a request may say it wants its own
+        // first row, and whether it gets one is decided here (.claude/rules/tenancy.md, "Resolution"). An anonymous
+        // request asking for it gets the trending row rather than a refusal — there is nothing to refuse.
+        var forVisitor = asked.ForYou == true && !string.IsNullOrEmpty(caller.AccountId);
+        return home.GetAsync(forVisitor, cancellationToken);
+    }
+}
+
+internal sealed class TrendingFacade(ITrendingBusiness trending) : ITrendingFacade
+{
+    public Task<int> RankAsync(CancellationToken cancellationToken) => trending.RankAsync(cancellationToken);
 }
 
 internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projection) : ISearchProjectionFacade
@@ -70,6 +141,10 @@ internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projectio
         projection.ApplyTermAsync(
             TermUpdate.From(message.TermId, message.Facet, message.Key, message.State, message.Version, message.Names),
             cancellationToken);
+
+    public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyViewRankingAsync(
+        RecipeViewsRankedV1 message, CancellationToken cancellationToken) =>
+        projection.ApplyViewRankingAsync(ViewRankingUpdate.From(message), cancellationToken);
 
     public Task<int> BackfillRecipesAsync(CancellationToken cancellationToken) => projection.BackfillRecipesAsync(cancellationToken);
 

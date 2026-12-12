@@ -47,6 +47,11 @@ builder.Services.AddHostedService<TaxonomyBackfill>();
 builder.Services.AddHostedService<IngredientBackfill>();
 builder.Services.AddHostedService<LineParseSweep>();
 builder.Services.AddHostedService<TagRefreshSweep>();
+builder.Services.AddHostedService<RecipeViewRankingSweep>();
+
+// A developer's own machine, with an empty library, fills itself with a handful of recipes so the home feed's loop
+// can be watched end to end (RP.1.17). Off unless the Development appsettings turns it on.
+builder.Services.AddHostedService<SampleRecipeSeeder>();
 
 var app = builder.Build();
 

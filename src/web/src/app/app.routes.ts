@@ -1,11 +1,12 @@
 import { Routes } from '@angular/router';
 
 import { SiteFrameComponent } from './core/frame/site-frame.component';
+import { homePageResolver } from './public/home/home-page.resolver';
 import { recipePageResolver } from './public/recipe/recipe-page.resolver';
 import { searchPageResolver } from './public/search/search-page.resolver';
 
 /**
- * The public, server-rendered half: home, recipe (RP.1.10), article, hub, search, profile and collection
+ * The public, server-rendered half: home (RP.1.17), recipe (RP.1.10), article, hub, search, profile and collection
  * (`.claude/rules/seo-ssr.md`). Served at `/` by `PantryCooks.Ssr`, which the gateway routes every public path
  * to. Each page arrives with its own prompt.
  *
@@ -17,8 +18,11 @@ import { searchPageResolver } from './public/search/search-page.resolver';
  */
 const pages: Routes = [
   {
+    // The home feed (RP.1.17): read before the page renders, which also sets the response's 503, so the server's
+    // HTML holds the rows and the page reads with JavaScript off.
     path: '',
     pathMatch: 'full',
+    resolve: { home: homePageResolver },
     loadComponent: () => import('./public/home/home.component').then((m) => m.HomeComponent),
   },
   {

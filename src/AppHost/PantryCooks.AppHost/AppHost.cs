@@ -312,9 +312,11 @@ mediaEvents.AddSubscriber("recipes", ordered: false, "Media.MediaReady.v1");
 var recipesEvents = messaging.AddEventTopic(
     "recipes", firstSubscriber: "identity", ordered: false, "Recipes.AccountDataErased.v1");
 
-// Search copies every published recipe into its index (RP.1.13, PC-178). Unordered: each message is the recipe as it
-// stands with its revision, so Search's copy orders them.
-recipesEvents.AddSubscriber("search", ordered: false, "Recipes.RecipeVersionPublished.v1");
+// Search copies every published recipe into its index (RP.1.13, PC-178), and the week's most-viewed recipes into the
+// leaderboard its trending row is ranked from (RP.1.17, PC-202). Unordered: each message carries its own place —
+// a recipe's revision, a snapshot's instant — so Search's copy orders them.
+recipesEvents.AddSubscriber(
+    "search", ordered: false, "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).

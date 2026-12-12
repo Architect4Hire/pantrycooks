@@ -2427,7 +2427,7 @@ tests per facet and specs; report anything that differs from what was asked.
     a filter off, as they already were for the ingredients.
   - **A facet count is a bare figure** beside its label for a sighted reader; the noun is said only to a screen reader.
 
-## RP.1.17 Home feed — MVP
+## RP.1.17 Home feed — MVP — done
 
 ```text
 SCOPE: A home page with trending, seasonal, editor picks and a personalized "for you" row.
@@ -2439,6 +2439,71 @@ UTILIZATION: design-review after implementation.
 BEHAVIOR: Inspect what exists; show the rows and ranking inputs; wait for approval; implement; verify with specs
 and ranking tests; report anything that differs from what was asked.
 ```
+
+- Delivered: a public, server-rendered home page with three rows of recipe cards, and the view signal the first one
+  is ranked on. The decisions are in `docs/architecture-decisions/rp-1-17-home-feed.md` (PC-202..PC-207). The owner
+  approved the rows and their ranking inputs before implementation and chose on two questions: trending ranks on real
+  views, counted by Recipes and published to Search (PC-202), and "for you" is one slot rather than a second row
+  (PC-204).
+
+  ```text
+  BB        AnalyticsFunnel.TopIdsAsync: a service reads its own funnel in its own schema, paged, with a row ceiling
+  Recipes   recipe_viewed recorded on the public read (anonymous, no referrer)
+            RecipeViewRankingSweep (3 min then hourly) → Recipes.RecipeViewsRanked.v1, the week's top 500, via the outbox
+  Search    GET /api/v1/search/home[?forYou=true] → rows[] { key, heading, lede, moreQuery, fallbackOf, asOf, recipes[] }
+            search.RecipeViewCounts + ViewRankingState + TrendingRecipes                   migration HomeFeed
+            Worker TrendingSweep (every 15 min): views × (1 + freshness over 14 days), 200 deep
+            search_performed recorded on the recipe search, which recorded nothing before
+  Web       /  one pc-list-shell a row, ul[pcCardGrid] flow="masonry" of pc-recipe-card, "See all …"; 503 + Retry-After
+  ```
+
+  What differs from what was asked:
+  - **The prompt names one service, and the change touches two** (PC-202). Trending needs a per-recipe signal, and the
+    only honest one is a recipe page being served, which happens in Recipes. PC-81 had said trending would come from
+    "Search's own rows"; Search records a search, which names no recipe. The owner chose the real signal over a row
+    ranked by publication date and called trending.
+  - **"For you" is a slot, not a fourth row** (PC-204). Search holds nothing personal it may rank by — saves are
+    RP.1.19's and a member's diets and allergens may never reach Search — so the row holds the trending recipes and
+    says so, replacing the trending row for a signed-in visitor instead of repeating it.
+  - **"Editor picks" is "From the test kitchen"** (PC-207): Editorial does not exist yet, so there is no curation to
+    read. The row is tested recipes first, then the editors' own, newest first, and RP.10.23 is what it becomes.
+  - **The feed asks the search engine nothing** (PC-205): every row is a read of Search's own copy, so the home page
+    draws when the engine is down, which the recipe search cannot.
+- Verification:
+  - Search: **147 tests**, 114 passing and 33 the relevance fixtures skipped without an engine; 26 of them new for the
+    feed's rows, the leaderboard's projection and Search's own funnel recording. Recipes: **629 pass**, seven of them
+    new for the view, the window and the snapshot.
+  - OpenAPI and event snapshots regenerated and read: additive on both services — one path and two schemas on Search,
+    one event on Recipes. Identity (162), Catalog (291), Media (141) and the building blocks (181) all still pass.
+  - Web: `npm run build` is clean; `npm test` passes with the page contract under no new exemption, **622 library** and
+    **223 app** specs. Prettier and `dotnet format` are clean on everything this prompt touched.
+- Review: `design-review` ranked sixteen items. **Ten were taken**: a zero-row feed drew a blank page and now says
+  so; the visitor's own row replaces the row its `fallbackOf` names rather than whichever is first, and only when it
+  carries the server's words explaining what it is; a row of cards is a **grid**, not masonry, because
+  `DESIGN-SYSTEM.md` says a shelf of pictures is read along its rows — the rules file's line naming the home feed as
+  masonry's case is corrected to follow it; the first card takes `priority`; the error sentence stopped claiming to
+  know about the visitor's connection; "See all" no longer recases the server's heading; and an inert wrapper, an
+  always-constant state binding, a repeated `aria-label` and an unused type went. The rest is recorded in the record.
+- Added after the first review, at the owner's ask (PC-208, PC-209): both sweeps' timing is configuration
+  (`Recipes:ViewRanking`, `Search:Trending` — first delay, interval, window, size and an `Enabled` switch, validated
+  at startup, defaults unchanged), and each service's `appsettings.Development.json` turns its own pass down so a
+  developer sees the loop close in a minute rather than an hour. And a Development host with an **empty** recipe
+  library publishes six sample recipes through the editors' own facade — all editorial, two tested, seasons split
+  across winter and summer, so every row of the feed has something to show. No route grants the `Editor` role yet, so
+  a seeding script would have had to write to Identity's tables to use the editors' API; a seeder inside the service
+  acts as the service instead and writes no row behind the domain's back.
+- **A defect in RP.1.13 came out of running this end to end**: Search's data layer takes Recipes' and Catalog's
+  internal clients, and only the **Api** registered them, so in the **Worker** nothing in Search's domain could be
+  resolved — `IndexBootstrap` failed on its first line, retried for ever, the index was never created, and every
+  recipe search had answered 503 since RP.1.13. The home feed was unaffected, because it reads Search's own copy and
+  never the engine (PC-205), which is what made the contrast visible. Fixed by registering the two clients in the
+  Worker, and guarded by `HostCompositionTests`, which fails when one of Search's hosts registers an internal client
+  the other does not (confirmed to fail against the code as it stood).
+- Known gaps: the trending row is empty until the first snapshot (up to an hour after a fresh start, or a minute on a
+  developer's machine); crawler reads
+  count as views, since the funnel holds no user agent by design; neither migration was run against SQL Server by
+  hand; and the page was never opened in a browser, so there is no Lighthouse run and the signed-in swap's layout
+  shift is unmeasured. The record has the rest.
 
 ## RP.1.18 Category hubs — MVP
 

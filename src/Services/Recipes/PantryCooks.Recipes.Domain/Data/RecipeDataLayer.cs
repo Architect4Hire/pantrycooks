@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
@@ -10,6 +11,7 @@ using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
+using PantryCooks.Recipes.Domain.Managers.Views;
 
 namespace PantryCooks.Recipes.Domain.Data;
 
@@ -124,6 +126,18 @@ internal interface IRecipeDataLayer
     /// </summary>
     /// <returns>How many recipes were re-published, and whether anything is left queued.</returns>
     Task<(int Published, bool More)> RefreshTagsPageAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Counts Recipes' own <c>recipe_viewed</c> rows over the window <see cref="RecipeViewRankingOptions"/> sets and
+    /// writes the leaderboard to the outbox as <see cref="RecipeViewsRankedV1"/> (RP.1.17, PC-202).
+    /// </summary>
+    /// <remarks>
+    /// The count and the write are one transaction: a pass that fails writes no event, and the next one counts the
+    /// same window again. A window nobody viewed writes nothing — an empty snapshot would ask a consumer to throw
+    /// away a leaderboard it has for one that says nothing.
+    /// </remarks>
+    /// <returns>How many recipes the snapshot named, or 0 when none was published.</returns>
+    Task<int> PublishViewRankingAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>How a write that inserts a slug ended.</summary>
@@ -162,6 +176,7 @@ internal sealed class RecipeDataLayer(
     RecipesDbContext context,
     IOutbox outbox,
     IClock clock,
+    IOptions<RecipeViewRankingOptions> viewRanking,
     ILogger<RecipeDataLayer> logger) : IRecipeDataLayer
 {
     /// <summary>
@@ -571,6 +586,47 @@ internal sealed class RecipeDataLayer(
         }, cancellationToken).ConfigureAwait(false);
 
         return (published, more);
+    }
+
+    public async Task<int> PublishViewRankingAsync(CancellationToken cancellationToken)
+    {
+        var named = 0;
+
+        await InTransactionAsync(async ct =>
+        {
+            var ranking = viewRanking.Value;
+            var to = Now();
+            var from = to - ranking.Window;
+            var counted = await recipes
+                .TopViewedAsync(from, to, ranking.TopRecipes, ranking.MaxRowsRead, ct).ConfigureAwait(false);
+            if (counted.Top.Count == 0)
+            {
+                return false;
+            }
+
+            // A recipe viewed inside the window and hidden since is dropped here rather than left for the consumer:
+            // a snapshot never names a recipe this service would not answer for publicly now.
+            var published = (await recipes
+                    .ListPublishedAmongAsync([.. counted.Top.Select(entry => entry.Id)], ct).ConfigureAwait(false))
+                .ToHashSet();
+
+            var ranked = counted.Top
+                .Where(entry => published.Contains(entry.Id))
+                .Select(entry => new RecipeViewCountV1(entry.Id, entry.Count))
+                .ToList();
+
+            if (ranked.Count == 0)
+            {
+                return false;
+            }
+
+            outbox.Enqueue(new RecipeViewsRankedV1(from, to, to, counted.Capped, ranked));
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            named = ranked.Count;
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return named;
     }
 
     /// <summary>The instant a write records, so a test's clock is the one the rows carry.</summary>

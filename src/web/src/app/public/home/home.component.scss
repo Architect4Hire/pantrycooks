@@ -17,3 +17,10 @@
 .home > pc-page-head {
   margin-block-end: 0;
 }
+
+/* A row's own sentence, above its cards and held to the reading measure. */
+.row-lede {
+  max-inline-size: var(--pc-measure-prose);
+  margin-block: 0 var(--pc-space-4);
+  color: var(--pc-text-muted);
+}

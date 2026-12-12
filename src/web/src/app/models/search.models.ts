@@ -91,7 +91,8 @@ export function decodeSearchSort(value: unknown): SearchSort | null {
   return text(value) && (SEARCH_SORTS as readonly string[]).includes(value) ? (value as SearchSort) : null;
 }
 
-function result(value: unknown): SearchResult | null {
+/** One recipe's card as an answer carries it, or null when it is not one. The home feed decodes its rows with this. */
+export function decodeSearchResult(value: unknown): SearchResult | null {
   const r = record(value);
   if (!r || !text(r['id']) || !text(r['slug']) || !text(r['title']) || !text(r['byline'])) return null;
   const summary = orNull(r['summary']);
@@ -179,7 +180,7 @@ export function decodeSearchPage(value: unknown): SearchPage | null {
 
   const results: SearchResult[] = [];
   for (const item of r['results']) {
-    const decoded = result(item);
+    const decoded = decodeSearchResult(item);
     if (!decoded) return null;
     results.push(decoded);
   }

@@ -30,18 +30,7 @@ internal sealed record IndexHit(
         Tested,
         TotalMinutes,
         Difficulty,
-        Picture is { } picture
-            ? new SearchPictureServiceModel(
-                picture.AssetId,
-                picture.Width,
-                picture.Height,
-                picture.AltText,
-                [.. (picture.Sources ?? []).Select(source => new SearchPictureSourceServiceModel(
-                    source.Format,
-                    source.MediaType,
-                    source.Srcset,
-                    [.. (source.Renditions ?? []).Select(rendition => new SearchRenditionServiceModel(rendition.Url, rendition.Width, rendition.Height))]))])
-            : null);
+        SearchCards.Picture(Picture));
 }
 
 /// <summary>

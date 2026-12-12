@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PantryCooks.BuildingBlocks.Persistence;
@@ -6,6 +7,7 @@ using PantryCooks.Search.Domain.Business;
 using PantryCooks.Search.Domain.Data;
 using PantryCooks.Search.Domain.Facade;
 using PantryCooks.Search.Domain.Gateways;
+using PantryCooks.Search.Domain.Managers.Home;
 using PantryCooks.Search.Domain.Managers.Querying;
 
 namespace PantryCooks.Search.Domain;
@@ -25,17 +27,34 @@ public static class SearchDomain
 
         builder.AddServiceDbContext<SearchDbContext, TBuilder>(ServiceName);
         AddSearch(builder.Services);
+
+        // The seasonal row's hemisphere (RP.1.17, PC-206); northern unless a deployment says otherwise, and how
+        // often the Worker weighs the leaderboard into the trending row (PC-203).
+        builder.Services.AddOptions<HomeFeedOptions>().Bind(builder.Configuration.GetSection(HomeFeedOptions.SectionName));
+        builder.Services.AddOptions<TrendingOptions>().Bind(builder.Configuration.GetSection(TrendingOptions.SectionName));
         return builder;
     }
 
     /// <summary>Search's layers. Tests call it beside their own context, and replace the Gateways.</summary>
     internal static IServiceCollection AddSearch(IServiceCollection services)
     {
+        // Defaults without configuration, so a test host that calls only this still resolves them.
+        services.AddOptions<HomeFeedOptions>();
+        services.AddOptions<TrendingOptions>()
+            .Validate(options => options.FirstDelay > TimeSpan.Zero, $"{TrendingOptions.SectionName}:FirstDelay must be positive.")
+            .Validate(options => options.Interval > TimeSpan.Zero, $"{TrendingOptions.SectionName}:Interval must be positive.")
+            .Validate(options => options.Depth > 0, $"{TrendingOptions.SectionName}:Depth must be positive.")
+            .ValidateOnStart();
+
         services.AddScoped<IRecipeSearchFacade, RecipeSearchFacade>();
+        services.AddScoped<IHomeFeedFacade, HomeFeedFacade>();
+        services.AddScoped<ITrendingFacade, TrendingFacade>();
         services.AddScoped<ISearchProjectionFacade, SearchProjectionFacade>();
         services.AddScoped<ISearchIndexingFacade, SearchIndexingFacade>();
 
         services.AddScoped<IRecipeSearchBusiness, RecipeSearchBusiness>();
+        services.AddScoped<IHomeFeedBusiness, HomeFeedBusiness>();
+        services.AddScoped<ITrendingBusiness, TrendingBusiness>();
         services.AddScoped<ISearchProjectionBusiness, SearchProjectionBusiness>();
         services.AddScoped<ISearchIndexingBusiness, SearchIndexingBusiness>();
 

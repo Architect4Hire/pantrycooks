@@ -83,6 +83,23 @@ public static class TestMessages
         string facet, string key, string name, Guid? id = null, int version = 1, string state = TaxonomyTermStates.Active) =>
         new(id ?? Guid.CreateVersion7(), facet, key, state, version, [new TaxonomyTermNameV1("en-US", name)]);
 
+    /// <summary>
+    /// A snapshot of Recipes' view leaderboard (RP.1.17, PC-202), as the sweep that counts its own funnel writes it.
+    /// </summary>
+    public static RecipeViewsRankedV1 Views(
+        IReadOnlyList<(Guid RecipeId, int Views)> counts,
+        DateTimeOffset? computedAt = null,
+        bool partial = false)
+    {
+        var at = computedAt ?? Published.AddDays(2);
+        return new RecipeViewsRankedV1(
+            at - TimeSpan.FromDays(7),
+            at,
+            at,
+            partial,
+            [.. counts.Select(count => new RecipeViewCountV1(count.RecipeId, count.Views))]);
+    }
+
     public static PublishedPictureV1 Picture(Guid? assetId = null) => new(
         assetId ?? Guid.CreateVersion7(),
         1600,

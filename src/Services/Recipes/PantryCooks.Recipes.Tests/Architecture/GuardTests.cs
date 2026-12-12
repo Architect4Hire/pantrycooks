@@ -64,9 +64,10 @@ public class EventContractTests
     public void Every_event_it_publishes_has_a_topic_with_a_subscriber()
     {
         // The emulator refuses a topic with no subscription (PC-18), so an event and its first subscriber move
-        // together. Recipes publishes two — its answer to an account's deletion (PC-101), which Identity reads, and
-        // RecipeVersionPublished, which Search indexes (RP.1.13) — and RecipeSubmitted and RecipeHidden arrive with
-        // theirs.
+        // together. Recipes publishes three — its answer to an account's deletion (PC-101), which Identity reads,
+        // RecipeVersionPublished, which Search indexes (RP.1.13), and RecipeViewsRanked, the week's most-viewed
+        // recipes, which Search's trending row is ranked on (RP.1.17, PC-202) — and RecipeSubmitted and RecipeHidden
+        // arrive with theirs.
         var declared = JsonSerializer.Deserialize<JsonElement>(
             SourceTree.Read("src/Services/Recipes/PantryCooks.Recipes.Tests/Api/Snapshots/events-v1.json"));
 
@@ -75,7 +76,9 @@ public class EventContractTests
             .Select(message => message.GetProperty("eventType").GetString())
             .ToList();
 
-        Assert.Equal(["Recipes.AccountDataErased.v1", "Recipes.RecipeVersionPublished.v1"], events.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["Recipes.AccountDataErased.v1", "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1"],
+            events.Order(StringComparer.Ordinal));
 
         var appHost = string.Join(
             '\n',
@@ -90,7 +93,10 @@ public class EventContractTests
             "AddEventTopic(\"recipes\",firstSubscriber:\"identity\",ordered:false,\"Recipes.AccountDataErased.v1\")",
             compact,
             StringComparison.Ordinal);
-        Assert.Contains("AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\")", compact, StringComparison.Ordinal);
+        Assert.Contains(
+            "AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\",\"Recipes.RecipeViewsRanked.v1\")",
+            compact,
+            StringComparison.Ordinal);
     }
 }
 

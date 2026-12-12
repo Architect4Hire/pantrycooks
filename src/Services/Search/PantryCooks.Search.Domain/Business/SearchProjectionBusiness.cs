@@ -17,6 +17,13 @@ internal interface ISearchProjectionBusiness
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(TermUpdate update, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Replaces Search's copy of the view leaderboard with a snapshot of Recipes' (RP.1.17, PC-202), which is the
+    /// one signal the trending row is ranked on. A snapshot no newer than the copy's changes nothing.
+    /// </summary>
+    Task<(ProjectionOutcome Outcome, string? Problem)> ApplyViewRankingAsync(
+        ViewRankingUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Fills the copy of the recipes from Recipes until the fill has once completed, resuming where an earlier attempt
     /// stopped (PC-179); answers how many were written, 0 once it has completed.
     /// </summary>
@@ -63,6 +70,19 @@ internal sealed class SearchProjectionBusiness(ISearchDataLayer search) : ISearc
         }
 
         return await search.ApplyTermsAsync([update], cancellationToken).ConfigureAwait(false) > 0
+            ? (ProjectionOutcome.Applied, null)
+            : (ProjectionOutcome.AlreadyCurrent, null);
+    }
+
+    public async Task<(ProjectionOutcome Outcome, string? Problem)> ApplyViewRankingAsync(
+        ViewRankingUpdate update, CancellationToken cancellationToken)
+    {
+        if (update.Problem() is { } problem)
+        {
+            return (ProjectionOutcome.Unprojectable, problem);
+        }
+
+        return await search.ApplyViewRankingAsync(update, cancellationToken).ConfigureAwait(false)
             ? (ProjectionOutcome.Applied, null)
             : (ProjectionOutcome.AlreadyCurrent, null);
     }

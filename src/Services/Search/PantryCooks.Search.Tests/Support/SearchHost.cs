@@ -14,6 +14,7 @@ using PantryCooks.Search.Contracts;
 using PantryCooks.Search.Domain;
 using PantryCooks.Search.Domain.Facade;
 using PantryCooks.Search.Domain.Gateways;
+using PantryCooks.Search.Domain.Managers.Home;
 using PantryCooks.Search.Domain.Managers.Querying;
 using IndexRecipesConsumer = SearchWorker::PantryCooks.Search.Worker.Consumers.IndexRecipesConsumer;
 using SyncSynonymsConsumer = SearchWorker::PantryCooks.Search.Worker.Consumers.SyncSynonymsConsumer;
@@ -26,12 +27,20 @@ namespace PantryCooks.Search.Tests.Support;
 /// </summary>
 public sealed class SearchHost : IAsyncDisposable
 {
-    private SearchHost(ServiceTestHost<SearchDbContext> host, FakeSearchIndex index, FakeRecipesPublication recipes, FakeCatalogReference catalog)
+    private SearchHost(
+        ServiceTestHost<SearchDbContext> host,
+        FakeSearchIndex index,
+        FakeRecipesPublication recipes,
+        FakeCatalogReference catalog,
+        TestCaller caller,
+        AnalyticsCapture funnel)
     {
         Host = host;
         Index = index;
         Recipes = recipes;
         Catalog = catalog;
+        Caller = caller;
+        Funnel = funnel;
     }
 
     public ServiceTestHost<SearchDbContext> Host { get; }
@@ -42,12 +51,20 @@ public sealed class SearchHost : IAsyncDisposable
 
     public FakeCatalogReference Catalog { get; }
 
+    /// <summary>Who the request is from: anonymous unless a test signs in (RP.1.17, PC-204).</summary>
+    public TestCaller Caller { get; }
+
+    /// <summary>What Search recorded in the funnel, checked against the real catalogue (RP.0.11).</summary>
+    public AnalyticsCapture Funnel { get; }
+
     /// <param name="engine">A real engine's gateway to use in place of the fake one (<c>RelevanceTests</c>).</param>
     public static async Task<SearchHost> CreateAsync(Func<IServiceProvider, object>? engine = null)
     {
         var index = new FakeSearchIndex();
         var recipes = new FakeRecipesPublication();
         var catalog = new FakeCatalogReference();
+        var caller = new TestCaller();
+        var funnel = new AnalyticsCapture();
 
         return new(
             await ServiceTestHost<SearchDbContext>.CreateAsync(
@@ -60,10 +77,13 @@ public sealed class SearchHost : IAsyncDisposable
                         : ServiceDescriptor.Scoped(typeof(ISearchIndexGateway), engine));
                     services.Replace(ServiceDescriptor.Singleton<IRecipesPublicationGateway>(recipes));
                     services.Replace(ServiceDescriptor.Singleton<ICatalogReferenceGateway>(catalog));
+                    services.Replace(ServiceDescriptor.Singleton<BuildingBlocks.Auth.ICurrentCaller>(caller));
+                    services.Replace(ServiceDescriptor.Singleton<BuildingBlocks.Analytics.IAnalyticsLog>(funnel));
 
                     services.AddScoped<RecipeVersionPublishedConsumer>();
                     services.AddScoped<IngredientChangedConsumer>();
                     services.AddScoped<TaxonomyTermChangedConsumer>();
+                    services.AddScoped<RecipeViewsRankedConsumer>();
                     services.AddScoped<IndexRecipesConsumer>();
                     services.AddScoped<SyncSynonymsConsumer>();
                 },
@@ -71,15 +91,18 @@ public sealed class SearchHost : IAsyncDisposable
                     .Subscribe<RecipeVersionPublishedV1, RecipeVersionPublishedConsumer>()
                     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
                     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
+                    .Subscribe<RecipeViewsRankedV1, RecipeViewsRankedConsumer>()
                     .Receive<IndexRecipesV1, IndexRecipesConsumer>()
                     .Receive<SyncSynonymsV1, SyncSynonymsConsumer>()),
             index,
             recipes,
-            catalog);
+            catalog,
+            caller,
+            funnel);
     }
 
-    public Task<DeliveryResult> DeliverAsync<TMessage>(TMessage message) where TMessage : class, IIntegrationMessage =>
-        Host.DeliverAsync(message);
+    public Task<DeliveryResult> DeliverAsync<TMessage>(TMessage message, Action<Envelope>? envelope = null)
+        where TMessage : class, IIntegrationMessage => Host.DeliverAsync(message, envelope);
 
     /// <summary>The commands in Search's outbox not yet run, as the Worker would receive them.</summary>
     public async Task<List<OutboxRow>> CommandsAsync() =>
@@ -159,6 +182,15 @@ public sealed class SearchHost : IAsyncDisposable
     public Task<OperationResult<RecipeSearchServiceModel>> AskAsync(RecipeSearchViewModel asked) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeSearchFacade>()
             .SearchAsync(asked, CancellationToken.None));
+
+    /// <summary>The home feed as the route answers it (RP.1.17).</summary>
+    public Task<OperationResult<HomeFeedServiceModel>> HomeAsync(bool? forYou = null) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IHomeFeedFacade>()
+            .GetAsync(new HomeFeedViewModel { ForYou = forYou }, CancellationToken.None));
+
+    /// <summary>One pass of the Worker's trending ranking. How many recipes the row holds.</summary>
+    public Task<int> RankTrendingAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<ITrendingFacade>().RankAsync(CancellationToken.None));
 
     public Task<T> Projection<T>(Func<ISearchProjectionFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ISearchProjectionFacade>()));

@@ -145,3 +145,58 @@ internal sealed record TermUpdate(Guid TermId, string Facet, string Key, string 
             ? "a term without an id, a facet, a key or a state"
             : null;
 }
+
+/// <summary>
+/// A snapshot of the view leaderboard as Recipes' <c>RecipeViewsRanked</c> gives it (RP.1.17, PC-202), checked
+/// before Search's copy is replaced with it.
+/// </summary>
+/// <param name="WindowStart">The start of the window Recipes counted.</param>
+/// <param name="WindowEnd">Its end.</param>
+/// <param name="ComputedAt">When Recipes counted it; a snapshot no newer than the copy's changes nothing.</param>
+/// <param name="Partial">Whether Recipes read part of the window only.</param>
+/// <param name="Counts">Each recipe's views, one entry per recipe.</param>
+internal sealed record ViewRankingUpdate(
+    DateTimeOffset WindowStart,
+    DateTimeOffset WindowEnd,
+    DateTimeOffset ComputedAt,
+    bool Partial,
+    IReadOnlyDictionary<Guid, int> Counts)
+{
+    /// <summary>
+    /// How many recipes one snapshot may name before Search refuses it: Recipes' own ceiling with room to spare, so
+    /// a producer that one day sends more is a defect reported rather than a table filled.
+    /// </summary>
+    public const int MaxRecipes = 2_000;
+
+    public static ViewRankingUpdate From(RecipeViewsRankedV1 message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        // A recipe named twice keeps its highest count, and a count below zero is not one: the producer's outbox
+        // wrote this, and it is still checked (.claude/rules/messaging.md, "Consuming").
+        var counts = new Dictionary<Guid, int>();
+        foreach (var entry in message.Recipes ?? [])
+        {
+            if (entry is null || entry.RecipeId == Guid.Empty || entry.Views <= 0)
+            {
+                continue;
+            }
+
+            counts[entry.RecipeId] = Math.Max(counts.GetValueOrDefault(entry.RecipeId), entry.Views);
+        }
+
+        return new ViewRankingUpdate(message.WindowStart, message.WindowEnd, message.ComputedAt, message.Partial, counts);
+    }
+
+    public string? Problem() => WindowEnd <= WindowStart
+        ? "a view ranking whose window ends before it starts"
+        : Counts.Count > MaxRecipes
+            ? $"a view ranking naming {Counts.Count} recipes, past the {MaxRecipes} Search holds"
+            : null;
+}
+
+/// <summary>One recipe the trending pass weighs: its week's views and when it was published (RP.1.17, PC-203).</summary>
+internal sealed record TrendingCandidate(Guid RecipeId, int Views, DateTimeOffset PublishedAt);
+
+/// <summary>One recipe's place in the trending row, as the pass worked it out.</summary>
+internal sealed record TrendingPlace(Guid RecipeId, int Rank, double Score);

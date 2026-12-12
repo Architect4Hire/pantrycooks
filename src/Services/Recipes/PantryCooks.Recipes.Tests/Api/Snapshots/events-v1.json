@@ -196,5 +196,51 @@
         ]
       }
     ]
+  },
+  {
+    "eventType": "Recipes.RecipeViewsRanked.v1",
+    "kind": "event",
+    "destination": "recipes-events",
+    "type": "PantryCooks.Recipes.Contracts.RecipeViewsRankedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "windowStart",
+        "type": "DateTimeOffset",
+        "nullable": false
+      },
+      {
+        "name": "windowEnd",
+        "type": "DateTimeOffset",
+        "nullable": false
+      },
+      {
+        "name": "computedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      },
+      {
+        "name": "partial",
+        "type": "Boolean",
+        "nullable": false
+      },
+      {
+        "name": "recipes",
+        "type": "IReadOnlyList\u003CRecipeViewCountV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "recipeId",
+            "type": "Guid",
+            "nullable": false
+          },
+          {
+            "name": "views",
+            "type": "Int32",
+            "nullable": false
+          }
+        ]
+      }
+    ]
   }
 ]

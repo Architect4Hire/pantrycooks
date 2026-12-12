@@ -200,3 +200,61 @@ public sealed record DocumentPicture(
 
 /// <summary>One rendition of <see cref="DocumentPicture"/>.</summary>
 public sealed record DocumentRendition(Guid Id, string Format, string MediaType, int Width, int Height);
+
+/// <summary>
+/// Search's copy of how often one published recipe was viewed over the window Recipes last counted (RP.1.17,
+/// PC-202), from <c>Recipes.RecipeViewsRanked</c>. Replaced whole by each snapshot, so this table is the leaderboard
+/// and never a running total.
+/// </summary>
+/// <remarks>
+/// Published content, and a count of actions: no account, no household, nothing about any person. Recipes names only
+/// recipes it publishes, and a row is kept only for a recipe Search's own copy holds.
+/// </remarks>
+public sealed class RecipeViewCount
+{
+    public Guid RecipeId { get; set; }
+
+    /// <summary>How many times its page was served in the window, as Recipes' funnel counted it.</summary>
+    public int Views { get; set; }
+}
+
+/// <summary>
+/// How far Search's copy of the view leaderboard has got: the snapshot it was written from (RP.1.17, PC-202). One
+/// row, so an older snapshot delivered late is recognised and ignored.
+/// </summary>
+public sealed class ViewRankingState
+{
+    /// <summary>Always <see cref="Singleton"/>: the leaderboard is one thing, not one per anything.</summary>
+    public string Name { get; set; } = Singleton;
+
+    public DateTimeOffset WindowStart { get; set; }
+
+    public DateTimeOffset WindowEnd { get; set; }
+
+    /// <summary>When Recipes counted the snapshot this copy was written from; higher is newer.</summary>
+    public DateTimeOffset ComputedAt { get; set; }
+
+    /// <summary>Whether that snapshot had read part of its window only.</summary>
+    public bool Partial { get; set; }
+
+    public const string Singleton = "views";
+}
+
+/// <summary>
+/// One recipe's place in the trending row, as Search's Worker last worked it out (RP.1.17, PC-203). Written whole by
+/// each pass: the row a home page draws is a read of this table in <see cref="Rank"/> order and nothing else, so a
+/// home page costs no ranking arithmetic and no call to the engine.
+/// </summary>
+public sealed class TrendingRecipe
+{
+    public Guid RecipeId { get; set; }
+
+    /// <summary>Its place, from 1.</summary>
+    public int Rank { get; set; }
+
+    /// <summary>The score it was placed by, kept so a pass can be read and explained.</summary>
+    public double Score { get; set; }
+
+    /// <summary>When the pass that wrote it ran.</summary>
+    public DateTimeOffset ComputedAt { get; set; }
+}
