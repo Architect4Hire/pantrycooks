@@ -27,7 +27,10 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
 - Sitemaps list published, visible content only. Drafts, hidden items, private recipes, imported and AI-adapted
   recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all. A sitemap lists only
   URLs that are their own canonical, so a syndicated recipe is not in ours. Each owning service answers its part of
-  the sitemap anonymously (`/api/v1/sitemaps/<content>`), and the SSR host writes the files (RP.1.12).
+  the sitemap anonymously (`/api/v1/sitemaps/<content>`), and the SSR host writes the files (RP.1.12). The pages
+  sitemap holds the home page, the browse page and every category hub that has recipes, read from Search's own hub
+  list rather than a sitemap route of its own, because the browse page reads the same list (RP.1.18, PC-216); a hub
+  with no recipes is left out and says `noindex` itself.
 - Indexing is opt-in: until a deployment sets `Seo:Indexing`, `robots.txt` asks every crawler to stay out, every SSR
   response carries `X-Robots-Tag: noindex`, and the sitemap files are 404s.
 - Hubs carry unique landing copy, never a bare list.

@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Search.Contracts;
 using PantryCooks.Search.Domain.Gateways;
 using PantryCooks.Search.Domain.Managers.Documents;
 using PantryCooks.Search.Domain.Managers.Home;
+using PantryCooks.Search.Domain.Managers.Hubs;
 using PantryCooks.Search.Domain.Managers.Projection;
 using PantryCooks.Search.Domain.Managers.Querying;
 
@@ -93,6 +95,12 @@ internal interface ISearchDataLayer
 
     /// <summary>The tested recipes, then the editors' own, most recently published first.</summary>
     Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every hub's figures (RP.1.18): from the hold when it is fresh, and from one grouped read of the copy when it
+    /// is not (PC-212).
+    /// </summary>
+    Task<IReadOnlyList<HubCount>> HubCountsAsync(CancellationToken cancellationToken);
 }
 
 internal sealed class SearchDataLayer(
@@ -103,7 +111,9 @@ internal sealed class SearchDataLayer(
     SearchDbContext context,
     IOutbox outbox,
     IClock clock,
-    TaxonomyFacetValues taxonomyValues) : ISearchDataLayer
+    TaxonomyFacetValues taxonomyValues,
+    HubCounts hubCounts,
+    IOptions<HubOptions> hubs) : ISearchDataLayer
 {
     /// <summary>How many recipes one index command names: enough to batch, small enough to retry cheaply.</summary>
     public const int RecipesPerCommand = 200;
@@ -268,6 +278,10 @@ internal sealed class SearchDataLayer(
 
     public Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken) =>
         projection.EditorialRecipesAsync(take, cancellationToken);
+
+    public Task<IReadOnlyList<HubCount>> HubCountsAsync(CancellationToken cancellationToken) =>
+        hubCounts.GetAsync(
+            ct => projection.HubCountsAsync(HubKinds.Facets, hubs.Value.QuickMinutes, ct), cancellationToken);
 
     /// <summary>The command to index <paramref name="recipeIds"/>, in batches, into the outbox and saved with the change.</summary>
     private async Task EnqueueIndexingAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken)

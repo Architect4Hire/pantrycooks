@@ -1,3 +1,4 @@
+import { hubPath } from '../../models/hub.models';
 import {
   AllergenState,
   DietState,
@@ -5,6 +6,7 @@ import {
   RecipePicture,
   RecipeSource,
   RecipeTaxonomy,
+  RecipeTerm,
 } from '../../models/recipe.models';
 
 /**
@@ -78,21 +80,39 @@ export function tagRows<S extends string>(
     .filter((row) => row.names.length > 0);
 }
 
-/** The taxonomy facets the page shows, in order, each with the names of its terms; a facet with none has no row. */
-export function taxonomyRows(taxonomy: RecipeTaxonomy): { label: string; names: string }[] {
-  const facets: [string, readonly { name: string }[]][] = [
-    ['Cuisine', taxonomy.cuisines],
-    ['Course', taxonomy.courses],
-    ['Meal', taxonomy.mealTypes],
-    ['Occasion', taxonomy.occasions],
-    ['Season', taxonomy.seasons],
-    ['Main ingredient', taxonomy.mainIngredients],
-    ['Technique', taxonomy.techniques],
-    ['Equipment', taxonomy.equipment],
+/** One term on a recipe page: its words, and the hub it browses when it has one (RP.1.18). */
+export interface TaxonomyTermLink {
+  /** Catalog's key for it: what a `@for` tracks by, since two terms of one facet may read alike. */
+  readonly key: string;
+  readonly name: string;
+  /** Its hub's address, or null for a facet that has no hubs — a course, a season, a technique. */
+  readonly hub: string | null;
+}
+
+/**
+ * The taxonomy facets the page shows, in order, each with its terms; a facet with none has no row.
+ *
+ * A cuisine, a main ingredient and an occasion are the three a hub is built for (RP.1.18), so those terms carry
+ * the hub to link to and the rest are words. Every term a recipe page shows is one Catalog still offers — a
+ * retired one is never shown (PC-132) — so a link here always leads to a hub that exists.
+ */
+export function taxonomyRows(taxonomy: RecipeTaxonomy): { label: string; terms: TaxonomyTermLink[] }[] {
+  const facets: [string, readonly RecipeTerm[], string | null][] = [
+    ['Cuisine', taxonomy.cuisines, 'cuisines'],
+    ['Course', taxonomy.courses, null],
+    ['Meal', taxonomy.mealTypes, null],
+    ['Occasion', taxonomy.occasions, 'occasions'],
+    ['Season', taxonomy.seasons, null],
+    ['Main ingredient', taxonomy.mainIngredients, 'ingredients'],
+    ['Technique', taxonomy.techniques, null],
+    ['Equipment', taxonomy.equipment, null],
   ];
   return facets
-    .map(([label, terms]) => ({ label, names: terms.map((t) => t.name).join(', ') }))
-    .filter((row) => row.names.length > 0);
+    .map(([label, terms, kind]) => ({
+      label,
+      terms: terms.map((term) => ({ key: term.key, name: term.name, hub: kind ? hubPath(kind, term.key) : null })),
+    }))
+    .filter((row) => row.terms.length > 0);
 }
 
 /** A picture's credit line — "Photo: Sam Lee · © Sam Lee 2026" — or null when its uploader gave none. */

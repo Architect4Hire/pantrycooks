@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Search.Domain.Managers.Documents;
+using PantryCooks.Search.Domain.Managers.Hubs;
 using PantryCooks.Search.Domain.Managers.Projection;
 using PantryCooks.Search.Domain.Managers.Querying;
 
@@ -80,6 +81,15 @@ internal interface ISearchProjectionRepository
     /// editors' row until Editorial's curation exists (RP.10.23, AD-07).
     /// </summary>
     Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every active term of <paramref name="facets"/> with the published recipes behind it (RP.1.18): how many carry
+    /// it, how many of those are tested, how many are within <paramref name="quickMinutes"/>, and when one of them
+    /// last changed. A term with no recipes is answered with zeros, so a hub that is waiting for its first recipe is
+    /// still a hub; a retired term is left out, as it is everywhere a visitor can see (PC-132).
+    /// </summary>
+    Task<IReadOnlyList<HubCount>> HubCountsAsync(
+        IReadOnlyCollection<string> facets, int quickMinutes, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchProjectionRepository(SearchDbContext context) : ISearchProjectionRepository
@@ -419,6 +429,48 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
             .Take(take)
             .Select(document => document.RecipeId)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<HubCount>> HubCountsAsync(
+        IReadOnlyCollection<string> facets, int quickMinutes, CancellationToken cancellationToken)
+    {
+        var wanted = facets.ToList();
+        var terms = await context.TaxonomyTerms.AsNoTracking()
+            .Where(term => wanted.Contains(term.Facet) && term.State == TaxonomyTermStates.Active)
+            .Select(term => new { term.TermId, term.Facet, term.Key, term.Name })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        if (terms.Count == 0)
+        {
+            return [];
+        }
+
+        // One grouped read for every hub at once, by the index on the recipes' terms: a hub's own figures and its
+        // siblings' come from the same answer, which is what makes holding it worthwhile (PC-212).
+        var termIds = terms.Select(term => term.TermId).ToList();
+        var counted = await context.RecipeDocumentTerms.AsNoTracking()
+            .Where(row => termIds.Contains(row.TermId))
+            .Join(context.RecipeDocuments.AsNoTracking(), row => row.RecipeId, document => document.RecipeId,
+                (row, document) => new { row.TermId, document.Tested, document.TotalMinutes, document.UpdatedAt })
+            .GroupBy(row => row.TermId)
+            .Select(group => new
+            {
+                TermId = group.Key,
+                Recipes = group.Count(),
+                Tested = group.Sum(row => row.Tested ? 1 : 0),
+
+                // A recipe whose author entered no times is in neither figure: unknown is not quick (PC-122).
+                Quick = group.Sum(row => row.TotalMinutes != null && row.TotalMinutes <= quickMinutes ? 1 : 0),
+                LastModified = group.Max(row => (DateTimeOffset?)row.UpdatedAt),
+            })
+            .ToDictionaryAsync(row => row.TermId, cancellationToken).ConfigureAwait(false);
+
+        return
+        [
+            .. terms.Select(term => counted.TryGetValue(term.TermId, out var row)
+                ? new HubCount(term.Facet, term.Key, term.Name, row.Recipes, row.Tested, row.Quick, row.LastModified)
+                : new HubCount(term.Facet, term.Key, term.Name, 0, 0, 0, null)),
+        ];
+    }
 
     public async Task<List<IngredientMatch>> IngredientsNamedAsync(
         IReadOnlyCollection<string> words, CancellationToken cancellationToken)

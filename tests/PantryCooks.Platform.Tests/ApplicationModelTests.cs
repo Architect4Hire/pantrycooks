@@ -409,8 +409,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("catalog-events", "recipes", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
 
             // Search's index (RP.1.13): every published recipe as it now stands (PC-178), and Catalog's terms (a recipe's
-            // tags) and ingredients (the synonyms, PC-180).
-            ("recipes-events", "search", ["Recipes.RecipeVersionPublished.v1"]),
+            // tags) and ingredients (the synonyms, PC-180). The view leaderboard the trending row is ranked from is
+            // Recipes' too (RP.1.17, PC-202), on the same subscription.
+            ("recipes-events", "search",
+                ["Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1"]),
             ("catalog-events", "search", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
         })
         {

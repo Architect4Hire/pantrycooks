@@ -1,7 +1,10 @@
 import { Routes } from '@angular/router';
 
 import { SiteFrameComponent } from './core/frame/site-frame.component';
+import { HUB_KINDS } from './models/hub.models';
+import { browsePageResolver } from './public/browse/browse-page.resolver';
 import { homePageResolver } from './public/home/home-page.resolver';
+import { hubPageResolver } from './public/hub/hub-page.resolver';
 import { recipePageResolver } from './public/recipe/recipe-page.resolver';
 import { searchPageResolver } from './public/search/search-page.resolver';
 
@@ -41,6 +44,23 @@ const pages: Routes = [
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     loadComponent: () => import('./public/search/search-page.component').then((m) => m.SearchPageComponent),
   },
+  {
+    // Every category hub there is (RP.1.18): the page a hub's breadcrumb leads to, and one crawl entry to all of
+    // them.
+    path: 'browse',
+    resolve: { browse: browsePageResolver },
+    loadComponent: () => import('./public/browse/browse-page.component').then((m) => m.BrowsePageComponent),
+  },
+  // The category hubs (RP.1.18, BR-02): one route per kind, and the kind is the path's own first segment, so a
+  // hub's address and the API route it is read from say the same word. The kind comes from the route's `data` and
+  // never from the address, so only these three paths can ask Search for a hub.
+  ...HUB_KINDS.map((kind) => ({
+    path: `${kind}/:key`,
+    data: { hubKind: kind },
+    resolve: { hub: hubPageResolver },
+    runGuardsAndResolvers: 'paramsChange' as const,
+    loadComponent: () => import('./public/hub/hub-page.component').then((m) => m.HubPageComponent),
+  })),
   {
     // The design-system showcase (RP.0.4): every part of @pantry-cooks/ui, server-rendered so each is proven safe
     // to render on the server, and marked noindex by the page itself. Outside the page contract by design.

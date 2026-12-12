@@ -10,6 +10,12 @@
       } @else {
         <a href="/search">Recipes</a>
       }
+      <!-- The categories (RP.1.18): a way into every hub from every page, for a cook and for a crawler. -->
+      @if (half() === 'public') {
+        <a routerLink="/browse">Browse</a>
+      } @else {
+        <a href="/browse">Browse</a>
+      }
       @if (half() === 'app') {
         <a routerLink="/account/privacy">Privacy and your data</a>
       } @else {

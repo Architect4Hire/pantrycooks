@@ -15,6 +15,7 @@ using PantryCooks.Search.Domain;
 using PantryCooks.Search.Domain.Facade;
 using PantryCooks.Search.Domain.Gateways;
 using PantryCooks.Search.Domain.Managers.Home;
+using PantryCooks.Search.Domain.Managers.Hubs;
 using PantryCooks.Search.Domain.Managers.Querying;
 using IndexRecipesConsumer = SearchWorker::PantryCooks.Search.Worker.Consumers.IndexRecipesConsumer;
 using SyncSynonymsConsumer = SearchWorker::PantryCooks.Search.Worker.Consumers.SyncSynonymsConsumer;
@@ -153,6 +154,8 @@ public sealed class SearchHost : IAsyncDisposable
         IReadOnlyList<string?>? without = null,
         string? cuisine = null,
         string? course = null,
+        string? mainIngredient = null,
+        string? occasion = null,
         string? equipment = null,
         string? difficulty = null) =>
         AskAsync(new RecipeSearchViewModel
@@ -168,6 +171,8 @@ public sealed class SearchHost : IAsyncDisposable
             Without = Given(without),
             Cuisine = cuisine,
             Course = course,
+            MainIngredient = mainIngredient,
+            Occasion = occasion,
             Equipment = equipment,
             Difficulty = difficulty,
         });
@@ -187,6 +192,16 @@ public sealed class SearchHost : IAsyncDisposable
     public Task<OperationResult<HomeFeedServiceModel>> HomeAsync(bool? forYou = null) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IHomeFeedFacade>()
             .GetAsync(new HomeFeedViewModel { ForYou = forYou }, CancellationToken.None));
+
+    /// <summary>Every category hub, as the browse page and the sitemap read them (RP.1.18).</summary>
+    public Task<OperationResult<HubDirectoryServiceModel>> HubsAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeHubFacade>()
+            .DirectoryAsync(CancellationToken.None));
+
+    /// <summary>One hub as the route answers it.</summary>
+    public Task<OperationResult<RecipeHubServiceModel>> HubAsync(string? kind, string? key) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeHubFacade>()
+            .GetAsync(kind, key, CancellationToken.None));
 
     /// <summary>One pass of the Worker's trending ranking. How many recipes the row holds.</summary>
     public Task<int> RankTrendingAsync() =>

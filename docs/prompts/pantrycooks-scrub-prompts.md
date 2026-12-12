@@ -2505,7 +2505,7 @@ and ranking tests; report anything that differs from what was asked.
   hand; and the page was never opened in a browser, so there is no Lighthouse run and the signed-in swap's layout
   shift is unmeasured. The record has the rest.
 
-## RP.1.18 Category hubs — MVP
+## RP.1.18 Category hubs — MVP — done
 
 ```text
 SCOPE: Crawlable hubs for cuisine, ingredient and occasion, each with SEO landing copy and a recipe grid.
@@ -2516,6 +2516,74 @@ UTILIZATION: design-review after implementation.
 BEHAVIOR: Inspect what exists; show the hub template; wait for approval; implement; verify with specs; report
 anything that differs from what was asked.
 ```
+
+- Delivered: a crawlable page for each of Catalog's cuisine, main-ingredient and occasion terms, each with landing
+  copy written for it, its own figures and a grid of recipes, plus the browse page that lists all 61 of them. The
+  decisions are in `docs/architecture-decisions/rp-1-18-hubs.md` (PC-209..PC-216). The owner approved the hub
+  template before implementation and chose on four questions: the URL shape (PC-209), where the copy comes from
+  (PC-213, PC-214), how a cook gets past the first 24 recipes (PC-211) and the browse page's place in this prompt
+  (PC-216).
+
+  ```text
+  Search   GET /api/v1/search/hubs                      groups[] { kind, heading, lede, hubs[] { key, name, count } }
+           GET /api/v1/search/hubs/{kind}/{key}         copy, facts, searchQuery, indexable, recipes[], siblings[]
+                                                        404 search.hub.not_found
+           GET /api/v1/search/recipes?…&mainIngredient=&occasion=     RP.1.16's facets, two more; no index change
+           Managers/Hubs/   HubKinds · HubCopy (61 written hubs) · HubFactWords · HubReadings · HubOptions
+           Search:Hubs      CountsLife 5 min · QuickMinutes 30        no migration, no event, no engine call
+  Web      /browse · /cuisines|ingredients|occasions/:key     pc-page-head, copy, facts, ul[pcCardGrid], siblings
+           core/seo         collectionPageStructuredData (CollectionPage + ItemList + BreadcrumbList)
+           recipe page      a cuisine, a main ingredient and an occasion now link to their hubs (RP.1.10's gap)
+           footer           "Browse"
+  SSR host /sitemaps/pages.xml → home + /browse + every hub with recipes · 301 for a capitalised hub key
+  ```
+
+  What differs from what was asked:
+  - **An "ingredient" hub is Catalog's main-ingredient term**, not a canonical ingredient (PC-210), which is what
+    `.claude/rules/recipes.md` says that facet is for. A hub per canonical ingredient would be thousands of thin
+    pages with no copy of their own.
+  - **The search route gained two facets**, `mainIngredient` and `occasion` (PC-211), so all three kinds of hub have
+    a search to send a cook into. `termKeys` already carried them, so there is no index, document or migration
+    change; the answer and the document are additive.
+  - **No hub pages itself.** A hub shows 24 recipes and links into `/search?cuisine=italian`: one indexable address
+    per hub and no `?cursor=` copies of the same list (PC-211).
+  - **The copy lives in Search** (PC-213), because Editorial — which the service catalogue gives hub copy to — does
+    not exist yet. 61 hubs are written for; a term nobody has written for is described by its own library (PC-214)
+    rather than by a bare heading.
+  - **A hub with no recipes is a 200 that asks not to be indexed** (PC-215), not a 404: the category exists.
+  - **The browse page is in scope** at the owner's choice (PC-216), and the pages sitemap is written from the same
+    hub list rather than a `/api/v1/sitemaps/hubs` route of its own.
+  - **No `[OperationLimit]`**, as every prompt since RP.0.8 has recorded.
+- Verification:
+  - Search: **167 tests**, 134 passing and 33 the relevance fixtures skipped without an engine; 19 of them new for
+    the directory, one hub, its figures, its written and composed copy, its siblings, the six ways there is no such
+    hub, a hub answering while the engine refuses, the held figures and what lags with them, the written-copy guard
+    and the two new facets.
+  - OpenAPI snapshot regenerated and read: additive only — two paths, five schemas, two query parameters, nothing
+    removed. No event changed, so `events-v1.json` is untouched.
+  - Web: `npm run build` is clean; `npm test` passes with the page contract under no new exemption, **622 library**
+    and **263 app** specs. Prettier and `dotnet format` are clean on everything this prompt touched.
+  - **Two platform tests that had been failing since RP.1.17 are fixed**, both defects in the tests themselves and
+    confirmed against a clean worktree first: `ApplicationModelTests` held Search's subscription on Recipes' topic to
+    one event after RP.1.17 gave it two, and `ConfigurationHygieneTests`' credential pattern crossed line ends and
+    matched a stretch of `SearchIndexGateway.cs` holding the word "token" and a colon. The pattern is line-bounded
+    now, and a planted key still fails it. Platform tests: **199 pass**.
+- Review: `design-review` and `seo-performance-reviewer` found no blocker in the code and raised items on both sides;
+  **eleven were taken**. The sitemap no longer refuses the whole file — the home page's URL included — over one hub
+  it cannot write a URL for; a hub's cards now win over a held count that has not caught up, so a page cannot read
+  "No Italian recipes yet" over a card; the held reading is served while the next is taken and a failed read backs
+  off; "See all" against "Narrow" became the server's `moreInSearch`; forty-seven written sentences that counted our
+  own library in prose ("most of these recipes are done in under twenty minutes") were rewritten as statements about
+  the food, and five that credited community tagging now say editors; the browse page lists a hub with no recipes
+  without linking it; and a handful of smaller things — the siblings nav's id, a 44px target, a heading drawn over no
+  copy, the recipe page's tracking key. Three were declined with the reason, in the record.
+- Known gaps: the pages were never opened in a browser, so there is no Lighthouse run and no Rich Results check of
+  the new `CollectionPage` data; nothing ran against a live AppHost; a sibling's count lags by up to five minutes
+  (PC-212) and that grouped scan has never been measured at a million recipes; a hidden or retired recipe would still
+  reach a hub, as it would reach the search, until RP.3.2 gives Search a removal path and the public-read test with
+  it; a hub cannot be cached at the edge while a public page carries a CSP nonce; the copy is one locale's and
+  changing it is a deploy until Editorial owns it; and the home page links no hubs — the footer, the recipe page's
+  tags and `/browse` do. The record has the rest.
 
 ## RP.1.19 Recipe box — MVP
 

@@ -1,0 +1,58 @@
+:host {
+  display: block;
+}
+
+/* The page's one section, framed from the public tokens (DESIGN-SYSTEM.md, "The public page"). */
+.browse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-page-stack);
+  max-inline-size: var(--pc-public-width);
+  margin-inline: auto;
+  padding-inline: var(--pc-public-gutter);
+  padding-block: var(--pc-page-top) var(--pc-page-bottom);
+}
+
+.browse > pc-page-head {
+  margin-block-end: 0;
+}
+
+/* A group and its sentence: the sentence sits above the list shell, so a group with no hubs yet still says what
+   it is. The blocks inside it are the page's own stack apart. */
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* What a group is, in the server's one sentence, held to the reading measure. */
+.group-lede {
+  max-inline-size: var(--pc-measure-prose);
+  margin-block: 0 var(--pc-space-4);
+  color: var(--pc-text-muted);
+}
+
+/* A category and its count. An alphabetical list is read down, so it flows into as many text columns as fit
+   rather than across a grid of cards, which `pcCardGrid` owns; each row is a 44px target on a phone. */
+.hubs {
+  columns: 14rem;
+  column-gap: var(--pc-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hubs > li {
+  break-inside: avoid;
+}
+
+.hubs > li > a,
+.hubs > li > .waiting {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--pc-target-min);
+}
+
+/* A category waiting for its first recipe: said in the same place, in the quieter ink. */
+.waiting {
+  color: var(--pc-text-muted);
+}

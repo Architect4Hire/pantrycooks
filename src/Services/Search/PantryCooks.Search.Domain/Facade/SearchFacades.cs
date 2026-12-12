@@ -6,6 +6,7 @@ using PantryCooks.Recipes.Contracts;
 using PantryCooks.Search.Domain.Business;
 using PantryCooks.Search.Domain.Managers.Analytics;
 using PantryCooks.Search.Domain.Managers.Home;
+using PantryCooks.Search.Domain.Managers.Hubs;
 using PantryCooks.Search.Domain.Managers.Projection;
 using PantryCooks.Search.Domain.Managers.Querying;
 
@@ -38,6 +39,22 @@ public interface IHomeFeedFacade
     /// <param name="asked">Whether the first row is to be the visitor's own.</param>
     /// <param name="cancellationToken">The request's token.</param>
     Task<OperationResult<HomeFeedServiceModel>> GetAsync(HomeFeedViewModel asked, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The category hubs (<c>/api/v1/search/hubs</c>, RP.1.18, BR-02). Public: a hub lists published recipes carrying one
+/// of Catalog's terms, so there is nothing in an answer a visitor may not read.
+/// </summary>
+public interface IRecipeHubFacade
+{
+    /// <summary>Every hub there is, by kind.</summary>
+    Task<OperationResult<HubDirectoryServiceModel>> DirectoryAsync(CancellationToken cancellationToken);
+
+    /// <summary>One hub: its copy, its figures, its first page of recipes and its siblings.</summary>
+    /// <param name="kind">One of <see cref="HubKinds.All"/>, from the route.</param>
+    /// <param name="key">Catalog's term key, from the route.</param>
+    /// <param name="cancellationToken">The request's token.</param>
+    Task<OperationResult<RecipeHubServiceModel>> GetAsync(string? kind, string? key, CancellationToken cancellationToken);
 }
 
 /// <summary>Working out the trending row, which Search's Worker does on a schedule (RP.1.17, PC-203).</summary>
@@ -117,6 +134,16 @@ internal sealed class HomeFeedFacade(IHomeFeedBusiness home, ICurrentCaller call
         var forVisitor = asked.ForYou == true && !string.IsNullOrEmpty(caller.AccountId);
         return home.GetAsync(forVisitor, cancellationToken);
     }
+}
+
+internal sealed class RecipeHubFacade(IRecipeHubBusiness hubs) : IRecipeHubFacade
+{
+    public Task<OperationResult<HubDirectoryServiceModel>> DirectoryAsync(CancellationToken cancellationToken) =>
+        hubs.DirectoryAsync(cancellationToken);
+
+    public Task<OperationResult<RecipeHubServiceModel>> GetAsync(
+        string? kind, string? key, CancellationToken cancellationToken) =>
+        hubs.GetAsync(kind, key, cancellationToken);
 }
 
 internal sealed class TrendingFacade(ITrendingBusiness trending) : ITrendingFacade

@@ -1,7 +1,7 @@
 /**
  * schema.org JSON-LD that any public page writes (RP.1.12, NF-06): the serializer every structured-data script goes
  * through, and the `Article` and `VideoObject` builders the article (RP.4.4) and video (RP.10.17) pages will use. A
- * recipe's own builder is the recipe page's (`recipeStructuredData`).
+ * recipe's own builder is the recipe page's (`recipeStructuredData`), and a hub's is {@link collectionPageStructuredData}.
  *
  * Every builder takes what the owning service answered and writes it down; none works anything out. URLs are
  * absolute on the canonical origin before they arrive here.
@@ -60,6 +60,69 @@ export function articleStructuredData(input: ArticleStructuredDataInput): Struct
   if (input.images.length > 0) data['image'] = [...input.images];
   if (input.dateModified) data['dateModified'] = input.dateModified;
   if (input.authors.length > 0) data['author'] = input.authors.map(authorNode);
+  return data;
+}
+
+/** One link in a page's breadcrumb trail, in order from the site's root. */
+export interface BreadcrumbStep {
+  readonly name: string;
+  /** Its absolute URL. */
+  readonly url: string;
+}
+
+/** What a category hub knows about itself (RP.1.18, BR-02), every URL absolute. */
+export interface CollectionPageStructuredDataInput {
+  /** The page's canonical URL. */
+  readonly url: string;
+  /** The origin the site is published on, for the publisher. */
+  readonly origin: string;
+  readonly name: string;
+  readonly description?: string | null;
+  /** The trail to this page, from the root: Browse › Italian recipes, as the page's breadcrumb reads. */
+  readonly breadcrumb: readonly BreadcrumbStep[];
+  /** The recipes on the page, in the order shown: each one's name and its absolute URL. */
+  readonly items: readonly BreadcrumbStep[];
+}
+
+/**
+ * schema.org `CollectionPage` for a category hub, with the recipes it shows as an `ItemList` and its trail as a
+ * `BreadcrumbList`. Only the recipes on the page are listed, in the order the page draws them: the rest are behind
+ * the search this hub stands for, and a list naming recipes the page does not show would say more than the page.
+ */
+export function collectionPageStructuredData(input: CollectionPageStructuredDataInput): StructuredData {
+  const data: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${input.url}#collection`,
+    name: input.name,
+    url: input.url,
+    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: `${input.origin}/` },
+    publisher: { '@type': 'Organization', name: SITE_NAME, url: `${input.origin}/` },
+  };
+  if (input.description) data['description'] = input.description;
+  if (input.breadcrumb.length > 0) {
+    data['breadcrumb'] = {
+      '@type': 'BreadcrumbList',
+      itemListElement: input.breadcrumb.map((step, at) => ({
+        '@type': 'ListItem',
+        position: at + 1,
+        name: step.name,
+        item: step.url,
+      })),
+    };
+  }
+  if (input.items.length > 0) {
+    data['mainEntity'] = {
+      '@type': 'ItemList',
+      numberOfItems: input.items.length,
+      itemListElement: input.items.map((item, at) => ({
+        '@type': 'ListItem',
+        position: at + 1,
+        name: item.name,
+        url: item.url,
+      })),
+    };
+  }
   return data;
 }
 

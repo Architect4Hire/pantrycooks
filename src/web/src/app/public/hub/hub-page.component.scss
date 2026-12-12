@@ -1,0 +1,84 @@
+:host {
+  display: block;
+}
+
+/* The page's one section, framed from the public tokens (DESIGN-SYSTEM.md, "The public page"); its blocks are the
+   same stack apart as a signed-in page's. */
+.hub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-page-stack);
+  max-inline-size: var(--pc-public-width);
+  margin-inline: auto;
+  padding-inline: var(--pc-public-gutter);
+  padding-block: var(--pc-page-top) var(--pc-page-bottom);
+}
+
+.hub > pc-page-head {
+  margin-block-end: 0;
+}
+
+/* The landing copy: prose, so it is held to the reading measure rather than the section's width. */
+.copy {
+  max-inline-size: var(--pc-measure-prose);
+}
+
+.copy > h2 {
+  margin-block: 0 var(--pc-space-3);
+}
+
+.copy > p {
+  margin-block: 0 var(--pc-space-4);
+  color: var(--pc-text-muted);
+}
+
+.copy > p:last-child {
+  margin-block-end: 0;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-4);
+}
+
+.shown {
+  margin: 0;
+  color: var(--pc-text-muted);
+}
+
+.elsewhere > h2 {
+  margin-block: 0 var(--pc-space-3);
+}
+
+.elsewhere > p {
+  margin-block: var(--pc-space-4) 0;
+}
+
+/* The way out of the nav is a target like the hubs above it. */
+.elsewhere > p > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--pc-target-min);
+}
+
+/* The hubs beside this one: a row of links that wraps, each a 44px target on a phone. */
+.siblings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2) var(--pc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.siblings > li > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--pc-target-min);
+}
+
+.again {
+  margin: 0;
+}

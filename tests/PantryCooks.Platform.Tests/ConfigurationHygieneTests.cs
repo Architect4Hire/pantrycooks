@@ -95,8 +95,15 @@ public partial class ConfigurationHygieneTests
     /// A key whose name says credential, assigned a non-empty literal. A parameter name
     /// (<c>"sql-password"</c> as a value, or a key with an empty string) is not one.
     /// </summary>
+    /// <remarks>
+    /// Neither the name nor the value may run over a line end, because a JSON string cannot: without that, the
+    /// <c>[^"]*</c> spans crossed newlines and matched a stretch of C# between two unrelated quotes that happened
+    /// to hold the word "token" and a colon — which is how this test came to fail on
+    /// <c>SearchIndexGateway.cs</c>, a file with no credential in it. The key and the value may still sit on
+    /// separate lines, as a wrapped configuration file writes them.
+    /// </remarks>
     [GeneratedRegex(
-        """"(?i)"[^"]*(password|secret|apikey|api_key|accountkey|connectionstring|signingkey|token)[^"]*"\s*:\s*"[^"]+"""",
+        """"(?i)"[^"\r\n]*(password|secret|apikey|api_key|accountkey|connectionstring|signingkey|token)[^"\r\n]*"\s*:\s*"[^"\r\n]+"""",
         RegexOptions.None)]
     private static partial Regex CredentialAssignment();
 

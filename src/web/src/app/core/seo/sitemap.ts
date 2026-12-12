@@ -6,10 +6,11 @@
  * ```text
  * /robots.txt                 indexing on: what a crawler may fetch, and where the sitemap is; off: nothing
  * /sitemap.xml                index → /sitemaps/pages.xml, /sitemaps/recipes-1.xml … recipes-N.xml
- * /sitemaps/pages.xml         the home page
+ * /sitemaps/pages.xml         the home page, the browse page and every category hub that has recipes
  * /sitemaps/recipes-{n}.xml   up to 50,000 recipes, each its canonical URL and its last change
  * ```
  */
+import { HUB_KINDS, hubPath } from '../../models/hub.models';
 import { canonicalUrl } from './canonical';
 
 /** A file a sitemap index names, or a URL a sitemap lists, with its last change when one is known. */
@@ -32,6 +33,15 @@ export interface RecipeSitemapPage {
 
 /** The most URLs one sitemap file may hold (sitemaps.org); Recipes never pages wider. */
 export const SITEMAP_URL_LIMIT = 50_000;
+
+/** One category hub in the pages sitemap (RP.1.18): its address and when its recipes last changed. */
+export interface SitemapHub {
+  /** Its kind, which is the first segment of its address. */
+  readonly kind: string;
+  readonly key: string;
+  readonly recipeCount: number;
+  readonly lastModified: string | null;
+}
 
 /** Paths the signed-in app, the APIs, the session and the showcase live at: never a crawler's business. */
 export const DISALLOWED_PATHS: readonly string[] = ['/app/', '/api/', '/bff/', '/design-system'];
@@ -67,9 +77,59 @@ export function sitemapIndexXml(origin: string, recipes: RecipeSitemapIndex): st
   );
 }
 
-/** The sitemap of pages that are not records: the home page, until hubs and articles have sitemaps of their own. */
-export function pagesSitemapXml(origin: string): string {
-  return urlSetXml([{ loc: canonicalUrl('/', origin) }]);
+/**
+ * The sitemap of pages that are not records: the home page, the browse page and every category hub (RP.1.18), until
+ * articles have a sitemap of their own.
+ *
+ * A hub with **no recipes** is left out: it is a page of its own copy and nothing else, which the hub itself asks
+ * crawlers not to keep (PC-215). A sitemap lists what is worth indexing and nothing else
+ * (`.claude/rules/seo-ssr.md`).
+ */
+export function pagesSitemapXml(origin: string, hubs: readonly SitemapHub[] = []): string {
+  return urlSetXml([
+    { loc: canonicalUrl('/', origin) },
+    { loc: canonicalUrl('/browse', origin) },
+    ...hubs
+      .filter((hub) => hub.recipeCount > 0)
+      .map((hub) => ({
+        loc: canonicalUrl(hubPath(hub.kind, hub.key), origin),
+        lastmod: hub.lastModified,
+      })),
+  ]);
+}
+
+/**
+ * Every hub Search answered that this host can write a URL for, or null when the answer is not a hub list at all.
+ *
+ * **One hub it cannot use is left out, and is not a reason to refuse the file** (the review): a kind this host serves
+ * no page for — a fourth kind a later Search adds — or a key no hub's address can carry would otherwise take the home
+ * page and every other hub out of the sitemap for as long as Search kept answering it. A URL this host cannot render
+ * is one a crawler must not be sent to; the rest of the sitemap is still true.
+ *
+ * Only a body that is not a hub list is null, which is what tells `server.ts` to answer 503 rather than write a
+ * sitemap saying this site has no pages.
+ */
+export function decodeSitemapHubs(body: unknown): SitemapHub[] | null {
+  if (!isRecord(body) || !Array.isArray(body['groups'])) return null;
+  const hubs: SitemapHub[] = [];
+  for (const group of body['groups'] as unknown[]) {
+    if (!isRecord(group) || !Array.isArray(group['hubs'])) return null;
+    for (const item of group['hubs'] as unknown[]) {
+      if (!isRecord(item) || typeof item['kind'] !== 'string' || typeof item['key'] !== 'string') continue;
+      if (!HUB_KINDS.includes(item['kind']) || !WELL_FORMED_SLUG.test(item['key'])) continue;
+      if (typeof item['recipeCount'] !== 'number' || !Number.isInteger(item['recipeCount'])) continue;
+      const given = item['lastModified'];
+      const lastModified = given === null || given === undefined ? null : instant(given);
+      if (given !== null && given !== undefined && !lastModified) continue;
+      hubs.push({
+        kind: item['kind'],
+        key: item['key'],
+        recipeCount: item['recipeCount'],
+        lastModified,
+      });
+    }
+  }
+  return hubs;
 }
 
 /** One page of the recipes' sitemap: each recipe's canonical page, which is its current slug's. */
@@ -134,7 +194,7 @@ export function decodeRecipeSitemapPage(body: unknown, asked: number): RecipeSit
  *
  * - a trailing slash comes off (`/recipes/traybake/` → `/recipes/traybake`), except on the home page;
  * - a recipe's slug is lower case, so `/recipes/Traybake` → `/recipes/traybake`, which then answers or 404s as any
- *   slug does;
+ *   slug does, and a hub's key the same way (RP.1.18);
  * - the query string is kept, so a redirect loses nothing the visitor sent.
  *
  * The answer is always a path on this site. A browser reads a backslash in a URL as a slash, so every backslash
@@ -145,6 +205,13 @@ export function cleanPublicPath(path: string, search = ''): string | null {
   let clean = `/${path.replace(/\\/g, '/').replace(/^\/+/, '')}`;
   if (clean.length > 1) clean = clean.replace(/\/+$/, '') || '/';
   if (clean.startsWith('/recipes/')) clean = `/recipes/${clean.slice('/recipes/'.length).toLowerCase()}`;
+
+  // A hub's key is lower case too (RP.1.18): `/cuisines/Italian` → `/cuisines/italian`, which then answers or 404s
+  // as any key does. One address per hub, so a capitalised link is never a second page of the same recipes.
+  for (const kind of HUB_KINDS) {
+    const prefix = `/${kind}/`;
+    if (clean.startsWith(prefix)) clean = `${prefix}${clean.slice(prefix.length).toLowerCase()}`;
+  }
   return clean === path ? null : `${clean}${search}`;
 }
 

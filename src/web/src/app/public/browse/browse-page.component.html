@@ -1,0 +1,38 @@
+<section class="browse">
+  <pc-page-head [heading]="heading" [lede]="lede" />
+
+  @if (unavailable()) {
+    <pc-list-shell
+      heading="Categories"
+      state="error"
+      errorMessage="The categories aren’t loading just now. Try again in a moment."
+    >
+      <a pcListShellErrorActions pcButton variant="secondary" size="sm" [href]="here">Try again</a>
+    </pc-list-shell>
+  } @else {
+    @for (group of groups(); track group.kind) {
+      <div class="group">
+        <p class="group-lede">{{ group.lede }}</p>
+        <pc-list-shell
+          [heading]="group.heading"
+          [state]="group.hubs.length ? 'ready' : 'empty'"
+          emptyMessage="None yet."
+        >
+          <ul class="hubs">
+            @for (hub of group.hubs; track hub.key) {
+              <li>
+                <!-- A category with no recipes is listed and not linked: it is a page that asks crawlers to leave
+                     and has nothing on it for a cook yet (PC-215). -->
+                @if (hub.recipeCount > 0) {
+                  <a [routerLink]="hubPath(hub.kind, hub.key)">{{ hubLinkWords(hub.name, hub.recipeCount) }}</a>
+                } @else {
+                  <span class="waiting">{{ hubLinkWords(hub.name, hub.recipeCount) }}</span>
+                }
+              </li>
+            }
+          </ul>
+        </pc-list-shell>
+      </div>
+    }
+  }
+</section>

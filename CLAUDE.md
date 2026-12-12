@@ -93,7 +93,7 @@ The same stack as CreatorPantry:
 | Identity | `identity` | accounts, sign-in, roles, preferences, consent, data-rights orchestration |
 | Catalog | `catalog` | ingredients, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition data |
 | Recipes | `recipes` | recipes, versions, parsing, tags, scaling, nutrition, submissions, recipe box, notes, imports, AI variants, syndication intake |
-| Search | `search` | index, queries, facets, saved searches, recommendations, home feed |
+| Search | `search` | index, queries, facets, saved searches, recommendations, home feed, category hubs |
 | Community | `community` | ratings, reviews, tweaks, made-its, Q&A, comments, profiles, follows, collections, moderation queue |
 | Editorial | `editorial` | CMS workflow, articles, test kitchen, menus, hubs, newsletter content |
 | Household | `household` | households, membership, pantry, pantry match, shopping lists, meal plans, real-time sync |

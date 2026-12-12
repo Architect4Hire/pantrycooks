@@ -10,9 +10,11 @@ import { join } from 'node:path';
 
 import { PageRequestContext } from './app/core/csp-nonce';
 import {
+  SitemapHub,
   cleanPublicPath,
   decodeRecipeSitemapIndex,
   decodeRecipeSitemapPage,
+  decodeSitemapHubs,
   pagesSitemapXml,
   recipeSitemapPageOf,
   recipesSitemapXml,
@@ -197,6 +199,32 @@ async function readRecipesSitemap<T>(
 }
 
 /**
+ * Every category hub, read from Search for the pages sitemap (RP.1.18), kept for the same ten minutes as Recipes'
+ * answers. A failure is never kept, and a hub with no recipes is left out by the sitemap itself.
+ */
+async function readHubs(): Promise<SitemapHub[] | null> {
+  const path = '/api/v1/search/hubs';
+  const kept = sitemapCache.get(path);
+  if (kept && kept.until > Date.now()) return kept.value as SitemapHub[];
+  if (!searchApiOrigin) return null;
+  try {
+    const answer = await fetch(`${searchApiOrigin}${path}`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(SITEMAP_READ_TIMEOUT_MS),
+    });
+    if (!answer.ok) return null;
+    const hubs = decodeSitemapHubs(await answer.json());
+    if (hubs !== null) {
+      if (sitemapCache.size >= SITEMAP_CACHE_MAX) sitemapCache.clear();
+      sitemapCache.set(path, { until: Date.now() + SITEMAP_CACHE_MS, value: hubs });
+    }
+    return hubs;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A crawler file Recipes could not answer for is a 503 with `Retry-After`, never an empty sitemap: an empty one would
  * tell a crawler the site's recipes are gone.
  */
@@ -229,7 +257,13 @@ app.get('/sitemaps/:file', async (request, response) => {
   if (!indexing) return noSuchSitemap(response);
   const origin = crawlerOrigin(request);
   if (!origin) return void response.status(400).type('text/plain').send('Unknown host.');
-  if (request.params.file === 'pages.xml') return sendXml(response, pagesSitemapXml(origin));
+  if (request.params.file === 'pages.xml') {
+    // The hubs are Search's (RP.1.18). A Search that did not answer is a 503 like Recipes': a pages sitemap with
+    // the hubs missing would tell a crawler the categories are gone.
+    const hubs = await readHubs();
+    if (hubs === null) return unavailable(response);
+    return sendXml(response, pagesSitemapXml(origin, hubs));
+  }
   // Any other name under /sitemaps/ is a sitemap that does not exist, not a page for Angular to render.
   const page = recipeSitemapPageOf(request.params.file);
   if (page === null) return noSuchSitemap(response);

@@ -194,6 +194,17 @@ public sealed record RecipeSearchViewModel
     [FromQuery(Name = "course")]
     public string? Course { get; init; }
 
+    /// <summary>
+    /// One of Catalog's main-ingredient terms, by key (RP.1.18): what the recipe is mostly made of, as a label. The
+    /// ingredients it really has are <c>include</c> and <c>exclude</c>.
+    /// </summary>
+    [FromQuery(Name = "mainIngredient")]
+    public string? MainIngredient { get; init; }
+
+    /// <summary>One of Catalog's occasion terms, by key (RP.1.18).</summary>
+    [FromQuery(Name = "occasion")]
+    public string? Occasion { get; init; }
+
     /// <summary>One of Catalog's equipment terms, by key.</summary>
     [FromQuery(Name = "equipment")]
     public string? Equipment { get; init; }
@@ -228,6 +239,8 @@ public sealed record RecipeSearchViewModel
         Many(SearchFacets.Without, Without);
         One(SearchFacets.Cuisine, Cuisine);
         One(SearchFacets.Course, Course);
+        One(SearchFacets.MainIngredient, MainIngredient);
+        One(SearchFacets.Occasion, Occasion);
         One(SearchFacets.Equipment, Equipment);
         One(SearchFacets.Difficulty, Difficulty);
 
@@ -242,6 +255,12 @@ public static class SearchErrorCodes
 
     /// <summary>A cursor this service did not write, or one past the last page that can be shown.</summary>
     public const string CursorInvalid = "search.cursor.invalid";
+
+    /// <summary>
+    /// No hub of that kind and key (RP.1.18): a kind that is not one of the three, or a term Catalog does not hold
+    /// or has retired. A retired term's hub is gone, as its facet value is (PC-132).
+    /// </summary>
+    public const string HubNotFound = "search.hub.not_found";
 
     /// <summary>The index did not answer: a 503, advised <c>later</c>. Nothing is wrong with the request.</summary>
     public const string IndexUnavailable = "search.index.unavailable";

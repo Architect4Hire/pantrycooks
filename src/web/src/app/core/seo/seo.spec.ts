@@ -11,6 +11,7 @@ import {
   decodeRecipeSitemapIndex,
   decodeRecipeSitemapPage,
   escapeXml,
+  decodeSitemapHubs,
   pagesSitemapXml,
   recipeSitemapPageOf,
   recipesSitemapXml,
@@ -85,6 +86,47 @@ describe('sitemaps', () => {
     expect(pagesSitemapXml(ORIGIN)).toContain(`<url><loc>${ORIGIN}/</loc></url>`);
   });
 
+  it('lists the browse page and every hub that has recipes, and leaves out one that has none', () => {
+    const xml = pagesSitemapXml(ORIGIN, [
+      { kind: 'cuisines', key: 'italian', recipeCount: 142, lastModified: '2026-12-01T10:00:00.000Z' },
+      { kind: 'ingredients', key: 'chicken', recipeCount: 3, lastModified: null },
+      { kind: 'occasions', key: 'weeknight', recipeCount: 0, lastModified: null },
+    ]);
+
+    expect(xml).toContain(`<url><loc>${ORIGIN}/browse</loc></url>`);
+    expect(xml).toContain(
+      `<url><loc>${ORIGIN}/cuisines/italian</loc><lastmod>2026-12-01T10:00:00.000Z</lastmod></url>`,
+    );
+    expect(xml).toContain(`<url><loc>${ORIGIN}/ingredients/chicken</loc></url>`);
+
+    // A hub with no recipes is its copy and nothing else, and asks crawlers to leave it (PC-215).
+    expect(xml).not.toContain('/occasions/weeknight');
+  });
+
+  it('leaves out one hub it cannot write a URL for and keeps the rest of the sitemap', () => {
+    const good = { kind: 'cuisines', key: 'italian', recipeCount: 1, lastModified: null };
+    const groups = (hubs: unknown[]) => ({ computedAt: '2026-12-12T09:00:00Z', groups: [{ kind: 'cuisines', hubs }] });
+
+    expect(decodeSitemapHubs(groups([good]))).toEqual([good]);
+
+    // A kind this host serves no page for, a key no hub's address can carry, a count that is not one, and a date
+    // that is not one: each is left out, and the hub beside it is still listed. Refusing the file over one of them
+    // would take the home page out of the sitemap too (the review).
+    for (const bad of [
+      { kind: 'courses', key: 'dessert', recipeCount: 1, lastModified: null },
+      { kind: 'cuisines', key: 'Italian', recipeCount: 1, lastModified: null },
+      { kind: 'cuisines', key: 'greek', recipeCount: '1', lastModified: null },
+      { kind: 'cuisines', key: 'greek', recipeCount: 1, lastModified: 'whenever' },
+      'not a hub',
+    ]) {
+      expect(decodeSitemapHubs(groups([bad, good]))).toEqual([good]);
+    }
+
+    // A body that is not a hub list at all is still null: server.ts answers 503 rather than writing an empty file.
+    expect(decodeSitemapHubs({ groups: 'cuisines' })).toBeNull();
+    expect(decodeSitemapHubs({ computedAt: '2026-12-12T09:00:00Z', groups: [{ kind: 'cuisines' }] })).toBeNull();
+  });
+
   it('escapes what XML gives a meaning to, and refuses more URLs than one file may hold', () => {
     expect(escapeXml(`a&b<c>d"e'f`)).toBe('a&amp;b&lt;c&gt;d&quot;e&apos;f');
     expect(urlSetXml([{ loc: `${ORIGIN}/?a=1&b=2` }])).toContain('<loc>https://pantrycooks.example/?a=1&amp;b=2</loc>');
@@ -146,6 +188,13 @@ describe('cleanPublicPath', () => {
     expect(cleanPublicPath('/recipes/Lemony-Traybake')).toBe('/recipes/lemony-traybake');
     expect(cleanPublicPath('/recipes/Lemony-Traybake//', '?ref=a')).toBe('/recipes/lemony-traybake?ref=a');
     expect(cleanPublicPath('/design-system/')).toBe('/design-system');
+  });
+
+  it('puts a hub’s key in lower case too, so a hub has one address (RP.1.18)', () => {
+    expect(cleanPublicPath('/cuisines/Italian')).toBe('/cuisines/italian');
+    expect(cleanPublicPath('/ingredients/Tofu-Tempeh/')).toBe('/ingredients/tofu-tempeh');
+    expect(cleanPublicPath('/occasions/thanksgiving')).toBeNull();
+    expect(cleanPublicPath('/browse/')).toBe('/browse');
   });
 
   it('never sends a visitor to another host', () => {

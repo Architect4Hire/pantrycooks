@@ -75,7 +75,8 @@ internal static class FacetSelections
     /// <remarks>
     /// A diet asked for and an allergen left out <b>stack</b>: "vegan and gluten-free" means both, and "no milk, no
     /// wheat" means neither, because every one of those is a thing a cook cannot eat. A time band, a cuisine, a
-    /// course, a piece of equipment or a difficulty answers one question, so one value is all a search may name.
+    /// course, a main ingredient, an occasion, a piece of equipment or a difficulty answers one question, so one
+    /// value is all a search may name.
     /// </remarks>
     public static IReadOnlyList<FacetFilter> Resolve(IReadOnlyList<FacetSelection> selections) =>
         [.. selections.Select(selection => new FacetFilter(

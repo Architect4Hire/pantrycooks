@@ -31,13 +31,19 @@ export interface SearchRequest {
 /** The facet values in force, by facet parameter. */
 export type SearchFacetSelection = Readonly<Record<string, readonly string[]>>;
 
-/** The facets a search page sends, in the order the panel shows them. */
+/**
+ * The facets a search page sends, in the order the panel shows them. The server answers which facets exist and what
+ * each offers; this is the list the page reads out of the address and sends back, and the panel is drawn from the
+ * answer. Main ingredient and occasion arrived with the hubs (RP.1.18), which link into the search by them.
+ */
 export const SEARCH_FACETS: readonly string[] = [
   'time',
   'diet',
   'without',
   'cuisine',
   'course',
+  'mainIngredient',
+  'occasion',
   'equipment',
   'difficulty',
 ];

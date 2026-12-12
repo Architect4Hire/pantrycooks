@@ -35,18 +35,32 @@ public static class SearchFacets
 
     public const string Course = "course";
 
+    /// <summary>
+    /// What the recipe is mostly made of, as a label to browse by — Catalog's main-ingredient terms (RP.1.18). Never
+    /// a canonical ingredient: nothing about allergens or a pantry is decided from it
+    /// (<c>.claude/rules/recipes.md</c>). The ingredients a recipe really has are <c>include</c> and
+    /// <c>exclude</c> (RP.1.15).
+    /// </summary>
+    public const string MainIngredient = "mainIngredient";
+
+    /// <summary>A reason to cook — a weeknight, Thanksgiving — from Catalog's occasion terms (RP.1.18).</summary>
+    public const string Occasion = "occasion";
+
     public const string Equipment = "equipment";
 
     public const string Difficulty = "difficulty";
 
     /// <summary>Every facet, in the order the filters panel shows them.</summary>
-    public static IReadOnlyList<string> All { get; } = [Time, Diet, Without, Cuisine, Course, Equipment, Difficulty];
+    public static IReadOnlyList<string> All { get; } =
+        [Time, Diet, Without, Cuisine, Course, MainIngredient, Occasion, Equipment, Difficulty];
 
     /// <summary>The facets whose values are Catalog's taxonomy terms, and the taxonomy facet each reads.</summary>
     public static IReadOnlyDictionary<string, string> TaxonomyFacetOf { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [Cuisine] = TaxonomyFacets.Cuisine,
         [Course] = TaxonomyFacets.Course,
+        [MainIngredient] = TaxonomyFacets.MainIngredient,
+        [Occasion] = TaxonomyFacets.Occasion,
         [Equipment] = TaxonomyFacets.Equipment,
     };
 
@@ -187,6 +201,8 @@ public static class FacetLabels
         SearchFacets.Without => "Leave out allergens",
         SearchFacets.Cuisine => "Cuisine",
         SearchFacets.Course => "Course",
+        SearchFacets.MainIngredient => "Main ingredient",
+        SearchFacets.Occasion => "Occasion",
         SearchFacets.Equipment => "Equipment",
         SearchFacets.Difficulty => "Difficulty",
         _ => facet,

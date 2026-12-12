@@ -1,0 +1,103 @@
+<section class="hub">
+  <!-- One head for every state: not found and could-not-load change its heading rather than adding a second one. -->
+  <pc-page-head [heading]="heading()" [lede]="hub()?.lede ?? ''">
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/browse">{{ browseTitle }}</a>
+  </pc-page-head>
+
+  @switch (outcome().kind) {
+    @case ('not-found') {
+      <pc-notice>
+        It may have been renamed or taken down, or the address may have a typo.
+        <a routerLink="/browse">See every category</a>.
+      </pc-notice>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error">
+        PantryCooks couldn’t load this category just now. Nothing is wrong with it; try again in a moment.
+      </pc-notice>
+      <p class="again"><a pcButton variant="secondary" [href]="here">Try again</a></p>
+    }
+  }
+
+  @if (hub(); as hub) {
+    @if (facts().length) {
+      <dl pcFacts layout="across" aria-label="At a glance">
+        @for (fact of facts(); track fact.label) {
+          <div pcFact [label]="fact.label">{{ fact.value }}</div>
+        }
+      </dl>
+    }
+
+    <!-- The hub's own landing copy, the server's words, held to the reading measure. Never a list of the recipes:
+         the grid below is that (`.claude/rules/seo-ssr.md`, "Hubs carry unique landing copy"). -->
+    @if (hub.paragraphs.length) {
+      <div class="copy">
+        <h2>{{ aboutWords(hub.heading) }}</h2>
+        @for (paragraph of hub.paragraphs; track $index) {
+          <p>{{ paragraph }}</p>
+        }
+      </div>
+    }
+
+    <pc-list-shell [heading]="gridWords(hub.name, hub.facts.recipes)" [state]="hub.recipes.length ? 'ready' : 'empty'">
+      <pc-empty-state
+        pcListShellEmpty
+        variant="first-use"
+        illustration="recipe"
+        title="No recipes here yet"
+        [description]="'Recipes appear here as soon as a published one is tagged ' + hub.name + '.'"
+      />
+      <ul pcCardGrid>
+        @for (recipe of hub.recipes; track recipe.id; let first = $first) {
+          <li>
+            <pc-recipe-card
+              [title]="recipe.title"
+              [tested]="recipe.tested"
+              [time]="recipe.totalMinutes === null ? '' : minutesWords(recipe.totalMinutes)"
+              [level]="recipe.difficulty ? difficultyWords[recipe.difficulty] : ''"
+            >
+              @if (recipe.picture; as picture) {
+                <pc-recipe-picture
+                  pcRecipeCardPicture
+                  [picture]="picture"
+                  [priority]="first"
+                  sizes="(min-width: 60rem) 20rem, (min-width: 40rem) 45vw, 100vw"
+                />
+              }
+              <a pcRecipeCardTitle [routerLink]="['/recipes', recipe.slug]">{{ recipe.title }}</a>
+              <dl pcFacts layout="inline">
+                <div pcFact label="From">{{ recipe.byline }}</div>
+              </dl>
+            </pc-recipe-card>
+          </li>
+        }
+      </ul>
+      @if (searchWords(); as words) {
+        <div pcListShellPagination class="pager">
+          <p class="shown" role="status" aria-live="polite">{{ shownWords(hub.recipes.length, hub.facts.recipes) }}</p>
+          <!-- A plain link into the search this hub stands for, where paging, sorting and the rest of the filters
+               already live (PC-211). -->
+          <a pcButton variant="secondary" [href]="'/search?' + hub.searchQuery">{{ words }}</a>
+        </div>
+      }
+    </pc-list-shell>
+
+    @if (hub.siblings.length) {
+      <nav class="elsewhere" [attr.aria-labelledby]="siblingsId()">
+        <h2 [id]="siblingsId()">{{ siblingsHeading() }}</h2>
+        <ul class="siblings">
+          @for (sibling of hub.siblings; track sibling.key) {
+            <li>
+              <a [routerLink]="hubPath(sibling.kind, sibling.key)">{{
+                hubLinkWords(sibling.name, sibling.recipeCount)
+              }}</a>
+            </li>
+          }
+        </ul>
+        <p
+          ><a routerLink="/browse">{{ browseAllWords }}</a></p
+        >
+      </nav>
+    }
+  }
+</section>

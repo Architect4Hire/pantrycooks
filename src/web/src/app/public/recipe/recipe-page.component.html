@@ -168,8 +168,20 @@
 
         <pc-topic-card heading="About this recipe">
           <dl pcFacts>
+            <!-- A cuisine, a main ingredient and an occasion link to their hubs (RP.1.18); the rest are words. -->
             @for (row of taxonomyRows(); track row.label) {
-              <div pcFact [label]="row.label">{{ row.names }}</div>
+              <div pcFact [label]="row.label">
+                @for (term of row.terms; track term.key; let last = $last) {
+                  @if (term.hub) {
+                    <a [routerLink]="term.hub">{{ term.name }}</a>
+                  } @else {
+                    <span>{{ term.name }}</span>
+                  }
+                  @if (!last) {
+                    <span>, </span>
+                  }
+                }
+              </div>
             }
             <div pcFact label="From">{{ sourceWords[recipe.source] }}</div>
             @if (recipe.publishedAt; as publishedAt) {

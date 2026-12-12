@@ -53,6 +53,92 @@
         }
       }
     },
+    "/api/v1/search/hubs": {
+      "get": {
+        "tags": [
+          "Hubs"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubDirectoryServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubDirectoryServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubDirectoryServiceModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/hubs/{kind}/{key}": {
+      "get": {
+        "tags": [
+          "Hubs"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeHubServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeHubServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeHubServiceModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/recipes": {
       "get": {
         "tags": [
@@ -148,6 +234,20 @@
           },
           {
             "name": "course",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mainIngredient",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "occasion",
             "in": "query",
             "schema": {
               "type": "string"
@@ -285,6 +385,134 @@
           }
         }
       },
+      "HubDirectoryServiceModel": {
+        "required": [
+          "computedAt",
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HubGroupServiceModel"
+            }
+          }
+        }
+      },
+      "HubFactsServiceModel": {
+        "required": [
+          "recipes",
+          "tested",
+          "quick",
+          "quickMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tested": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "quick": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "quickMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "HubGroupServiceModel": {
+        "required": [
+          "kind",
+          "heading",
+          "lede",
+          "hubs"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "lede": {
+            "type": "string"
+          },
+          "hubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HubSummaryServiceModel"
+            }
+          }
+        }
+      },
+      "HubSummaryServiceModel": {
+        "required": [
+          "kind",
+          "key",
+          "name",
+          "heading",
+          "recipeCount",
+          "lastModified"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "recipeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastModified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -320,6 +548,75 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecipeHubServiceModel": {
+        "required": [
+          "kind",
+          "key",
+          "name",
+          "heading",
+          "lede",
+          "paragraphs",
+          "facts",
+          "searchQuery",
+          "indexable",
+          "recipes",
+          "moreInSearch",
+          "siblings"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "lede": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "facts": {
+            "$ref": "#/components/schemas/HubFactsServiceModel"
+          },
+          "searchQuery": {
+            "type": "string"
+          },
+          "indexable": {
+            "type": "boolean"
+          },
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeSearchResultServiceModel"
+            }
+          },
+          "moreInSearch": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "siblings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HubSummaryServiceModel"
+            }
           }
         }
       },
@@ -607,6 +904,9 @@
   "tags": [
     {
       "name": "Home"
+    },
+    {
+      "name": "Hubs"
     },
     {
       "name": "Search"
