@@ -27,6 +27,13 @@
       </pc-select-field>
       <button pcToolbarActions pcButton size="sm" type="submit" [busy]="searching()">Search</button>
     </pc-toolbar>
+    <!-- A new search keeps the ingredients in force, with JavaScript off too. -->
+    @for (word of request().include; track $index) {
+      <input type="hidden" name="include" [value]="word" />
+    }
+    @for (word of request().exclude; track $index) {
+      <input type="hidden" name="exclude" [value]="word" />
+    }
   </form>
 
   @if (request().q) {
@@ -39,53 +46,148 @@
     </div>
   }
 
-  <pc-list-shell [heading]="summary()" [state]="shellState()" [errorMessage]="errorMessage()" loadingLayout="cards">
-    <pc-empty-state
-      pcListShellEmpty
-      variant="no-results"
-      illustration="search"
-      [title]="request().q ? 'No recipes match that search' : 'No recipes yet'"
-      [description]="
-        request().q
-          ? 'Try fewer words, or another name for an ingredient.'
-          : 'Recipes appear here once they are published.'
-      "
-    />
-    <ul pcCardGrid aria-label="Recipes">
-      @for (result of results(); track result.id) {
-        <li>
-          <pc-recipe-card
-            [title]="result.title"
-            [tested]="result.tested"
-            [time]="result.totalMinutes === null ? '' : minutesWords(result.totalMinutes)"
-            [level]="result.difficulty ? difficultyWords[result.difficulty] : ''"
+  <pc-filter-panel [activeLabel]="activeLabel()">
+    @if (ingredientCount()) {
+      <a pcFilterPanelActions pcButton variant="text" size="sm" [routerLink]="['/search']" [queryParams]="clearParams()"
+        >Clear all</a
+      >
+    }
+
+    <pc-filter-group legend="Ingredients">
+      @if (ingredientCount()) {
+        <div class="in-force" role="group" aria-label="Ingredients in force">
+          @for (word of request().include; track $index) {
+            <pc-token-chip
+              kind="include"
+              [label]="word"
+              [removeLabel]="'Stop including ' + word"
+              (removed)="removeIngredient(word, 'include')"
+            />
+          }
+          @for (word of request().exclude; track $index) {
+            <pc-token-chip
+              kind="exclude"
+              [label]="word"
+              [removeLabel]="'Stop leaving out ' + word"
+              (removed)="removeIngredient(word, 'exclude')"
+            />
+          }
+        </div>
+      }
+
+      <!-- A plain GET with JavaScript off: the field and the button pressed (ingredient, add) join the search in force. -->
+      <form action="/search" method="get" (submit)="addIngredient($event)">
+        @if (request().q) {
+          <input type="hidden" name="q" [value]="request().q" />
+        }
+        @if (request().sort !== 'relevance') {
+          <input type="hidden" name="sort" [value]="request().sort" />
+        }
+        @for (word of request().include; track $index) {
+          <input type="hidden" name="include" [value]="word" />
+        }
+        @for (word of request().exclude; track $index) {
+          <input type="hidden" name="exclude" [value]="word" />
+        }
+        <pc-field
+          label="Add an ingredient"
+          forId="search-ingredient"
+          [hint]="
+            ingredientsFull()
+              ? 'A search takes up to ' + maxIngredients + ' ingredients. Take one off to add another.'
+              : 'Leaving one out leaves out every other name for it too.'
+          "
+        >
+          <pc-combobox
+            #ingredientField
+            inputId="search-ingredient"
+            name="ingredient"
+            mode="free-text"
+            placeholder="Chicken, mushrooms…"
+            [filterLocally]="false"
+            [disabled]="ingredientsFull()"
+            [options]="ingredientOptions()"
+            [value]="ingredientWords()"
+            (valueChange)="ingredientWords.set($event)"
+          />
+        </pc-field>
+        <div class="pc-actions">
+          <button
+            pcButton
+            variant="secondary"
+            size="sm"
+            type="submit"
+            name="add"
+            value="include"
+            [disabled]="ingredientsFull()"
           >
-            @if (result.picture; as picture) {
-              <pc-recipe-picture pcRecipeCardPicture [picture]="picture" sizes="(min-width: 40rem) 20rem, 100vw" />
-            }
-            <a pcRecipeCardTitle #cardTitle [routerLink]="['/recipes', result.slug]">{{ result.title }}</a>
-            <dl pcFacts layout="inline">
-              <div pcFact label="From">{{ result.byline }}</div>
-            </dl>
-          </pc-recipe-card>
-        </li>
-      }
-    </ul>
-    <div pcListShellPagination class="pager">
-      <p class="shown" role="status" aria-live="polite">{{ shown() }}</p>
-      @if (nextHref(); as href) {
-        <a pcButton variant="secondary" [href]="href" [busy]="loadingMore()" (click)="loadMore($event)">
-          Load more recipes
-        </a>
-      }
-      @if (outcome().kind === 'unavailable' && !searching()) {
-        <a pcButton variant="secondary" [href]="againHref()">Try again</a>
-      }
-      @if (moreFailed()) {
-        <pc-notice tone="error" role="alert">
-          More recipes couldn’t be loaded just now. The ones above are still here; try again in a moment.
-        </pc-notice>
-      }
+            Include
+          </button>
+          <button
+            pcButton
+            variant="secondary"
+            size="sm"
+            type="submit"
+            name="add"
+            value="exclude"
+            [disabled]="ingredientsFull()"
+          >
+            Leave out
+          </button>
+        </div>
+      </form>
+    </pc-filter-group>
+
+    <div pcFilterPanelResults>
+      <pc-list-shell [heading]="summary()" [state]="shellState()" [errorMessage]="errorMessage()" loadingLayout="cards">
+        <pc-empty-state
+          pcListShellEmpty
+          variant="no-results"
+          illustration="search"
+          [title]="request().q || ingredientCount() ? 'No recipes match that search' : 'No recipes yet'"
+          [description]="
+            request().q || ingredientCount()
+              ? 'Try fewer words or ingredients, or another name for one.'
+              : 'Recipes appear here once they are published.'
+          "
+        />
+        @if (outcome().kind === 'unavailable' && !searching()) {
+          <a pcListShellErrorActions pcButton variant="secondary" size="sm" [href]="againHref()">Try again</a>
+        }
+        <ul pcCardGrid aria-label="Recipes">
+          @for (result of results(); track result.id) {
+            <li>
+              <pc-recipe-card
+                [title]="result.title"
+                [tested]="result.tested"
+                [time]="result.totalMinutes === null ? '' : minutesWords(result.totalMinutes)"
+                [level]="result.difficulty ? difficultyWords[result.difficulty] : ''"
+              >
+                @if (result.picture; as picture) {
+                  <pc-recipe-picture pcRecipeCardPicture [picture]="picture" sizes="(min-width: 40rem) 20rem, 100vw" />
+                }
+                <a pcRecipeCardTitle #cardTitle [routerLink]="['/recipes', result.slug]">{{ result.title }}</a>
+                <dl pcFacts layout="inline">
+                  <div pcFact label="From">{{ result.byline }}</div>
+                </dl>
+              </pc-recipe-card>
+            </li>
+          }
+        </ul>
+        <div pcListShellPagination class="pager">
+          <p class="shown" role="status" aria-live="polite">{{ shown() }}</p>
+          @if (nextHref(); as href) {
+            <a pcButton variant="secondary" [href]="href" [busy]="loadingMore()" (click)="loadMore($event)">
+              Load more recipes
+            </a>
+          }
+          @if (moreFailed()) {
+            <pc-notice tone="error" role="alert">
+              More recipes couldn’t be loaded just now. The ones above are still here; try again in a moment.
+            </pc-notice>
+          }
+        </div>
+      </pc-list-shell>
     </div>
-  </pc-list-shell>
+  </pc-filter-panel>
 </div>

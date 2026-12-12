@@ -1,0 +1,41 @@
+// What every account door's page shares (the frame draws the door itself: `core/frame/`, `data: { door }`). The
+// form sits straight on the page, with no card: the column is the form. Its fields, notices and buttons are the
+// library's; this is only their rhythm and the links around them.
+
+.account-form {
+  display: grid;
+  gap: var(--pc-space-5);
+}
+
+// The form's one action takes the column's width, a step apart from the last field.
+.account-submit {
+  margin-block-start: var(--pc-space-1);
+}
+
+// A link that stands alone ("Forgot your password?") is a target's height.
+.account-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--pc-target-min);
+  font-size: var(--pc-font-size-md);
+  font-weight: 600;
+}
+
+// The way to another door, under a hairline, apart from this one's own work.
+.account-switch {
+  margin: 0;
+  padding-block-start: var(--pc-space-6);
+  border-block-start: 1px solid var(--pc-border);
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-md);
+
+  a {
+    font-weight: 600;
+  }
+}
+
+.account-lead {
+  margin: 0;
+  color: var(--pc-text-muted);
+}

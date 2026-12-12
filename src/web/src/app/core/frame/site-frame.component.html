@@ -1,7 +1,30 @@
-<a class="pc-skip-link" href="#main" (click)="skip($event)">Skip to content</a>
-<pc-site-header [half]="half" />
+@if (!door()) {
+  <a class="pc-skip-link" href="#main" (click)="skip($event)">Skip to content</a>
+  <pc-site-header [half]="half" />
+}
 <main #main id="main" class="pc-site-main" tabindex="-1" [attr.data-pc-tone]="half === 'app' ? frame().tone : null">
   @if (half === 'app') {
+    @if (door()) {
+      <!-- A document load, never a router link: the gateway decides what "/" is. -->
+      <a class="pc-door-brand" href="/">
+        <picture>
+          <source
+            type="image/webp"
+            srcset="images/brand/logo-192.webp 192w, images/brand/logo-384.webp 384w"
+            sizes="9rem"
+          />
+          <img
+            class="pc-door-logo"
+            src="images/brand/logo-192.png"
+            srcset="images/brand/logo-192.png 192w, images/brand/logo-384.png 384w"
+            sizes="9rem"
+            width="192"
+            height="164"
+            alt="PantryCooks home"
+          />
+        </picture>
+      </a>
+    }
     <div class="pc-page">
       <router-outlet />
     </div>
@@ -9,4 +32,31 @@
     <router-outlet />
   }
 </main>
-<pc-site-footer [half]="half" />
+@if (photo(); as shown) {
+  <aside class="pc-door-story" aria-label="About PantryCooks">
+    <picture>
+      <source type="image/avif" [attr.srcset]="shown.avif" [attr.sizes]="photoSizes" />
+      <source type="image/webp" [attr.srcset]="shown.webp" [attr.sizes]="photoSizes" />
+      <img
+        class="pc-door-photo"
+        [src]="shown.jpeg"
+        [width]="shown.width"
+        [height]="shown.height"
+        [attr.data-photo]="shown.id"
+        alt=""
+        fetchpriority="high"
+        decoding="async"
+      />
+    </picture>
+    <div class="pc-door-words">
+      <p class="pc-door-kicker">For home cooks</p>
+      <p class="pc-door-headline">Cook from what you already have.</p>
+      <p class="pc-door-dek">
+        Find a recipe, see what is already in your pantry, and turn the rest into one shopping list the whole household
+        shares.
+      </p>
+    </div>
+  </aside>
+} @else {
+  <pc-site-footer [half]="half" />
+}

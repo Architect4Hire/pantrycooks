@@ -13,7 +13,8 @@ namespace PantryCooks.Search.Tests.Relevance;
 /// <summary>
 /// The relevance fixtures (RP.1.13, SR-01): a small, versioned set of recipes, Catalog words and queries, run through
 /// Search's own consumers and Worker into a <b>real</b> engine, and answered through its own facade. Typos and synonyms
-/// are the engine's, so only the engine can be held to them; the fake index answers the rest of the tests.
+/// are the engine's, so only the engine can be held to them; the fake index answers the rest of the tests. Version 2
+/// adds a search's ingredients in and out (RP.1.15), whose filter the engine answers too.
 /// </summary>
 /// <remarks>
 /// Skipped unless <c>PANTRYCOOKS_SEARCH_ENGINE</c> names a throwaway engine — its <c>recipes</c> index is deleted first:
@@ -35,7 +36,7 @@ public sealed class RelevanceTests
         var data = new TheoryData<string>();
         foreach (var query in Fixture.Load().Queries)
         {
-            data.Add(query.Q);
+            data.Add(query.Label);
         }
 
         return data;
@@ -43,20 +44,26 @@ public sealed class RelevanceTests
 
     [Theory]
     [MemberData(nameof(Queries))]
-    public async Task Each_query_finds_what_its_fixture_says(string q)
+    public async Task Each_query_finds_what_its_fixture_says(string label)
     {
         var engine = Environment.GetEnvironmentVariable(EngineVariable);
         Assert.SkipWhen(string.IsNullOrWhiteSpace(engine), $"{EngineVariable} is not set: no engine to hold to the fixtures.");
 
         var fixture = Fixture.Load();
-        var query = fixture.Queries.Single(candidate => candidate.Q == q);
+        var query = fixture.Queries.Single(candidate => candidate.Label == label);
         var keys = await IndexedAsync(engine!, fixture);
 
         await using var search = keys.Host;
-        var answer = await search.SearchAsync(query.Q, limit: 20);
+        var answer = await search.SearchAsync(
+            query.Q, limit: 20, include: query.Ingredients?.Include, exclude: query.Ingredients?.Exclude);
         Assert.True(answer.Succeeded, answer.Error?.Code);
         var found = answer.Value!.Results.Select(result => keys.ById[result.Id]).ToList();
-        var said = $"'{query.Q}' ({query.Why}) found [{string.Join(", ", found)}]";
+        var said = $"'{query.Label}' ({query.Why}) found [{string.Join(", ", found)}]";
+
+        if (query.Exactly is { } exactly)
+        {
+            Assert.True(found.Order(StringComparer.Ordinal).SequenceEqual(exactly.Order(StringComparer.Ordinal)), said);
+        }
 
         if (query.Top is { } top)
         {
@@ -147,12 +154,24 @@ public sealed class RelevanceTests
 
     private sealed record FixtureQuery(
         string Q,
+        FixtureIngredients? Ingredients,
         string Why,
+        IReadOnlyList<string>? Exactly,
         IReadOnlyList<string>? Top,
         [property: JsonPropertyName("topAnyOf")] FixtureAnyOf? TopAnyOf,
         IReadOnlyList<string>? Includes,
         IReadOnlyList<string>? Excludes,
-        IReadOnlyList<IReadOnlyList<string>>? Before);
+        IReadOnlyList<IReadOnlyList<string>>? Before)
+    {
+        /// <summary>What names the query among the theory's cases: its words, and its ingredients in and out.</summary>
+        public string Label =>
+            Ingredients is null
+                ? Q
+                : $"{Q} +[{string.Join(", ", Ingredients.Include ?? [])}] -[{string.Join(", ", Ingredients.Exclude ?? [])}]";
+    }
+
+    /// <summary>A query's ingredients in and out (RP.1.15), as the request's <c>include</c> and <c>exclude</c>.</summary>
+    private sealed record FixtureIngredients(IReadOnlyList<string?>? Include, IReadOnlyList<string?>? Exclude);
 
     private sealed record FixtureAnyOf(int Count, IReadOnlyList<string> Of);
 }

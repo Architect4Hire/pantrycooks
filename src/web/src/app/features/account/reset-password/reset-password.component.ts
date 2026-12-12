@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  PcButtonComponent,
-  PcCardComponent,
-  PcFieldComponent,
-  PcNoticeComponent,
-  PcPageHeadComponent,
-} from '@pantry-cooks/ui';
+import { PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent } from '@pantry-cooks/ui';
 
 import { AccountCodes, Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
@@ -21,15 +15,7 @@ import { AccountLink, takeAccountLink } from '../link-fragment';
 @Component({
   selector: 'pc-reset-password',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    FormsModule,
-    RouterLink,
-    PcButtonComponent,
-    PcCardComponent,
-    PcFieldComponent,
-    PcNoticeComponent,
-    PcPageHeadComponent,
-  ],
+  imports: [FormsModule, RouterLink, PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent],
   templateUrl: './reset-password.component.html',
   styleUrl: './reset-password.component.scss',
 })

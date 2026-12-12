@@ -36,7 +36,7 @@ neutral charcoal. In both, the food photography carries the strongest colour on 
 
 ## Layers
 
-1. Primitive tokens define scale: spacing, type, radii, motion (including the entrance, `--pc-duration-enter`, `--pc-enter-distance`, `--pc-enter-stagger`, the loading bar's and a skeleton's sweep, `--pc-duration-sweep`, and a busy button's spinner, `--pc-duration-spinner`), z-index (`--pc-z-topbar` < `--pc-z-sidebar` < `--pc-z-overlay` < `--pc-z-modal`), and the page frame (`--pc-page-gutter`; `--pc-page-width-reading`, `-standard`, `-wide`; `--pc-page-top`, `--pc-page-bottom`, `--pc-page-stack`; the public names for the same, `--pc-public-*`) — see "Composing a page" — the drawer's two widths (`--pc-drawer-width`, `--pc-drawer-width-wide`), and a sheet's inside edge (`--pc-card-padding`, `--pc-space-6`, `--pc-space-4` at `40rem` and narrower) — see "On a phone".
+1. Primitive tokens define scale: spacing, type, radii, motion (including the entrance, `--pc-duration-enter`, `--pc-enter-distance`, `--pc-enter-stagger`, the loading bar's and a skeleton's sweep, `--pc-duration-sweep`, and a busy button's spinner, `--pc-duration-spinner`), z-index (`--pc-z-topbar` < `--pc-z-overlay` < `--pc-z-modal`), the site header's height (`--pc-topbar-height`), and the page frame (`--pc-page-gutter`; `--pc-page-width-reading`, `-standard`, `-wide`; `--pc-page-top`, `--pc-page-bottom`, `--pc-page-stack`; the public names for the same, `--pc-public-*`) — see "Composing a page" — the drawer's two widths (`--pc-drawer-width`, `--pc-drawer-width-wide`), and a sheet's inside edge (`--pc-card-padding`, `--pc-space-6`, `--pc-space-4` at `40rem` and narrower) — see "On a phone".
 2. Semantic theme tokens define intent: background, surface, text, border, primary, status, `--pc-ink-on-accent` (readable text/icon color for any solid accent background), `--pc-scrim` (modal backdrop), `--pc-ink-on-scrim` (text set over a photograph under the scrim), `--pc-border-control` and `--pc-field-bg` (a control's edge and a field's fill; the edge — of a field, a select, a checkbox's box, a radio's mark, a secondary button — holds 3:1 against the fill and every surface, WCAG 1.4.11, and specs check it as a token and as each control paints it), `--pc-card-edge` (the edge of a sheet — card, dialog, lightbox — a hairline in light and a stronger line in dark, where the sheet's fill barely stands off the page), `--pc-focus` (the focus ring — opaque, and held at 3:1 against every surface it is drawn over by the same rule and its own specs; see "The focus ring"), three shadows (`-sm` resting, `-md` lifted on hover, `-lg` floating), each accent as text and as the ink on its own fill (`--pc-orange-text`, `--pc-amber-text`, `--pc-basil-text`, `--pc-tomato-text` and their `-on` tokens, beside `--pc-primary-text` and `--pc-primary-ink`; amber takes dark ink in both themes), the four pantry statuses (`--pc-status-have*`, `-low*`, `-missing*`, `-always*`), `--pc-rating`, and a tool's tone (`--pc-tone`, `--pc-tone-soft`, `--pc-tone-text`, `--pc-tone-on`, selected by `data-pc-tone`; see "Warmth inside the app"), and a skeleton's resting shape and the band of shine that sweeps across it (`--pc-skeleton-base`, `--pc-skeleton-shine`), seen on the page and a sheet but held to no text ratio, since a skeleton is decorative.
 3. Angular primitives implement interaction and accessibility. A new one — and a new feature component — keeps its template and styles in their own files beside its class (`name.component.html` and `name.component.css`, through `templateUrl` and `styleUrl`), as `pc-field`, `pc-spinner` and `pc-loading-bar` do. A spec's test host may stay inline, and the older parts whose templates are inline are not moved for this alone.
 4. Feature compositions combine primitives for the recipe page, search, the pantry, shopping lists, meal plans, cook mode, community and the editorial CMS. They live in `src/app/public/` and `src/app/features/`, never in the library.
@@ -54,9 +54,9 @@ On paper a library part is its content (RP.1.11, PC-166). `pc-card` and `pc-shee
 - Display rounded sans (Fredoka): page titles, card and section headings, editorial quotes. Weight 500, untracked (`--pc-tracking-display`).
 - Sans semibold: controls, labels, item titles, metrics. A button's label is `--pc-font-size-control`.
 - Muted sans: metadata and supporting copy.
-- Uppercase micro-label, tracked at `--pc-tracking-kicker`: a category line, as a blog sets one over a headline. The breadcrumb (`pcBackLink`) and the sidebar's group labels are the two places it appears; it is not for emphasis.
+- Uppercase micro-label, tracked at `--pc-tracking-kicker`: a category line, as a blog sets one over a headline. The breadcrumb (`pcBackLink`) is where it appears; it is not for emphasis.
 - The page title is one size on every page: `--pc-font-size-title` (fluid, about 2.1rem on a phone to 2.9rem on a wide screen), Fredoka at weight 500. It is the `h1` `PcPageHeadComponent` prints, over a hairline that closes the head off from the page, and a card heading on the same page sits a step below it at `--pc-font-size-xl`.
-- A public page's one headline — the landing hero's `h1` — is the exception, and the only one: `--pc-font-size-display` (40px on a phone to 76px on a wide screen) at `--pc-leading-display`, Fredoka at weight 600, still untracked. It never appears inside the app shell. One phrase in it may carry a hand-drawn underline in a fruit accent; the underline is decoration and the sentence reads the same without it.
+- A public page's one headline — the landing hero's `h1` — is the exception, and the only one: `--pc-font-size-display` (40px on a phone to 76px on a wide screen) at `--pc-leading-display`, Fredoka at weight 600, still untracked. It never appears in the signed-in app. One phrase in it may carry a hand-drawn underline in a fruit accent; the underline is decoration and the sentence reads the same without it.
 - **A public page reads at one size.** Every piece of body copy on the landing page — a card's paragraph, a
   section's intro, a bullet, the proof note under the CTAs, the footer's links — is `--pc-font-size-lg`, the size
   of the hero's lede. A marketing page is skimmed, and a section that shrinks its text to fit more in reads as
@@ -65,7 +65,7 @@ On paper a library part is its content (RP.1.11, PC-166). `pc-card` and `pc-shee
   panel heading `--pc-font-size-xl`. A figure the page is built around — a price — may be larger still. What is
   exempt is anything that is not body copy: a control keeps the control scale (a button's label, a tab), and so
   does a one-word status in a `pc-badge`. A badge carrying a whole sentence is body copy and takes the body
-  size. This is the public page only; inside the shell the scale above applies.
+  size. This is the public page only; in the signed-in app the scale above applies.
 
 - **A public page stays paper, and its sections are told apart by a hairline.** A long marketing page read by
   scrolling needs its sections separated, and the way to do that here is a 1px `--pc-border` rule between them,
@@ -123,6 +123,24 @@ the wordmark, the page title and the footer all start from the same left edge on
 - **On paper the frame is nothing.** Under `@media print` the header, footer and skip link go, and `<main>` gives up
   its padding and width, so a page's print rules lay out the content and nothing else.
 
+#### An account door
+
+Signing in, signing up, a forgotten or reset password and a confirmed address are the doors into the account, and
+the frame draws them differently: a route that declares `data: { door: 'sign-in' | 'sign-up' | 'password' |
+'confirm' }` gets no header, footer or skip link. The page sits in one column (`27rem`) under the logo, which links
+home with a full load, beside a food photograph with a line of the product's voice over it on `--pc-scrim`. From
+`56rem` the photograph fills the left of the window and stays put while the column scrolls; narrower, it is a
+`13rem` band above the column, with the headline and without the line under it.
+
+- **The door names the photograph** (`core/frame/door-photos.ts`), each a 2:3 portrait in AVIF, WebP and JPEG at
+  three widths, shared with PantryPress (`public/images/food/PROVENANCE.md`). It is decoration: `alt=""`, in a
+  labelled `aside` after `main`, holding no control, so the form is what a screen reader and a keyboard meet first.
+- **The page is still a page.** It opens with `pc-page-head` and its form sits straight in the column, with no card:
+  the one action full width (`fullWidth`), a lone link at a target's height, and the way to another door under a
+  hairline last. The pages share that rhythm through `features/account/_account-door.scss`.
+- **The router outlet never moves**, so going from a door to any other page keeps the page and brings the header
+  back. A door is the signed-in half's only; a public route that names one is ignored.
+
 `scripts/check-page-contract.mjs` runs first in `npm test`. Its `frame` rule follows every route of
 `app.routes.app.ts` to its component's stylesheet and fails when a `:host` rule sets `padding`, `margin`, `width`
 or `max-width`; the frame itself is the one file the `tone` rule exempts. The public pages have their own rule
@@ -169,7 +187,7 @@ The typography and colour rules for a public page are under "Content hierarchy".
 
 ### The page head
 
-A page has one `h1`, and `PcPageHeadComponent` prints it; the shell prints none. From the top: the breadcrumb, the title, badges, a lede of a sentence or two, and the one primary action. Any of the four around the title may be absent, and an absent one takes no room.
+A page has one `h1`, and `PcPageHeadComponent` prints it; the site frame prints none — the wordmark in its header is a link, not a heading. From the top: the breadcrumb, the title, badges, a lede of a sentence or two, and the one primary action. Any of the four around the title may be absent, and an absent one takes no room.
 
 - **The breadcrumb is one link, to the page this one sits under**, drawn with `pcBackLink` on the page's own `<a>` in the head's breadcrumb slot. The rule, which replaced twelve wordings:
   - A page has a breadcrumb only if it sits under another page. Brand settings, Workspace settings and the AI allowance page sit under nothing and have none.
@@ -303,11 +321,19 @@ A filter in a toolbar is one of two controls, and what decides is how many answe
 
 Chips are not tabs, not a choice in a form (`PcChoiceGroupComponent`) and not a badge that can be clicked. A chip never navigates and never removes itself.
 
+### A filters panel
+
+A library whose filters are more than a toolbar holds — a search with its ingredients in and out, and the facets that join them — puts them in **`pc-filter-panel`**, beside its results. Each filter is a **`pc-filter-group`**: a `<fieldset>` named by its legend ("Ingredients", "Total time"), so a screen reader hears the group before each control in it, ruled off from the group before. What goes in a group is the library's other parts: `pc-token-chip` for what is on, `[pcChipGroup]` for a few fixed answers, `pc-field` around a field, `pcButton`s. The results — the `pc-list-shell` and its grid — are projected with `[pcFilterPanelResults]`, and an optional `[pcFilterPanelActions]` corner holds "Clear all", shown only while something is on.
+
+**Two layouts by the panel's own width**, not the window's: where it is wide (52rem), a column at the results' left, always open, under its own heading; where it is narrow, a native `<details>` above the results, folded until the cook opens it, its summary the panel's name and what is on ("Filters, 2 on"), so a phone shows recipes first. The disclosure is the browser's, so it opens with JavaScript off; the wide column shows through `::details-content` before script opens it, so nothing moves when script arrives. The toolbar keeps the search box and the order: the panel is for what narrows the results, not for what the cook searched.
+
+A feature draws no filters column, sidebar or filter disclosure of its own: the page contract's `filter-panel` rule fails one. The search page is the reference.
+
 ### A menu select or a select
 
 A native `<select>` is the right control for a field in a form and a filter in a toolbar (`pc-field`, `pc-select-field`): it is accessible everywhere, and on a phone it opens the system picker. Its open list is the operating system's, though, so its hover and selected rows come out in the OS's blue in both themes and no stylesheet can change them.
 
-`pc-menu-select` is for a choice that sits on a surface the cook looks at all day and whose open list should read as part of the product — the sidebar's workspace switcher. It is drawn like the library's native controls (edge, fill, hover edge, focus ring, a caret that turns over) and opens a card of rows that hover and select in the sheet's own tokens; the chosen row has a fill, a heavier label and a ✓, so it is never told by colour alone. What the menu does rather than chooses ("Create workspace…") is an `actions` entry below a divider, not an option. It is controlled — the page owns `value` — and a feature draws no listbox, popup menu or dropdown of its own.
+`pc-menu-select` is for a choice that sits on a surface the cook looks at all day and whose open list should read as part of the product — the household switcher the site header will carry. It is drawn like the library's native controls (edge, fill, hover edge, focus ring, a caret that turns over) and opens a card of rows that hover and select in the sheet's own tokens; the chosen row has a fill, a heavier label and a ✓, so it is never told by colour alone. What the menu does rather than chooses ("Create a household…") is an `actions` entry below a divider, not an option. It is controlled — the page owns `value` — and a feature draws no listbox, popup menu or dropdown of its own.
 
 `pc-overflow-menu` is for the extras of a card that are optional and not its point — a brief to attach to a step, the settings of a run — behind one three-dot button in the card's top-right corner, placed by `pc-topic-card`'s `[pcTopicCardMenu]` slot. A step asks everyone the same few things and puts anything else here, so the page holds what it asks and nothing that has to be marked optional; an extra that has been used shows on the page (a brief that is attached is a line with Change and Remove), so it is never something hidden in a drawer and forgotten. Each item does something — usually opens a `pc-drawer` — rather than choosing a value, which is `pc-menu-select`'s. The button is named by its `label` because three dots say nothing, and the menu returns focus to it before it says which item was picked, so a drawer the item opens gives focus back there. It draws nothing when it has no items, and a feature draws no ellipsis button or popup of its own.
 
@@ -446,7 +472,7 @@ When two fit, ask in order: does the cook need to see the page to do this? Then 
 What a drawer does, so a feature does not have to:
 
 - **It asks to close; it does not close.** Escape, the scrim and the close control each emit `closeRequested` with which one it was, and the drawer stays open until the consumer sets `open` to false. A drawer holding unsaved edits answers through `ConfirmService` and closes only on "Discard"; one holding nothing closes at once. A Cancel button in the footer goes through the same handler.
-- **The page behind is inert, not merely covered.** While open, the drawer moves its scrim and panel to `<body>` and makes everything else there `inert`, so nothing underneath can be clicked, tabbed to or read out. That move is also what puts it above the sidebar and the top bar: the scrim is on `--pc-z-overlay` and the panel on `--pc-z-modal`, and it adds no layer of its own. A spec finds an open drawer from `document.body`, not from its fixture.
+- **The page behind is inert, not merely covered.** While open, the drawer moves its scrim and panel to `<body>` and makes everything else there `inert`, so nothing underneath can be clicked, tabbed to or read out. That move is also what puts it above the site header: the scrim is on `--pc-z-overlay` and the panel on `--pc-z-modal`, and it adds no layer of its own. A spec finds an open drawer from `document.body`, not from its fixture.
 - **A toast raised while a drawer is open is not announced,** because the toast region is part of what is inert. What a drawer's own task has to say — saved, refused — goes in a `pc-notice` inside the drawer.
 - **Focus goes in, stays in, and comes back.** It lands on the panel, so the heading and description are read, or on an element in the body carrying `autofocus`. Tab wraps inside. If focus is lost to the page body while the drawer is open — a task inside removed or disabled the control that held it — Escape still asks to close and Tab comes back to the panel, unless a confirmation is raised over the drawer, whose keys are its own. On close it returns to the control that opened the drawer — including when the close came from "Discard" in a confirmation, which is holding focus at that moment. A page that wants focus somewhere else moves it after the drawer has closed.
 - **Only the body scrolls.** The header and footer stay put, the page behind is locked, and the `<body>` styles it changed to do that are put back exactly as they were.
@@ -471,12 +497,12 @@ colour-blocked bands, no decorative photography. It stays a tool that scans fast
 | Every other page           | none: teal    |
 
 - **The route owns it.** A route declares `data: { tone }` — on a section's parent route, so every page below it
-  inherits the tone — and the shell's page frame sets `data-pc-tone` inside `<main>`, the deepest route that
+  inherits the tone — and the site frame (`SiteFrameComponent`) sets `data-pc-tone` on `<main>`, the deepest route that
   names one winning, as with `pageWidth`. A feature stylesheet or template neither sets `data-pc-tone` nor
   declares a `--pc-tone*`; the page contract's `tone` rule fails one that does.
 - **A drawer keeps the tone of the page that opened it.** `pc-drawer` moves its panel to `<body>` while open,
   outside the frame, so the panel copies the nearest `data-pc-tone` above it as it goes. A dialog and a lightbox
-  stay where they are and inherit it. The nav and the top bar sit outside the frame and never take a tone.
+  stay where they are and inherit it. The site header and footer sit outside `<main>` and never take a tone.
 - **Parts draw with four tokens.** These are `--pc-tone` (a fill or an edge), `--pc-tone-soft` (a tint),
   `--pc-tone-text` (the tone as text) and `--pc-tone-on` (text or a glyph on a `--pc-tone` fill). With no tone set
   they are the primary's four, so on the page a part written against them looks as it did on an untoned page.
@@ -485,7 +511,7 @@ colour-blocked bands, no decorative photography. It stays a tool that scans fast
   no-picture panel and its drawing (`--pc-tone-panel`, `--pc-tone-panel-ink`).
 - **Sparingly.** The tone marks where you are: the head's icon tile and hairline (D3), a toned flow's progress and
   stepper, an illustration (D5) and the panel a card without a picture draws it on (AU.2.6). It is never the primary action — Save, Add to list and Start cook mode stay teal,
-  the action colour on every page — and never the nav, body text, a field, or a section's background. The one
+  the action colour on every page — and never the site header, body text, a field, or a section's background. The one
   exception to the last is the single featured card a page may have (AU.3.3), whose surface is
   `--pc-tone-soft` mixed four parts to one with the sheet.
 - **At most one featured card per page.** `featured` on `pc-card` (or `pc-topic-card`) marks the one topic that
@@ -513,7 +539,7 @@ themes.
 
 **The page head says which tool (D3)** (AU.2.5). A page projects its section's own nav icon into
 `[pcPageHeadIcon]`, and the head draws it on a 3rem tile of `--pc-tone` in `--pc-tone-on`, beside the title. It is
-a slot, not a name, because the nav's icons are the shell's and the library names no section; the tile is
+a slot, not a name, because a section's icon is the app's and the library names no section; the tile is
 `aria-hidden`, and the heading stays the name. The rule under the head is `--pc-tone-rule`: a 2px line in the tool's
 colour on a toned page, and the neutral hairline on an untoned one — not teal, which would put the action
 colour under a title where no action is. A detail page may project its record's own `<img>` into
@@ -622,10 +648,10 @@ takes. A generation that outlives its request is not this: it is `AiOperationTra
 
 **A wait with no shape yet** is the one place for a bar. Between a click on a link and the page that answers it,
 there is no region to hold a skeleton in — every route loads its code lazily, and on a real network the first visit
-to one takes a moment. `pc-loading-bar` runs along the shell's top bar's bottom edge for that: a short
-`--pc-primary` segment sweeping at `--pc-duration-sweep`'s "still coming" pace, untoned because the top bar is chrome. It
+to one takes a moment. `pc-loading-bar` runs along the site header's bottom edge for that, laid over its hairline so nothing below moves: a short
+`--pc-primary` segment sweeping at `--pc-duration-sweep`'s "still coming" pace, untoned because the header is chrome. It
 shows only once a navigation has lasted 200ms, fades as soon as it ends, and says "Opening the page" once through
-an always-present hidden status. The shell drives it from the router's `currentNavigation`, never from HTTP: a
+an always-present hidden status. The site header drives it from the router's `currentNavigation`, never from HTTP: a
 page's own reads draw their skeletons, and polling or a background refresh never lights it. A page does not use
 it; under reduced motion it is a still bar.
 
@@ -633,11 +659,11 @@ it; under reduced motion it is a still bar.
 
 Before anything else about a new page, say which of the three shapes it is — a library, a detail page or a flow. A page that is none of them is a question to raise, not a fourth shape to draw.
 
-`scripts/check-page-contract.mjs` runs first in `npm test` and fails the run when a page drifts from this section. Karma runs in a browser and cannot read a stylesheet from disk, which is why it is a script and not a spec; `scripts/check-page-contract.test.mjs` runs before it and proves each rule still fires. Two rules judge routed pages only, and the rest judge every template and stylesheet under `src/app` inside the shell, because a part redrawn in a child component is still redrawn. The public pages under `features/landing/` are judged by every part rule and by the three `public-*` rules in place of `frame`, `one-h1` and `page-head`.
+`scripts/check-page-contract.mjs` runs first in `npm test` and fails the run when a page drifts from this section. Karma runs in a browser and cannot read a stylesheet from disk, which is why it is a script and not a spec; `scripts/check-page-contract.test.mjs` runs before it and proves each rule still fires. Two rules judge routed pages only, and the rest judge every template and stylesheet under `src/app` but the showcase, because a part redrawn in a child component is still redrawn. The public pages under `src/app/public/` are judged by every part rule and by the three `public-*` rules in place of `frame`, `one-h1` and `page-head`.
 
 | Rule | Fails when | Use instead |
 | --- | --- | --- |
-| `frame` | a routed page's `:host` sets `padding`, `margin`, `width`, `max-width` or their logical forms | the shell's frame, and `data: { pageWidth }` on the route |
+| `frame` | a routed page's `:host` sets `padding`, `margin`, `width`, `max-width` or their logical forms | the site frame, and `data: { pageWidth }` on the route |
 | `one-h1` | any template renders an `<h1>` | `pc-page-head`, which prints the one `h1` |
 | `page-head` | a routed page has no `pc-page-head` or renders a `<header>`; a stylesheet styles `.page-head`, `.page-header`, `.page-title`, `.back`, `.breadcrumb`, or an icon tile or head picture of its own (`.page-icon`, `.head-icon`, `.title-icon`, `.head-media`, `.page-media`, `.title-media`) | `pc-page-head` and `a[pcBackLink]` |
 | `card-grid` | a stylesheet styles `.grid`, `.card-grid` or `.cards`, or lays out a `repeat(auto-fill, …)` or `repeat(auto-fit, …)` grid | `ul[pcCardGrid]`; `pc-field-row` for short fields; `dl[pcFacts]` for terms and values |
@@ -656,7 +682,7 @@ Before anything else about a new page, say which of the three shapes it is — a
 | `spinner` | a stylesheet styles a class containing `spinner`, beginning `loader`, or named `.spin`, or a keyframe turns something (`rotate`) | `pc-spinner`; a busy `pcButton` and a busy `pc-status-pill` already draw it, and a loading region draws `pc-skeleton`, not a spinner |
 | `loading` | a template shows, outside a `.pc-sr-only` element, text or a string beginning "Loading", "Reading", "Checking", "Finding", "Looking", "Counting", "Opening", "Fetching", "Comparing", "Picking up" or "Taking you" and ending "…"; a button's own label may say anything but a bare "Loading…", and "Loading more…" belongs on the pager button. Text bound from code is not seen, and a sentence about the cook's own action ("Saving…", "Asking…") is not one | the shape that is coming in `pc-skeleton` inside `aria-busy`, and one always-present `p.pc-sr-only[role=status]` whose words are there only while it loads (AU.7) |
 | `button-busy` | a template writes `aria-busy`, bound or static, on a `pcButton`, or a `pcButton`'s words turn to "…" while it waits (`{{ saving() ? 'Saving…' : 'Save' }}`) with no `[busy]` | `[busy]` on the button; its words and its `disabled` or `aria-disabled` stay the feature's |
-| `tone` | a template sets `data-pc-tone`, or a stylesheet selects on `[data-pc-tone]` or declares a `--pc-tone*` (the shell's frame is the one exemption) | `data: { tone }` on the route; read `--pc-tone`, `-soft`, `-text`, `-on` |
+| `tone` | a template sets `data-pc-tone`, or a stylesheet selects on `[data-pc-tone]` or declares a `--pc-tone*` (the site frame is the one exemption) | `data: { tone }` on the route; read `--pc-tone`, `-soft`, `-text`, `-on` |
 | `utilities` | a stylesheet styles `.pc-muted`, `.pc-actions` or `.pc-disclosure`, or keeps a private `.muted` or `.actions` | the class from `global.scss`, with a second class of the feature's own for anything more it needs — a measure, a larger size |
 | `public-h1` | a public page's headline template (the landing hero, the legal page) renders other than one `<h1>`, or any other public template renders one | the hero's `h1`, or the legal document's title; sections start at `h2` |
 | `public-frame` | a public rule that caps a width and pads its sides uses anything but a public width (or `--pc-measure-prose`) and `--pc-public-gutter`; a public `:host` sets `padding`, `margin` or `width`; outside the hero, a `max-width` or `max-inline-size` is a literal length. The size of a part — a column, a toggle, a marker — is not a measure and is not judged | the `--pc-public-*` tokens ("The public page") |
@@ -665,7 +691,7 @@ Before anything else about a new page, say which of the three shapes it is — a
 
 The class-name rules are by name on purpose: the names are the ones 94 stylesheets used for these parts, and a private rule under one of them is how each was redrawn. A thing that merely shares a name — a line of file details called `.facts` — is renamed for what it is.
 
-A rule is never loosened to let a file through. The file is fixed, or it is listed in `EXEMPTIONS` at the top of the script with the rule it is excused from and the reason, so granting one costs a line a reviewer reads; an exemption that no longer excuses anything fails the run too. The standing ones are the shell's own fixed chrome, the kitchen view's print and across-the-kitchen rules, the recipe's method steps (which are not a flow's), two pairs of panels set side by side, and the first-draft review's yield and timing values, each with an editor that opens in place — which AU.5.1 kept off `dl[pcFacts]`'s `across` layout, because a strip sized to its content would reflow round an editor opening in it.
+A rule is never loosened to let a file through. The file is fixed, or it is listed in `EXEMPTIONS` at the top of the script with the rule it is excused from and the reason, so granting one costs a line a reviewer reads; an exemption that no longer excuses anything fails the run too. The one standing today is the site frame's `tone`: the frame is where a route's `data: { tone }` becomes `data-pc-tone`, which is what the rule sends every feature to.
 
 ## Kitchen parts
 

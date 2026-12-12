@@ -6,6 +6,11 @@ namespace PantryCooks.Search.Domain.Managers.Querying;
 /// </summary>
 /// <param name="Query">The words searched for, as the server read them: trimmed, inner spaces collapsed. Empty for every recipe.</param>
 /// <param name="Sort">The order: one of <see cref="SearchSorts"/>.</param>
+/// <param name="Include">
+/// The ingredients every recipe has (RP.1.15), as the server read them: in matching form, each once, in the order asked.
+/// A word that is one of Catalog's ingredients means that ingredient and all its other words.
+/// </param>
+/// <param name="Exclude">The ingredients no recipe has, read the same way; leaving one out leaves out its synonyms too.</param>
 /// <param name="Total">
 /// How many recipes match, as the index estimates it. Exact for a small answer, an estimate for a large one; a page
 /// says "about" when <paramref name="TotalIsEstimate"/>.
@@ -16,6 +21,8 @@ namespace PantryCooks.Search.Domain.Managers.Querying;
 public sealed record RecipeSearchServiceModel(
     string Query,
     string Sort,
+    IReadOnlyList<string> Include,
+    IReadOnlyList<string> Exclude,
     int Total,
     bool TotalIsEstimate,
     IReadOnlyList<RecipeSearchResultServiceModel> Results,
@@ -89,14 +96,14 @@ public static class SearchLimits
 
     /// <summary>
     /// How far into an answer a reader can page (PC-183): the engine's own ceiling, <c>maxTotalHits</c>. A search with
-    /// more matches than this is narrowed by its words or, from RP.1.15/RP.1.16, its filters.
+    /// more matches than this is narrowed by its words, its ingredients (RP.1.15) or, from RP.1.16, its facets.
     /// </summary>
     public const int MaxReachable = 1000;
 }
 
 public static class SearchErrorCodes
 {
-    /// <summary>A query, sort or page size outside what a search accepts; the field says which.</summary>
+    /// <summary>A query, sort, page size or ingredient outside what a search accepts; the field says which.</summary>
     public const string QueryInvalid = "search.query.invalid";
 
     /// <summary>A cursor this service did not write, or one past the last page that can be shown.</summary>

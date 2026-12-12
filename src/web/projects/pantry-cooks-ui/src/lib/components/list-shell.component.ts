@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 
 import { PcEnterDirective } from './enter.directive';
+import { PcNoticeComponent } from './notice.component';
 import { PcSkeletonComponent } from './skeleton.component';
 
 export type PcListShellState = 'loading' | 'error' | 'empty' | 'ready';
@@ -37,7 +38,7 @@ let pcListShellUid = 0;
 @Component({
   selector: 'pc-list-shell',
   standalone: true,
-  imports: [PcEnterDirective, PcSkeletonComponent],
+  imports: [PcEnterDirective, PcNoticeComponent, PcSkeletonComponent],
   template: `<section [attr.aria-labelledby]="headingId"
     ><header class="head"
       ><h2 [id]="headingId">{{ heading() }}</h2
@@ -55,7 +56,10 @@ let pcListShellUid = 0;
           }
         }
         @case ('error') {
-          <div class="alert" role="alert">{{ errorMessage() }}</div>
+          <pc-notice class="alert" tone="error" role="alert"
+            >{{ errorMessage() || defaultErrorMessage
+            }}<span class="error-actions"><ng-content select="[pcListShellErrorActions]" /></span
+          ></pc-notice>
         }
         @case ('empty') {
           <div class="empty-slot" #emptyWrap><ng-content select="[pcListShellEmpty]" /></div>
@@ -103,10 +107,23 @@ let pcListShellUid = 0;
         color: var(--pc-text-muted);
         font-size: var(--pc-font-size-sm);
       }
+      /* The library's error notice — a glyph, a fill and the sentence — rather than a line of small red text
+         that read as a stray caption. Held to the prose measure: one sentence across a wide page is a banner. */
       .alert {
-        margin: 0;
-        color: var(--pc-danger);
-        font-size: var(--pc-font-size-sm);
+        max-inline-size: var(--pc-measure-prose);
+        /* A block holding a button, not a one-line note: the notice's own padding left the button against
+           its edge. */
+        padding: var(--pc-space-3) var(--pc-space-4);
+      }
+      /* What the cook can do about it, under the sentence that asks for it. */
+      .error-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--pc-space-2);
+        margin-block-start: var(--pc-space-3);
+      }
+      .error-actions:empty {
+        display: none;
       }
       .scroll {
         position: relative;
@@ -144,7 +161,9 @@ export class PcListShellComponent {
   readonly heading = input.required<string>();
   readonly state = input<PcListShellState>('ready');
   readonly loadingLayout = input<PcListShellLoadingLayout>('rows');
+  /** What went wrong, in a sentence. Without one the shell says the list could not be loaded. */
   readonly errorMessage = input('');
+  protected readonly defaultErrorMessage = 'This list could not be loaded.';
   readonly emptyMessage = input('No results.');
   readonly headingId = `pc-list-shell-heading-${pcListShellUid++}`;
   /* The ready content arrives once: the first time the list is ready and not again, because a filter

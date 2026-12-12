@@ -35,6 +35,8 @@
   <ItemGroup>
     <!-- The relevance fixtures (RP.1.13): versioned, read by RelevanceTests against a real engine. -->
     <None Include="Relevance\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Search's copy of Catalog's starter words (RP.1.14), which the phrase length is held to (RP.1.15). -->
+    <None Include="..\PantryCooks.Search.Load\starter-words.json" Link="starter-words.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

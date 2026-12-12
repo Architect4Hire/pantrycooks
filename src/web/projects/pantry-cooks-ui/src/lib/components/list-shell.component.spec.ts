@@ -26,6 +26,9 @@ import { PcListShellComponent, PcListShellLoadingLayout, PcListShellState } from
       @if (showPagination) {
         <span pcListShellPagination>Page 1 of 3</span>
       }
+      @if (showRetry) {
+        <button pcListShellErrorActions type="button">Try again</button>
+      }
       <table
         ><tbody
           ><tr><td>Row content</td></tr></tbody
@@ -44,6 +47,7 @@ class HostComponent {
   showEmpty = false;
   showLoading = false;
   showPagination = false;
+  showRetry = false;
 }
 
 /** The same shell driven by a signal, for a test that changes its state after the first render. */
@@ -264,6 +268,57 @@ describe('PcListShellComponent', () => {
       expect(alert).toBeTruthy();
       expect(alert.textContent).toContain('Could not load recipes.');
       expect(host.querySelector('table')).toBeNull();
+    });
+
+    it("draws the library's error notice — a glyph as well as the colour — not a line of red text", async () => {
+      const fixture = await createFixture();
+      fixture.componentInstance.state = 'error';
+      fixture.componentInstance.errorMessage = 'Could not load recipes.';
+      fixture.detectChanges();
+
+      const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]') as HTMLElement;
+      expect(alert.tagName.toLowerCase()).toBe('pc-notice');
+      expect(alert.classList).toContain('pc-notice--error');
+      expect(alert.querySelector('.glyph')?.textContent?.trim()).toBeTruthy();
+    });
+
+    it('says the list could not be loaded when the feature gives no sentence of its own', async () => {
+      const fixture = await createFixture();
+      fixture.componentInstance.state = 'error';
+      fixture.detectChanges();
+
+      const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]') as HTMLElement;
+      expect(alert.textContent).toContain('This list could not be loaded.');
+    });
+
+    it('puts what the cook can do about it inside the notice, under its sentence', async () => {
+      const fixture = await createFixture();
+      fixture.componentInstance.state = 'error';
+      fixture.componentInstance.errorMessage = 'Could not load recipes.';
+      fixture.componentInstance.showRetry = true;
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const retry = host.querySelector('[role="alert"] .error-actions button') as HTMLButtonElement;
+      expect(retry?.textContent).toContain('Try again');
+      expect(host.querySelector('footer')?.textContent).not.toContain('Try again');
+    });
+
+    it('takes no room for actions it was not given', async () => {
+      const fixture = await createFixture();
+      fixture.componentInstance.state = 'error';
+      fixture.detectChanges();
+
+      const actions = (fixture.nativeElement as HTMLElement).querySelector('.error-actions') as HTMLElement;
+      expect(getComputedStyle(actions).display).toBe('none');
+    });
+
+    it('shows the actions only in the error state', async () => {
+      const fixture = await createFixture();
+      fixture.componentInstance.showRetry = true;
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Try again');
     });
   });
 

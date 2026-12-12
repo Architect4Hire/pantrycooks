@@ -19,9 +19,12 @@ public static class SearchAccountData
         new("RecipeDocumentTerms", AccountErasure.NotAccountData, "Which taxonomy terms a published recipe is described by."),
         new("Ingredients", AccountErasure.NotAccountData,
             "Platform reference data: Search's copy of Catalog's canonical ingredients and their words (RP.0.9)."),
+        new("IngredientWords", AccountErasure.NotAccountData,
+            "Platform reference data: each Catalog ingredient word a row, what a search's ingredients are looked up by (RP.1.15)."),
         new("TaxonomyTerms", AccountErasure.NotAccountData,
             "Platform reference data: Search's copy of Catalog's managed taxonomy terms (RP.1.6)."),
-        new("BackfillProgress", AccountErasure.NotAccountData, "How far Search's fill of its copy from Recipes has read (PC-179)."),
+        new("BackfillProgress", AccountErasure.NotAccountData,
+            "How far Search's fill of its copy from Recipes has read (PC-179), and the index's rebuild for a new document shape (RP.1.15)."),
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,
     ];

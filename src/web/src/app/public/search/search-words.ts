@@ -25,3 +25,11 @@ export function shownWords(shown: number, page: SearchPage): string {
     ? `Showing ${COUNT.format(shown)} of about ${total}`
     : `Showing ${COUNT.format(shown)} of ${total}`;
 }
+
+/** The most ingredients a search reads, included and left out together: the server's own bound (RP.1.15). */
+export const MAX_INGREDIENTS = 10;
+
+/** What the folded filters panel says is on: "1 on", "3 on", or nothing. */
+export function activeWords(count: number): string {
+  return count === 0 ? '' : `${count} on`;
+}

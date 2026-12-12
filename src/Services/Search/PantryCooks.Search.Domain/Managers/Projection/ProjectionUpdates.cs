@@ -85,12 +85,17 @@ internal sealed record RecipeUpdate(
 }
 
 /// <summary>An ingredient's copy as Catalog's message or read gives it.</summary>
-internal sealed record IngredientUpdate(Guid IngredientId, string Key, string State, int Version, IReadOnlyList<string> Words)
+internal sealed record IngredientUpdate(
+    Guid IngredientId, string Key, string State, Guid? MergedIntoId, int Version, IReadOnlyList<string> Words)
 {
-    public static IngredientUpdate From(Guid id, string? key, string? state, int version, IEnumerable<IngredientWordV1?>? words) => new(
+    public static IngredientUpdate From(
+        Guid id, string? key, string? state, Guid? mergedIntoId, int version, IEnumerable<IngredientWordV1?>? words) => new(
         id,
         key ?? string.Empty,
         state ?? string.Empty,
+
+        // Only a merged ingredient answers as another; a survivor's id on anything else is not read.
+        state == IngredientStates.Merged && mergedIntoId != Guid.Empty ? mergedIntoId : null,
         version,
         [.. (words ?? [])
             .Where(word => word is not null && word.Locale == TaxonomyLocales.Default && !string.IsNullOrWhiteSpace(word.Form))

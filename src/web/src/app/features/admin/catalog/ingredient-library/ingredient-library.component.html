@@ -27,6 +27,12 @@
 </pc-toolbar>
 
 <pc-list-shell heading="Ingredients" loadingLayout="cards" [state]="state()" [errorMessage]="errorMessage()">
+  <!-- A refusal that a second try cannot change (no Editor role) offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
   <ul pcCardGrid minColumn="18rem">
     @for (ingredient of items(); track ingredient.id) {
       <li>

@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "about": "RP.1.13 relevance fixtures: typos, Catalog's synonyms, tags, bylines and field weight, against the real engine.",
+  "version": 2,
+  "about": "RP.1.13 relevance fixtures: typos, Catalog's synonyms, tags, bylines and field weight, against the real engine. Version 2 adds RP.1.15's ingredients in and out, which the engine's filter answers.",
   "ingredients": [
     { "key": "zucchini", "words": ["zucchini", "zucchinis", "courgette", "courgettes"] },
     { "key": "eggplant", "words": ["eggplant", "eggplants", "aubergine", "aubergines"] },
@@ -8,7 +8,8 @@
     { "key": "scallion", "words": ["scallion", "scallions", "green onion", "green onions", "spring onion", "spring onions"] },
     { "key": "chickpea", "words": ["chickpea", "chickpeas", "garbanzo bean", "garbanzo beans"] },
     { "key": "chicken", "words": ["chicken"] },
-    { "key": "retired-lard", "state": "retired", "words": ["lard", "banana"] }
+    { "key": "retired-lard", "state": "retired", "words": ["lard", "banana"] },
+    { "key": "mushroom", "words": ["mushroom", "mushrooms", "champignon", "champignons"] }
   ],
   "terms": [
     { "facet": "cuisine", "key": "italian", "name": "Italian" },
@@ -46,6 +47,14 @@
     { "q": "dessert", "why": "a course is a tag too", "top": ["banana-bread"] },
     { "q": "pantrypress", "why": "the source's byline (PC-181)", "top": ["tortilla-soup"] },
     { "q": "risotto mushroom", "why": "word order does not matter", "top": ["mushroom-risotto"] },
-    { "q": "lard", "why": "a retired ingredient's words mean nothing, and no recipe says lard", "excludes": ["banana-bread"] }
+    { "q": "lard", "why": "a retired ingredient's words mean nothing, and no recipe says lard", "excludes": ["banana-bread"] },
+    { "q": "", "ingredients": { "include": ["courgette"] }, "why": "including a Catalog word finds a line that says its synonym", "exactly": ["zucchini-fritters"] },
+    { "q": "", "ingredients": { "exclude": ["aubergine"] }, "why": "leaving an ingredient out leaves out its synonyms and plurals", "excludes": ["eggplant-parmesan"], "includes": ["zucchini-fritters", "banana-bread"] },
+    { "q": "", "ingredients": { "exclude": ["champignons"] }, "why": "leaving out a synonym leaves out the ingredient's own name", "excludes": ["mushroom-risotto"], "includes": ["cilantro-rice"] },
+    { "q": "", "ingredients": { "include": ["chicken"], "exclude": ["rice"] }, "why": "chicken, no rice", "exactly": ["chicken-tikka", "lemon-chicken", "tortilla-soup", "thai-basil-chicken"] },
+    { "q": "", "ingredients": { "include": ["rice"] }, "why": "a word not Catalog's is found in any line that says it", "exactly": ["burrito-bowls", "cilantro-rice", "mushroom-risotto"] },
+    { "q": "", "ingredients": { "include": ["egg"] }, "why": "a word is matched whole: eggplants are not an egg", "exactly": ["zucchini-fritters"] },
+    { "q": "", "ingredients": { "include": ["garbanzo beans", "garam masala"] }, "why": "every include must hold", "exactly": ["chana-masala"] },
+    { "q": "chicken", "ingredients": { "exclude": ["lemon"] }, "why": "the words and the ingredients together", "excludes": ["lemon-chicken"], "includes": ["chicken-tikka", "burrito-bowls"] }
   ]
 }

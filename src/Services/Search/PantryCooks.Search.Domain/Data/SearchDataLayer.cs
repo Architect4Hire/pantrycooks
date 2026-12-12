@@ -55,6 +55,15 @@ internal interface ISearchDataLayer
     Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken);
 
     Task<IndexAnswer?> SearchAsync(IndexQuery query, CancellationToken cancellationToken);
+
+    /// <summary>The active ingredients holding any of <paramref name="words"/> (RP.1.15).</summary>
+    Task<List<IngredientMatch>> IngredientsNamedAsync(IReadOnlyCollection<string> words, CancellationToken cancellationToken);
+
+    /// <summary>How far the index's rebuild for one document version has gone (RP.1.15), or null before it starts.</summary>
+    Task<BackfillProgress?> IndexRebuildAsync(int documentVersion, CancellationToken cancellationToken);
+
+    /// <summary>Records how far that rebuild has gone, after the documents up to <paramref name="resumeAfter"/> were written.</summary>
+    Task RecordIndexRebuildAsync(int documentVersion, Guid? resumeAfter, bool completed, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchDataLayer(
@@ -168,6 +177,15 @@ internal sealed class SearchDataLayer(
 
     public Task<IndexAnswer?> SearchAsync(IndexQuery query, CancellationToken cancellationToken) =>
         index.SearchAsync(query, cancellationToken);
+
+    public Task<List<IngredientMatch>> IngredientsNamedAsync(IReadOnlyCollection<string> words, CancellationToken cancellationToken) =>
+        projection.IngredientsNamedAsync(words, cancellationToken);
+
+    public Task<BackfillProgress?> IndexRebuildAsync(int documentVersion, CancellationToken cancellationToken) =>
+        projection.BackfillProgressAsync(BackfillProgress.IndexRebuild(documentVersion), cancellationToken);
+
+    public Task RecordIndexRebuildAsync(int documentVersion, Guid? resumeAfter, bool completed, CancellationToken cancellationToken) =>
+        projection.RecordBackfillAsync(BackfillProgress.IndexRebuild(documentVersion), resumeAfter, completed, clock.UtcNow, cancellationToken);
 
     /// <summary>The command to index <paramref name="recipeIds"/>, in batches, into the outbox and saved with the change.</summary>
     private async Task EnqueueIndexingAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken)

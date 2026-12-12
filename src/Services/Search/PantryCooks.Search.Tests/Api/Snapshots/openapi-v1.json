@@ -43,6 +43,26 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "exclude",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         ],
         "responses": {
@@ -197,6 +217,8 @@
         "required": [
           "query",
           "sort",
+          "include",
+          "exclude",
           "total",
           "totalIsEstimate",
           "results",
@@ -209,6 +231,18 @@
           },
           "sort": {
             "type": "string"
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "total": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

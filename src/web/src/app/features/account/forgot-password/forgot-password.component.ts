@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import {
-  PcButtonComponent,
-  PcCardComponent,
-  PcFieldComponent,
-  PcNoticeComponent,
-  PcPageHeadComponent,
-} from '@pantry-cooks/ui';
+import { PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent } from '@pantry-cooks/ui';
 
 import { Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
@@ -19,15 +13,7 @@ import { AccountApiService } from '../../../services/account-api.service';
 @Component({
   selector: 'pc-forgot-password',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    FormsModule,
-    RouterLink,
-    PcButtonComponent,
-    PcCardComponent,
-    PcFieldComponent,
-    PcNoticeComponent,
-    PcPageHeadComponent,
-  ],
+  imports: [FormsModule, RouterLink, PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent],
   templateUrl: './forgot-password.component.html',
   styleUrl: './forgot-password.component.scss',
 })

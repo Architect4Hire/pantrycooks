@@ -1,0 +1,20 @@
+<div class="layout">
+  <aside class="panel" [attr.aria-labelledby]="headingId">
+    <details [open]="open()" (toggle)="toggled($event)">
+      <summary class="summary">
+        <span class="summary-heading">{{ heading() }}</span>
+        @if (activeLabel()) {
+          <span class="summary-active"><span class="pc-sr-only">, </span>{{ activeLabel() }}</span>
+        }
+      </summary>
+      <div class="body">
+        <div class="head">
+          <h2 class="heading" [id]="headingId">{{ heading() }}</h2>
+          <div class="actions"><ng-content select="[pcFilterPanelActions]" /></div>
+        </div>
+        <div class="groups"><ng-content /></div>
+      </div>
+    </details>
+  </aside>
+  <div class="results"><ng-content select="[pcFilterPanelResults]" /></div>
+</div>

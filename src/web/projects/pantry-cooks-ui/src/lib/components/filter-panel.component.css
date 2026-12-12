@@ -1,0 +1,127 @@
+:host {
+  display: block;
+  container: pc-filter-panel / inline-size;
+}
+
+/* Narrow: the panel above the results, one column. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-space-5);
+  align-items: start;
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid var(--pc-card-edge);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-surface);
+  color: var(--pc-text);
+}
+
+/* The browser's own disclosure, marker kept (global.scss's .pc-disclosure says why); the 44px comes from padding. */
+.summary {
+  display: list-item;
+  min-height: var(--pc-target-min);
+  padding: var(--pc-space-3) var(--pc-space-4);
+  border-radius: var(--pc-radius-lg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.summary-heading {
+  font-family: var(--pc-font-display);
+  font-size: var(--pc-font-size-lg);
+}
+
+.summary-active {
+  margin-inline-start: var(--pc-space-2);
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  font-weight: 500;
+}
+
+.body {
+  display: grid;
+  gap: var(--pc-space-4);
+  padding: 0 var(--pc-space-4) var(--pc-space-4);
+}
+
+/* Folded, the summary names the panel; the heading is for the column. It stays the region's name either way. */
+.heading {
+  display: none;
+  margin: 0;
+  font: 500 var(--pc-font-size-lg) / var(--pc-leading-tight) var(--pc-font-display);
+  letter-spacing: var(--pc-tracking-display);
+}
+
+/* Folded, the heading is hidden and the corner action keeps to the corner. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pc-space-2);
+}
+
+.actions:empty,
+.head:has(.actions:empty) {
+  display: none;
+}
+
+.groups {
+  display: grid;
+  gap: var(--pc-space-4);
+}
+
+.results {
+  min-width: 0;
+}
+
+/* Wide: the panel is a column at the results' left, always open. PC_FILTER_PANEL_WIDE_REM says the same width. */
+@container pc-filter-panel (min-width: 52rem) {
+  .layout {
+    grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+    gap: var(--pc-space-6);
+  }
+
+  .body {
+    padding: var(--pc-space-4);
+  }
+
+  /* The column's heading shows, with or without a corner action beside it. */
+  .heading {
+    display: block;
+  }
+
+  .head {
+    justify-content: space-between;
+  }
+
+  .head:has(.actions:empty) {
+    display: flex;
+  }
+
+  /* With ::details-content, the column shows whether or not the element is open, so the server's HTML is laid out
+     before script opens it and nothing moves. A browser without it keeps its summary, which still opens the panel. */
+  @supports selector(::details-content) {
+    .summary {
+      display: none;
+    }
+
+    details::details-content {
+      content-visibility: visible;
+      display: block;
+    }
+  }
+}
+
+@media print {
+  .panel {
+    display: none;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

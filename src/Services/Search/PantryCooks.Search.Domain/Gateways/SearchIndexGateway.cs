@@ -98,6 +98,7 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
         // One setting at a time rather than the whole Settings document, which would reset the synonyms it leaves null.
         await WaitAsync(Recipes.UpdateSearchableAttributesAsync(SearchIndexSchema.Searchable, cancellationToken), cancellationToken).ConfigureAwait(false);
         await WaitAsync(Recipes.UpdateSortableAttributesAsync(SearchIndexSchema.Sortable, cancellationToken), cancellationToken).ConfigureAwait(false);
+        await WaitAsync(Recipes.UpdateFilterableAttributesAsync(SearchIndexSchema.Filterable, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     public Task UpsertAsync(IReadOnlyList<IndexedRecipe> documents, CancellationToken cancellationToken) =>
@@ -134,6 +135,7 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
                     Offset = query.Offset,
                     Limit = query.Limit,
                     Sort = SortFor(query.Sort),
+                    Filter = FilterFor(query.Ingredients),
                     AttributesToRetrieve = SearchIndexSchema.Retrieved,
                 },
                 budget.Token).ConfigureAwait(false);
@@ -162,6 +164,47 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
         SearchSorts.Newest => ["publishedAt:desc"],
         _ => null,
     };
+
+    /// <summary>
+    /// The engine's filter for a search's ingredients (RP.1.15), or null for none: each include a recipe must satisfy,
+    /// each exclude one it must not, all together. A recipe satisfies one when a line's trusted parse names one of its
+    /// ids or a line says one of its phrases. Only documents that carry the phrases are read (see the end).
+    /// </summary>
+    internal static string? FilterFor(IReadOnlyList<IngredientFilter> ingredients)
+    {
+        var clauses = ingredients
+            .Select(filter =>
+            {
+                var sides = new List<string>(2);
+                if (filter.IngredientIds.Count > 0)
+                {
+                    sides.Add($"ingredientIds IN [{Quoted(filter.IngredientIds)}]");
+                }
+
+                if (filter.Phrases.Count > 0)
+                {
+                    sides.Add($"ingredientPhrases IN [{Quoted(filter.Phrases)}]");
+                }
+
+                var either = string.Join(" OR ", sides);
+                return sides.Count == 0 ? null : filter.Exclude ? $"NOT ({either})" : $"({either})";
+            })
+            .OfType<string>()
+            .ToList();
+
+        // A document written before the phrases existed (DocumentVersion 1) has neither field and so satisfies every
+        // exclude: while the Worker rebuilds the index, a mushroom recipe would answer "no mushrooms". A search that names
+        // ingredients therefore reads only documents of this shape — fewer answers during a rebuild, never a wrong one.
+        return clauses.Count == 0 ? null : string.Join(" AND ", ["ingredientPhrases EXISTS", .. clauses]);
+    }
+
+    /// <summary>
+    /// Each value in double quotes, its own quotes and backslashes escaped: the engine's filter grammar. A phrase is in
+    /// matching form and an id a GUID, so neither carries one; escaped all the same, since the grammar is the engine's.
+    /// </summary>
+    private static string Quoted(IEnumerable<string> values) =>
+        string.Join(", ", values.Select(value => "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal) + "\""));
 
     private async Task WaitAsync(Task<TaskInfo> enqueued, CancellationToken cancellationToken)
     {

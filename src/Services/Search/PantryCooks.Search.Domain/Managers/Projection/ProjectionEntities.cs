@@ -72,8 +72,27 @@ public sealed class SearchIngredient
 
     public int Version { get; set; }
 
+    /// <summary>
+    /// The ingredient a merged one answers as, or null unless its state is merged (RP.1.15): a recipe line whose parse
+    /// named the duplicate is still a line of the survivor when a search includes or leaves it out.
+    /// </summary>
+    public Guid? MergedIntoId { get; set; }
+
     /// <summary>Its words in their matching form, as a JSON array of strings.</summary>
     public string Words { get; set; } = "[]";
+}
+
+/// <summary>
+/// One of an ingredient's words, a row of its own (RP.1.15): what a search's "include chicken thighs" or "leave out
+/// mushrooms" is looked up by, so a request reads the few ingredients it names rather than the whole catalogue.
+/// Written with <see cref="SearchIngredient.Words"/>, from the same message, and never apart from it.
+/// </summary>
+public sealed class SearchIngredientWord
+{
+    /// <summary>The word in its matching form.</summary>
+    public string Word { get; set; } = string.Empty;
+
+    public Guid IngredientId { get; set; }
 }
 
 /// <summary>Search's copy of one of Catalog's taxonomy terms: what a tag reads in the index. Platform reference data.</summary>
@@ -99,7 +118,7 @@ public sealed class SearchTerm
 /// </summary>
 public sealed class BackfillProgress
 {
-    /// <summary>What is being filled: <see cref="RecipesBackfill"/>.</summary>
+    /// <summary>What is being filled: <see cref="RecipesBackfill"/>, or an index rebuild's <see cref="IndexRebuild"/>.</summary>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>The last id read, to ask after next; null before the first page.</summary>
@@ -111,6 +130,14 @@ public sealed class BackfillProgress
     public DateTimeOffset UpdatedAt { get; set; }
 
     public const string RecipesBackfill = "recipes";
+
+    /// <summary>
+    /// The Worker's rebuild of every document for one version of the document's shape (RP.1.15): <c>index-v2</c>. A
+    /// shape that gains a field the engine filters on is rebuilt from the copy once, resumably, by the same rule as a
+    /// fill (<c>SearchIndexSchema.DocumentVersion</c>).
+    /// </summary>
+    public static string IndexRebuild(int documentVersion) =>
+        "index-v" + documentVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>One ingredient line in <see cref="RecipeDocument.IngredientLines"/>.</summary>

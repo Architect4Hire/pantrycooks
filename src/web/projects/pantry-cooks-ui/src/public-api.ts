@@ -29,6 +29,8 @@ export * from './lib/components/choice-group.component';
 export * from './lib/components/notice.component';
 export * from './lib/components/generated.component';
 export * from './lib/components/combobox.component';
+export * from './lib/components/filter-group.component';
+export * from './lib/components/filter-panel.component';
 export * from './lib/components/form-section.component';
 export * from './lib/components/field-row.component';
 export * from './lib/components/page-head.component';

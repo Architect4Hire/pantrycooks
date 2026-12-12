@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angu
  *
  * **Not a skeleton's replacement.** A region whose layout is known draws that layout in `pc-skeleton`s
  * (DESIGN-SYSTEM.md, "Loading looks like what is coming"); this is for the moment before there is a region at all,
- * which is why it belongs to chrome — the shell's top bar — and not to a page.
+ * which is why it belongs to chrome — the site header's bottom edge — and not to a page.
  *
  * **Shown late, gone at once.** It appears only once `active` has held for `delay`, so a navigation that answers
  * quickly never flashes it, and fades out as soon as `active` ends. Presentation only: what counts as active is the

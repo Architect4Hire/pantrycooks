@@ -293,6 +293,49 @@
       </pc-card>
     </div>
 
+    <h3>A filters panel</h3>
+    <p class="note">
+      A library's filters beside its results: a column where the frame is wide, a folded "Filters" disclosure above the
+      results where it is narrow (try a narrow window). Each filter is a <code>pc-filter-group</code>.
+    </p>
+    <pc-filter-panel [activeLabel]="ingredients().length ? ingredients().length + ' on' : ''">
+      @if (ingredients().length) {
+        <button pcFilterPanelActions pcButton variant="text" size="sm" type="button" (click)="ingredients.set([])">
+          Clear all
+        </button>
+      }
+      <pc-filter-group legend="Ingredients">
+        <p class="row">
+          @for (token of ingredients(); track token.label) {
+            <pc-token-chip
+              [label]="token.label"
+              [kind]="token.kind"
+              (removed)="ingredients.set(ingredients().filter((other) => other !== token))"
+            />
+          } @empty {
+            <span class="note">No ingredients on.</span>
+          }
+        </p>
+      </pc-filter-group>
+      <pc-filter-group legend="Total time">
+        <div pcChipGroup label="Total time">
+          @for (option of timeFilters; track option.value) {
+            <button
+              pcChip
+              type="button"
+              [pressed]="timeFilter() === option.value"
+              (click)="timeFilter.set(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </pc-filter-group>
+      <pc-card pcFilterPanelResults>
+        <p class="note">The results stand here: a list shell and its cards.</p>
+      </pc-card>
+    </pc-filter-panel>
+
     <h3>Ratings and people</h3>
     <div class="row">
       <pc-rating [value]="4.8" />
@@ -613,6 +656,16 @@
       errorMessage="Couldn't load what you've cooked. Check your connection and try again."
       emptyMessage="Nothing cooked yet."
     >
+      <button
+        pcListShellErrorActions
+        pcButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="listState.set('ready')"
+      >
+        Try again
+      </button>
       <ul class="plain">
         <li>Chicken tikka masala · Monday</li>
         <li>Black bean tacos · Thursday</li>

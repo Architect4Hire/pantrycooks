@@ -28,7 +28,8 @@ internal sealed class SyntheticCorpus
     /// The library's version. Raised whenever what <see cref="Recipes"/> builds changes, so figures from two versions
     /// are never read as one trend.
     /// </summary>
-    public const int Version = 2;
+    /// <remarks>2: RP.1.14's library. 3: the same recipes, their documents carrying RP.1.15's ingredient phrases.</remarks>
+    public const int Version = 3;
 
     private static readonly string[] Adjectives =
     [

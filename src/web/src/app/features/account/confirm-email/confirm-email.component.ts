@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   PcButtonComponent,
-  PcCardComponent,
   PcFieldComponent,
   PcNoticeComponent,
   PcPageHeadComponent,
@@ -27,7 +26,6 @@ type ConfirmState = 'confirming' | 'confirmed' | 'invalid' | 'no-link' | 'unavai
     FormsModule,
     RouterLink,
     PcButtonComponent,
-    PcCardComponent,
     PcFieldComponent,
     PcNoticeComponent,
     PcPageHeadComponent,

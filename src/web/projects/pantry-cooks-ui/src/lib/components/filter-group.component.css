@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+/* A group after another is ruled off from it, as the mockup's panel does. */
+:host(:not(:first-of-type)) {
+  padding-block-start: var(--pc-space-4);
+  border-block-start: 1px solid var(--pc-border);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-block-end: var(--pc-space-2);
+  padding: 0;
+  color: var(--pc-text);
+  font-size: var(--pc-font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.controls {
+  display: grid;
+  gap: var(--pc-space-3);
+  min-width: 0;
+}

@@ -17,7 +17,9 @@ internal interface ISearchIndexingBusiness
 
     /// <summary>
     /// Creates the index and applies its settings, writes the synonyms, and rebuilds the documents from the copy when
-    /// the index holds none while the copy holds some — an engine whose data was lost. Answers how many were rebuilt.
+    /// the index holds none while the copy holds some — an engine whose data was lost — or when the document's shape
+    /// has moved since the last rebuild finished (<see cref="SearchIndexSchema.DocumentVersion"/>, RP.1.15). Answers how
+    /// many were rebuilt.
     /// </summary>
     Task<int> BootstrapAsync(CancellationToken cancellationToken);
 }
@@ -55,23 +57,43 @@ internal sealed class SearchIndexingBusiness(ISearchDataLayer search) : ISearchI
         await search.EnsureIndexAsync(cancellationToken).ConfigureAwait(false);
         await SyncSynonymsAsync(cancellationToken).ConfigureAwait(false);
 
-        if (await search.IndexDocumentCountAsync(cancellationToken).ConfigureAwait(false) > 0)
+        const int version = SearchIndexSchema.DocumentVersion;
+        Guid? after;
+        if (await search.IndexDocumentCountAsync(cancellationToken).ConfigureAwait(false) == 0)
         {
-            return 0;
+            // An empty engine: everything, from the start, whatever a rebuild recorded before the data was lost.
+            after = null;
+        }
+        else if (await search.IndexRebuildAsync(version, cancellationToken).ConfigureAwait(false) is { } progress)
+        {
+            if (progress.CompletedAt is not null)
+            {
+                return 0;
+            }
+
+            // A rebuild that stopped part-way resumes after the last batch it recorded.
+            after = progress.ResumeAfter;
+        }
+        else
+        {
+            after = null;
         }
 
         var rebuilt = 0;
-        Guid? after = null;
         while (true)
         {
             var ids = await search.RecipeIdsAfterAsync(after, RebuildBatch, cancellationToken).ConfigureAwait(false);
             if (ids.Count == 0)
             {
+                // Recorded only now: a document written while this ran was built by this version's builder too, so
+                // every document is this version's once the last batch is in.
+                await search.RecordIndexRebuildAsync(version, after, completed: true, cancellationToken).ConfigureAwait(false);
                 return rebuilt;
             }
 
             rebuilt += await IndexRecipesAsync(ids, cancellationToken).ConfigureAwait(false);
             after = ids[^1];
+            await search.RecordIndexRebuildAsync(version, after, completed: false, cancellationToken).ConfigureAwait(false);
         }
     }
 }

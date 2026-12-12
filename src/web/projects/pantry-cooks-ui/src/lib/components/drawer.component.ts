@@ -28,8 +28,8 @@ let nextId = 0;
  *
  * **It is modal, and the page is inert rather than covered.** While open, the scrim and the panel are moved to
  * `<body>` and every other child of `<body>` is made `inert`. Moving them is what makes that possible — an
- * element cannot be live inside an inert ancestor — and what puts the drawer above the shell's sidebar and top
- * bar whatever stacking context the page sits in. Something appended to `<body>` afterwards is not touched, so
+ * element cannot be live inside an inert ancestor — and what puts the drawer above the site header
+ * whatever stacking context the page sits in. Something appended to `<body>` afterwards is not touched, so
  * a confirmation raised over the drawer works. A native `<dialog>` would have done the trap and the inertness
  * for free, but it renders in the top layer, above that confirmation, and makes it inert too.
  *

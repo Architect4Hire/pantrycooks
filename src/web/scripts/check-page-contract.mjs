@@ -50,6 +50,8 @@ export const RULES = {
   board:
     'Columns of ordered things are `pc-board-column` inside `[pcBoard]`; the feature supplies the list in each and how a thing moves.',
   stepper: 'The steps of a flow are `pc-stepper`.',
+  'filter-panel':
+    'A library\'s filters beside its results are `pc-filter-panel`, each filter a `pc-filter-group`; a feature draws no filters column, sidebar or disclosure of its own (DESIGN-SYSTEM.md, "A filters panel").',
   chip: 'A filter with a few fixed answers is `button[pcChip]` in a `[pcChipGroup]`.',
   'ruled-list':
     'A list read down the page, a rule under each row, is `ul[pcRuledList]` or `ol[pcRuledList]` (numbered), on a `pc-sheet` where it sits like paper; a feature draws no ruled rows, numbers or paper of its own (DESIGN-SYSTEM.md, "A sheet to read down").',
@@ -130,6 +132,16 @@ const OWNED_CLASSES = {
   'toolbar-field': ['search-field', 'select-field'],
   board: ['board', 'board-column', 'lane', 'lanes', 'kanban'],
   stepper: ['step-list', 'steps', 'stepper'],
+  'filter-panel': [
+    'filters',
+    'filter-panel',
+    'filters-panel',
+    'filter-group',
+    'filter-groups',
+    'filter-column',
+    'sidebar',
+    'search-grid',
+  ],
   chip: ['chip', 'chips', 'pill', 'pills'],
   'ruled-list': ['ruled', 'ruled-list', 'ruled-rows', 'notepad', 'ingredient-lines', 'method-steps'],
   'stat-tile': ['stat', 'stats', 'stat-tile', 'stat-tiles', 'kpi', 'kpis', 'figure-tile', 'figure-tiles'],

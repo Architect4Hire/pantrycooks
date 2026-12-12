@@ -15,10 +15,11 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { NO_ANSWER, Outcome } from '../../models/account.models';
 import { SearchPage, decodeSearchPage } from '../../models/search.models';
+import { CatalogApiService } from '../../services/catalog-api.service';
 import { SearchApiService, SearchRequest } from '../../services/search-api.service';
 import { SearchOutcome, searchPageResolver } from './search-page.resolver';
 import { SearchPageComponent } from './search-page.component';
-import { shownWords, totalWords } from './search-words';
+import { activeWords, shownWords, totalWords } from './search-words';
 
 /** A card's picture as Search answers it: the recipe page's shape without a credit. */
 const picture = (id: string) => ({
@@ -51,6 +52,8 @@ const result = (n: number, overrides: Record<string, unknown> = {}) => ({
 const wire = (overrides: Record<string, unknown> = {}) => ({
   query: 'chicken',
   sort: 'relevance',
+  include: [],
+  exclude: [],
   total: 3,
   totalIsEstimate: false,
   results: [result(1), result(2)],
@@ -64,7 +67,7 @@ const page = (overrides: Record<string, unknown> = {}): SearchPage => {
   return decoded;
 };
 
-const request: SearchRequest = { q: 'chicken', sort: 'relevance', cursor: null };
+const request: SearchRequest = { q: 'chicken', sort: 'relevance', include: [], exclude: [], cursor: null };
 
 describe('decodeSearchPage', () => {
   it('decodes the answer as its contract writes it, a card picture in the recipe page shape', () => {
@@ -80,6 +83,19 @@ describe('decodeSearchPage', () => {
     expect(decodeSearchPage(wire({ results: [result(1, { difficulty: 'extreme' })] }))).toBeNull();
     expect(decodeSearchPage(wire({ results: [result(1, { picture: { assetId: 'x' } })] }))).toBeNull();
     expect(decodeSearchPage(wire({ total: '3' }))).toBeNull();
+    expect(decodeSearchPage(wire({ include: ['chicken', 3] }))).toBeNull();
+    expect(decodeSearchPage(wire({ exclude: 'mushrooms' }))).toBeNull();
+  });
+
+  it('reads the ingredients as the server read them, and none from a server that sends none (RP.1.15)', () => {
+    const decoded = page({ include: ['chicken'], exclude: ['mushrooms'] });
+    expect(decoded.include).toEqual(['chicken']);
+    expect(decoded.exclude).toEqual(['mushrooms']);
+
+    const older = wire();
+    delete (older as Record<string, unknown>)['include'];
+    delete (older as Record<string, unknown>)['exclude'];
+    expect(decodeSearchPage(older)?.include).toEqual([]);
   });
 });
 
@@ -90,6 +106,11 @@ describe('search words', () => {
     expect(totalWords(page({ total: 0, results: [], nextCursor: null }))).toBe('No recipes');
     expect(totalWords(page({ total: 25000, totalIsEstimate: true }))).toBe('About 25,000 recipes');
     expect(shownWords(24, page({ total: 25000, totalIsEstimate: true }))).toBe('Showing 24 of about 25,000');
+  });
+
+  it('says how many ingredients are on, or nothing', () => {
+    expect(activeWords(0)).toBe('');
+    expect(activeWords(2)).toBe('2 on');
   });
 });
 
@@ -108,12 +129,20 @@ describe('SearchApiService', () => {
 
   it('searches through the gateway in the browser, sending only what differs from the defaults', async () => {
     const { api, http } = setUp('browser', null);
-    const answer = api.search({ q: 'chicken & rice', sort: 'newest', cursor: 'bzE6MjQ' });
+    const answer = api.search({
+      q: 'chicken & rice',
+      sort: 'newest',
+      include: ['chicken', 'rice'],
+      exclude: ['mushrooms'],
+      cursor: 'bzE6MjQ',
+    });
 
     const sent = http.expectOne((candidate) => candidate.url === '/api/v1/search/recipes');
     expect(sent.request.params.get('q')).toBe('chicken & rice');
     expect(sent.request.params.get('sort')).toBe('newest');
     expect(sent.request.params.get('cursor')).toBe('bzE6MjQ');
+    expect(sent.request.params.getAll('include')).toEqual(['chicken', 'rice']);
+    expect(sent.request.params.getAll('exclude')).toEqual(['mushrooms']);
     expect(sent.request.headers.has('Authorization')).toBeFalse();
     sent.flush(wire());
     expect((await answer).ok).toBeTrue();
@@ -140,7 +169,7 @@ describe('searchPageResolver', () => {
   let response: ResponseInit;
   let asked: SearchRequest[];
 
-  function resolve(query: Record<string, string>) {
+  function resolve(query: Record<string, string | string[]>) {
     asked = [];
     response = { status: 200, headers: new Headers() };
     TestBed.configureTestingModule({
@@ -171,9 +200,31 @@ describe('searchPageResolver', () => {
     answer = { ok: true, value: page() };
     const outcome = await resolve({ q: '  chicken  ', sort: 'quickest', cursor: 'bzE6MjQ' });
 
-    expect(asked).toEqual([{ q: 'chicken', sort: 'quickest', cursor: 'bzE6MjQ' }]);
+    expect(asked).toEqual([{ q: 'chicken', sort: 'quickest', include: [], exclude: [], cursor: 'bzE6MjQ' }]);
     expect(outcome.kind).toBe('ready');
     expect(response.status).toBe(200);
+  });
+
+  it('reads every ingredient in and out, and one the filters form added with JavaScript off', async () => {
+    answer = { ok: true, value: page() };
+    await resolve({ include: ['chicken', ' ', 'rice '], exclude: 'mushrooms', ingredient: ' peas ', add: 'exclude' });
+    expect(asked[0].include).toEqual(['chicken', 'rice']);
+    expect(asked[0].exclude).toEqual(['mushrooms', 'peas']);
+
+    TestBed.resetTestingModule();
+    await resolve({ ingredient: 'chicken', add: 'include', include: 'chicken' });
+    expect(asked[0].include).toEqual(['chicken']);
+
+    // One already left out moves, as it does with script, rather than ask Search for it both ways.
+    TestBed.resetTestingModule();
+    await resolve({ ingredient: 'Mushrooms', add: 'include', include: 'chicken', exclude: ['mushrooms', 'peas'] });
+    expect(asked[0].include).toEqual(['chicken', 'Mushrooms']);
+    expect(asked[0].exclude).toEqual(['peas']);
+
+    TestBed.resetTestingModule();
+    await resolve({ ingredient: 'chicken', add: 'sideways' });
+    expect(asked[0].include).toEqual([]);
+    expect(asked[0].exclude).toEqual([]);
   });
 
   it('reads an order it does not offer as best match', async () => {
@@ -200,8 +251,12 @@ describe('SearchPageComponent', () => {
   let harness: RouterTestingHarness;
   let api: jasmine.SpyObj<SearchApiService>;
 
+  let catalog: jasmine.SpyObj<CatalogApiService>;
+
   async function open(at = '/search?q=chicken'): Promise<HTMLElement> {
     api = jasmine.createSpyObj<SearchApiService>('SearchApiService', ['search']);
+    catalog = jasmine.createSpyObj<CatalogApiService>('CatalogApiService', ['suggest']);
+    catalog.suggest.and.resolveTo({ ok: true, value: { query: '', items: [] } });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -214,6 +269,7 @@ describe('SearchPageComponent', () => {
           { path: 'recipes/:slug', children: [] },
         ]),
         { provide: SearchApiService, useValue: api },
+        { provide: CatalogApiService, useValue: catalog },
       ],
     });
     harness = await RouterTestingHarness.create();
@@ -288,7 +344,13 @@ describe('SearchPageComponent', () => {
     harness.fixture.detectChanges();
     await harness.fixture.whenStable();
 
-    expect(api.search).toHaveBeenCalledWith({ q: 'chicken', sort: 'relevance', cursor: 'bzE6Mg' });
+    expect(api.search).toHaveBeenCalledWith({
+      q: 'chicken',
+      sort: 'relevance',
+      include: [],
+      exclude: [],
+      cursor: 'bzE6Mg',
+    });
     expect(el.querySelectorAll('ul[pcCardGrid] > li').length).toBe(3);
     expect(TestBed.inject(DOCUMENT).activeElement?.textContent?.trim()).toBe('Chicken 3');
     expect(el.querySelector('a[pcButton]')).toBeNull();
@@ -374,5 +436,120 @@ describe('SearchPageComponent', () => {
     const el = await open('/search');
     expect(text(el.querySelector('h1'))).toBe('All recipes');
     expect(el.querySelector('pc-token-chip')).toBeNull();
+  });
+
+  describe('ingredients (RP.1.15)', () => {
+    const withIngredients: SearchRequest = { ...request, include: ['chicken'], exclude: ['mushrooms'] };
+
+    it('draws each ingredient in force as a token in the filters panel, said as included or left out', async () => {
+      outcome = {
+        kind: 'ready',
+        request: withIngredients,
+        page: page({ include: ['chicken'], exclude: ['mushrooms'] }),
+      };
+      const el = await open('/search?q=chicken&include=chicken&exclude=mushrooms');
+
+      const panel = el.querySelector('pc-filter-panel')!;
+      expect(text(panel.querySelector('legend'))).toBe('Ingredients');
+      const tokens = [...panel.querySelectorAll('pc-token-chip')];
+      expect(tokens.map((token) => token.getAttribute('data-kind'))).toEqual(['include', 'exclude']);
+      expect(tokens.map((token) => text(token.querySelector('.text')))).toEqual([
+        'Including + chicken',
+        'Excluding − mushrooms',
+      ]);
+      expect(tokens.map((token) => token.querySelector('button')?.getAttribute('aria-label'))).toEqual([
+        'Stop including chicken',
+        'Stop leaving out mushrooms',
+      ]);
+      expect(text(panel.querySelector('.summary-active'))).toBe(', 2 on');
+    });
+
+    it('takes one ingredient off and keeps the rest of the search', async () => {
+      outcome = { kind: 'ready', request: withIngredients, page: page() };
+      const el = await open('/search?q=chicken&include=chicken&exclude=mushrooms');
+      const router = TestBed.inject(Router);
+      const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+
+      (el.querySelector('pc-filter-panel pc-token-chip button') as HTMLButtonElement).click();
+
+      expect(router.serializeUrl(navigate.calls.mostRecent().args[0] as UrlTree)).toBe(
+        '/search?q=chicken&exclude=mushrooms',
+      );
+    });
+
+    it('includes or leaves out what is in the field by the button pressed, moving one already on the other side', async () => {
+      outcome = { kind: 'ready', request: withIngredients, page: page() };
+      const el = await open('/search?q=chicken&include=chicken&exclude=mushrooms');
+      const router = TestBed.inject(Router);
+      const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const field = el.querySelector('#search-ingredient') as HTMLInputElement;
+      const press = (side: 'include' | 'exclude') =>
+        (el.querySelector(`pc-filter-panel button[name="add"][value="${side}"]`) as HTMLButtonElement).click();
+
+      field.value = ' Peas ';
+      field.dispatchEvent(new Event('input'));
+      harness.fixture.detectChanges();
+      press('exclude');
+      expect(router.serializeUrl(navigate.calls.mostRecent().args[0] as UrlTree)).toBe(
+        '/search?q=chicken&include=chicken&exclude=mushrooms&exclude=Peas',
+      );
+      harness.fixture.detectChanges();
+      expect(field.value).toBe('');
+
+      field.value = 'Mushrooms';
+      field.dispatchEvent(new Event('input'));
+      harness.fixture.detectChanges();
+      press('include');
+      expect(router.serializeUrl(navigate.calls.mostRecent().args[0] as UrlTree)).toBe(
+        '/search?q=chicken&include=chicken&include=Mushrooms',
+      );
+
+      navigate.calls.reset();
+      press('include');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('works with JavaScript off: each form carries the rest of the search, and the field and buttons are named', async () => {
+      outcome = { kind: 'ready', request: { ...withIngredients, sort: 'newest' }, page: page() };
+      const el = await open('/search?q=chicken&sort=newest&include=chicken&exclude=mushrooms');
+      const hidden = (form: Element) =>
+        [...form.querySelectorAll('input[type="hidden"]')].map((input) => [
+          input.getAttribute('name'),
+          (input as HTMLInputElement).value,
+        ]);
+
+      expect(hidden(el.querySelector('form[role="search"]')!)).toEqual([
+        ['include', 'chicken'],
+        ['exclude', 'mushrooms'],
+      ]);
+      const filters = el.querySelector('pc-filter-panel form')!;
+      expect(filters.getAttribute('action')).toBe('/search');
+      expect(filters.getAttribute('method')).toBe('get');
+      expect(hidden(filters)).toEqual([
+        ['q', 'chicken'],
+        ['sort', 'newest'],
+        ['include', 'chicken'],
+        ['exclude', 'mushrooms'],
+      ]);
+      expect(filters.querySelector('#search-ingredient')?.getAttribute('name')).toBe('ingredient');
+      expect(el.querySelector('a[pcFilterPanelActions]')?.getAttribute('href')).toBe('/search?q=chicken&sort=newest');
+    });
+
+    it('takes no more than the server reads, and says why', async () => {
+      const ten = Array.from({ length: 10 }, (_, index) => `item ${index}`);
+      outcome = { kind: 'ready', request: { ...request, include: ten }, page: page() };
+      const el = await open('/search?q=chicken');
+
+      expect((el.querySelector('pc-filter-panel button[value="include"]') as HTMLButtonElement).disabled).toBeTrue();
+      expect(text(el.querySelector('pc-filter-panel pc-field'))).toContain('up to 10 ingredients');
+    });
+
+    it('offers no Clear all and no tokens when no ingredient is on', async () => {
+      outcome = { kind: 'ready', request, page: page() };
+      const el = await open();
+      expect(el.querySelector('[pcFilterPanelActions]')).toBeNull();
+      expect(el.querySelector('pc-filter-panel pc-token-chip')).toBeNull();
+      expect(text(el.querySelector('pc-filter-panel .summary-active'))).toBe('');
+    });
   });
 });

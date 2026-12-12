@@ -52,6 +52,15 @@ describe('PcComboboxComponent', () => {
 
   // ---- Naming and wiring -------------------------------------------------------------------------
 
+  it('is unnamed unless given a name, which a plain form submits with JavaScript off', async () => {
+    const fixture = await createFixture();
+    expect(input(fixture).hasAttribute('name')).toBeFalse();
+
+    fixture.componentRef.setInput('name', 'ingredient');
+    fixture.detectChanges();
+    expect(input(fixture).getAttribute('name')).toBe('ingredient');
+  });
+
   it('wires the ARIA combobox pattern to the input, the listbox and the active option', async () => {
     const fixture = await createFixture();
 

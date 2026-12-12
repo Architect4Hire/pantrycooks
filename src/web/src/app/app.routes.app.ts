@@ -13,7 +13,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), and its privacy choices, data export and deletion (RP.0.8).
- * Each is one short form, so the reading width.
+ * Each is one short form, so the reading width. The doors into the account — signing in and up, an address confirmed,
+ * a forgotten or reset password — declare `data: { door }`: the frame draws them beside a food photograph, with no
+ * header or footer, and the door names the photograph.
  * Confirming an address and resetting a password need no guard: the link in the email is what they act on.
  *
  * Every page sits in `SiteFrameComponent`, whose `<main>` is the page frame: the one gutter, the width the route
@@ -32,30 +34,35 @@ const pages: Routes = [
     children: [
       {
         path: 'sign-in',
+        data: { door: 'sign-in' },
         title: 'Sign in · PantryCooks',
         canActivate: [signedOutGuard],
         loadComponent: () => import('./features/account/sign-in/sign-in.component').then((m) => m.SignInComponent),
       },
       {
         path: 'sign-up',
+        data: { door: 'sign-up' },
         title: 'Create your account · PantryCooks',
         canActivate: [signedOutGuard],
         loadComponent: () => import('./features/account/sign-up/sign-up.component').then((m) => m.SignUpComponent),
       },
       {
         path: 'confirm-email',
+        data: { door: 'confirm' },
         title: 'Confirm your email address · PantryCooks',
         loadComponent: () =>
           import('./features/account/confirm-email/confirm-email.component').then((m) => m.ConfirmEmailComponent),
       },
       {
         path: 'forgot-password',
+        data: { door: 'password' },
         title: 'Reset your password · PantryCooks',
         loadComponent: () =>
           import('./features/account/forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent),
       },
       {
         path: 'reset-password',
+        data: { door: 'password' },
         title: 'Choose a new password · PantryCooks',
         loadComponent: () =>
           import('./features/account/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent),

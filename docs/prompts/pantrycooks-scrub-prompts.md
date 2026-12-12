@@ -2287,7 +2287,7 @@ reported; report anything that differs from what was asked.
     calibration.
   - The harness was built to a scratch output path, because an `aspire run` of the owner's held Search's binaries open.
 
-## RP.1.15 Include and exclude ingredients — MVP
+## RP.1.15 Include and exclude ingredients — MVP — done
 
 ```text
 SCOPE: Include and exclude ingredients in a search ("chicken, no mushrooms"), as token chips in the filters
@@ -2300,6 +2300,51 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the query model; wait for approval; implement; verify with tests and specs;
 report anything that differs from what was asked.
 ```
+
+- Delivered: ingredients in and out of a recipe search, and the search page's filters panel. The decisions are in
+  `docs/architecture-decisions/rp-1-15-ingredients.md` (PC-189..PC-194). The owner approved the query model before
+  implementation and chose on three questions: the model as proposed (PC-189, PC-190), a library filters panel now
+  (PC-193), and no reading of "no X" out of the search box (PC-194).
+
+  ```text
+  Search    GET /api/v1/search/recipes?include=…&exclude=… (repeatable, ≤10, echoed); search.IngredientWords,
+              Ingredients.MergedIntoId (migration IngredientFilters); a Catalog word means its ingredient, its merged
+              duplicates and every word it has; any other word means itself
+            index: filterable ingredientIds, ingredientPhrases (every 1–4-word run of a line); DocumentVersion 2,
+              rebuilt once by the Worker, resumably; a filtered search reads only documents with phrases
+            Load: 8% of the mix names ingredients; library v3
+  Web       pc-filter-panel, pc-filter-group (library), pc-combobox `name`, page-contract rule `filter-panel`;
+            /search: Filters › Ingredients — tokens, "Add an ingredient" with Catalog's suggestions, Include, Leave out
+  ```
+
+  What differs from what was asked:
+  - **Matching is broad on purpose** (PC-190): a line's trusted parse, or any run of its words. "Chicken" finds chicken
+    stock, and "no butter" leaves out peanut butter. The starter catalogue has no plain "chicken", so the prompt's own
+    example works as a word, not as one ingredient.
+  - **"chicken, no mushrooms" typed in the search box is not read as tokens** (PC-194): tokens come from the panel.
+  - **The filters panel is a new library part** (PC-193), which RP.1.16's facets fill. It holds only Ingredients for now.
+  - **A filtered search reads only rebuilt documents** (PC-191): during the one-time rebuild, an ingredient search finds
+    fewer recipes, never a wrong one.
+  - **The load test's mix changed**: 8% of it names ingredients, taken from the one-word share, as the approved model
+    said. Library v3 is the same recipes with phrases. Indexing a million now takes 4.3–4.9 minutes, up from 1.1.
+- Review: `test-gap-analyzer` ranked nine gaps. Two were defects, both fixed with tests: with JavaScript off, an
+  ingredient added on one side stayed on the other and Search refused it; and documents not yet rebuilt satisfied every
+  exclude. Four boundary and rebuild tests were added. The record's "Review" says what was not taken and why.
+- Verification:
+  - Search: **89 tests pass**, 23 of them the relevance fixtures (8 new), against a real `getmeili/meilisearch:v1.60.1`.
+    OpenAPI snapshot regenerated: `include` and `exclude` parameters and answer fields, additive.
+  - The migration was scripted and run on SQL Server 2025 CU9 over a seeded `Initial`: word rows written from the
+    JSON, and the merged row's version reset.
+  - **The budget held on a million recipes**: steady p95 **31.8 ms** (ingredient searches 25.2 ms), 6,000 of 6,000,
+    0 errors; headroom 40.9 ms. The report is beside the record. A run before the review's fixes (39.0 ms) is discarded.
+  - Web: `npm run build` is clean; `npm test` passes, with the page contract under the new rule and **620 library** and
+    **194 app** specs. The prompt's `.ts`, `.html` and `.scss` files pass Prettier, and `dotnet format` is clean on
+    the Search projects.
+  - The page was screenshotted at 1440 and 393 wide, in light and dark, from this build against a stub of Search's
+    answer. "Clear all" on a phone and the field's label were fixed from what that showed.
+  - **Not run:** the whole system under `aspire run`. The running AppHost had built its bundle at start, and its Search
+    was answering 503.
+  - Every .NET build ran with `-p:WarningsNotAsErrors=NU1903`, as RP.1.12 recorded.
 
 ## RP.1.16 Search facets — MVP
 

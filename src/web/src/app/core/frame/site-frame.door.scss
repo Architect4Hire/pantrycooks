@@ -1,0 +1,188 @@
+// Unencapsulated, as the frame's own sheet is: every selector starts at `pc-site-frame`.
+
+// ---- An account door -------------------------------------------------------------------------------------------
+// Signing in, signing up, a password, an address confirmed: the page in one narrow column under the logo, beside a
+// food photograph. Narrow, the photograph is a short band above the column; from 56rem it fills the left of the
+// window and stays put while the column scrolls. `main` comes first in the document; the grid draws the aside left.
+
+pc-site-frame[data-frame='door'] {
+  --pc-door-column: 27rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'story'
+    'panel';
+  background: var(--pc-bg);
+}
+
+pc-site-frame[data-half='app'][data-frame='door'] .pc-site-main {
+  grid-area: panel;
+  display: grid;
+  grid-template-columns: min(var(--pc-door-column), 100%);
+  justify-content: center;
+  align-content: start;
+  gap: var(--pc-space-8);
+  max-inline-size: none;
+  margin: 0;
+  padding: var(--pc-space-8) var(--pc-page-gutter) var(--pc-space-12);
+}
+
+// The column is the page's width here, whatever width the route asked the ordinary frame for.
+pc-site-frame[data-frame='door'] .pc-page {
+  max-inline-size: none;
+}
+
+pc-site-frame .pc-door-brand {
+  justify-self: start;
+  display: block;
+  border-radius: var(--pc-radius-md);
+  line-height: 0;
+}
+
+pc-site-frame .pc-door-logo {
+  inline-size: 9rem;
+  block-size: auto;
+}
+
+// The photograph fills its pane; the words sit at its foot on the scrim, which fades out only above them.
+pc-site-frame .pc-door-story {
+  grid-area: story;
+  position: relative;
+  min-block-size: 13rem;
+  overflow: hidden;
+  background: var(--pc-surface-subtle);
+}
+
+pc-site-frame .pc-door-story picture {
+  display: contents;
+}
+
+pc-site-frame .pc-door-photo {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: 50% 55%;
+}
+
+// Each photograph's subject, kept in view when the pane is wider than the portrait.
+pc-site-frame .pc-door-photo[data-photo='3'] {
+  object-position: 50% 48%;
+}
+
+pc-site-frame .pc-door-photo[data-photo='12'] {
+  object-position: 50% 78%;
+}
+
+pc-site-frame .pc-door-photo[data-photo='10'] {
+  object-position: 50% 72%;
+}
+
+pc-site-frame .pc-door-words {
+  --pc-door-fade: var(--pc-space-12);
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--pc-space-2);
+  padding: var(--pc-door-fade) var(--pc-page-gutter) var(--pc-space-5);
+  background: linear-gradient(
+    to top,
+    var(--pc-scrim) 0,
+    var(--pc-scrim) calc(100% - var(--pc-door-fade)),
+    transparent 100%
+  );
+  color: var(--pc-ink-on-scrim);
+
+  p {
+    margin: 0;
+    max-inline-size: 34rem;
+  }
+}
+
+// The kicker carries the logo's two colours as a short rule before it: decoration, the words say the rest.
+pc-site-frame .pc-door-kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-3);
+  font-size: var(--pc-font-size-xs);
+  font-weight: 700;
+  letter-spacing: var(--pc-tracking-kicker);
+  text-transform: uppercase;
+
+  &::before {
+    content: '';
+    flex: none;
+    inline-size: 2.5rem;
+    block-size: 0.25rem;
+    border-radius: var(--pc-radius-full);
+    background: linear-gradient(to right, var(--pc-primary) 0 50%, var(--pc-orange) 50% 100%);
+  }
+}
+
+pc-site-frame .pc-door-headline {
+  font: 600 var(--pc-font-size-xl) / 1.1 var(--pc-font-display);
+  letter-spacing: var(--pc-tracking-display);
+  text-wrap: balance;
+}
+
+pc-site-frame .pc-door-dek {
+  display: none;
+}
+
+@media (min-width: 56rem) {
+  pc-site-frame[data-frame='door'] {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'story panel';
+  }
+
+  pc-site-frame[data-half='app'][data-frame='door'] .pc-site-main {
+    align-content: center;
+    gap: var(--pc-space-10);
+    padding: var(--pc-space-12) var(--pc-space-12);
+  }
+
+  pc-site-frame .pc-door-story {
+    position: sticky;
+    inset-block-start: 0;
+    block-size: 100vh;
+    block-size: 100dvh;
+  }
+
+  pc-site-frame .pc-door-words {
+    --pc-door-fade: 10rem;
+    gap: var(--pc-space-4);
+    padding: var(--pc-door-fade) var(--pc-space-12) var(--pc-space-12);
+  }
+
+  pc-site-frame .pc-door-headline {
+    font-size: clamp(2.25rem, 1.25rem + 2vw, 3.5rem);
+    line-height: 1.05;
+  }
+
+  pc-site-frame .pc-door-dek {
+    display: block;
+    max-inline-size: 30rem;
+    font-size: var(--pc-font-size-lg);
+    line-height: 1.5;
+  }
+}
+
+@media print {
+  // A door's photograph and logo are the screen's, not the sheet's.
+  pc-site-frame[data-frame='door'] {
+    display: block;
+  }
+
+  pc-site-frame[data-half='app'][data-frame='door'] .pc-site-main {
+    display: block;
+    padding: 0;
+  }
+
+  pc-site-frame .pc-door-story,
+  pc-site-frame .pc-door-brand {
+    display: none;
+  }
+}

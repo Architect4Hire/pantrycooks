@@ -1,6 +1,7 @@
 using System.Globalization;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Search.Domain.Managers.Projection;
+using PantryCooks.Search.Domain.Managers.Querying;
 
 namespace PantryCooks.Search.Domain.Managers.Documents;
 
@@ -43,6 +44,7 @@ internal static class SearchDocuments
             [.. source.Lines.Where(line => line.IngredientId is not null)
                 .Select(line => line.IngredientId!.Value.ToString("D", CultureInfo.InvariantCulture))
                 .Distinct(StringComparer.Ordinal)],
+            IngredientTokens.PhrasesOf(source.Lines.Select(line => line.Text)),
             [.. terms.Select(term => $"{term.Facet}:{term.Key}")],
             recipe.TotalMinutes,
             recipe.Difficulty,

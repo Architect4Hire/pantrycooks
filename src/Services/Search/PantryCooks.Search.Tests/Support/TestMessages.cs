@@ -41,13 +41,18 @@ public static class TestMessages
         string.Join('-', title.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     public static IngredientChangedV1 Ingredient(
-        string key, IReadOnlyList<string> words, Guid? id = null, int version = 1, string state = IngredientStates.Active) => new(
+        string key,
+        IReadOnlyList<string> words,
+        Guid? id = null,
+        int version = 1,
+        string state = IngredientStates.Active,
+        Guid? mergedInto = null) => new(
             id ?? Guid.CreateVersion7(),
             key,
             state,
-            null,
+            mergedInto,
             version,
-            [new IngredientNameV1("en-US", words[0], null)],
+            words.Count == 0 ? [] : [new IngredientNameV1("en-US", words[0], null)],
             [.. words.Select((word, index) => new IngredientWordV1(
                 "en-US", word, index == 0 ? IngredientWordKinds.Name : IngredientWordKinds.Synonym))]);
 

@@ -16,6 +16,12 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
 
     internal IReadOnlyDictionary<string, IndexedRecipe> Documents => documents;
 
+    /// <summary>Writes one document as the engine holds it, bypassing the builder: a document of an older shape.</summary>
+    internal void Put(IndexedRecipe document) => documents[document.Id] = document;
+
+    /// <summary>Empties the engine, as a lost volume would.</summary>
+    public void Clear() => documents.Clear();
+
     public Dictionary<string, IEnumerable<string>> Synonyms { get; private set; } = new(StringComparer.Ordinal);
 
     public bool Unavailable { get; set; }
@@ -64,7 +70,9 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
             .Where(document => words.All(word =>
                 new[] { document.Title, document.Summary ?? string.Empty, document.Byline }
                     .Concat(document.Ingredients).Concat(document.Tags)
-                    .Any(text => text.Contains(word, StringComparison.OrdinalIgnoreCase))))
+                    .Any(text => text.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                && (query.Ingredients.Count == 0
+                    || (document.IngredientPhrases is not null && query.Ingredients.All(filter => Satisfies(document, filter)))))
             .ToList();
 
         IEnumerable<IndexedRecipe> ordered = query.Sort switch
@@ -80,6 +88,17 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
             .ToList();
 
         return Task.FromResult<IndexAnswer?>(new IndexAnswer(hits, EstimateOverride ?? matching.Count));
+    }
+
+    /// <summary>
+    /// The engine's filter as <c>MeilisearchIndexGateway.FilterFor</c> writes it (RP.1.15): an include is satisfied by
+    /// one of its ids or one of its phrases, and an exclude by neither. The relevance fixtures hold the engine to it.
+    /// </summary>
+    private static bool Satisfies(IndexedRecipe document, IngredientFilter filter)
+    {
+        var has = filter.IngredientIds.Any(document.IngredientIds.Contains)
+            || filter.Phrases.Any(document.IngredientPhrases.Contains);
+        return filter.Exclude ? !has : has;
     }
 }
 
@@ -126,7 +145,7 @@ public sealed class FakeCatalogReference : ICatalogReferenceGateway
         string? afterKey, CancellationToken cancellationToken) =>
         Task.FromResult<(IReadOnlyList<IngredientUpdate>, string?)>((
             afterKey is null
-                ? [.. Ingredients.Select(ingredient => IngredientUpdate.From(ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.Version, ingredient.Words))]
+                ? [.. Ingredients.Select(ingredient => IngredientUpdate.From(ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.Words))]
                 : [],
             null));
 

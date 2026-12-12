@@ -11,7 +11,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
   NavigationCancel,
@@ -24,9 +24,14 @@ import {
 import {
   PcButtonComponent,
   PcCardGridComponent,
+  PcComboboxComponent,
+  PcComboboxOption,
   PcEmptyStateComponent,
   PcFactComponent,
   PcFactsComponent,
+  PcFieldComponent,
+  PcFilterGroupComponent,
+  PcFilterPanelComponent,
   PcListShellComponent,
   PcListShellState,
   PcNoticeComponent,
@@ -37,22 +42,24 @@ import {
   PcTokenChipComponent,
   PcToolbarComponent,
 } from '@pantry-cooks/ui';
-import { filter, map } from 'rxjs';
+import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs';
 
 import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME } from '../../core/seo/structured-data';
-import { SearchResult, SearchSort, decodeSearchSort } from '../../models/search.models';
-import { SearchApiService } from '../../services/search-api.service';
+import { SearchResult, decodeSearchSort } from '../../models/search.models';
+import { CatalogApiService } from '../../services/catalog-api.service';
+import { SearchApiService, SearchRequest } from '../../services/search-api.service';
 import { RecipePictureComponent } from '../recipe/recipe-picture.component';
 import { DIFFICULTY_WORDS, minutesWords } from '../recipe/recipe-words';
 import { SearchOutcome } from './search-page.resolver';
-import { SORT_OPTIONS, shownWords, totalWords } from './search-words';
+import { MAX_INGREDIENTS, SORT_OPTIONS, activeWords, shownWords, totalWords } from './search-words';
 
 /**
- * The search page (RP.1.13, SR-01): a **library**, server-rendered, as `search.html` lays it out minus its filters
- * panel — the search box and the order in a toolbar, the search in force as a removable token, the answer's count, a
- * grid of recipe cards and "Load more". The filters (RP.1.15, RP.1.16) and pantry ranking (RP.6.x) arrive with their
- * prompts.
+ * The search page (RP.1.13, SR-01): a **library**, server-rendered, as `search.html` lays it out — the search box and
+ * the order in a toolbar, the search in force as a removable token, the filters panel beside the results, the
+ * answer's count, a grid of recipe cards and "Load more". The panel holds the ingredients in and out (RP.1.15, SR-02):
+ * each a token, added from a field with Catalog's suggestions and two buttons, Include and Leave out. Facets (RP.1.16)
+ * and pantry ranking (RP.6.x) join it with their prompts.
  *
  * The answer is read by {@link searchPageResolver} before the page renders, so the server's HTML holds the first page
  * of cards and the page works with JavaScript off: the form is a plain GET to `/search`, and "Load more" is a link to
@@ -69,9 +76,13 @@ import { SORT_OPTIONS, shownWords, totalWords } from './search-words';
     RouterLink,
     PcButtonComponent,
     PcCardGridComponent,
+    PcComboboxComponent,
     PcEmptyStateComponent,
     PcFactComponent,
     PcFactsComponent,
+    PcFieldComponent,
+    PcFilterGroupComponent,
+    PcFilterPanelComponent,
     PcListShellComponent,
     PcNoticeComponent,
     PcPageHeadComponent,
@@ -90,6 +101,7 @@ export class SearchPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(SearchApiService);
+  private readonly catalog = inject(CatalogApiService);
   private readonly head = inject(PageHead);
   private readonly injector = inject(Injector);
 
@@ -139,25 +151,39 @@ export class SearchPageComponent {
   );
 
   /** This search's own first page, for "Try again" when Search did not answer. */
-  protected readonly againHref = computed(() =>
-    this.router.serializeUrl(this.urlFor(this.request().q, this.request().sort, null)),
-  );
+  protected readonly againHref = computed(() => this.router.serializeUrl(this.urlFor({ cursor: null })));
 
   /** The next page as an address, for "Load more" with JavaScript off. */
   protected readonly nextHref = computed(() => {
     const cursor = this.nextCursor();
-    return cursor ? this.router.serializeUrl(this.urlFor(this.request().q, this.request().sort, cursor)) : null;
+    return cursor ? this.router.serializeUrl(this.urlFor({ cursor })) : null;
   });
+
+  /** What the ingredient field holds, and what Catalog suggests for it. */
+  protected readonly ingredientWords = signal('');
+  protected readonly ingredientOptions = signal<readonly PcComboboxOption[]>([]);
+
+  protected readonly ingredientCount = computed(() => this.request().include.length + this.request().exclude.length);
+  protected readonly activeLabel = computed(() => activeWords(this.ingredientCount()));
+  /** The server reads at most this many; the field says so rather than send a search it would refuse. */
+  protected readonly ingredientsFull = computed(() => this.ingredientCount() >= MAX_INGREDIENTS);
+  protected readonly maxIngredients = MAX_INGREDIENTS;
+
+  /** The search with no ingredients, for "Clear all" (a link, so it works with JavaScript off). */
+  protected readonly clearParams = computed(() => this.paramsFor({ include: [], exclude: [], cursor: null }));
 
   protected readonly sorts = SORT_OPTIONS;
   protected readonly minutesWords = minutesWords;
   protected readonly difficultyWords = DIFFICULTY_WORDS;
 
   private readonly titles = viewChildren<ElementRef<HTMLAnchorElement>>('cardTitle');
+  private readonly ingredientField = viewChild('ingredientField', { read: ElementRef<HTMLElement> });
   private readonly pageHead = viewChild.required(PcPageHeadComponent);
 
   /** Set when the cook took the search away, so focus lands on the new page's title rather than the body. */
   private focusHeadingNext = false;
+  /** Set when the cook added or removed an ingredient, so focus waits in the field for the next one. */
+  private focusIngredientNext = false;
 
   constructor() {
     // Written as the data arrives rather than from an effect, so the server has the head in hand before it
@@ -195,25 +221,65 @@ export class SearchPageComponent {
           this.focusHeadingNext = false;
           afterNextRender(() => this.pageHead().focusHeading(), { injector: this.injector });
         }
+        if (event instanceof NavigationEnd && this.focusIngredientNext) {
+          this.focusIngredientNext = false;
+          afterNextRender(() => this.ingredientField()?.nativeElement.querySelector('input')?.focus(), {
+            injector: this.injector,
+          });
+        }
       });
+
+    // Catalog's suggestions for what is typed, in the browser only (the server renders the field empty). A failure
+    // offers none: the field still takes any word.
+    toObservable(this.ingredientWords)
+      .pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((typed) => void this.suggest(typed));
   }
 
   /** A new search, within the app. The form's own GET does the same with JavaScript off. */
   protected submit(event: Event, words: string, sort: string): void {
     event.preventDefault();
-    void this.router.navigateByUrl(this.urlFor(words.trim(), decodeSearchSort(sort) ?? 'relevance', null));
+    this.go({ q: words.trim(), sort: decodeSearchSort(sort) ?? 'relevance' });
   }
 
   /** A new order applies at once: there is nothing else to confirm. */
   protected sortChanged(sort: string): void {
-    void this.router.navigateByUrl(this.urlFor(this.request().q, decodeSearchSort(sort) ?? 'relevance', null));
+    this.go({ sort: decodeSearchSort(sort) ?? 'relevance' });
   }
 
-  /** The search in force, taken away: every recipe, in the same order. */
+  /** The search in force, taken away: every recipe, in the same order, with the same ingredients. */
   protected clearWords(): void {
     // The token goes with the search, and focus with it: the page's new title is where the cook is.
     this.focusHeadingNext = true;
-    void this.router.navigateByUrl(this.urlFor('', this.request().sort, null));
+    this.go({ q: '' });
+  }
+
+  /**
+   * The ingredient in the field, included or left out by the button pressed (Enter includes, as the form's first
+   * button). An ingredient already on the other side moves; one already on this side stays once. The form's own GET
+   * does the same with JavaScript off, through `ingredient` and `add`.
+   */
+  protected addIngredient(event: SubmitEvent): void {
+    event.preventDefault();
+    const word = this.ingredientWords().trim();
+    if (!word || this.ingredientsFull()) return;
+
+    const exclude = (event.submitter as HTMLButtonElement | null)?.value === 'exclude';
+    const same = (other: string) => other.toLocaleLowerCase() === word.toLocaleLowerCase();
+    const { include, exclude: leftOut } = this.request();
+    this.ingredientWords.set('');
+    this.ingredientOptions.set([]);
+    this.focusIngredientNext = true;
+    this.go({
+      include: exclude ? include.filter((other) => !same(other)) : [...include.filter((other) => !same(other)), word],
+      exclude: exclude ? [...leftOut.filter((other) => !same(other)), word] : leftOut.filter((other) => !same(other)),
+    });
+  }
+
+  /** One ingredient taken off; focus goes to the field, since the token it was on has gone. */
+  protected removeIngredient(word: string, side: 'include' | 'exclude'): void {
+    this.focusIngredientNext = true;
+    this.go({ [side]: this.request()[side].filter((other) => other !== word) });
   }
 
   /**
@@ -247,9 +313,42 @@ export class SearchPageComponent {
     afterNextRender(() => this.titles()[firstNew]?.nativeElement.focus(), { injector: this.injector });
   }
 
-  private urlFor(q: string, sort: SearchSort, cursor: string | null) {
-    return this.router.createUrlTree(['/search'], {
-      queryParams: { q: q || null, sort: sort === 'relevance' ? null : sort, cursor },
-    });
+  /** The search in force with `change` made to it, from its first page unless a cursor is given. */
+  private paramsFor(change: Partial<SearchRequest>) {
+    const next: SearchRequest = { ...this.request(), cursor: null, ...change };
+    return {
+      q: next.q || null,
+      sort: next.sort === 'relevance' ? null : next.sort,
+      include: next.include.length ? [...next.include] : null,
+      exclude: next.exclude.length ? [...next.exclude] : null,
+      cursor: next.cursor,
+    };
+  }
+
+  private urlFor(change: Partial<SearchRequest>) {
+    return this.router.createUrlTree(['/search'], { queryParams: this.paramsFor(change) });
+  }
+
+  private go(change: Partial<SearchRequest>): void {
+    void this.router.navigateByUrl(this.urlFor(change));
+  }
+
+  private async suggest(typed: string): Promise<void> {
+    const words = typed.trim();
+    if (words.length < 2) {
+      this.ingredientOptions.set([]);
+      return;
+    }
+    const answer = await this.catalog.suggest(words, 8);
+    if (this.ingredientWords().trim() !== words) return;
+    this.ingredientOptions.set(
+      answer.ok
+        ? answer.value.items.map((item) => ({
+            id: item.id,
+            label: item.name,
+            ...(item.matchedBy === 'name' ? {} : { detail: `“${item.matchedText}”` }),
+          }))
+        : [],
+    );
   }
 }

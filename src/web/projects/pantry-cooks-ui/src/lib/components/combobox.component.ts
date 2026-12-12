@@ -47,6 +47,7 @@ export function pcComboboxResultsLabel(count: number): string {
       role="combobox"
       autocomplete="off"
       [id]="inputId()"
+      [attr.name]="name() || null"
       [attr.placeholder]="placeholder() || null"
       [value]="value()"
       [disabled]="disabled()"
@@ -217,6 +218,11 @@ export class PcComboboxComponent {
 
   readonly disabled = input(false);
   readonly placeholder = input('');
+  /**
+   * The input's `name`, for a combobox in a plain form that must still submit with JavaScript off (a search page's
+   * GET form). Empty leaves it unnamed, as a form handled by script needs.
+   */
+  readonly name = input('');
 
   /** The announced text. Replaceable so an app can localise without this library holding strings. */
   readonly resultsLabel = input<(count: number) => string>(pcComboboxResultsLabel);

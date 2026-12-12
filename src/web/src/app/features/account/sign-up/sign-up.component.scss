@@ -1,9 +1,2 @@
-// The form's own rhythm; its fields and actions are the library's.
-.account-form {
-  display: grid;
-  gap: var(--pc-space-5);
-}
-
-.sent-lead {
-  margin: 0;
-}
+// The door's shared rhythm; its fields and actions are the library's.
+@use '../account-door';

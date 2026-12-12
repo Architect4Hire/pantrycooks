@@ -14,18 +14,45 @@ export type SearchOutcome =
   /** Search did not answer, or answered in a way the page cannot read. */
   | { readonly kind: 'unavailable'; readonly request: SearchRequest };
 
-/** The request the address asks for. An order the page does not offer reads as best match, as the server would refuse it. */
+/**
+ * The request the address asks for. An order the page does not offer reads as best match, as the server would refuse
+ * it. The ingredients are every `include` and `exclude`, plus one the filters form added with JavaScript off:
+ * `ingredient` with `add=include` or `add=exclude`, the field and the button pressed (RP.1.15), which moves one
+ * already on the other side as the page does with script. The words are the cook's, trimmed; what they mean is the
+ * server's.
+ */
 export function searchRequestOf(route: ActivatedRouteSnapshot): SearchRequest {
   const params = route.queryParamMap;
+  const listed = (name: string) =>
+    params
+      .getAll(name)
+      .map((word) => word.trim())
+      .filter((word) => word !== '');
+  let include = listed('include');
+  let exclude = listed('exclude');
+  const added = (params.get('ingredient') ?? '').trim();
+  const add = params.get('add');
+  if (added && (add === 'include' || add === 'exclude')) {
+    // As the page does with script: one already on the other side moves, one already on this side stays once.
+    const other = (word: string) => word.toLocaleLowerCase() !== added.toLocaleLowerCase();
+    include = include.filter(other);
+    exclude = exclude.filter(other);
+    (add === 'include' ? include : exclude).push(added);
+  }
+
   return {
     q: (params.get('q') ?? '').trim(),
     sort: decodeSearchSort(params.get('sort')) ?? ('relevance' satisfies SearchSort),
+    include,
+    exclude,
     cursor: params.get('cursor') || null,
   };
 }
 
 const key = (request: SearchRequest) =>
-  makeStateKey<SearchOutcome>(`pc-search-page:${request.sort}:${request.cursor ?? ''}:${request.q}`);
+  makeStateKey<SearchOutcome>(
+    `pc-search-page:${request.sort}:${request.cursor ?? ''}:${JSON.stringify([request.q, request.include, request.exclude])}`,
+  );
 
 /**
  * Reads the search before the page renders, on the server and in the browser alike, so the page is never drawn

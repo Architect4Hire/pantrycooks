@@ -4,8 +4,16 @@
 }
 
 .bar {
+  position: relative;
   background: var(--pc-surface);
   border-block-end: 1px solid var(--pc-border);
+}
+
+// Laid over the hairline, so a page on its way moves nothing below it.
+pc-loading-bar {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
 }
 
 .inner {

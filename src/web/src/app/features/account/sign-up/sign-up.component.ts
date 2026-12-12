@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import {
-  PcButtonComponent,
-  PcCardComponent,
-  PcFieldComponent,
-  PcNoticeComponent,
-  PcPageHeadComponent,
-  PcTopicCardComponent,
-} from '@pantry-cooks/ui';
+import { PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent } from '@pantry-cooks/ui';
 
 import { Problem } from '../../../models/account.models';
 import { AccountApiService } from '../../../services/account-api.service';
@@ -16,27 +17,19 @@ import { AccountApiService } from '../../../services/account-api.service';
 /**
  * Signing up (RP.0.5): a name, an address and a password. Identity answers the same whether or not the address has
  * an account, so the page always goes on to "Check your email" and offers to send the link again; a refused field
- * is said at that field, in the server's words.
+ * is said at that field, in the server's words. Once sent, the page's own heading becomes "Check your email".
  */
 @Component({
   selector: 'pc-sign-up',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    FormsModule,
-    RouterLink,
-    PcButtonComponent,
-    PcCardComponent,
-    PcFieldComponent,
-    PcNoticeComponent,
-    PcPageHeadComponent,
-    PcTopicCardComponent,
-  ],
+  imports: [FormsModule, RouterLink, PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent],
   templateUrl: './sign-up.component.html',
   styleUrl: './sign-up.component.scss',
 })
 export class SignUpComponent {
   private readonly accounts = inject(AccountApiService);
-  private readonly sentHeading = viewChild<ElementRef<HTMLElement>>('sentHeading');
+  private readonly injector = inject(Injector);
+  private readonly head = viewChild(PcPageHeadComponent);
 
   protected readonly displayName = signal('');
   protected readonly email = signal('');
@@ -72,8 +65,8 @@ export class SignUpComponent {
     if (outcome.ok) {
       this.password.set('');
       this.sent.set(true);
-      // The form is gone; the card that replaced it takes focus, so its heading is what is read next.
-      queueMicrotask(() => this.sentHeading()?.nativeElement.focus());
+      // The form is gone; the page's new heading takes focus, so "Check your email" is what is read next.
+      afterNextRender(() => this.head()?.focusHeading(), { injector: this.injector });
       return;
     }
 

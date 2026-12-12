@@ -7,9 +7,9 @@ namespace PantryCooks.Search.Domain.Managers.Documents;
 /// card draws. Built from Search's copy and nothing else, so the index can always be built again from it.
 /// </summary>
 /// <remarks>
-/// The fields a search matches are <see cref="SearchIndexSchema.Searchable"/>, title first. The ingredient ids and term
-/// keys are kept for RP.1.15 and RP.1.16 and are not filterable yet: a field is made filterable by the prompt that
-/// filters on it.
+/// The fields a search matches are <see cref="SearchIndexSchema.Searchable"/>, title first. The ingredient ids and the
+/// lines' phrases are what a search's ingredients filter on (RP.1.15, <see cref="SearchIndexSchema.Filterable"/>); the
+/// term keys are kept for RP.1.16 and are not filterable yet: a field is made filterable by the prompt that filters on it.
 /// </remarks>
 internal sealed record IndexedRecipe(
     [property: JsonPropertyName("id")] string Id,
@@ -21,6 +21,7 @@ internal sealed record IndexedRecipe(
     [property: JsonPropertyName("byline")] string Byline,
     [property: JsonPropertyName("source")] string Source,
     [property: JsonPropertyName("ingredientIds")] IReadOnlyList<string> IngredientIds,
+    [property: JsonPropertyName("ingredientPhrases")] IReadOnlyList<string> IngredientPhrases,
     [property: JsonPropertyName("termKeys")] IReadOnlyList<string> TermKeys,
     [property: JsonPropertyName("totalMinutes")] int? TotalMinutes,
     [property: JsonPropertyName("difficulty")] string? Difficulty,
@@ -63,6 +64,20 @@ internal static class SearchIndexSchema
 
     /// <summary>What a search can be ordered by: Quickest and Newest.</summary>
     public static IReadOnlyList<string> Sortable { get; } = ["totalMinutes", "publishedAt"];
+
+    /// <summary>
+    /// What a search filters on (RP.1.15): the ingredients its lines' trusted parses name, and every run of up to four
+    /// words in its lines. Neither is searchable: a word in the query still matches the lines' text the ordinary way.
+    /// </summary>
+    public static IReadOnlyList<string> Filterable { get; } = ["ingredientIds", "ingredientPhrases"];
+
+    /// <summary>
+    /// The shape of the document, raised whenever a field the engine filters or sorts on is added or built another
+    /// way. The Worker rebuilds every document from the copy once for a new one (<c>BackfillProgress.IndexRebuild</c>),
+    /// because a document written before it lacks the field and no event would ever write it again.
+    /// </summary>
+    /// <remarks>1: RP.1.13. 2: RP.1.15's ingredient phrases.</remarks>
+    public const int DocumentVersion = 2;
 
     /// <summary>What a card is drawn from; the matching-only fields are left in the index and out of the answer.</summary>
     public static IReadOnlyList<string> Retrieved { get; } =

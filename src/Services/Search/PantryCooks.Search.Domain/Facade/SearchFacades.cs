@@ -13,9 +13,18 @@ namespace PantryCooks.Search.Domain.Facade;
 /// </summary>
 public interface IRecipeSearchFacade
 {
-    /// <summary>One page of recipes matching <paramref name="query"/>, typos and synonyms included.</summary>
+    /// <summary>
+    /// One page of recipes matching <paramref name="query"/>, typos and synonyms included, that have every ingredient in
+    /// <paramref name="include"/> and none in <paramref name="exclude"/> (RP.1.15).
+    /// </summary>
     Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query, string? sort, string? cursor, int? limit, CancellationToken cancellationToken);
+        string? query,
+        string? sort,
+        string? cursor,
+        int? limit,
+        IReadOnlyList<string?>? include,
+        IReadOnlyList<string?>? exclude,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Search's copies, kept by the Api's consumers and its backfills when it starts.</summary>
@@ -45,8 +54,14 @@ public interface ISearchIndexingFacade
 internal sealed class RecipeSearchFacade(IRecipeSearchBusiness search) : IRecipeSearchFacade
 {
     public Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query, string? sort, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        search.SearchAsync(query, sort, cursor, limit, cancellationToken);
+        string? query,
+        string? sort,
+        string? cursor,
+        int? limit,
+        IReadOnlyList<string?>? include,
+        IReadOnlyList<string?>? exclude,
+        CancellationToken cancellationToken) =>
+        search.SearchAsync(query, sort, cursor, limit, include, exclude, cancellationToken);
 }
 
 internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projection) : ISearchProjectionFacade
@@ -58,7 +73,7 @@ internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projectio
     public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyIngredientAsync(
         IngredientChangedV1 message, CancellationToken cancellationToken) =>
         projection.ApplyIngredientAsync(
-            IngredientUpdate.From(message.IngredientId, message.Key, message.State, message.Version, message.Words),
+            IngredientUpdate.From(message.IngredientId, message.Key, message.State, message.MergedIntoId, message.Version, message.Words),
             cancellationToken);
 
     public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(

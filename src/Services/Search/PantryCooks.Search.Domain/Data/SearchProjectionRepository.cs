@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
 using PantryCooks.Search.Domain.Managers.Documents;
 using PantryCooks.Search.Domain.Managers.Projection;
+using PantryCooks.Search.Domain.Managers.Querying;
 
 namespace PantryCooks.Search.Domain.Data;
 
@@ -31,6 +32,12 @@ internal interface ISearchProjectionRepository
     Task<List<DocumentSource>> DocumentSourcesAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken);
 
     Task<List<IngredientWords>> IngredientWordsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every active ingredient holding one of <paramref name="words"/> (matching form), with all of its words and the
+    /// ingredients merged into it (RP.1.15): what a search's include and exclude tokens are resolved from.
+    /// </summary>
+    Task<List<IngredientMatch>> IngredientsNamedAsync(IReadOnlyCollection<string> words, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchProjectionRepository(SearchDbContext context) : ISearchProjectionRepository
@@ -101,9 +108,23 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
             existing = new SearchIngredient { IngredientId = update.IngredientId };
             context.Ingredients.Add(existing);
         }
+        else if (existing.Words != words)
+        {
+            await context.IngredientWords.Where(word => word.IngredientId == update.IngredientId)
+                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (existing.Words != words || context.Entry(existing).State == EntityState.Added)
+        {
+            // The words a search can name it by, a row each (RP.1.15); one too long to be typed is left to the column.
+            context.IngredientWords.AddRange(update.Words
+                .Where(word => word.Length <= ProjectionLengths.Word)
+                .Select(word => new SearchIngredientWord { Word = word, IngredientId = update.IngredientId }));
+        }
 
         existing.Key = update.Key;
         existing.State = update.State;
+        existing.MergedIntoId = update.MergedIntoId;
         existing.Version = update.Version;
         existing.Words = words;
 
@@ -208,4 +229,39 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
                 ingredient.IngredientId,
                 ingredient.State,
                 JsonSerializer.Deserialize<List<string>>(ingredient.Words, Json) ?? []))];
+
+    public async Task<List<IngredientMatch>> IngredientsNamedAsync(
+        IReadOnlyCollection<string> words, CancellationToken cancellationToken)
+    {
+        if (words.Count == 0)
+        {
+            return [];
+        }
+
+        var named = await context.IngredientWords.AsNoTracking()
+            .Where(word => words.Contains(word.Word))
+            .Join(context.Ingredients.Where(ingredient => ingredient.State == Catalog.Contracts.IngredientStates.Active),
+                word => word.IngredientId, ingredient => ingredient.IngredientId,
+                (word, ingredient) => new { word.Word, ingredient.IngredientId, ingredient.Words })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        if (named.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = named.Select(row => row.IngredientId).Distinct().ToList();
+        var merged = await context.Ingredients.AsNoTracking()
+            .Where(ingredient => ingredient.MergedIntoId != null && ids.Contains(ingredient.MergedIntoId.Value))
+            .Select(ingredient => new { ingredient.IngredientId, Survivor = ingredient.MergedIntoId!.Value })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return [.. named
+            .GroupBy(row => row.IngredientId)
+            .Select(group => new IngredientMatch(
+                group.Key,
+                [.. group.Select(row => row.Word).Distinct(StringComparer.Ordinal)],
+                JsonSerializer.Deserialize<List<string>>(group.First().Words, Json) ?? [],
+                [.. merged.Where(row => row.Survivor == group.Key).Select(row => row.IngredientId)]))];
+    }
 }

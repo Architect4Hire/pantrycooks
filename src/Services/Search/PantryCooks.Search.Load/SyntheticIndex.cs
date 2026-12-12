@@ -38,6 +38,15 @@ internal sealed class SyntheticIndex(MeilisearchClient client, SyntheticCorpus c
                 throw new InvalidOperationException($"--reuse was asked for, but the engine holds {held:N0} recipes, not {recipes:N0}.");
             }
 
+            // A library built by an older version has documents of an older shape, which settings cannot change.
+            var sample = await client.Index(SearchIndexSchema.RecipesIndex)
+                .GetDocumentsAsync<System.Text.Json.JsonElement>(new Meilisearch.QueryParameters.DocumentsQuery { Limit = 1 }, cancellationToken);
+            if (sample.Results.FirstOrDefault() is var first && !first.TryGetProperty("ingredientPhrases", out _))
+            {
+                throw new InvalidOperationException(
+                    $"--reuse was asked for, but the engine's library was built before version {SyntheticCorpus.Version}: build it again.");
+            }
+
             await log.WriteLineAsync($"Reusing the {recipes:N0}-recipe library the engine holds; its settings and synonyms applied again.");
             await gateway.EnsureIndexAsync(cancellationToken);
             await gateway.ReplaceSynonymsAsync(corpus.Synonyms(), cancellationToken);

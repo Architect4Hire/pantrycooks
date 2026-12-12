@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
+  PcFilterGroupComponent,
+  PcFilterPanelComponent,
   PC_ILLUSTRATION_NAMES,
   PC_ICON_NAMES,
   PcAisleGroupComponent,
@@ -120,6 +122,8 @@ interface SampleToken {
   selector: 'pc-showcase',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PcFilterGroupComponent,
+    PcFilterPanelComponent,
     PcAisleGroupComponent,
     PcAnchorNavComponent,
     PcAvatarComponent,
@@ -265,6 +269,11 @@ export class ShowcaseComponent {
   protected readonly myRating = signal(0);
   protected readonly saved = signal(false);
   protected readonly pantryOnly = signal(true);
+  /** The filters panel's own ingredients, apart from the active-filter row above it. */
+  protected readonly ingredients = signal<readonly SampleToken[]>([
+    { label: 'chicken', kind: 'include' },
+    { label: 'mushrooms', kind: 'exclude' },
+  ]);
   protected readonly tokens = signal<readonly SampleToken[]>([
     { label: 'chicken', kind: 'include' },
     { label: 'mushrooms', kind: 'exclude' },

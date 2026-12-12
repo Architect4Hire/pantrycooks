@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  PcButtonComponent,
-  PcCardComponent,
-  PcFieldComponent,
-  PcNoticeComponent,
-  PcPageHeadComponent,
-} from '@pantry-cooks/ui';
+import { PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent } from '@pantry-cooks/ui';
 
 import { safeReturnUrl } from '../../../core/session.guards';
 import { AccountCodes, Problem } from '../../../models/account.models';
@@ -31,15 +25,7 @@ const REASONS: Readonly<Record<string, string>> = {
 @Component({
   selector: 'pc-sign-in',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    FormsModule,
-    RouterLink,
-    PcButtonComponent,
-    PcCardComponent,
-    PcFieldComponent,
-    PcNoticeComponent,
-    PcPageHeadComponent,
-  ],
+  imports: [FormsModule, RouterLink, PcButtonComponent, PcFieldComponent, PcNoticeComponent, PcPageHeadComponent],
   templateUrl: './sign-in.component.html',
   styleUrl: './sign-in.component.scss',
 })

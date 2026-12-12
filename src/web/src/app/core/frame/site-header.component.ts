@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { PcAvatarComponent, PcButtonComponent } from '@pantry-cooks/ui';
+import { PcAvatarComponent, PcButtonComponent, PcLoadingBarComponent } from '@pantry-cooks/ui';
 
 import { SessionService } from '../../services/session.service';
 
@@ -24,11 +24,14 @@ export type SiteHalf = 'public' | 'app';
  * The server knows nothing about the visitor (`.claude/rules/seo-ssr.md`): a public page is rendered with "Sign in",
  * and the browser asks the gateway who is signed in once the page has rendered, as every personal panel does. In
  * the app the guards have usually asked already, and nothing shows until the answer is in.
+ *
+ * Its bottom edge carries `pc-loading-bar` for the wait between a click on a link and the page that answers it,
+ * since every route's code loads lazily (DESIGN-SYSTEM.md, "A wait with no shape yet").
  */
 @Component({
   selector: 'pc-site-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, PcAvatarComponent, PcButtonComponent],
+  imports: [RouterLink, RouterLinkActive, PcAvatarComponent, PcButtonComponent, PcLoadingBarComponent],
   templateUrl: './site-header.component.html',
   styleUrl: './site-header.component.scss',
 })
@@ -37,6 +40,9 @@ export class SiteHeaderComponent {
 
   private readonly sessions = inject(SessionService);
   private readonly router = inject(Router);
+
+  /** A page on its way: the loading bar along the header's bottom edge, from the router and never from HTTP. */
+  protected readonly navigating = computed(() => this.router.currentNavigation() !== null);
 
   /** On the sign-in and sign-up pages the page is the way in; the bar offering it again would only repeat it. */
   protected readonly onAccountDoor = toSignal(

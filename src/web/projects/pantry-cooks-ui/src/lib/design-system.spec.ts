@@ -263,16 +263,14 @@ describe('PantryCooks UI library', () => {
 });
 
 describe('PantryCooks design tokens', () => {
-  it('keeps the z-index scale ordered topbar < sidebar < overlay < modal', () => {
+  it('keeps the z-index scale ordered topbar < overlay < modal', () => {
     const {
       '--pc-z-topbar': topbar,
-      '--pc-z-sidebar': sidebar,
       '--pc-z-overlay': overlay,
       '--pc-z-modal': modal,
-    } = readTokens('light', ['--pc-z-topbar', '--pc-z-sidebar', '--pc-z-overlay', '--pc-z-modal']);
+    } = readTokens('light', ['--pc-z-topbar', '--pc-z-overlay', '--pc-z-modal']);
 
-    expect(Number(topbar)).toBeLessThan(Number(sidebar));
-    expect(Number(sidebar)).toBeLessThan(Number(overlay));
+    expect(Number(topbar)).toBeLessThan(Number(overlay));
     expect(Number(overlay)).toBeLessThan(Number(modal));
   });
 

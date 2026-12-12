@@ -72,7 +72,7 @@ try
 {
     indexing = await new SyntheticIndex(client, corpus, Console.Out).EnsureAsync(recipes, options.Flag("reuse"), cancel.Token);
 
-    await using var host = new SearchApiHost(engine!);
+    await using var host = new SearchApiHost(engine!, corpus);
     using var http = host.CreateClient();
 
     async Task<Answer> ThroughTheApi(LoadQuery query, CancellationToken cancellationToken)
@@ -105,7 +105,8 @@ try
 
     // The engine's own processing time for the same mix, so the Api's share of the total is visible.
     var recipesIndex = client.Index(SearchIndexSchema.RecipesIndex);
-    await RunAsync("engine-processing", GatedRate, engineStage, new QueryMix(corpus, 4), async (query, cancellationToken) =>
+    var engineMix = new QueryMix(corpus, 4);
+    await RunAsync("engine-processing", GatedRate, engineStage, engineMix, async (query, cancellationToken) =>
     {
         var answer = await recipesIndex.SearchAsync<JsonElement>(
             query.Words,
@@ -114,6 +115,7 @@ try
                 Offset = query.Offset,
                 Limit = SearchLimits.DefaultPageSize,
                 Sort = MeilisearchIndexGateway.SortFor(query.Sort),
+                Filter = MeilisearchIndexGateway.FilterFor(engineMix.Filters(query)),
                 AttributesToRetrieve = SearchIndexSchema.Retrieved,
             },
             cancellationToken);

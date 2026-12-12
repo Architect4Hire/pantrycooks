@@ -23,7 +23,7 @@ export type PcIconName = (typeof PC_ICON_NAMES)[number];
  * count, `timer` starts a step's timer and `bookmark` saves a recipe.
  * Either way it only repeats what the words beside it say.
  *
- * **A control's picture, not a picture.** `1.25em` square — a line drawing reads at a little above the text it stands in for — in `currentColor`, stroked like the shell's sidebar icons, so
+ * **A control's picture, not a picture.** `1.25em` square — a line drawing reads at a little above the text it stands in for — in `currentColor`, stroked like the library's drawn set (`pc-illustration`), so
  * it takes the size and colour of the button it sits in and follows the theme, the hover and a disabled state with
  * it. A drawing that fills a space is `pc-illustration`; a glyph a feature types is text.
  *

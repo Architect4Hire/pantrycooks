@@ -6,19 +6,32 @@ using PantryCooks.Search.Domain.Managers.Querying;
 namespace PantryCooks.Search.Domain.Business;
 
 /// <summary>
-/// A recipe search (RP.1.13, SR-01): which words, in which order, which slice — and the answer in the shape a card is
-/// drawn from. The matching itself, typos and synonyms included, is the index's.
+/// A recipe search (RP.1.13, SR-01): which words, in which order, which slice, which ingredients in and out (RP.1.15,
+/// SR-02) — and the answer in the shape a card is drawn from. The matching itself, typos and synonyms included, is
+/// the index's; what an ingredient's name means is Catalog's words (<see cref="IngredientTokens"/>).
 /// </summary>
 internal interface IRecipeSearchBusiness
 {
     Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query, string? sort, string? cursor, int? limit, CancellationToken cancellationToken);
+        string? query,
+        string? sort,
+        string? cursor,
+        int? limit,
+        IReadOnlyList<string?>? include,
+        IReadOnlyList<string?>? exclude,
+        CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSearchBusiness
 {
     public async Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query, string? sort, string? cursor, int? limit, CancellationToken cancellationToken)
+        string? query,
+        string? sort,
+        string? cursor,
+        int? limit,
+        IReadOnlyList<string?>? include,
+        IReadOnlyList<string?>? exclude,
+        CancellationToken cancellationToken)
     {
         var words = Words(query);
         if (words.Length > SearchLimits.QueryLength)
@@ -38,6 +51,12 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
             return Invalid("limit", $"Ask for between 1 and {SearchLimits.MaxPageSize} recipes a page.");
         }
 
+        var (tokens, tokenField, tokenAdvice) = IngredientTokens.Read(include, exclude);
+        if (tokenField is not null)
+        {
+            return Invalid(tokenField, tokenAdvice!);
+        }
+
         var offset = 0;
         if (!string.IsNullOrEmpty(cursor))
         {
@@ -53,7 +72,13 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
         // Never past what the engine can reach (PC-183): the last page is short rather than refused.
         var take = Math.Min(size, SearchLimits.MaxReachable - offset);
 
-        var answer = await search.SearchAsync(new IndexQuery(words, order, offset, take), cancellationToken).ConfigureAwait(false);
+        var matches = tokens.Count == 0
+            ? []
+            : await search.IngredientsNamedAsync([.. tokens.Select(token => token.Word)], cancellationToken).ConfigureAwait(false);
+
+        var answer = await search.SearchAsync(
+            new IndexQuery(words, order, offset, take) { Ingredients = IngredientTokens.Resolve(tokens, matches) },
+            cancellationToken).ConfigureAwait(false);
         if (answer is null)
         {
             return OperationError.Of(
@@ -69,6 +94,8 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
         return new RecipeSearchServiceModel(
             words,
             order,
+            [.. tokens.Where(token => !token.Exclude).Select(token => token.Word)],
+            [.. tokens.Where(token => token.Exclude).Select(token => token.Word)],
             Math.Max(answer.EstimatedTotal, offset + answer.Hits.Count),
             answer.EstimatedTotal >= SearchLimits.MaxReachable,
             [.. answer.Hits.Select(Result).OfType<RecipeSearchResultServiceModel>()],

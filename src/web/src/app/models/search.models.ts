@@ -28,6 +28,13 @@ export interface SearchResult {
 export interface SearchPage {
   readonly query: string;
   readonly sort: SearchSort;
+  /**
+   * The ingredients every recipe has (RP.1.15), as the server read them: in matching form ("creme fraiche"), each
+   * once, in the order asked. One of Catalog's words means its ingredient and every other word for it.
+   */
+  readonly include: readonly string[];
+  /** The ingredients no recipe has, read the same way; leaving one out leaves out its synonyms too. */
+  readonly exclude: readonly string[];
   readonly total: number;
   /** Whether `total` is the index's estimate; the page then says "about". */
   readonly totalIsEstimate: boolean;
@@ -83,12 +90,21 @@ function result(value: unknown): SearchResult | null {
   };
 }
 
+/** A list of words, or null when it is not one. An absent list is none: a server before RP.1.15 sends none. */
+function words(value: unknown): string[] | null {
+  if (value === undefined || value === null) return [];
+  return Array.isArray(value) && value.every(text) ? [...value] : null;
+}
+
 export function decodeSearchPage(value: unknown): SearchPage | null {
   const r = record(value);
   if (!r || !text(r['query']) || !whole(r['total']) || typeof r['totalIsEstimate'] !== 'boolean') return null;
   const sort = decodeSearchSort(r['sort']);
   const next = orNull(r['nextCursor']);
   if (!sort || !textOrNull(next) || !Array.isArray(r['results'])) return null;
+  const include = words(r['include']);
+  const exclude = words(r['exclude']);
+  if (!include || !exclude) return null;
 
   const results: SearchResult[] = [];
   for (const item of r['results']) {
@@ -100,6 +116,8 @@ export function decodeSearchPage(value: unknown): SearchPage | null {
   return {
     query: r['query'],
     sort,
+    include,
+    exclude,
     total: r['total'],
     totalIsEstimate: r['totalIsEstimate'],
     results,

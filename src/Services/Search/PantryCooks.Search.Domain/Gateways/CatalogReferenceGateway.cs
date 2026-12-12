@@ -22,7 +22,8 @@ internal sealed class CatalogReferenceGateway(CatalogInternalClient catalog) : I
     {
         var page = await catalog.GetIngredientsAsync(afterKey, cancellationToken).ConfigureAwait(false);
         return ([.. (page.Ingredients ?? []).Where(ingredient => ingredient is not null).Select(ingredient =>
-            IngredientUpdate.From(ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.Version, ingredient.Words))],
+            IngredientUpdate.From(
+                ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.Words))],
             page.NextAfter);
     }
 

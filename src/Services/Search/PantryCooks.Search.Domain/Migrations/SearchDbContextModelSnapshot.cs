@@ -340,6 +340,9 @@ namespace PantryCooks.Search.Domain.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -354,7 +357,25 @@ namespace PantryCooks.Search.Domain.Migrations
 
                     b.HasKey("IngredientId");
 
+                    b.HasIndex("MergedIntoId");
+
                     b.ToTable("Ingredients", "search");
+                });
+
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.SearchIngredientWord", b =>
+                {
+                    b.Property<string>("Word")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Word", "IngredientId");
+
+                    b.HasIndex("IngredientId");
+
+                    b.ToTable("IngredientWords", "search");
                 });
 
             modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.SearchTerm", b =>
@@ -394,6 +415,15 @@ namespace PantryCooks.Search.Domain.Migrations
                     b.HasOne("PantryCooks.Search.Domain.Managers.Projection.RecipeDocument", null)
                         .WithMany("Terms")
                         .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.SearchIngredientWord", b =>
+                {
+                    b.HasOne("PantryCooks.Search.Domain.Managers.Projection.SearchIngredient", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

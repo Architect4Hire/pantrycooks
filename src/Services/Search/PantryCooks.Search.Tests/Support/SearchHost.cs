@@ -119,9 +119,14 @@ public sealed class SearchHost : IAsyncDisposable
     public static T Read<T>(OutboxRow row) => JsonSerializer.Deserialize<T>(row.Body, MessageEnvelope.JsonOptions)!;
 
     public Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
-        string? query, string? sort = null, string? cursor = null, int? limit = null) =>
+        string? query,
+        string? sort = null,
+        string? cursor = null,
+        int? limit = null,
+        IReadOnlyList<string?>? include = null,
+        IReadOnlyList<string?>? exclude = null) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeSearchFacade>()
-            .SearchAsync(query, sort, cursor, limit, CancellationToken.None));
+            .SearchAsync(query, sort, cursor, limit, include, exclude, CancellationToken.None));
 
     public Task<T> Projection<T>(Func<ISearchProjectionFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ISearchProjectionFacade>()));

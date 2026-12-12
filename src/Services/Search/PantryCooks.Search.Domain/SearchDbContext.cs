@@ -25,6 +25,8 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
 
     internal DbSet<SearchIngredient> Ingredients => Set<SearchIngredient>();
 
+    internal DbSet<SearchIngredientWord> IngredientWords => Set<SearchIngredientWord>();
+
     internal DbSet<SearchTerm> TaxonomyTerms => Set<SearchTerm>();
 
     internal DbSet<BackfillProgress> BackfillProgress => Set<BackfillProgress>();
@@ -36,6 +38,7 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
         modelBuilder.ApplyConfiguration(new RecipeDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeDocumentTermConfiguration());
         modelBuilder.ApplyConfiguration(new SearchIngredientConfiguration());
+        modelBuilder.ApplyConfiguration(new SearchIngredientWordConfiguration());
         modelBuilder.ApplyConfiguration(new SearchTermConfiguration());
         modelBuilder.ApplyConfiguration(new BackfillProgressConfiguration());
     }

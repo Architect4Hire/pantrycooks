@@ -15,6 +15,9 @@ const pages: Routes = [
   { path: 'pantry', data: { pageWidth: 'wide', tone: 'basil' }, component: PageComponent },
   // A width that is not one of the three steps, and a tone that is not an area's, are ignored.
   { path: 'odd', data: { pageWidth: 'huge', tone: 'pink' }, component: PageComponent },
+  // An account door: the page beside a photograph. A door that is not one of the four is ignored.
+  { path: 'door', data: { pageWidth: 'reading', door: 'sign-in' }, component: PageComponent },
+  { path: 'lobby', data: { door: 'lobby' }, component: PageComponent },
   // The deepest route that names a width wins over its parent's.
   {
     path: 'account',
@@ -117,6 +120,13 @@ describe('the site frame', () => {
       expect(bar()).not.toContain('Sign in');
     });
 
+    it("carries the loading bar on the header's edge, idle once the page has arrived", async () => {
+      await open('app', '/');
+      const loading = frame().querySelector('pc-site-header pc-loading-bar') as HTMLElement;
+      expect(loading).toBeTruthy();
+      expect(loading.hasAttribute('data-shown')).toBeFalse();
+    });
+
     it('takes a keyboard past the header to the page', async () => {
       await open('app', '/');
       const skip = frame().querySelector<HTMLAnchorElement>('.pc-skip-link')!;
@@ -124,6 +134,64 @@ describe('the site frame', () => {
       const followed = !skip.dispatchEvent(new MouseEvent('click', { cancelable: true }));
       expect(followed).toBeTrue();
       expect(document.activeElement).toBe(main());
+    });
+  });
+
+  describe('at an account door', () => {
+    const story = () => frame().querySelector('aside') as HTMLElement | null;
+
+    it('draws the page beside its photograph, with no header, footer or skip link', async () => {
+      await open('app', '/door');
+      expect(frame().getAttribute('data-frame')).toBe('door');
+      expect(frame().querySelector('pc-site-header')).toBeNull();
+      expect(frame().querySelector('pc-site-footer')).toBeNull();
+      expect(frame().querySelector('.pc-skip-link')).toBeNull();
+      expect(root().querySelectorAll('main').length).toBe(1);
+      expect(main().textContent).toContain('The page.');
+    });
+
+    it('puts the page first in the document and the photograph after it, as decoration', async () => {
+      await open('app', '/door');
+      const order = [...frame().children].map((child) => child.tagName.toLowerCase());
+      expect(order.indexOf('main')).toBeLessThan(order.indexOf('aside'));
+      expect(story()!.getAttribute('aria-label')).toBe('About PantryCooks');
+      const photo = story()!.querySelector('img') as HTMLImageElement;
+      expect(photo.getAttribute('alt')).toBe('');
+      expect(photo.getAttribute('width')).toBe('640');
+      expect(photo.getAttribute('height')).toBe('960');
+      expect(photo.getAttribute('data-photo')).toBe('3');
+      expect(story()!.querySelector('a, button, input')).toBeNull();
+    });
+
+    it('links the logo home with a document load, named for where it goes', async () => {
+      await open('app', '/door');
+      const brand = main().querySelector('a.pc-door-brand') as HTMLAnchorElement;
+      expect(brand.getAttribute('href')).toBe('/');
+      expect(brand.querySelector('img')!.getAttribute('alt')).toBe('PantryCooks home');
+    });
+
+    it('brings the header and footer back on the next page that is not a door', async () => {
+      await open('app', '/door');
+      await harness.navigateByUrl('/');
+      harness.detectChanges();
+      expect(frame().hasAttribute('data-frame')).toBeFalse();
+      expect(frame().querySelector('pc-site-header')).toBeTruthy();
+      expect(frame().querySelector('pc-site-footer')).toBeTruthy();
+      expect(story()).toBeNull();
+      expect(main().textContent).toContain('The page.');
+    });
+
+    it('ignores a door that is not one of the four', async () => {
+      await open('app', '/lobby');
+      expect(frame().hasAttribute('data-frame')).toBeFalse();
+      expect(story()).toBeNull();
+    });
+
+    it('is never drawn on a public page', async () => {
+      await open('public', '/door');
+      expect(frame().hasAttribute('data-frame')).toBeFalse();
+      expect(story()).toBeNull();
+      expect(frame().querySelector('pc-site-header')).toBeTruthy();
     });
   });
 

@@ -65,10 +65,9 @@
   /* The ring a focused field or control draws inside its own border, on top of the global outline. */
   --pc-ring-width: 4px;
   --pc-z-topbar: 15;
-  --pc-z-sidebar: 20;
   --pc-z-overlay: 90;
   --pc-z-modal: 100;
-  --pc-sidebar-width: 15rem;
+  /* The site header's height (SiteFrameComponent); a sticky offset below it reads this. */
   --pc-topbar-height: 4.25rem;
   /* The page frame. One gutter and one of three widths, applied by the site frame and by nothing else: a
      routed page that pads or caps its own host is a defect. The widths include the gutter. The site header,
@@ -104,8 +103,8 @@
     --pc-page-gutter: var(--pc-space-4);
     --pc-page-top: var(--pc-space-5);
     --pc-page-bottom: var(--pc-space-10);
-    /* On a phone the bar holds a menu button and a few icons, not the account as well (the menu does), so it
-       gives the page back a little of the screen it has least of: height. */
+    /* On a phone the site header shows the account as its avatar alone, so it gives the page back a little of
+       the screen it has least of: height. */
     --pc-topbar-height: 3.5rem;
     /* A card's inside edge, and a dialog's. At a phone's width the page gutter and a card's padding are taken
        twice over when cards nest, and 24px a side left a form a little over two-thirds of the screen. */

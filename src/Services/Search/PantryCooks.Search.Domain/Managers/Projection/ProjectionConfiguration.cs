@@ -19,6 +19,13 @@ public static class ProjectionLengths
     public const int Key = 100;
 
     public const int TermName = 100;
+
+    /// <summary>
+    /// An ingredient word in its own row (RP.1.15). Longer than anything a search can name
+    /// (<c>IngredientTokens.MaxLength</c>), so every word a search could type is held; a longer one is left out of the rows
+    /// and still means its ingredient through the words column.
+    /// </summary>
+    public const int Word = 200;
 }
 
 internal sealed class RecipeDocumentConfiguration : IEntityTypeConfiguration<RecipeDocument>
@@ -73,6 +80,26 @@ internal sealed class SearchIngredientConfiguration : IEntityTypeConfiguration<S
         builder.Property(ingredient => ingredient.Key).IsRequired().HasMaxLength(ProjectionLengths.Key);
         builder.Property(ingredient => ingredient.State).IsRequired().HasMaxLength(ProjectionLengths.Code);
         builder.Property(ingredient => ingredient.Words).IsRequired();
+
+        // Which ingredients were merged into one a search names: a lookup by the survivor.
+        builder.HasIndex(ingredient => ingredient.MergedIntoId);
+    }
+}
+
+internal sealed class SearchIngredientWordConfiguration : IEntityTypeConfiguration<SearchIngredientWord>
+{
+    public void Configure(EntityTypeBuilder<SearchIngredientWord> builder)
+    {
+        builder.ToTable("IngredientWords");
+
+        // A word under two ingredients is two rows: a copy applying two messages out of order can hold one so for a
+        // moment, and a search that finds two reads the word as itself rather than either ingredient (PC-180's rule).
+        builder.HasKey(word => new { word.Word, word.IngredientId });
+        builder.Property(word => word.Word).HasMaxLength(ProjectionLengths.Word);
+        builder.HasIndex(word => word.IngredientId);
+        builder.HasOne<SearchIngredient>().WithMany()
+            .HasForeignKey(word => word.IngredientId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

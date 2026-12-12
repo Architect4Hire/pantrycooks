@@ -9,10 +9,17 @@ import { SearchPage, SearchSort, decodeSearchPage } from '../models/search.model
 import { BROWSER_READ_TIMEOUT_MS, SERVER_READ_TIMEOUT_MS } from './recipes-api.service';
 import { call } from './gateway-call';
 
-/** What a search asks for: the words, the order and, after the first page, the cursor the server handed back. */
+/**
+ * What a search asks for: the words, the order, the ingredients in and out (RP.1.15) and, after the first page, the
+ * cursor the server handed back.
+ */
 export interface SearchRequest {
   readonly q: string;
   readonly sort: SearchSort;
+  /** Ingredients every recipe has, as the cook named them; the server reads them. */
+  readonly include: readonly string[];
+  /** Ingredients no recipe has. */
+  readonly exclude: readonly string[];
   readonly cursor: string | null;
 }
 
@@ -34,6 +41,8 @@ export class SearchApiService {
     if (request.q) params = params.set('q', request.q);
     if (request.sort !== 'relevance') params = params.set('sort', request.sort);
     if (request.cursor) params = params.set('cursor', request.cursor);
+    for (const word of request.include) params = params.append('include', word);
+    for (const word of request.exclude) params = params.append('exclude', word);
     const path = '/api/v1/search/recipes';
 
     if (!this.server) {
