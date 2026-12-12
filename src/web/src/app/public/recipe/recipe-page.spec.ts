@@ -22,6 +22,7 @@ import {
   servingsParam,
   unitsParam,
 } from '../../services/recipes-api.service';
+import { StepTimers } from '../../core/cooking/step-timers';
 import { PreferencesApiService } from '../../services/preferences-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
 import { STRUCTURED_DATA_ID } from './recipe-head';
@@ -712,6 +713,8 @@ describe('RecipePageComponent', () => {
   beforeEach(() => {
     startSession = { status: 'signed-out' };
     preferredUnits = 'us';
+    // Timers and checks are the tab's: no spec inherits another's, and a spec may seed its own after this.
+    sessionStorage.clear();
   });
 
   async function open(at = '/recipes/weeknight-chicken-traybake'): Promise<HTMLElement> {
@@ -817,10 +820,13 @@ describe('RecipePageComponent', () => {
       expect(lists.map((list) => list.start)).toEqual([1, 3]);
       expect(steps.map((step) => step.value)).toEqual([1, 2, 3]);
       expect(steps.map((step) => step.id)).toEqual(['step-1', 'step-2', 'step-3']);
+      // On paper the time in words; on screen a timer to start (RP.2.4).
       expect(text(steps[1].querySelector('.timer'))).toBe('Timer: 45 min');
       expect(text(steps[2].querySelector('.timer'))).toBe('Timer: 5 min');
-      // No timer button until RP.2.4 builds the timer.
-      expect(el.querySelector('pc-timer-button')).toBeNull();
+      expect(Array.from(el.querySelectorAll('ol pc-timer-button button')).map((button) => text(button))).toEqual([
+        'Start 45-min timer',
+        'Start 5-min timer',
+      ]);
       expect(steps[1].querySelector('img')!.getAttribute('loading')).toBe('lazy');
     });
 
@@ -881,7 +887,8 @@ describe('RecipePageComponent', () => {
         'Sign in to add to your shopping list',
       ]);
       // Nothing personal is drawn: no pantry match, no plan day, no list line.
-      expect(el.querySelector('pc-pantry-match, pc-plan-day, pc-check-row, pc-pantry-status')).toBeNull();
+      // Nothing personal: no pantry match, plan or status. The lines to tick off are the tab's own (RP.2.5).
+      expect(el.querySelector('pc-pantry-match, pc-plan-day, pc-pantry-status')).toBeNull();
     });
 
     it('never asks a signed-in cook to sign in', async () => {
@@ -955,7 +962,8 @@ describe('RecipePageComponent', () => {
         const lines = Array.from(card('Ingredients')!.querySelectorAll('li'));
         expect(lines.length).toBe(3);
         expect(lines.every(printed)).withContext('every ingredient line').toBeTrue();
-        const steps = Array.from(card('Method')!.querySelectorAll('li'));
+        // The method's steps: the timers tray above them is screen-only.
+        const steps = Array.from(card('Method')!.querySelectorAll('ol[pcRuledList] > li'));
         expect(steps.length).toBe(3);
         expect(steps.every(printed)).withContext('every step').toBeTrue();
         expect(printed(card('Method')!.querySelector('.timer')))
@@ -1172,7 +1180,7 @@ describe('RecipePageComponent', () => {
       await settle();
 
       expect(lines(el)).toEqual(['10 chicken thighs', 'about 2 1/2 peppers', '2 1/2 tbsp olive oil']);
-      expect(el.querySelector('pc-topic-card .amount')).not.toBeNull();
+      expect(el.querySelector('pc-topic-card pc-check-row .quantity')).not.toBeNull();
       expect(el.querySelector('pc-sheet.ingredients')!.getAttribute('aria-busy')).toBeNull();
       expect(text(el.querySelector('.scaled-note'))).toBe(
         'Scaled from 4 to 5 servings. Amounts are rounded to kitchen measures; the method’s amounts, times and pan size are as written.',
@@ -1275,6 +1283,87 @@ describe('RecipePageComponent', () => {
       const data = JSON.parse(structuredData()!.textContent!);
       expect(data.recipeIngredient).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
       expect(doc.head.querySelector('link[rel="canonical"]')!.getAttribute('href')).not.toContain('servings');
+    });
+  });
+
+  describe('cooking from the page (RP.2.3, RP.2.4, RP.2.5)', () => {
+    beforeEach(() => {
+      sessionStorage.clear();
+      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' };
+    });
+
+    afterEach(() => {
+      for (const timer of TestBed.inject(StepTimers).timers()) TestBed.inject(StepTimers).reset(timer.key);
+      sessionStorage.clear();
+    });
+
+    const rows = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('pc-topic-card pc-check-row'));
+
+    it('lists each ingredient as a line to tick off, kept for the tab and cleared at a press', async () => {
+      const el = await open();
+      expect(rows(el).map(text)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+      expect(el.querySelector('.clear-checks')).toBeNull();
+
+      rows(el)[1].querySelector('input')!.click();
+      harness.fixture.detectChanges();
+      expect(rows(el)[1].hasAttribute('data-checked')).toBeTrue();
+      expect(JSON.parse(sessionStorage.getItem(`pc-checked:${page.kind === 'ready' ? page.recipe.id : ''}`)!)).toEqual([
+        'l2',
+      ]);
+
+      el.querySelector<HTMLButtonElement>('.clear-checks button')!.click();
+      harness.fixture.detectChanges();
+      expect(rows(el).some((row) => row.hasAttribute('data-checked'))).toBeFalse();
+      expect(el.querySelector('.clear-checks')).toBeNull();
+    });
+
+    it('brings the tab’s checks back after it loads, and the server never sees them', async () => {
+      sessionStorage.setItem('pc-checked:0193a6c0-0000-7000-8000-00000000aaaa', JSON.stringify(['l1', 'l3']));
+      const el = await open();
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+
+      expect(rows(el).map((row) => row.hasAttribute('data-checked'))).toEqual([true, false, true]);
+    });
+
+    it('reads another recipe’s checks when an in-app link opens it, and never writes over them', async () => {
+      sessionStorage.setItem('pc-checked:other', JSON.stringify(['l3']));
+      const el = await open();
+      await harness.fixture.whenStable();
+
+      const before = harness.routeDebugElement!.componentInstance;
+      page = { kind: 'ready', recipe: recipe({ id: 'other', slug: 'other-recipe' }), readAt: '2026-12-11T15:30:00Z' };
+      await harness.navigateByUrl('/recipes/other-recipe');
+      harness.fixture.detectChanges();
+      // The same page, reused for the new recipe, as the router does: its first-render work does not run again.
+      expect(harness.routeDebugElement!.componentInstance).toBe(before);
+
+      expect(rows(el).map((row) => row.hasAttribute('data-checked'))).toEqual([false, false, true]);
+      rows(el)[0].querySelector('input')!.click();
+      harness.fixture.detectChanges();
+      expect(JSON.parse(sessionStorage.getItem('pc-checked:other')!)).toEqual(['l3', 'l1']);
+    });
+
+    it('starts a step’s timer, which the tray above the method then holds', async () => {
+      const el = await open();
+      expect(el.querySelector('pc-timers-tray section')).toBeNull();
+
+      el.querySelector<HTMLButtonElement>('ol pc-timer-button button')!.click();
+      harness.fixture.detectChanges();
+
+      const tray = el.querySelector('pc-timers-tray section')!;
+      expect(text(tray.querySelector('h2'))).toBe('Timers');
+      expect(text(tray.querySelector('.which'))).toBe('Step 2');
+      expect(text(tray.querySelector('pc-timer-button .words'))).toBe('Pause · 45:00 left');
+    });
+
+    it('opens cook mode as the page’s primary action, at the count and in the system on screen', async () => {
+      const el = await open();
+      const cook = Array.from(el.querySelectorAll<HTMLAnchorElement>('pc-page-head a')).find(
+        (link) => text(link) === 'Start cook mode',
+      )!;
+      expect(cook.getAttribute('href')).toBe('/recipes/weeknight-chicken-traybake/cook');
+      expect(cook.getAttribute('variant')).toBe('primary');
     });
   });
 

@@ -129,7 +129,8 @@ and this list is kept in step with it.
 - `PcSwitchComponent` (`pc-switch`): an on/off setting with `role="switch"`, a visible label by id, and a look that is
   not colour alone ("Cook from my pantry")
 - `PcTimerButtonComponent` (`pc-timer-button`): "Start 15-min timer" on the tomato tone; running, paused and done
-  states; the timer itself is the consumer's service
+  states; the timer itself is the consumer's service. `duration` names a length that is not whole minutes in the
+  consumer's words ("Start 1 min 30 sec timer", RP.2.4)
 - `PcRatingComponent` (`pc-rating`): stars as a read-out (`aria-label="4.8 out of 5"`) or an input (radio group);
   amber; the count beside it is the consumer's text
 - `PcTokenChipComponent` (`pc-token-chip`): a removable filter token — `include | exclude | active` — with a labelled
@@ -137,7 +138,8 @@ and this list is kept in step with it.
 - `PcRecipeCardComponent` (`pc-recipe-card`): a `pc-media-card` for a recipe — picture, Tested badge, save toggle,
   title link, rating, time and level facts, optional `pc-match-bar`, and an actions slot (Add to plan, add to list)
 - `PcCheckRowComponent` (`pc-check-row`): a checkbox line for prep check-off and shopping lists — label, optional
-  quantity, optional trailing status; a checked line is struck through and dimmed, and still announced
+  quantity, optional trailing status; a checked line is struck through and dimmed, and still announced. In a
+  `ul[pcRuledList]` its box takes the row's dot (RP.2.5); on paper it is its words, with no box and nothing struck
 - `PcAisleGroupComponent` (`pc-aisle-group`): a named group of `pc-check-row`s under an uppercase aisle label
 - `PcPlanDayComponent` (`pc-plan-day`): one day of a plan — day, meal, note, `today` and `empty` states
 - `PcCountBadgeComponent` (`pc-count-badge`): the header cart count on `--pc-orange`, read with its button's label

@@ -13,6 +13,17 @@
     }
     <!-- The browser's own print dialog, whose "Save as PDF" is the saved copy (PC-164). Drawn on the server so it
          moves nothing when the page hydrates; with JavaScript off the browser's own Print gives the same card. -->
+    <!-- Cook mode (RP.2.3) at the count and in the system on screen, the page's one primary action. -->
+    @if (recipe(); as recipe) {
+      <a
+        pcPageHeadActions
+        pcButton
+        variant="primary"
+        [routerLink]="['/recipes', recipe.slug, 'cook']"
+        [queryParams]="cookParams()"
+        >Start cook mode</a
+      >
+    }
     @if (recipe()) {
       <button pcPageHeadActions pcButton variant="secondary" type="button" (click)="print()">
         Print or save as PDF
@@ -121,38 +132,29 @@
                     @if (group.heading) {
                       <h3 class="group">{{ group.heading }}</h3>
                     }
-                    <ul pcRuledList>
-                      @for (line of group.lines; track line.id) {
-                        <li>
-                          @if (line.scaled?.state === 'scaled' ? line.scaled : null; as scaledLine) {
-                            <strong class="amount">{{ scaledAmountWords(scaledLine) }}</strong> {{ scaledLine.rest }}
-                            @for (note of scaledNoteWords(scaledLine); track note) {
-                              <span class="line-note">({{ note }})</span>
-                            }
-                          } @else {
-                            {{ line.text }}
-                            @if (line.scaled?.state === 'not-scaled') {
-                              <span class="line-note"
-                                >({{
-                                  scaled()
-                                    ? 'not scaled: adjust it for ' + servingsWords(shownServings() ?? 1)
-                                    : notConvertedWords(shownSystem())
-                                }})</span
-                              >
-                            }
-                          }
-                        </li>
-                      }
-                    </ul>
+                    <!-- Lines to tick off while prepping (RP.2.5): the tab's own, never sent anywhere. -->
+                    <pc-ingredient-checklist
+                      [recipeId]="recipe.id"
+                      [lines]="group.lines"
+                      idPrefix="ingredient"
+                      [leftAloneWords]="leftAloneWords()"
+                    />
                   }
                 }
               } @else {
                 <p>No ingredients are listed for this recipe yet.</p>
               }
             </pc-sheet>
+            @if (checkedCount() > 0) {
+              <p class="clear-checks screen-only">
+                <button pcButton variant="text" type="button" (click)="clearChecks()">Clear checks</button>
+              </p>
+            }
           </pc-topic-card>
 
           <pc-topic-card heading="Method" wide>
+            <!-- Every timer in the tab, with the alarms when one ends (RP.2.4). Off paper. -->
+            <pc-timers-tray />
             <pc-sheet>
               @if (hasSteps()) {
                 @for (group of recipe.stepGroups; track group.id) {
@@ -165,7 +167,20 @@
                         <li [attr.value]="step.number" [id]="'step-' + step.number">
                           <p class="step-text">{{ step.text }}</p>
                           @if (step.timerSeconds !== null) {
-                            <p class="timer">
+                            <!-- On screen a timer to start; on paper the time in words. -->
+                            @let view = timers.view(recipe.id, step.id);
+                            <p class="step-timer screen-only">
+                              <pc-timer-button
+                                [minutes]="timerLength(step.timerSeconds).minutes"
+                                [duration]="timerLength(step.timerSeconds).duration"
+                                [state]="view.state"
+                                [remaining]="view.remaining"
+                                [step]="'step ' + step.number"
+                                [announce]="false"
+                                (action)="timers.act(timerTarget(recipe, step), $event)"
+                              />
+                            </p>
+                            <p class="timer paper-only">
                               <pc-icon name="timer" /><span class="pc-sr-only">Timer: </span
                               >{{ timerWords(step.timerSeconds) }}
                             </p>

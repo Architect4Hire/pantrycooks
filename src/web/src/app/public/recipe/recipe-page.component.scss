@@ -87,6 +87,14 @@
   margin: 0;
 }
 
+.step-timer {
+  margin: var(--pc-space-2) 0 0;
+}
+
+.clear-checks {
+  margin: var(--pc-space-2) 0 0;
+}
+
 .timer {
   display: inline-flex;
   align-items: center;

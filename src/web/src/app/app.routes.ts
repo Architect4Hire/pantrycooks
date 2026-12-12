@@ -5,7 +5,7 @@ import { HUB_KINDS } from './models/hub.models';
 import { browsePageResolver } from './public/browse/browse-page.resolver';
 import { homePageResolver } from './public/home/home-page.resolver';
 import { hubPageResolver } from './public/hub/hub-page.resolver';
-import { recipePageResolver } from './public/recipe/recipe-page.resolver';
+import { COOK_PATH, recipePageResolver } from './public/recipe/recipe-page.resolver';
 import { searchPageResolver } from './public/search/search-page.resolver';
 
 /**
@@ -35,6 +35,16 @@ const pages: Routes = [
     resolve: { page: recipePageResolver },
     runGuardsAndResolvers: 'paramsChange',
     loadComponent: () => import('./public/recipe/recipe-page.component').then((m) => m.RecipePageComponent),
+  },
+  {
+    // Cook mode (RP.2.3): one step to a screen, full-screen and tomato, read through the recipe's own resolver at the
+    // count and in the system the recipe page was showing. A step is a query parameter, so moving between steps is
+    // not a navigation the resolver reads again for.
+    path: COOK_PATH,
+    resolve: { page: recipePageResolver },
+    runGuardsAndResolvers: 'paramsChange',
+    data: { frame: 'focus', tone: 'tomato' },
+    loadComponent: () => import('./public/cook/cook-mode.component').then((m) => m.CookModeComponent),
   },
   {
     // Search (RP.1.13): read before the page renders, which also sets the response's 400 or 503. A new search, a new

@@ -1,0 +1,139 @@
+<div class="cook">
+  <!-- The bar: the way back, the page's one headline, where the cook is, and the screen. -->
+  <div class="bar">
+    @if (recipe(); as recipe) {
+      <a pcBackLink [routerLink]="['/recipes', recipe.slug]" [queryParams]="recipeParams()">Back to the recipe</a>
+    }
+    <h1 class="title">{{ headline() }}</h1>
+    @if (recipe()) {
+      @if (total() > 0) {
+        <pc-progress [value]="percent()" label="Through the method" [valueText]="where()" />
+      }
+      @if (wakeLock.supported()) {
+        <pc-switch label="Keep screen on" [checked]="wakeLock.wanted()" (checkedChange)="wakeLock.set($event)" />
+        @if (detected() && wakeLock.wanted() && !wakeLock.active()) {
+          <p class="note">The screen can’t be kept on just now; your browser didn’t allow it.</p>
+        }
+      } @else if (detected()) {
+        <p class="note">Your browser can’t keep the screen on, so turn up your screen’s timeout while you cook.</p>
+      }
+    }
+  </div>
+
+  @switch (page().kind) {
+    @case ('not-found') {
+      <pc-notice>It may have been renamed or taken down. <a href="/">Go to the home page</a>.</pc-notice>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error">PantryCooks couldn’t load this recipe just now; try again in a moment.</pc-notice>
+    }
+  }
+
+  @if (recipe(); as recipe) {
+    <pc-timers-tray />
+
+    @if (current(); as shown) {
+      <div class="layout">
+        <section
+          class="cook-step"
+          aria-labelledby="cook-step-heading"
+          (pointerdown)="onPointerDown($event)"
+          (pointerup)="onPointerUp($event)"
+          (pointercancel)="onPointerCancel()"
+        >
+          @if (shown.heading) {
+            <p class="group">{{ shown.heading }}</p>
+          }
+          <h2 #stepHeading id="cook-step-heading" class="number" tabindex="-1">
+            Step {{ shown.step.number }} <span class="of">of {{ total() }}</span>
+          </h2>
+          <p class="text">{{ shown.step.text }}</p>
+          @if (shown.step.timerSeconds !== null) {
+            @let view = timers.view(recipe.id, shown.step.id);
+            <p class="timer">
+              <pc-timer-button
+                [minutes]="timerLength(shown.step.timerSeconds).minutes"
+                [duration]="timerLength(shown.step.timerSeconds).duration"
+                [state]="view.state"
+                [remaining]="view.remaining"
+                [step]="'step ' + shown.step.number"
+                [announce]="false"
+                (action)="timers.act(timerTarget(recipe, shown.step), $event)"
+              />
+            </p>
+          }
+          @if (shown.step.picture; as picture) {
+            <figure class="picture">
+              <pc-recipe-picture [picture]="picture" sizes="(min-width: 60rem) 32rem, 100vw" />
+            </figure>
+          }
+        </section>
+
+        <section class="for-step" aria-labelledby="cook-for-step">
+          <h2 id="cook-for-step" class="side-heading">For this step</h2>
+          @if (stepLines().length > 0) {
+            <pc-ingredient-checklist
+              [recipeId]="recipe.id"
+              [lines]="stepLines()"
+              idPrefix="step"
+              [leftAloneWords]="leftAloneWords()"
+            />
+          } @else {
+            <p class="none">No ingredients are named for this step.</p>
+          }
+          <p class="all">
+            <button pcButton variant="secondary" type="button" (click)="allOpen.set(true)">All ingredients</button>
+          </p>
+        </section>
+      </div>
+
+      <nav class="moves" aria-label="Steps">
+        <button
+          pcButton
+          variant="secondary"
+          size="lg"
+          type="button"
+          [attr.aria-disabled]="isFirst() || null"
+          (click)="previous()"
+        >
+          ‹ Previous
+        </button>
+        @if (isLast()) {
+          <a
+            pcButton
+            variant="primary"
+            size="lg"
+            [routerLink]="['/recipes', recipe.slug]"
+            [queryParams]="recipeParams()"
+            >Done</a
+          >
+        } @else {
+          <button pcButton variant="primary" size="lg" type="button" (click)="next()">Next ›</button>
+        }
+      </nav>
+    } @else {
+      <pc-notice>No method is written for this recipe yet.</pc-notice>
+    }
+
+    <pc-drawer
+      [open]="allOpen()"
+      heading="All ingredients"
+      [description]="recipe.title"
+      (closeRequested)="allOpen.set(false)"
+    >
+      @for (group of recipe.ingredientGroups; track group.id) {
+        @if (group.lines.length > 0) {
+          @if (group.heading) {
+            <h3 class="drawer-group">{{ group.heading }}</h3>
+          }
+          <pc-ingredient-checklist
+            [recipeId]="recipe.id"
+            [lines]="group.lines"
+            idPrefix="all"
+            [leftAloneWords]="leftAloneWords()"
+          />
+        }
+      }
+    </pc-drawer>
+  }
+</div>

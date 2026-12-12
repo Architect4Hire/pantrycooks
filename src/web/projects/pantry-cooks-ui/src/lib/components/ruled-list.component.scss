@@ -92,3 +92,26 @@
     text-align: center;
   }
 }
+
+/* A row that is a line to tick off — a `pc-check-row` (RP.2.5) — draws its own box, which is the row's marker: it
+   takes no dot and no margin for one, and its 44px label sets the row's height. On paper the box is left off (the
+   check row's own print rule), so the dot comes back in its margin. */
+:host(ul) ::ng-deep > li:has(> pc-check-row) {
+  padding-block: 0;
+  padding-inline-start: 0;
+}
+
+:host(ul) ::ng-deep > li:has(> pc-check-row)::before {
+  content: none;
+}
+
+@media print {
+  :host(ul) ::ng-deep > li:has(> pc-check-row) {
+    padding-block: var(--pc-space-1);
+    padding-inline-start: 1.5rem;
+  }
+
+  :host(ul) ::ng-deep > li:has(> pc-check-row)::before {
+    content: '';
+  }
+}

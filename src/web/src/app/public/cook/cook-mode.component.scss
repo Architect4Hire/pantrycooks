@@ -1,0 +1,120 @@
+:host {
+  display: block;
+}
+
+/* The whole screen, framed from the public tokens as every public page frames itself. Large type: a cook reads
+   this from across a counter. */
+.cook {
+  display: grid;
+  gap: var(--pc-space-4);
+  min-block-size: 100dvh;
+  align-content: start;
+  max-inline-size: var(--pc-public-width);
+  margin-inline: auto;
+  padding: var(--pc-space-4) var(--pc-public-gutter) var(--pc-space-6);
+}
+
+.bar {
+  display: grid;
+  gap: var(--pc-space-2);
+}
+
+.title {
+  margin: 0;
+  font: 600 var(--pc-font-size-lg) / var(--pc-leading-tight) var(--pc-font-display);
+  color: var(--pc-text);
+}
+
+.note {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  max-inline-size: var(--pc-measure-prose);
+}
+
+.layout {
+  display: grid;
+  gap: var(--pc-space-6);
+  container-type: inline-size;
+}
+
+/* The step beside its ingredients once both fit; the ingredients below it before then. */
+@media (min-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.cook-step {
+  display: grid;
+  gap: var(--pc-space-3);
+  touch-action: pan-y pinch-zoom;
+}
+
+.group {
+  margin: 0;
+  color: var(--pc-tone-text);
+  font-weight: 600;
+}
+
+.number {
+  margin: 0;
+  font: 700 var(--pc-font-size-2xl) / var(--pc-leading-tight) var(--pc-font-display);
+  color: var(--pc-text);
+}
+
+.of {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-lg);
+  font-weight: 600;
+}
+
+.text {
+  margin: 0;
+  font-size: var(--pc-font-size-xl);
+  line-height: var(--pc-leading-normal);
+  max-inline-size: var(--pc-measure-prose);
+  color: var(--pc-text);
+}
+
+.timer,
+.picture,
+.all,
+.none {
+  margin: 0;
+}
+
+.picture {
+  max-inline-size: var(--pc-measure-field);
+}
+
+.side-heading,
+.drawer-group {
+  margin: 0 0 var(--pc-space-2);
+  font: 600 var(--pc-font-size-md) / var(--pc-leading-tight) var(--pc-font-display);
+  color: var(--pc-text);
+}
+
+.for-step {
+  display: grid;
+  gap: var(--pc-space-3);
+  align-content: start;
+}
+
+.none {
+  color: var(--pc-text-muted);
+}
+
+/* Previous and Next stay at the bottom of the screen, in reach of a wet thumb, however long the step is. */
+.moves {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pc-space-3);
+  margin-inline: calc(-1 * var(--pc-public-gutter));
+  padding: var(--pc-space-3) var(--pc-public-gutter);
+  border-block-start: 1px solid var(--pc-border);
+  background: var(--pc-bg);
+}

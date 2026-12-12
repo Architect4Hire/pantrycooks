@@ -35,6 +35,16 @@ export function timerWords(seconds: number): string {
   return rest === 0 ? whole : `${whole} ${rest} sec`;
 }
 
+/**
+ * A step's timer length as its button names it (RP.2.4): a whole number of minutes under an hour is the button's own
+ * "15-min"; anything else — "1 min 30 sec", "1 hr 30 min" — is said in words.
+ */
+export function timerLength(seconds: number): { readonly minutes: number; readonly duration: string } {
+  return seconds % 60 === 0 && seconds < 3600
+    ? { minutes: seconds / 60, duration: '' }
+    : { minutes: 0, duration: timerWords(seconds) };
+}
+
 export const DIFFICULTY_WORDS: Readonly<Record<RecipeDifficulty, string>> = {
   easy: 'Easy',
   medium: 'Medium',

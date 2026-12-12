@@ -29,6 +29,11 @@ interface PageFrame {
   readonly tone: PageTone | null;
   /** An account door (`data: { door }`): the page beside a photograph, with no header or footer. */
   readonly door: AccountDoor | null;
+  /**
+   * A full-screen flow (`data: { frame: 'focus' }`, cook mode, RP.2.3): the page alone, with no header, footer or skip
+   * link, in either half, and its tone honoured in the public half too.
+   */
+  readonly focus: boolean;
 }
 
 /**
@@ -39,6 +44,7 @@ export function pageFrameOf(root: ActivatedRouteSnapshot): PageFrame {
   let width: PageWidth = 'standard';
   let tone: PageTone | null = null;
   let door: AccountDoor | null = null;
+  let focus = false;
   for (let route: ActivatedRouteSnapshot | null = root; route; route = route.firstChild) {
     const askedWidth: unknown = route.data['pageWidth'];
     if (typeof askedWidth === 'string' && WIDTHS.includes(askedWidth)) width = askedWidth as PageWidth;
@@ -47,8 +53,9 @@ export function pageFrameOf(root: ActivatedRouteSnapshot): PageFrame {
     const askedDoor: unknown = route.data['door'];
     if (typeof askedDoor === 'string' && (ACCOUNT_DOORS as readonly string[]).includes(askedDoor))
       door = askedDoor as AccountDoor;
+    if (route.data['frame'] === 'focus') focus = true;
   }
-  return { width, tone, door };
+  return { width, tone, door, focus };
 }
 
 /** What the browser is told about the photograph's shown width, so it fetches the smallest rendition that fills it. */
@@ -72,6 +79,10 @@ const DOOR_PHOTO_SIZES = '(min-width: 56rem) 52vw, 100vw';
  *   the grid draws it on the left. Below 56rem it is a short band above the column. The router outlet stays where
  *   it is, so moving between a door and any other page never re-creates the page.
  *
+ * - **In a full-screen flow** (`data: { frame: 'focus' }` — cook mode) there is no header, footer or skip link in
+ *   either half: the page is the whole screen, with its own way back, and the route's tone is set on `<main>` in the
+ *   public half too, so cook mode is tomato wherever it is served from.
+ *
  * The header, the footer and the page share one centred column: the standard width, or the wide one when the page
  * is wide (`--pc-frame-width`). A reading-width page keeps the column's left edge rather than centring itself, so
  * its title sits under the wordmark on every page.
@@ -87,7 +98,7 @@ const DOOR_PHOTO_SIZES = '(min-width: 56rem) 52vw, 100vw';
   host: {
     '[attr.data-half]': 'half',
     '[attr.data-page-width]': 'half === "app" ? frame().width : null',
-    '[attr.data-frame]': 'door() ? "door" : null',
+    '[attr.data-frame]': 'door() ? "door" : frame().focus ? "focus" : null',
   },
   templateUrl: './site-frame.component.html',
   styleUrls: ['./site-frame.component.scss', './site-frame.door.scss'],
@@ -116,6 +127,12 @@ export class SiteFrameComponent {
   });
 
   protected readonly photoSizes = DOOR_PHOTO_SIZES;
+
+  /** A full-screen flow: no header, footer or skip link. */
+  protected readonly focus = computed(() => this.frame().focus);
+
+  /** The tone on `<main>`: the app's areas, and a full-screen flow's in either half. */
+  protected readonly tone = computed(() => (this.half === 'app' || this.focus() ? this.frame().tone : null));
 
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 

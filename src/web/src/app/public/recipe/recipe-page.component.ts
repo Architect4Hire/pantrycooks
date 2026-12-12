@@ -26,12 +26,18 @@ import {
   PcSegmentedOption,
   PcServingsStepperComponent,
   PcSheetComponent,
+  PcTimerButtonComponent,
   PcTopicCardComponent,
 } from '@pantry-cooks/ui';
 import { map } from 'rxjs';
 
 import { injectPublicOrigin } from '../../core/public-origin';
-import { AllergenState, DietState, MeasuringSystem, Recipe } from '../../models/recipe.models';
+import { CheckOff } from '../../core/cooking/check-off';
+import { CookingPlatform } from '../../core/cooking/cooking-platform';
+import { StepTimers, TimerTarget } from '../../core/cooking/step-timers';
+import { AllergenState, DietState, MeasuringSystem, Recipe, RecipeStep } from '../../models/recipe.models';
+import { IngredientChecklistComponent } from '../../shared/cooking/ingredient-checklist.component';
+import { TimersTrayComponent } from '../../shared/cooking/timers-tray.component';
 import { PreferencesApiService } from '../../services/preferences-api.service';
 import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService, unitsParam } from '../../services/recipes-api.service';
 import { SessionService } from '../../services/session.service';
@@ -58,6 +64,7 @@ import {
   servingsWords,
   tagRows,
   taxonomyRows,
+  timerLength,
   timerWords,
 } from './recipe-words';
 
@@ -110,7 +117,10 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     PcSegmentedComponent,
     PcServingsStepperComponent,
     PcSheetComponent,
+    PcTimerButtonComponent,
     PcTopicCardComponent,
+    IngredientChecklistComponent,
+    TimersTrayComponent,
     KitchenPanelComponent,
     RecipeBoxPanelComponent,
     RecipePictureComponent,
@@ -128,6 +138,10 @@ export class RecipePageComponent {
   private readonly recipes = inject(RecipesApiService);
   private readonly session = inject(SessionService);
   private readonly preferences = inject(PreferencesApiService);
+  private readonly checkOff = inject(CheckOff);
+  private readonly platform = inject(CookingPlatform);
+  protected readonly timers = inject(StepTimers);
+  protected readonly timerLength = timerLength;
 
   protected readonly page = toSignal(this.route.data.pipe(map((data) => data['page'] as RecipePage)), {
     requireSync: true,
@@ -187,6 +201,26 @@ export class RecipePageComponent {
   protected readonly servingsWords = servingsWords;
   protected readonly conversionWords = conversionWords;
   protected readonly notConvertedWords = notConvertedWords;
+  /** What a line left as written says, in this read's terms. */
+  protected readonly leftAloneWords = computed(() =>
+    this.scaled()
+      ? `not scaled: adjust it for ${servingsWords(this.shownServings() ?? 1)}`
+      : this.converted()
+        ? notConvertedWords(this.shownSystem())
+        : '',
+  );
+  /** How many lines are ticked off: "Clear checks" shows once there is one (RP.2.5). */
+  protected readonly checkedCount = computed(() => {
+    const recipe = this.recipe();
+    return recipe ? this.checkOff.count(recipe.id) : 0;
+  });
+  /** Cook mode at the count and in the system on screen (RP.2.3). */
+  protected readonly cookParams = computed(() => ({
+    servings: this.scaled() ? this.shownServings() : null,
+    units: this.converted() ? this.shownSystem() : null,
+  }));
+  /** Set after the first render: what the tab holds is read only from then on. */
+  private rendered = false;
   /** Which press the latest read answers, so an answer that arrives after a later press is dropped. */
   private press = 0;
 
@@ -238,14 +272,25 @@ export class RecipePageComponent {
   constructor() {
     // Written as the data arrives rather than from an effect, so the server has the head in hand before it
     // serializes the page.
-    this.route.data
-      .pipe(takeUntilDestroyed())
-      .subscribe((data) => this.head.show(data['page'] as RecipePage, this.origin));
+    this.route.data.pipe(takeUntilDestroyed()).subscribe((data) => {
+      const page = data['page'] as RecipePage;
+      this.head.show(page, this.origin);
+      // Another recipe in the same page (an in-app link): its checks, once the page is in the browser.
+      if (this.rendered && page.kind === 'ready') this.checkOff.load(page.recipe.id);
+    });
     inject(DestroyRef).onDestroy(() => this.head.clear());
 
     // A signed-in cook's own system (RP.0.7), applied once the page has loaded and only in the browser: the server's
     // page is the same for every visitor. An address that already chose a system is the cook's latest word, and wins.
     afterNextRender(async () => {
+      // The tab's checks and timers, and what this browser can do for a timer: the browser's to say, after render,
+      // so hydration finds the server's page.
+      this.rendered = true;
+      const recipe = this.recipe();
+      if (recipe) this.checkOff.load(recipe.id);
+      this.timers.restore();
+      this.platform.detect();
+
       if (unitsParam(this.route.snapshot.queryParamMap.get('units')) !== null) return;
       await this.session.ensureChecked();
       if (this.session.session().status !== 'signed-in') return;
@@ -312,6 +357,23 @@ export class RecipePageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** The timer a step's button starts (RP.2.4). */
+  protected timerTarget(recipe: Recipe, step: RecipeStep): TimerTarget {
+    return {
+      recipeId: recipe.id,
+      recipeTitle: recipe.title,
+      recipeSlug: recipe.slug,
+      stepId: step.id,
+      stepNumber: step.number,
+      seconds: step.timerSeconds ?? 0,
+    };
+  }
+
+  protected clearChecks(): void {
+    const recipe = this.recipe();
+    if (recipe) this.checkOff.clear(recipe.id);
   }
 
   /**

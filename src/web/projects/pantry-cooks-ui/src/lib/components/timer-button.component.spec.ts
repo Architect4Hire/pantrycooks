@@ -33,6 +33,25 @@ describe('PcTimerButtonComponent', () => {
     }
   });
 
+  it('names a length that is not whole minutes in the consumer’s words', () => {
+    const fixture = TestBed.createComponent(PcTimerButtonComponent);
+    fixture.componentRef.setInput('duration', '1 min 30 sec');
+    fixture.componentRef.setInput('step', 'step 4');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.words')!.textContent).toBe('Start 1 min 30 sec timer');
+    expect(el.querySelector('button')!.getAttribute('aria-label')).toBe('Start 1 min 30 sec timer, step 4');
+  });
+
+  it('leaves the announcement to the page when asked, so a timer drawn twice is said once', () => {
+    const fixture = TestBed.createComponent(PcTimerButtonComponent);
+    fixture.componentRef.setInput('minutes', 15);
+    fixture.componentRef.setInput('state', 'done');
+    fixture.componentRef.setInput('announce', false);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!.textContent).toBe('');
+  });
+
   it('announces done once, and says nothing while it runs', () => {
     expect(mount('running', '12:34').el.querySelector('[role="alert"]')!.textContent).toBe('');
     expect(mount('done').el.querySelector('[role="alert"]')!.textContent).toBe('Timer done for step 1.');

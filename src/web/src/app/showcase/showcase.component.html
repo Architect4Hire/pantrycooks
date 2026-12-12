@@ -123,6 +123,22 @@
           }
         </div>
         <pc-check-row label="A line that cannot be ticked" [disabled]="true" />
+        <p class="note">On a sheet, in a ruled list, a check row's box takes the row's dot (RP.2.5):</p>
+        <pc-sheet>
+          <ul pcRuledList>
+            @for (line of lines.slice(0, 3); track line.id) {
+              <li>
+                <pc-check-row
+                  [inputId]="'sheet-' + line.id"
+                  [label]="line.text"
+                  [quantity]="line.quantity"
+                  [checked]="prepped().has(line.id)"
+                  (checkedChange)="togglePrepped(line.id, $event)"
+                />
+              </li>
+            }
+          </ul>
+        </pc-sheet>
       </pc-card>
 
       <pc-card>
@@ -148,6 +164,10 @@
           @for (state of timerStates; track state) {
             <pc-timer-button [minutes]="10" [state]="state" remaining="04:10" [step]="'step ' + state" />
           }
+        </p>
+        <p class="note">A timer that is not a whole number of minutes names its length in words:</p>
+        <p class="row">
+          <pc-timer-button duration="1 min 30 sec" step="step 4" />
         </p>
       </pc-card>
     </div>

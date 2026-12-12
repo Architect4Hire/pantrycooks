@@ -22,6 +22,9 @@ export type RecipePage =
   /** Recipes did not answer, or answered in a way the page cannot read. */
   | { readonly kind: 'unavailable' };
 
+/** Cook mode's route (RP.2.3), which reads its recipe through this resolver. */
+export const COOK_PATH = 'recipes/:slug/cook';
+
 /** How long a crawler is asked to wait before it tries an unavailable page again, in seconds. */
 export const UNAVAILABLE_RETRY_AFTER_SECONDS = 120;
 
@@ -91,10 +94,16 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
       readAt: page.readAt,
     });
     if (response) response.status = 301;
-    const queryParams = { ...(servings === null ? {} : { servings }), ...(units === null ? {} : { units }) };
-    return new RedirectCommand(router.createUrlTree(['/recipes', page.recipe.slug], { queryParams }), {
-      replaceUrl: true,
-    });
+    // Cook mode (RP.2.3) reads through here too, and its 301 keeps it in cook mode, on the same step.
+    const cook = route.routeConfig?.path === COOK_PATH;
+    const step = route.queryParamMap.get('step');
+    const queryParams = {
+      ...(servings === null ? {} : { servings }),
+      ...(units === null ? {} : { units }),
+      ...(cook && step !== null ? { step } : {}),
+    };
+    const path = cook ? ['/recipes', page.recipe.slug, 'cook'] : ['/recipes', page.recipe.slug];
+    return new RedirectCommand(router.createUrlTree(path, { queryParams }), { replaceUrl: true });
   }
 
   if (server) transfer.set(key, page);

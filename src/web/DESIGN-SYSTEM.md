@@ -123,6 +123,12 @@ the wordmark, the page title and the footer all start from the same left edge on
 - **On paper the frame is nothing.** Under `@media print` the header, footer and skip link go, and `<main>` gives up
   its padding and width, so a page's print rules lay out the content and nothing else.
 
+#### A full-screen flow
+
+Cook mode (RP.2.3) is the whole screen: a route that declares `data: { frame: 'focus' }` gets no header, footer or
+skip link, in either half, and its `data: { tone }` is set on `<main>` in the public half too, so cook mode is tomato
+wherever it is served from. The page brings its own way back (`a[pcBackLink]`) and frames itself from the public tokens.
+
 #### An account door
 
 Signing in, signing up, a forgotten or reset password and a confirmed address are the doors into the account, and
@@ -722,10 +728,10 @@ errors"). The page contract's `kitchen-part` and `badge` rules fail a feature th
 | `pc-servings-stepper` | Labelled − count +, a polite `<output>` | at `min` and `max` the button is `aria-disabled` and keeps focus; `disabled` |
 | `pc-segmented` | Two to four pressed buttons (US / Metric), arrow keys move and choose | one pressed |
 | `pc-switch` | `role="switch"` named by its visible label, with an optional description | on (thumb across, tick, filled track), off, disabled |
-| `pc-timer-button` | A step's timer on tomato; emits `start`, `pause`, `resume` or `reset` by state | `idle`, `running`, `paused`, `done` (announced once, assertively) |
+| `pc-timer-button` | A step's timer on tomato; emits `start`, `pause`, `resume` or `reset` by state; `duration` names a length that is not whole minutes | `idle`, `running`, `paused`, `done` (announced once, assertively) |
 | `pc-rating` | Stars: a read-out (`role="img"`, "4.8 out of 5") or a radio group | display; input with one radio per star |
 | `pc-token-chip` | An active filter with a 44px remove button ("Remove filter: chicken") | `include` (+, teal), `exclude` (−, tomato), `active` |
-| `pc-check-row` | A drawn checkbox line: quantity, words, a trailing status outside the label | unchecked, checked (struck through, dimmed, still announced), disabled |
+| `pc-check-row` | A drawn checkbox line: quantity, words, a trailing status outside the label; in a ruled list its box takes the row's dot | unchecked, checked (struck through, dimmed, still announced), disabled; on paper its words alone |
 | `pc-aisle-group` | A list's aisle: an uppercase name over its rows, a named group | — |
 | `pc-plan-day` | One day of a plan: day, projected meal, note | `today` (`aria-current="date"`, toned edge), `empty` (dashed) |
 | `pc-count-badge` | The header's count on `--pc-orange`, read with its button's name | hidden at 0, `99+` above `max` |

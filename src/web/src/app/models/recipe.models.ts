@@ -124,6 +124,8 @@ export interface RecipeStep {
   readonly text: string;
   readonly picture: RecipePicture | null;
   readonly timerSeconds: number | null;
+  /** The ingredient lines this step uses, each one this recipe still has (PC-118): cook mode shows them beside it. */
+  readonly ingredientLineIds: readonly string[];
 }
 
 export interface RecipeStepGroup {
@@ -361,8 +363,10 @@ function step(value: unknown): RecipeStep | null {
   const words = body['text'];
   const timerSeconds = orNull(body['timerSeconds']);
   const { ok, picture } = pictureOrNull(body['picture']);
-  return ok && text(id) && whole(number) && text(words) && wholeOrNull(timerSeconds)
-    ? { id, number, text: words, picture, timerSeconds }
+  // Left out of an older answer: the step names no lines.
+  const ingredientLineIds = list(body['ingredientLineIds'] ?? [], (item) => (text(item) ? item : null));
+  return ok && text(id) && whole(number) && text(words) && wholeOrNull(timerSeconds) && ingredientLineIds
+    ? { id, number, text: words, picture, timerSeconds, ingredientLineIds }
     : null;
 }
 

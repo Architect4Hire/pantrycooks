@@ -1,0 +1,26 @@
+@if (timers.timers().length > 0) {
+  <section class="tray screen-only" aria-labelledby="pc-timers-heading">
+    <h2 id="pc-timers-heading" class="heading">Timers</h2>
+    <ul class="list">
+      @for (timer of timers.timers(); track timer.key) {
+        @let view = timers.viewOf(timer);
+        <li class="timer">
+          <span class="which">Step {{ timer.stepNumber }}</span>
+          <pc-timer-button
+            [minutes]="timerLength(timer.seconds).minutes"
+            [duration]="timerLength(timer.seconds).duration"
+            [state]="view.state"
+            [remaining]="view.remaining"
+            [step]="stepWords(timer)"
+            [announce]="false"
+            (action)="act(timer, $event)"
+          />
+        </li>
+      }
+    </ul>
+    @for (words of platformWords(); track words) {
+      <p class="platform">{{ words }}</p>
+    }
+  </section>
+}
+<pc-toast-region [toasts]="timers.toasts()" (dismissed)="timers.dismiss($event)" />

@@ -39,13 +39,23 @@ const ACTION_FOR: Readonly<Record<PcTimerState, PcTimerAction>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PcTimerButtonComponent {
-  /** The step's timer length in whole minutes, for the idle words. */
-  readonly minutes = input.required<number>();
+  /** The step's timer length in whole minutes, for the idle words: "Start 15-min timer". */
+  readonly minutes = input(0);
+  /**
+   * The length in the consumer's own words — "1 min 30 sec" — for a timer that is not a whole number of minutes; when
+   * given it is the idle words' length ("Start 1 min 30 sec timer") in place of `minutes`.
+   */
+  readonly duration = input('');
   readonly state = input<PcTimerState>('idle');
   /** The time left as the timer service formats it ("12:34"); shown while running or paused. */
   readonly remaining = input('');
   /** Names the step in the words a screen reader hears ("step 2"), so several timers on one page are told apart. */
   readonly step = input('');
+  /**
+   * Whether reaching done is announced from this button. A page that draws one timer in two places, or announces the
+   * end itself (a toast), turns it off on its buttons so the end is said once.
+   */
+  readonly announce = input(true);
 
   readonly action = output<PcTimerAction>();
 
@@ -58,14 +68,14 @@ export class PcTimerButtonComponent {
       case 'done':
         return "Time's up · Reset";
       default:
-        return `Start ${this.minutes()}-min timer`;
+        return this.duration() ? `Start ${this.duration()} timer` : `Start ${this.minutes()}-min timer`;
     }
   });
 
   protected readonly name = computed(() => (this.step() ? `${this.words()}, ${this.step()}` : this.words()));
 
   protected readonly announcement = computed(() =>
-    this.state() === 'done' ? `Timer done${this.step() ? ` for ${this.step()}` : ''}.` : '',
+    this.announce() && this.state() === 'done' ? `Timer done${this.step() ? ` for ${this.step()}` : ''}.` : '',
   );
 
   protected press(): void {

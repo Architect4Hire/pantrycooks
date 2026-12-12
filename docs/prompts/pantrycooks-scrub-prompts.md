@@ -2800,7 +2800,7 @@ both systems; report anything that differs from what was asked.
     beside the stepper, converted amounts and their notes, the address following the choice, and the cookies (no
     serving count) with a toggle and no stepper.
   - **Not run:** the live AppHost (it runs the earlier build), the recipe journey, and Lighthouse.
-## RP.2.3 Cook mode — MVP
+## RP.2.3 Cook mode — MVP — done
 
 ```text
 SCOPE: One step per screen, large type, swipe and keyboard to advance, screen wake lock, the step's ingredients
@@ -2813,7 +2813,26 @@ BEHAVIOR: Inspect what exists; show the layout; wait for approval; implement; ve
 and wake lock; report anything that differs from what was asked.
 ```
 
-## RP.2.4 Step timers — MVP
+- done
+- Delivered: cook mode at `/recipes/{slug}/cook?step=`, a public, server-rendered flow read through the recipe page's
+  resolver at the count and in the system it was showing — one step to a screen in large type, the step's own
+  ingredients beside it as check rows, an "All ingredients" drawer, the step's timer, Previous / Next held at the bottom
+  of the screen, and the screen kept on. "Start cook mode" is the recipe page's primary action.
+  Built together with RP.2.3–RP.2.5, at the owner's request, with one round of testing; one combined design was
+  approved first. The decisions are in `docs/architecture-decisions/rp-2-3-cook-mode.md` (PC-239..PC-244).
+
+  What differs from what was asked:
+  - **The frame gained a full-screen mode** (`data: { frame: 'focus' }`): no header, footer or skip link, and the route's
+    tomato tone in the public half too (PC-239). There are no ads in the public frame yet; RP.4.7 must honour it.
+  - **A step change is said once, by focus on the step's heading**, with no live region repeating it (the review).
+  - **A swipe is a finger or a pen** — never a mouse selecting text or a drag from a control — and pinch-zoom still works.
+  - **Not followed:** a `?step=` change while open; PageUp and PageDown turn steps rather than page a long one.
+- Verification: specs for every key (and Escape inside the drawer, and the arrows from a ticked checkbox), swipe and its
+  refusals, the step in the address, and the wake lock taken, retaken on return, refused, missing and let go when
+  granted late; `@design-review` (findings fixed, see the record); the built SSR host in a browser at 390px and 1440px,
+  light and dark. See RP.2.5 for the shared figures.
+
+## RP.2.4 Step timers — MVP — done
 
 ```text
 SCOPE: Inline step timers, several at once, with notifications, shown in the recipe and in cook mode.
@@ -2826,7 +2845,28 @@ BEHAVIOR: Inspect what exists; show timer behavior per platform; wait for approv
 for two timers at once; report anything that differs from what was asked.
 ```
 
-## RP.2.5 Ingredient check-off — MVP
+- done
+- Delivered: a timer on every timed step, on the recipe page and in cook mode, several at once, each keeping an end time
+  in session storage, with a "Timers" tray, and an alarm when one ends — a toast (the one announcement), a tone, a
+  vibration and a notification if allowed, asked for on the first start.
+  Built together with RP.2.3–RP.2.5, at the owner's request, with one round of testing; one combined design was
+  approved first. The decisions are in `docs/architecture-decisions/rp-2-3-cook-mode.md` (PC-239..PC-244).
+
+  What differs from what was asked:
+  - **The alarm sounds the next time the page runs**: at once in a visible tab, up to a minute late in a throttled one,
+    on return to a frozen or locked one — and the tray says so where the platform cannot notify (PC-241). A notification
+    that fires with the page asleep would need a service worker; it is not built.
+  - **`pc-timer-button` gained `duration`** ("Start 1 min 30 sec timer") and **`announce`**, so a timer drawn on the step
+    and in the tray is said once (PC-244).
+  - A timer that ended while the tab was closed comes back ended, with its toast and no tone.
+  - **A timer belongs to its recipe** (PC-245, the owner's rule after delivery): moving between a recipe's page and its
+    cook mode keeps its timers; leaving for any other page, another recipe included, discards them and their toasts,
+    and a tab reloaded elsewhere restores none. Specs cover both and were shown to fail without the rule.
+- Verification: specs for two timers at once, a frozen page catching up, pause and resume, a reload restoring them, a
+  press just after the end, and the notification asked once and its words refreshed; `@design-review`; in a browser, a
+  90-second timer ran in the tray and survived a reload, and "Notifications are off" showed where the browser refused them.
+
+## RP.2.5 Ingredient check-off — MVP — done
 
 ```text
 SCOPE: Check off ingredients while prepping, as the mockup's checkbox rows do, kept for the session.
@@ -2837,6 +2877,29 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the interaction; wait for approval; implement; verify with specs; report
 anything that differs from what was asked.
 ```
+
+- done
+- Delivered: every ingredient line is a `pc-check-row` to tick off while prepping, on the recipe page, beside cook mode's
+  step and in its drawer — kept per recipe in session storage for the tab, shared by both pages, restored after render,
+  never sent anywhere — with "Clear checks" once a line is ticked.
+  Built together with RP.2.3–RP.2.5, at the owner's request, with one round of testing; one combined design was
+  approved first. The decisions are in `docs/architecture-decisions/rp-2-3-cook-mode.md` (PC-239..PC-244).
+
+  What differs from what was asked:
+  - **Two library changes**: in a `ul[pcRuledList]` a check row's box takes the row's dot, and on paper a check row is its
+    words, with no box and nothing struck through (PC-244). The showcase shows both.
+  - **A check survives a change of count or system**, being the line's id; a recipe reached by an in-app link reads its
+    own checks, and a write never overwrites checks the page has not read (the review).
+- Review (all three prompts): `@design-review` and `@test-gap-analyzer` ran after the one round of testing. Eleven
+  findings are fixed, each with a spec; the three most serious — Escape in the drawer leaving cook mode, checks lost on
+  an in-app move, a wake lock leaked when granted late — were shown to fail without their fix. The rest are in the record.
+- Verification (all three prompts):
+  - Web: `npm run build` (library, signed-in bundle, SSR) is clean; `npm test` passes — the page contract (6 public pages,
+    no new exemption), **624 library specs** (up from 622) and **349 app specs** (up from 310). Prettier passes on every
+    file touched.
+  - **The built SSR host behind a stand-in Recipes, in a browser** at 390px and 1440px, light and dark: the recipe page's
+    check rows ticked by their label and kept, "Start cook mode", and cook mode as above.
+  - **Not run:** the live AppHost, Lighthouse and a screen reader.
 
 ---
 

@@ -1,0 +1,17 @@
+<ul pcRuledList>
+  @for (row of rows(); track row.id) {
+    <li>
+      <pc-check-row
+        [inputId]="idPrefix() + '-' + row.id"
+        [label]="row.label"
+        [quantity]="row.quantity"
+        [checked]="checked(row.id)"
+        (checkedChange)="set(row.id, $event)"
+      >
+        @if (row.notes.length > 0) {
+          <span pcCheckRowStatus class="line-note">({{ row.notes.join('; ') }})</span>
+        }
+      </pc-check-row>
+    </li>
+  }
+</ul>

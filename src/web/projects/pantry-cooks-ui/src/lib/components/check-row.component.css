@@ -80,3 +80,19 @@ input:focus-visible + .box {
 .status:empty {
   display: none;
 }
+
+/* On paper a line is its words: no box, and a checked line is not struck through — a printed list is a list to shop
+   or cook from again, and what was ticked off on one screen says nothing to the next reader. */
+@media print {
+  .box,
+  input {
+    display: none;
+  }
+
+  :host([data-checked]) .text,
+  :host([data-checked]) .quantity {
+    text-decoration: none;
+    opacity: 1;
+    color: inherit;
+  }
+}

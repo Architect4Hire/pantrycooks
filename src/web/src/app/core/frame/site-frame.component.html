@@ -1,8 +1,8 @@
-@if (!door()) {
+@if (!door() && !focus()) {
   <a class="pc-skip-link" href="#main" (click)="skip($event)">Skip to content</a>
   <pc-site-header [half]="half" />
 }
-<main #main id="main" class="pc-site-main" tabindex="-1" [attr.data-pc-tone]="half === 'app' ? frame().tone : null">
+<main #main id="main" class="pc-site-main" tabindex="-1" [attr.data-pc-tone]="tone()">
   @if (half === 'app') {
     @if (door()) {
       <!-- A document load, never a router link: the gateway decides what "/" is. -->
@@ -57,6 +57,6 @@
       </p>
     </div>
   </aside>
-} @else {
+} @else if (!focus()) {
   <pc-site-footer [half]="half" />
 }

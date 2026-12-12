@@ -18,6 +18,8 @@ const pages: Routes = [
   // An account door: the page beside a photograph. A door that is not one of the four is ignored.
   { path: 'door', data: { pageWidth: 'reading', door: 'sign-in' }, component: PageComponent },
   { path: 'lobby', data: { door: 'lobby' }, component: PageComponent },
+  // A full-screen flow (RP.2.3): cook mode.
+  { path: 'cook', data: { frame: 'focus', tone: 'tomato' }, component: PageComponent },
   // The deepest route that names a width wins over its parent's.
   {
     path: 'account',
@@ -134,6 +136,29 @@ describe('the site frame', () => {
       const followed = !skip.dispatchEvent(new MouseEvent('click', { cancelable: true }));
       expect(followed).toBeTrue();
       expect(document.activeElement).toBe(main());
+    });
+  });
+
+  describe('in a full-screen flow (RP.2.3)', () => {
+    for (const half of ['public', 'app'] as const) {
+      it(`draws the page alone, with no header, footer or skip link, in its tone, in the ${half} half`, async () => {
+        await open(half, '/cook');
+        expect(frame().getAttribute('data-frame')).toBe('focus');
+        expect(frame().querySelector('pc-site-header')).toBeNull();
+        expect(frame().querySelector('pc-site-footer')).toBeNull();
+        expect(frame().querySelector('.pc-skip-link')).toBeNull();
+        expect(main().getAttribute('data-pc-tone')).toBe('tomato');
+        expect(main().textContent).toContain('The page.');
+      });
+    }
+
+    it('brings the header and footer back, and no tone, on a public page after it', async () => {
+      await open('public', '/cook');
+      await harness.navigateByUrl('/');
+      harness.detectChanges();
+      expect(frame().querySelector('pc-site-header')).not.toBeNull();
+      expect(frame().querySelector('pc-site-footer')).not.toBeNull();
+      expect(main().getAttribute('data-pc-tone')).toBeNull();
     });
   });
 
