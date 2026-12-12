@@ -175,6 +175,19 @@ public static class IngredientUnits
     internal static bool IsCan(string? unitText) =>
         unitText is not null && CanWords.Contains(unitText.TrimEnd('.'));
 
+    /// <summary>
+    /// Whether the author's unit word is a pinch, a dash, a splash or a handful: an amount a cook judges rather than
+    /// measures, and so one scaling never multiplies (RP.2.1, PC-228).
+    /// </summary>
+    internal static bool IsJudged(string? unitWord) =>
+        unitWord is not null && JudgedWords.Contains(unitWord.TrimEnd('.'));
+
+    /// <summary>The judged amounts, one and several: "a pinch", "2 pinches".</summary>
+    private static readonly HashSet<string> JudgedWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "pinch", "pinches", "dash", "dashes", "splash", "splashes", "handful", "handfuls",
+    };
+
     /// <summary>Whether <paramref name="word"/> is any unit word the parser knows, in any case.</summary>
     internal static bool IsUnitWord(string word)
     {

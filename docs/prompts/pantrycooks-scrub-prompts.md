@@ -2655,7 +2655,7 @@ tests between accounts; report anything that differs from what was asked.
 
 # Phase 2 — Cooking experience
 
-## RP.2.1 Scale servings — MVP
+## RP.2.1 Scale servings — MVP — done
 
 ```text
 SCOPE: A servings stepper that rescales every quantity and re-rounds to kitchen-friendly amounts.
@@ -2668,6 +2668,64 @@ BEHAVIOR: Inspect what exists; show the rounding table; wait for approval; imple
 the seed recipes at 1, 2, 3, 4, 6 and 12 servings; report anything that differs from what was asked.
 ```
 
+- done
+- Delivered: the recipe page's servings stepper, and the public read scaled to a serving count by one versioned
+  rounding table on the server, `kitchen-v1`. The decisions are in `docs/architecture-decisions/rp-2-1-scale-servings.md`
+  (PC-226..PC-232). The owner approved the rounding table and the design before implementation, and chose on three
+  questions:
+  - a recipe with no serving count shows no stepper (PC-226);
+  - counted items are halves below three and never below ½ (PC-226);
+  - a line waiting for review is not scaled, keeping PC-145 (PC-228).
+
+  ```text
+  Recipes  GET /api/v1/recipes/{slug}?servings=1..100   + scaling { servings, recipeServings, factor, rounding }
+                                                        + lines[].scaled { state: scaled | as-written | not-scaled,
+                                                                           amount, rest, quantity, unit, notes[] }
+           Managers/Scaling/   KitchenRounding · RecipeScaler · EnglishCount · Exact · ScalingModels
+           Managers/Parsing/   IngredientLineGrammar.ReadMeasure · IngredientUnits.IsJudged
+           no migration, no event, no topology, no gateway change, no new error code
+  Web      RecipesApiService.getRecipe(slug, servings) · servingsParam · resolver reads ?servings= on the server
+           recipe page: pc-servings-stepper atop the ingredients; scaled lines and their notes; "Serves" follows the
+           count; the address follows it too
+  ```
+
+  What differs from what was asked:
+  - **Only the measure a line begins with is rewritten** (PC-229). The rest is the author's own words, and the counted
+    word takes its number ("2 red onions", "1 clove", PC-230). A line whose amount is elsewhere, or that holds a
+    second measure in brackets, is shown as written and marked "not scaled" (PC-228).
+  - **A judged amount is not scaled**: a pinch, a dash, a splash, a handful (PC-228).
+  - **A range takes its low end's unit**, not its high end's as the design said; between ½ and 1 cup, tablespoons
+    when no cup measure is within 10%, a correction found while working the approved examples.
+  - **A scaled read is not a view** (PC-232), so the stepper does not inflate Search's trending row.
+  - **The stepper needs JavaScript.** A `?servings=` address renders scaled on the server, but its buttons do nothing
+    with JavaScript off.
+- Review: `@test-gap-analyzer` ranked seven items. **Three were defects and are fixed**, each with a test shown to fail
+  without the fix:
+  - a second measure in brackets was left unscaled ("4 tbsp (30 ml)");
+  - a range whose ends round alike was not promoted;
+  - an amount past the family schema's bound failed the read.
+
+  **Two gaps are closed**: the judged-amount guard and the web's serving bounds. **Two are answered in the record**:
+  `each` cannot leak as a unit today, and a read at the recipe's own count records no view by design.
+- Verification:
+  - **The fixture: every ingredient line of the nine seed recipes**, the page seed's three and the six development
+    samples (63 lines), at 1, 2, 3, 4, 6 and 12 servings, parsed against the real starter catalogue. All 378 figures
+    were read by hand before becoming the expectation (`Scaling/Fixtures/seed-recipes-scaled.json`). No scaled count
+    falls below ½, and no amount falls below its unit's smallest step. Lines waiting for review read "not scaled":
+    "1 1/2 lb baby potatoes", "2 tsp wholegrain mustard", "200 g caster sugar" and others.
+  - Tests: **794 Recipes**, up from 665 (the table band by band, the scaler, the counted words, the measure reader, the
+    fixture, the scaled read through the facade and over HTTP). **201 platform** pass. Web: `npm run build` is clean,
+    and `npm test` passes: the page contract, 622 library specs and 298 app specs.
+  - `dotnet build PantryCooks.slnx` (Release, warnings as errors) and `dotnet format --verify-no-changes` on the Recipes
+    projects are clean. Prettier passes on every web file this prompt touched. `format:check` still flags 68 files
+    for line endings, down from 76 before this prompt, and none of them this prompt's.
+  - `openapi-v1.json` was regenerated and the diff read: 125 lines added, none removed. It adds the optional
+    `servings` query, a 400, the optional `scaled` and `scaling`, and two schemas. `events-v1.json` is unchanged.
+  - **The built SSR host behind a stand-in Recipes, in a browser** at 390px and 1440px, light and dark. Checked: the
+    stepper, the scaled lines and notes, the address following the count, the return to the author's text, the
+    failure notice putting the count back, and no sideways scroll. The scaled page is in the server HTML.
+  - **Not run: the live AppHost.** It was running on the earlier build, and restarting its resources was left to the
+    owner. The recipe journey and Lighthouse were not run either.
 ## RP.2.2 US and metric units — MVP
 
 ```text

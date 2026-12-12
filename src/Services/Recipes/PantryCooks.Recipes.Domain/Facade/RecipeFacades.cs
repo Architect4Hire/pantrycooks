@@ -8,6 +8,7 @@ using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
+using PantryCooks.Recipes.Domain.Managers.Scaling;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 using PantryCooks.Recipes.Domain.Managers.Views;
@@ -25,6 +26,13 @@ public interface IRecipeFacade
     /// that was asked for, so the page can redirect to the canonical one (RC-01).
     /// </summary>
     Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The same recipe with its ingredient lines scaled to <paramref name="servings"/> (RP.2.1, CK-01), from
+    /// <see cref="ScalingLimits.MinServings"/> to <see cref="ScalingLimits.MaxServings"/>; null reads it as written. A
+    /// recipe that does not say how many it serves is answered as written, with no <c>scaling</c>.
+    /// </summary>
+    Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, int? servings, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -210,14 +218,29 @@ internal sealed class RecipePublicationFacade(IRecipePublicationBusiness publica
 
 internal sealed class RecipeFacade(IRecipeReadBusiness recipes, IAnalyticsLog analytics) : IRecipeFacade
 {
-    public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken)
+    public Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken) =>
+        GetBySlugAsync(slug, servings: null, cancellationToken);
+
+    public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
+        string? slug, int? servings, CancellationToken cancellationToken)
     {
-        var result = await recipes.GetBySlugAsync(slug, cancellationToken).ConfigureAwait(false);
+        if (servings is < ScalingLimits.MinServings or > ScalingLimits.MaxServings)
+        {
+            return OperationError.ForField(
+                RecipeErrorCodes.RecipeInvalid,
+                "The serving count can't be used.",
+                "servings",
+                $"Choose a whole number of servings from {ScalingLimits.MinServings} to {ScalingLimits.MaxServings}.");
+        }
+
+        var result = await recipes.GetBySlugAsync(slug, servings, cancellationToken).ConfigureAwait(false);
 
         // One answered public read is one recipe page served, and so one view in the funnel (RP.0.11): which recipe
         // and where, never who, and never where the visitor came from — a referrer is a string no field may hold.
         // A refused read records nothing. This is the signal Search's trending row is ranked on (RP.1.17, PC-202).
-        if (result.Succeeded)
+        // A scaled read is not another view (PC-232): each press of the servings stepper reads the recipe again, and
+        // counting those would rank a recipe by how often one cook changed their mind.
+        if (result.Succeeded && servings is null)
         {
             analytics.Record(AnalyticsEventNames.RecipeViewed, fields => fields
                 .Id(RecipeViews.RecipeIdField, result.Value.Id)

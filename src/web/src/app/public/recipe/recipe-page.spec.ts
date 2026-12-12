@@ -15,14 +15,19 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { NO_ANSWER, Outcome } from '../../models/account.models';
 import { Recipe, decodeRecipe } from '../../models/recipe.models';
-import { BROWSER_READ_TIMEOUT_MS, RecipesApiService, SERVER_READ_TIMEOUT_MS } from '../../services/recipes-api.service';
+import {
+  BROWSER_READ_TIMEOUT_MS,
+  RecipesApiService,
+  SERVER_READ_TIMEOUT_MS,
+  servingsParam,
+} from '../../services/recipes-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
 import { STRUCTURED_DATA_ID } from './recipe-head';
 import { RecipePage, recipePageKey, recipePageResolver } from './recipe-page.resolver';
 import { RecipePageComponent } from './recipe-page.component';
 import { serializeStructuredData } from '../../core/seo/structured-data';
 import { recipeStructuredData } from './recipe-structured-data';
-import { minutesWords, tagRows, timerWords, ALLERGEN_STATE_WORDS } from './recipe-words';
+import { minutesWords, servingsWords, tagRows, timerWords, ALLERGEN_STATE_WORDS } from './recipe-words';
 
 /** A picture as Recipes answers one: three formats, two widths each, narrowest first. */
 const picture = (id: string, alt: string | null = 'A tray of chicken and peppers') => ({
@@ -176,6 +181,60 @@ describe('decodeRecipe', () => {
     expect(decoded?.taxonomy.equipment).toEqual([]);
   });
 
+  it('decodes a scaled read: how it was scaled and each line at that count (RP.2.1)', () => {
+    const decoded = recipe({
+      scaling: { servings: 8, recipeServings: 4, factor: { numerator: 2, denominator: 1 }, rounding: 'kitchen-v1' },
+      ingredientGroups: [
+        {
+          id: 'g1',
+          heading: null,
+          lines: [
+            {
+              id: 'l1',
+              text: '1 egg',
+              structure: null,
+              scaled: {
+                state: 'scaled',
+                amount: '2',
+                rest: 'eggs',
+                quantity: null,
+                unit: null,
+                notes: ['about', 'future-note'],
+              },
+            },
+            {
+              id: 'l2',
+              text: 'Salt',
+              structure: null,
+              scaled: { state: 'as-written', amount: null, rest: null, notes: [] },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(decoded.scaling).toEqual({ servings: 8, recipeServings: 4 });
+    // A note this page does not know yet is left out; the amount is still the server's.
+    expect(decoded.ingredientGroups[0].lines[0].scaled).toEqual({
+      state: 'scaled',
+      amount: '2',
+      rest: 'eggs',
+      notes: ['about'],
+    });
+    expect(decoded.ingredientGroups[0].lines[1].scaled!.state).toBe('as-written');
+    expect(recipe().scaling).toBeNull();
+    expect(recipe().ingredientGroups[0].lines[0].scaled).toBeNull();
+  });
+
+  it('refuses a scaled line it could not draw, and a scaling it cannot read', () => {
+    const withLine = (scaled: unknown) =>
+      wire({ ingredientGroups: [{ id: 'g', heading: null, lines: [{ id: 'l', text: '1 egg', scaled }] }] });
+
+    expect(decodeRecipe(withLine({ state: 'scaled', amount: null, rest: 'eggs', notes: [] }))).toBeNull();
+    expect(decodeRecipe(withLine({ state: 'halved', amount: '2', rest: 'eggs', notes: [] }))).toBeNull();
+    expect(decodeRecipe(wire({ scaling: { servings: 'eight', recipeServings: 4 } }))).toBeNull();
+  });
+
   it('refuses an answer it cannot trust rather than drawing part of it', () => {
     expect(decodeRecipe(wire({ title: 42 }))).toBeNull();
     expect(decodeRecipe(wire({ difficulty: 'impossible' }))).toBeNull();
@@ -190,6 +249,12 @@ describe('decodeRecipe', () => {
 });
 
 describe('recipe words', () => {
+  it('writes a serving count with its noun, one serving and several (RP.2.1)', () => {
+    expect(servingsWords(1)).toBe('1 serving');
+    expect(servingsWords(2)).toBe('2 servings');
+    expect(servingsWords(100)).toBe('100 servings');
+  });
+
   it('writes the server’s minutes and seconds as a cook reads them, and nothing else', () => {
     expect(minutesWords(0)).toBe('0 min');
     expect(minutesWords(45)).toBe('45 min');
@@ -356,6 +421,19 @@ describe('RecipesApiService', () => {
     http.verify();
   });
 
+  it('asks for a serving count in the query, and reads the page’s count as the server would take it', async () => {
+    const { api, http } = setUp('browser', null);
+    const answer = api.getRecipe('weeknight-chicken-traybake', 6);
+
+    http.expectOne('/api/v1/recipes/weeknight-chicken-traybake?servings=6').flush(wire());
+    expect((await answer).ok).toBeTrue();
+    http.verify();
+
+    expect(servingsParam('6')).toBe(6);
+    expect(servingsParam('100')).toBe(100);
+    for (const refused of [null, '', '0', '101', '6.5', '-1', 'six', '06x']) expect(servingsParam(refused)).toBeNull();
+  });
+
   it('reads Recipes directly on the server, at the origin service discovery gave, with no token', async () => {
     const { api, http } = setUp('server', 'http://recipes-api:5341');
     const answer = api.getRecipe('weeknight-chicken-traybake');
@@ -425,8 +503,8 @@ describe('recipePageResolver', () => {
         {
           provide: RecipesApiService,
           useValue: {
-            getRecipe: (slug: string) => {
-              calls.push(slug);
+            getRecipe: (slug: string, servings: number | null = null) => {
+              calls.push(servings === null ? slug : `${slug}?servings=${servings}`);
               return Promise.resolve(answers[slug] ?? problem(404));
             },
           },
@@ -435,10 +513,13 @@ describe('recipePageResolver', () => {
     });
   }
 
-  const resolve = (slug: string) =>
+  const resolve = (slug: string, query: Record<string, string> = {}) =>
     TestBed.runInInjectionContext(() =>
       recipePageResolver(
-        { paramMap: convertToParamMap({ slug }) } as unknown as ActivatedRouteSnapshot,
+        {
+          paramMap: convertToParamMap({ slug }),
+          queryParamMap: convertToParamMap(query),
+        } as unknown as ActivatedRouteSnapshot,
         {} as RouterStateSnapshot,
       ),
     ) as Promise<RecipePage | RedirectCommand>;
@@ -499,6 +580,38 @@ describe('recipePageResolver', () => {
     expect(response.status).toBe(301);
   });
 
+  it('reads a page opened at a serving count scaled, on the server too, under its own key (RP.2.1)', async () => {
+    setUp('server');
+
+    expect(((await resolve('weeknight-chicken-traybake', { servings: '6' })) as RecipePage).kind).toBe('ready');
+    expect(calls).toEqual(['weeknight-chicken-traybake?servings=6']);
+    const transfer = TestBed.inject(TransferState);
+    expect(transfer.hasKey(recipePageKey('weeknight-chicken-traybake', 6))).toBeTrue();
+    expect(transfer.hasKey(recipePageKey('weeknight-chicken-traybake'))).toBeFalse();
+  });
+
+  it('reads a count the server would refuse as no count, rather than failing the page', async () => {
+    setUp('server');
+
+    for (const servings of ['0', '101', 'six', '2.5', '-4', '']) {
+      expect(((await resolve('weeknight-chicken-traybake', { servings })) as RecipePage).kind).toBe('ready');
+    }
+    expect(new Set(calls)).toEqual(new Set(['weeknight-chicken-traybake']));
+    expect(response.status).toBe(200);
+  });
+
+  it('keeps the serving count through a retired slug’s 301', async () => {
+    answers['old-traybake'] = { ok: true, value: recipe({ redirectedFromSlug: 'old-traybake' }) };
+    setUp('server');
+
+    const redirect = await resolve('old-traybake', { servings: '6' });
+    expect(TestBed.inject(Router).serializeUrl((redirect as RedirectCommand).redirectTo as never)).toBe(
+      '/recipes/weeknight-chicken-traybake?servings=6',
+    );
+    expect(((await resolve('weeknight-chicken-traybake', { servings: '6' })) as RecipePage).kind).toBe('ready');
+    expect(calls).toEqual(['old-traybake?servings=6']);
+  });
+
   it('reads the server’s outcome once in the browser and then reads afresh', async () => {
     setUp('browser');
     const transfer = TestBed.inject(TransferState);
@@ -531,13 +644,23 @@ describe('RecipePageComponent', () => {
   let session: ReturnType<typeof signal<SessionState>>;
   let harness: RouterTestingHarness;
   let doc: Document;
+  /** The stepper's reads, in order, each with the answer the spec gives it when it chooses. */
+  let reads: { slug: string; servings: number | null; answer: (outcome: Outcome<Recipe>) => void }[];
 
   async function open(at = '/recipes/weeknight-chicken-traybake'): Promise<HTMLElement> {
     session = signal<SessionState>({ status: 'signed-out' });
+    reads = [];
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'recipes/:slug', component: RecipePageComponent, resolve: { page: () => page } }]),
         { provide: SessionService, useValue: { session, ensureChecked: () => Promise.resolve() } },
+        {
+          provide: RecipesApiService,
+          useValue: {
+            getRecipe: (slug: string, servings: number | null = null) =>
+              new Promise<Outcome<Recipe>>((answer) => reads.push({ slug, servings, answer })),
+          },
+        },
       ],
     });
     doc = TestBed.inject(DOCUMENT);
@@ -860,6 +983,213 @@ describe('RecipePageComponent', () => {
       expect(text(el)).toContain('No ingredients are listed for this recipe yet.');
       expect(text(el)).toContain('No method is written for this recipe yet.');
       expect(el.querySelector('ol[pcRuledList], ul[pcRuledList]')).toBeNull();
+    });
+  });
+
+  describe('scaling servings (RP.2.1)', () => {
+    /** The public read scaled to `servings`, as Recipes answers it: each line with the server's `scaled`. */
+    const scaledTo = (servings: number, lines: Record<string, unknown>[]) =>
+      recipe({
+        scaling: {
+          servings,
+          recipeServings: 4,
+          factor: { numerator: servings, denominator: 4 },
+          rounding: 'kitchen-v1',
+        },
+        ingredientGroups: [
+          {
+            id: 'g1',
+            heading: 'For the tray',
+            lines: [
+              { id: 'l1', text: '8 chicken thighs', structure: null, scaled: lines[0] },
+              { id: 'l2', text: '2 peppers', structure: null, scaled: lines[1] },
+            ],
+          },
+          {
+            id: 'g2',
+            heading: 'For the sauce',
+            lines: [{ id: 'l3', text: '2 tbsp olive oil', structure: null, scaled: lines[2] }],
+          },
+        ],
+      });
+
+    const scaled = (amount: string, rest: string, notes: string[] = []) => ({
+      state: 'scaled',
+      amount,
+      rest,
+      quantity: null,
+      unit: null,
+      notes,
+    });
+
+    const atTwo = scaledTo(2, [
+      scaled('4', 'chicken thighs'),
+      { state: 'not-scaled', amount: null, rest: null, quantity: null, unit: null, notes: [] },
+      scaled('1', 'tbsp olive oil', ['about', 'smallest']),
+    ]);
+    const atFive = scaledTo(5, [
+      scaled('10', 'chicken thighs'),
+      scaled('2 1/2', 'peppers', ['about']),
+      scaled('2 1/2 tbsp', 'olive oil'),
+    ]);
+
+    const lines = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('pc-topic-card')[1].querySelectorAll('ul[pcRuledList] > li')).map(text);
+    const count = (el: HTMLElement) => text(el.querySelector('pc-servings-stepper output'));
+    const press = (el: HTMLElement, name: 'More servings' | 'Fewer servings') => {
+      el.querySelector<HTMLButtonElement>(`pc-servings-stepper button[aria-label="${name}"]`)!.click();
+      harness.fixture.detectChanges();
+    };
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+    };
+    const facts = (el: HTMLElement) => Array.from(el.querySelectorAll('dl[layout="across"] [pcFact]')).map(fact);
+
+    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' }));
+
+    it('puts the stepper at the top of the ingredients at the count the recipe serves, and says nothing more', async () => {
+      const el = await open();
+      const card = el.querySelectorAll('pc-topic-card')[1];
+
+      expect(card.querySelector('pc-servings-stepper')).not.toBeNull();
+      expect(count(el)).toBe('4');
+      expect(card.querySelector('.scaled-note')).toBeNull();
+      expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+      // It counts on screen; on paper the note says which count a copy is for.
+      expect(card.querySelector('.servings')!.classList).toContain('screen-only');
+      expect(reads).toEqual([]);
+    });
+
+    it('draws no stepper for a recipe that does not say how many it serves', async () => {
+      page = {
+        kind: 'ready',
+        recipe: recipe({ yield: { text: 'About 24 cookies', servings: null, batch: null } }),
+        readAt: '2026-12-11T15:30:00Z',
+      };
+      const el = await open();
+
+      expect(el.querySelector('pc-servings-stepper')).toBeNull();
+    });
+
+    it('asks the server for the new count and keeps the amounts on screen until they arrive', async () => {
+      const el = await open();
+
+      press(el, 'More servings');
+
+      expect(reads.map((read) => [read.slug, read.servings])).toEqual([['weeknight-chicken-traybake', 5]]);
+      expect(count(el)).toBe('5');
+      expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+      expect(el.querySelector('pc-sheet.ingredients')!.getAttribute('aria-busy')).toBe('true');
+
+      reads[0].answer({ ok: true, value: atFive });
+      await settle();
+
+      expect(lines(el)).toEqual(['10 chicken thighs', 'about 2 1/2 peppers', '2 1/2 tbsp olive oil']);
+      expect(el.querySelector('pc-topic-card .amount')).not.toBeNull();
+      expect(el.querySelector('pc-sheet.ingredients')!.getAttribute('aria-busy')).toBeNull();
+      expect(text(el.querySelector('.scaled-note'))).toBe(
+        'Scaled from 4 to 5 servings. Amounts are rounded to kitchen measures; the method’s amounts, times and pan size are as written.',
+      );
+      expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake?servings=5');
+    });
+
+    it('shows the count on screen in the facts, and leaves out the author’s wording for another count', async () => {
+      const el = await open();
+      press(el, 'More servings');
+      reads[0].answer({ ok: true, value: atFive });
+      await settle();
+
+      expect(facts(el)).toEqual(['Prep 15 min', 'Cook 45 min', 'Total 1 hr', 'Serves 5', 'Level Easy']);
+    });
+
+    it('says what the server noted about a line, and which lines it did not scale', async () => {
+      const el = await open();
+      press(el, 'Fewer servings');
+      press(el, 'Fewer servings');
+      reads[1].answer({ ok: true, value: atTwo });
+      await settle();
+
+      expect(lines(el)).toEqual([
+        '4 chicken thighs',
+        '2 peppers (not scaled: adjust it for 2 servings)',
+        'about 1 tbsp olive oil (rounded up to the smallest measure)',
+      ]);
+    });
+
+    it('drops an answer that arrives after a later press', async () => {
+      const el = await open();
+      press(el, 'Fewer servings');
+      press(el, 'Fewer servings');
+
+      reads[1].answer({ ok: true, value: atTwo });
+      await settle();
+      reads[0].answer({
+        ok: true,
+        value: scaledTo(3, [
+          scaled('6', 'chicken thighs'),
+          scaled('1 1/2', 'peppers'),
+          scaled('1 1/2 tbsp', 'olive oil'),
+        ]),
+      });
+      await settle();
+
+      expect(count(el)).toBe('2');
+      expect(lines(el)[0]).toBe('4 chicken thighs');
+    });
+
+    it('puts the count back and says so when the server does not answer, keeping the amounts it had', async () => {
+      const el = await open();
+      press(el, 'More servings');
+      reads[0].answer({ ok: false, problem: NO_ANSWER });
+      await settle();
+
+      expect(count(el)).toBe('4');
+      expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+      const notice = el.querySelector('pc-topic-card pc-notice')!;
+      expect(notice.getAttribute('role')).toBe('alert');
+      expect(text(notice)).toContain('The amounts shown are for 4 servings');
+      expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake');
+
+      // The next press tries again, and the notice goes.
+      press(el, 'More servings');
+      expect(el.querySelector('pc-topic-card pc-notice')).toBeNull();
+    });
+
+    it('goes back to the author’s text, and drops the count from the address, at the recipe’s own count', async () => {
+      const el = await open();
+      press(el, 'More servings');
+      reads[0].answer({ ok: true, value: atFive });
+      await settle();
+
+      press(el, 'Fewer servings');
+      // The recipe's own count is asked for too, so no press counts as another view of the page (PC-232).
+      expect(reads[1].servings).toBe(4);
+      reads[1].answer({
+        ok: true,
+        value: recipe({
+          scaling: { servings: 4, recipeServings: 4, factor: { numerator: 1, denominator: 1 }, rounding: 'kitchen-v1' },
+        }),
+      });
+      await settle();
+
+      expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+      expect(el.querySelector('.scaled-note')).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake');
+    });
+
+    it('opens scaled when the server read it scaled, and keeps the head and the method as written', async () => {
+      page = { kind: 'ready', recipe: atFive, readAt: '2026-12-11T15:30:00Z' };
+      const el = await open('/recipes/weeknight-chicken-traybake?servings=5');
+
+      expect(count(el)).toBe('5');
+      expect(lines(el)[0]).toBe('10 chicken thighs');
+      expect(text(el.querySelector('h1'))).toBe('Weeknight Chicken Traybake');
+      // The structured data is the recipe as its author wrote it, at any count.
+      const data = JSON.parse(structuredData()!.textContent!);
+      expect(data.recipeIngredient).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
+      expect(doc.head.querySelector('link[rel="canonical"]')!.getAttribute('href')).not.toContain('servings');
     });
   });
 

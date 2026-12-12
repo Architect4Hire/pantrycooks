@@ -5,7 +5,9 @@
  * (`.claude/rules/frontend.md`, "Data and errors").
  *
  * The line's parse (`structure`) is not decoded: the page draws the author's text, which is the authority, and
- * nothing on it reads the parse yet. A later page that does (pantry match, scaling) decodes it then.
+ * nothing on it reads the parse yet. A later page that does (pantry match) decodes it then. A scaled read's lines
+ * (RP.2.1) carry `scaled`, which is decoded: the amount a cook reads at the count asked for, worked out and written by
+ * the server, so the page shows it and computes nothing.
  */
 
 export type RecipeSource = 'community' | 'editorial' | 'pantrypress' | 'creatorpantry';
@@ -69,10 +71,33 @@ export interface RecipeTaxonomy {
   readonly equipment: readonly RecipeTerm[];
 }
 
+export type ScaledLineState = 'scaled' | 'as-written' | 'not-scaled';
+export type ScaledLineNote = 'about' | 'smallest' | 'part-of-package';
+
+/**
+ * One line at the serving count a read asked for (RP.2.1). `scaled` has the measure (`amount`, "6 oz") and the rest of
+ * the author's words (`rest`); `as-written` has nothing to scale, so the author's text is right; `not-scaled` has an
+ * amount the server left alone, which the page says.
+ */
+export interface ScaledLine {
+  readonly state: ScaledLineState;
+  readonly amount: string | null;
+  readonly rest: string | null;
+  readonly notes: readonly ScaledLineNote[];
+}
+
 export interface RecipeLine {
   readonly id: string;
-  /** The line as its author wrote it: what the page shows, always. */
+  /** The line as its author wrote it: what the page shows, unless it is scaled. */
   readonly text: string;
+  /** The line at the count asked for, or null when the read was not scaled. */
+  readonly scaled: ScaledLine | null;
+}
+
+/** How a read was scaled (RP.2.1): to how many servings, from how many. */
+export interface RecipeScaling {
+  readonly servings: number;
+  readonly recipeServings: number;
 }
 
 export interface RecipeIngredientGroup {
@@ -130,12 +155,16 @@ export interface Recipe {
   readonly updatedAt: string;
   readonly diets: readonly DietTag[];
   readonly allergens: readonly AllergenTag[];
+  /** How the read was scaled, or null when it was read as written or the recipe says no serving count. */
+  readonly scaling: RecipeScaling | null;
 }
 
 const SOURCES: readonly string[] = ['community', 'editorial', 'pantrypress', 'creatorpantry'];
 const DIFFICULTIES: readonly string[] = ['easy', 'medium', 'hard'];
 const ALLERGEN_STATES: readonly string[] = ['contains', 'does-not-contain', 'not-confirmed'];
 const DIET_STATES: readonly string[] = ['suitable', 'not-suitable', 'not-confirmed'];
+const SCALED_STATES: readonly string[] = ['scaled', 'as-written', 'not-scaled'];
+const SCALED_NOTES: readonly string[] = ['about', 'smallest', 'part-of-package'];
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -259,9 +288,38 @@ function taxonomy(value: unknown): RecipeTaxonomy | null {
     : null;
 }
 
+/** A note this page does not know yet is left out rather than failing the line: the amount is still the server's. */
+function scaledLine(value: unknown): ScaledLine | null {
+  const body = record(value);
+  if (!body) return null;
+  const { state } = body;
+  const amount = orNull(body['amount']);
+  const rest = orNull(body['rest']);
+  const notes = list(body['notes'] ?? [], (note) => (text(note) ? note : null));
+  if (!text(state) || !SCALED_STATES.includes(state) || !textOrNull(amount) || !textOrNull(rest) || !notes) return null;
+  // A scaled line without its amount cannot be drawn as one.
+  if (state === 'scaled' && (amount === null || rest === null)) return null;
+  return {
+    state: state as ScaledLineState,
+    amount,
+    rest,
+    notes: notes.filter((note): note is ScaledLineNote => SCALED_NOTES.includes(note)),
+  };
+}
+
 function line(value: unknown): RecipeLine | null {
   const body = record(value);
-  return body && text(body['id']) && text(body['text']) ? { id: body['id'], text: body['text'] } : null;
+  if (!body || !text(body['id']) || !text(body['text'])) return null;
+  const raw = orNull(body['scaled']);
+  const scaled = raw === null ? null : scaledLine(raw);
+  return raw !== null && scaled === null ? null : { id: body['id'], text: body['text'], scaled };
+}
+
+function scaling(value: unknown): RecipeScaling | null {
+  const body = record(value);
+  if (!body) return null;
+  const { servings, recipeServings } = body;
+  return whole(servings) && whole(recipeServings) ? { servings, recipeServings } : null;
 }
 
 function ingredientGroup(value: unknown): RecipeIngredientGroup | null {
@@ -324,6 +382,8 @@ export function decodeRecipe(value: unknown): Recipe | null {
   const tags = record(body['tags']);
   const diets = list(tags?.['diets'], tag<DietState>(DIET_STATES));
   const allergens = list(tags?.['allergens'], tag<AllergenState>(ALLERGEN_STATES));
+  const rawScaling = orNull(body['scaling']);
+  const decodedScaling = rawScaling === null ? null : scaling(rawScaling);
 
   if (
     !text(id) ||
@@ -345,7 +405,8 @@ export function decodeRecipe(value: unknown): Recipe | null {
     !textOrNull(publishedAt) ||
     !text(updatedAt) ||
     !diets ||
-    !allergens
+    !allergens ||
+    (rawScaling !== null && decodedScaling === null)
   ) {
     return null;
   }
@@ -370,5 +431,6 @@ export function decodeRecipe(value: unknown): Recipe | null {
     updatedAt,
     diets,
     allergens,
+    scaling: decodedScaling,
   };
 }

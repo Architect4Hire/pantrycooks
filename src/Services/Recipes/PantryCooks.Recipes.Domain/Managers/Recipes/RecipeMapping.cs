@@ -3,6 +3,7 @@ using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
+using PantryCooks.Recipes.Domain.Managers.Scaling;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
@@ -20,7 +21,38 @@ internal static class RecipeMapping
     /// </summary>
     private static readonly string[] FormatOrder = ["avif", "webp", "jpeg"];
 
-    public static RecipeServiceModel ToPublicModel(RecipeRecord recipe, string? redirectedFromSlug) => new(
+    /// <summary>
+    /// A recipe as a visitor's page is served it, scaled to <paramref name="servings"/> when that is given and the
+    /// recipe says how many it serves (RP.2.1, CK-01).
+    /// </summary>
+    /// <remarks>
+    /// The count the recipe already serves is not scaled at all: its author's text is right as it stands, and
+    /// rounding it would only move "1 1/2 lb" to some other figure for nothing (PC-231).
+    /// </remarks>
+    public static RecipeServiceModel ToPublicModel(RecipeRecord recipe, string? redirectedFromSlug, int? servings = null)
+    {
+        var scaling = Scaling(recipe.Facts.Servings, servings);
+        Exact? factor = scaling is null || scaling.Servings == scaling.RecipeServings
+            ? null
+            : RecipeScaler.Factor(scaling.Servings, scaling.RecipeServings);
+
+        return PublicModel(recipe, redirectedFromSlug, scaling, factor);
+    }
+
+    private static RecipeScalingServiceModel? Scaling(int? recipeServings, int? servings)
+    {
+        if (recipeServings is not { } from || servings is not { } to)
+        {
+            return null;
+        }
+
+        var factor = RecipeScaler.Factor(to, from);
+        return new RecipeScalingServiceModel(
+            to, from, new RecipeRationalServiceModel(factor.Numerator, factor.Denominator), KitchenRounding.Version);
+    }
+
+    private static RecipeServiceModel PublicModel(
+        RecipeRecord recipe, string? redirectedFromSlug, RecipeScalingServiceModel? scaling, Exact? factor) => new(
         recipe.Id,
         recipe.Slug,
         redirectedFromSlug,
@@ -35,12 +67,13 @@ internal static class RecipeMapping
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select((group, index) => new RecipeIngredientGroupServiceModel(
-            group.Id, Heading(group.Name, recipe.IngredientGroups.Count), Lines(group.Lines)))],
+            group.Id, Heading(group.Name, recipe.IngredientGroups.Count), Lines(group.Lines, factor)))],
         [.. Numbered(recipe.StepGroups).Select(numbered => new RecipeStepGroupServiceModel(
             numbered.Group.Id, Heading(numbered.Group.Name, recipe.StepGroups.Count), numbered.Steps))],
         recipe.PublishedAt,
         recipe.UpdatedAt,
-        PublicTags(recipe));
+        PublicTags(recipe),
+        scaling);
 
     public static AdminRecipeSummaryServiceModel ToSummaryModel(RecipeSummaryRecord recipe) => new(
         recipe.Id, recipe.Slug, recipe.Title, recipe.Status, recipe.HasHeroPicture, recipe.UpdatedAt);
@@ -286,8 +319,14 @@ internal static class RecipeMapping
     }
 
     private static IReadOnlyList<RecipeIngredientLineServiceModel> Lines(
-        IReadOnlyList<RecipeIngredientLineRecord> lines) =>
-        [.. lines.Select(line => new RecipeIngredientLineServiceModel(line.Id, line.Text, PublicStructure(line.Parse)))];
+        IReadOnlyList<RecipeIngredientLineRecord> lines, Exact? factor) =>
+    [
+        .. lines.Select(line => new RecipeIngredientLineServiceModel(
+            line.Id,
+            line.Text,
+            PublicStructure(line.Parse),
+            factor is { } by ? RecipeScaler.Scale(line.Text, line.Parse?.Parse, by) : null)),
+    ];
 
     /// <summary>
     /// Every step group's steps with the number a cook reads: 1 to n across the whole method, running on through

@@ -55,11 +55,15 @@
               <div pcFact label="Total">{{ minutesWords(times.totalMinutes) }}</div>
             }
             @if (recipe.yield; as made) {
-              @if (made.servings !== null) {
-                <div pcFact label="Serves">{{ made.servings }}</div>
+              <!-- The count the ingredients on screen are for (RP.2.1). The author's own wording ("Serves 4") is about
+                   the recipe as written, so it steps aside while the amounts are for another count. -->
+              @if (shownServings(); as serves) {
+                <div pcFact label="Serves">{{ serves }}</div>
               }
-              @if (made.text ?? made.batch; as makes) {
-                <div pcFact label="Makes">{{ makes }}</div>
+              @if (!scaled()) {
+                @if (made.text ?? made.batch; as makes) {
+                  <div pcFact label="Makes">{{ makes }}</div>
+                }
               }
             }
             @if (recipe.difficulty; as difficulty) {
@@ -77,16 +81,54 @@
 
         <div class="lists on-paper">
           <pc-topic-card heading="Ingredients" wide>
-            <pc-sheet class="ingredients">
+            <!-- The servings stepper (RP.2.1), for a recipe that says how many it serves. It counts; the server
+                 scales. Off paper: a printed copy says which count it is for in the note below. -->
+            @if (baseServings() !== null && hasIngredients()) {
+              <div class="servings screen-only">
+                <pc-servings-stepper
+                  [value]="servings() ?? 1"
+                  (valueChange)="scaleTo($event)"
+                  [min]="minServings"
+                  [max]="maxServings"
+                />
+              </div>
+            }
+            @if (scaled()) {
+              <p class="scaled-note">
+                Scaled from {{ baseServings() }} to {{ servingsWords(shownServings() ?? 1) }}. Amounts are rounded to
+                kitchen measures; the method’s amounts, times and pan size are as written.
+              </p>
+            }
+            @if (scalingFailed()) {
+              <pc-notice class="screen-only" tone="error" role="alert">
+                We couldn’t change the servings just now. The amounts shown are for
+                {{ servingsWords(shownServings() ?? 1) }}; try again in a moment.
+              </pc-notice>
+            }
+            <pc-sheet class="ingredients" [attr.aria-busy]="scaling() || null">
               @if (hasIngredients()) {
-                @for (group of recipe.ingredientGroups; track group.id) {
+                @for (group of shown()?.ingredientGroups ?? recipe.ingredientGroups; track group.id) {
                   @if (group.lines.length > 0) {
                     @if (group.heading) {
                       <h3 class="group">{{ group.heading }}</h3>
                     }
                     <ul pcRuledList>
                       @for (line of group.lines; track line.id) {
-                        <li>{{ line.text }}</li>
+                        <li>
+                          @if (scaled() && line.scaled?.state === 'scaled' ? line.scaled : null; as scaledLine) {
+                            <strong class="amount">{{ scaledAmountWords(scaledLine) }}</strong> {{ scaledLine.rest }}
+                            @for (note of scaledNoteWords(scaledLine); track note) {
+                              <span class="line-note">({{ note }})</span>
+                            }
+                          } @else {
+                            {{ line.text }}
+                            @if (scaled() && line.scaled?.state === 'not-scaled') {
+                              <span class="line-note"
+                                >(not scaled: adjust it for {{ servingsWords(shownServings() ?? 1) }})</span
+                              >
+                            }
+                          }
+                        </li>
                       }
                     </ul>
                   }

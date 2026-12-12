@@ -22,6 +22,20 @@ export const SERVER_READ_TIMEOUT_MS = 3000;
  */
 export const BROWSER_READ_TIMEOUT_MS = 10000;
 
+/** The serving counts Recipes scales a recipe to (RP.2.1, `ScalingLimits`): outside them the read is a 400. */
+export const MIN_SERVINGS = 1;
+export const MAX_SERVINGS = 100;
+
+/**
+ * The serving count a page's `?servings=` asks for, or null when it asks for none the server would take — absent,
+ * not a whole number, or out of bounds — so a mangled link reads the recipe as written rather than failing.
+ */
+export function servingsParam(value: string | null): number | null {
+  if (value === null || !/^\d{1,3}$/.test(value)) return null;
+  const count = Number(value);
+  return count >= MIN_SERVINGS && count <= MAX_SERVINGS ? count : null;
+}
+
 /**
  * Recipes' public read (RP.1.2), for the recipe page (RP.1.10).
  *
@@ -37,9 +51,14 @@ export class RecipesApiService {
   private readonly server = isPlatformServer(inject(PLATFORM_ID));
   private readonly context = inject(REQUEST_CONTEXT, { optional: true }) as Partial<PageRequestContext> | null;
 
-  /** One published recipe by its slug, or the problem: 404 for one that is not public, whatever the reason. */
-  getRecipe(slug: string): Promise<Outcome<Recipe>> {
-    const path = `/api/v1/recipes/${encodeURIComponent(slug)}`;
+  /**
+   * One published recipe by its slug, or the problem: 404 for one that is not public, whatever the reason. Given a
+   * serving count, its ingredient lines come back scaled to it by the server (RP.2.1); the count is the caller's to
+   * keep within {@link MIN_SERVINGS}–{@link MAX_SERVINGS}, outside which the read is a 400.
+   */
+  getRecipe(slug: string, servings: number | null = null): Promise<Outcome<Recipe>> {
+    const query = servings === null ? '' : `?servings=${servings}`;
+    const path = `/api/v1/recipes/${encodeURIComponent(slug)}${query}`;
     if (!this.server) {
       return call(
         this.http.get<unknown>(path, { transferCache: false }).pipe(timeout(BROWSER_READ_TIMEOUT_MS)),

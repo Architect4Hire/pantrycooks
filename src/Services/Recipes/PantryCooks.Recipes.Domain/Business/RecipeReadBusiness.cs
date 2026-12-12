@@ -6,17 +6,18 @@ namespace PantryCooks.Recipes.Domain.Business;
 
 /// <summary>
 /// Reading a recipe by its slug, for anyone. Only a published recipe is ever answered, and a retired slug answers
-/// the recipe it was renamed from naming the slug that was asked for (RC-01).
+/// the recipe it was renamed from naming the slug that was asked for (RC-01). Given a serving count, its ingredient
+/// lines are scaled to it (RP.2.1, CK-01); the count is the facade's to check.
 /// </summary>
 internal interface IRecipeReadBusiness
 {
-    Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken);
+    Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, int? servings, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeReadBusiness(IRecipeDataLayer recipes) : IRecipeReadBusiness
 {
     public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
-        string? slug, CancellationToken cancellationToken)
+        string? slug, int? servings, CancellationToken cancellationToken)
     {
         var asked = slug?.Trim().ToLowerInvariant();
 
@@ -42,7 +43,7 @@ internal sealed class RecipeReadBusiness(IRecipeDataLayer recipes) : IRecipeRead
         // probe for what is being written (.claude/rules/tenancy.md, "Resolution").
         return recipe is null
             ? NotFound()
-            : RecipeMapping.ToPublicModel(recipe, redirectedFromSlug: owner.IsCurrent ? null : asked);
+            : RecipeMapping.ToPublicModel(recipe, redirectedFromSlug: owner.IsCurrent ? null : asked, servings);
     }
 
     private static OperationError NotFound() =>

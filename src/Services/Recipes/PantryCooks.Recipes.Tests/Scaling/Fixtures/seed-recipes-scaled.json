@@ -1,0 +1,980 @@
+{
+  "rounding": "kitchen-v1",
+  "recipes": [
+    {
+      "title": "Lemony Chicken and Potato Traybake",
+      "source": "tools/recipe-seed/recipes.mjs",
+      "servings": 4,
+      "lines": [
+        {
+          "text": "8 bone-in, skin-on chicken thighs",
+          "parse": "parsed",
+          "at": {
+            "1": "2 bone-in, skin-on chicken thighs",
+            "2": "4 bone-in, skin-on chicken thighs",
+            "3": "6 bone-in, skin-on chicken thighs",
+            "4": "as written",
+            "6": "12 bone-in, skin-on chicken thighs",
+            "12": "24 bone-in, skin-on chicken thighs"
+          }
+        },
+        {
+          "text": "1 1/2 lb baby potatoes, halved",
+          "parse": "needs-review",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "as written",
+            "6": "not scaled",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "1 red onion, cut into wedges",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 red onion, cut into wedges  {smallest}",
+            "2": "1/2 red onion, cut into wedges",
+            "3": "1 red onion, cut into wedges  {about}",
+            "4": "as written",
+            "6": "1 1/2 red onions, cut into wedges",
+            "12": "3 red onions, cut into wedges"
+          }
+        },
+        {
+          "text": "2 tbsp olive oil",
+          "parse": "parsed",
+          "at": {
+            "1": "1 1/2 tsp olive oil",
+            "2": "1 tbsp olive oil",
+            "3": "1 1/2 tbsp olive oil",
+            "4": "as written",
+            "6": "3 tbsp olive oil",
+            "12": "6 tbsp olive oil"
+          }
+        },
+        {
+          "text": "1 tsp kosher salt",
+          "parse": "parsed",
+          "at": {
+            "1": "1/4 tsp kosher salt",
+            "2": "1/2 tsp kosher salt",
+            "3": "3/4 tsp kosher salt",
+            "4": "as written",
+            "6": "1 1/2 tsp kosher salt",
+            "12": "1 tbsp kosher salt"
+          }
+        },
+        {
+          "text": "1/2 tsp black pepper",
+          "parse": "parsed",
+          "at": {
+            "1": "1/8 tsp black pepper",
+            "2": "1/4 tsp black pepper",
+            "3": "3/8 tsp black pepper",
+            "4": "as written",
+            "6": "3/4 tsp black pepper",
+            "12": "1 1/2 tsp black pepper"
+          }
+        },
+        {
+          "text": "3 tbsp olive oil",
+          "parse": "parsed",
+          "at": {
+            "1": "2 1/4 tsp olive oil",
+            "2": "1 1/2 tbsp olive oil",
+            "3": "2 1/2 tbsp olive oil  {about}",
+            "4": "as written",
+            "6": "4 1/2 tbsp olive oil",
+            "12": "9 tbsp olive oil"
+          }
+        },
+        {
+          "text": "1 lemon, zested and juiced",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 lemon, zested and juiced  {smallest}",
+            "2": "1/2 lemon, zested and juiced",
+            "3": "1 lemon, zested and juiced  {about}",
+            "4": "as written",
+            "6": "1 1/2 lemons, zested and juiced",
+            "12": "3 lemons, zested and juiced"
+          }
+        },
+        {
+          "text": "2 cloves garlic, grated",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 clove garlic, grated",
+            "2": "1 clove garlic, grated",
+            "3": "1 1/2 cloves garlic, grated",
+            "4": "as written",
+            "6": "3 cloves garlic, grated",
+            "12": "6 cloves garlic, grated"
+          }
+        },
+        {
+          "text": "1 tsp dried oregano",
+          "parse": "parsed",
+          "at": {
+            "1": "1/4 tsp dried oregano",
+            "2": "1/2 tsp dried oregano",
+            "3": "3/4 tsp dried oregano",
+            "4": "as written",
+            "6": "1 1/2 tsp dried oregano",
+            "12": "1 tbsp dried oregano"
+          }
+        },
+        {
+          "text": "2 tbsp chopped fresh parsley",
+          "parse": "parsed",
+          "at": {
+            "1": "1 1/2 tsp chopped fresh parsley",
+            "2": "1 tbsp chopped fresh parsley",
+            "3": "1 1/2 tbsp chopped fresh parsley",
+            "4": "as written",
+            "6": "3 tbsp chopped fresh parsley",
+            "12": "6 tbsp chopped fresh parsley"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Chickpea and Spinach Skillet Stew",
+      "source": "tools/recipe-seed/recipes.mjs",
+      "servings": 4,
+      "lines": [
+        {
+          "text": "2 tbsp olive oil",
+          "parse": "parsed",
+          "at": {
+            "1": "1 1/2 tsp olive oil",
+            "2": "1 tbsp olive oil",
+            "3": "1 1/2 tbsp olive oil",
+            "4": "as written",
+            "6": "3 tbsp olive oil",
+            "12": "6 tbsp olive oil"
+          }
+        },
+        {
+          "text": "1 yellow onion, diced",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 yellow onion, diced  {smallest}",
+            "2": "1/2 yellow onion, diced",
+            "3": "1 yellow onion, diced  {about}",
+            "4": "as written",
+            "6": "1 1/2 yellow onions, diced",
+            "12": "3 yellow onions, diced"
+          }
+        },
+        {
+          "text": "3 cloves garlic, sliced",
+          "parse": "parsed",
+          "at": {
+            "1": "1 clove garlic, sliced  {about}",
+            "2": "1 1/2 cloves garlic, sliced",
+            "3": "2 1/2 cloves garlic, sliced  {about}",
+            "4": "as written",
+            "6": "5 cloves garlic, sliced  {about}",
+            "12": "9 cloves garlic, sliced"
+          }
+        },
+        {
+          "text": "1 tsp ground cumin",
+          "parse": "parsed",
+          "at": {
+            "1": "1/4 tsp ground cumin",
+            "2": "1/2 tsp ground cumin",
+            "3": "3/4 tsp ground cumin",
+            "4": "as written",
+            "6": "1 1/2 tsp ground cumin",
+            "12": "1 tbsp ground cumin"
+          }
+        },
+        {
+          "text": "1 tsp smoked paprika",
+          "parse": "parsed",
+          "at": {
+            "1": "1/4 tsp smoked paprika",
+            "2": "1/2 tsp smoked paprika",
+            "3": "3/4 tsp smoked paprika",
+            "4": "as written",
+            "6": "1 1/2 tsp smoked paprika",
+            "12": "1 tbsp smoked paprika"
+          }
+        },
+        {
+          "text": "2 cans (15 oz each) chickpeas, drained and rinsed",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 can (15 oz each) chickpeas, drained and rinsed  {part-of-package}",
+            "2": "1 can (15 oz each) chickpeas, drained and rinsed",
+            "3": "1 1/2 cans (15 oz each) chickpeas, drained and rinsed  {part-of-package}",
+            "4": "as written",
+            "6": "3 cans (15 oz each) chickpeas, drained and rinsed",
+            "12": "6 cans (15 oz each) chickpeas, drained and rinsed"
+          }
+        },
+        {
+          "text": "1 can (14.5 oz) diced tomatoes",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 can (14.5 oz) diced tomatoes  {smallest, part-of-package}",
+            "2": "1/2 can (14.5 oz) diced tomatoes  {part-of-package}",
+            "3": "1 can (14.5 oz) diced tomatoes  {about}",
+            "4": "as written",
+            "6": "1 1/2 cans (14.5 oz) diced tomatoes  {part-of-package}",
+            "12": "3 cans (14.5 oz) diced tomatoes"
+          }
+        },
+        {
+          "text": "1 cup vegetable broth",
+          "parse": "parsed",
+          "at": {
+            "1": "1/4 cup vegetable broth",
+            "2": "1/2 cup vegetable broth",
+            "3": "3/4 cup vegetable broth",
+            "4": "as written",
+            "6": "1 1/2 cups vegetable broth",
+            "12": "3 cups vegetable broth"
+          }
+        },
+        {
+          "text": "5 oz baby spinach",
+          "parse": "parsed",
+          "at": {
+            "1": "1 1/4 oz baby spinach",
+            "2": "2 1/2 oz baby spinach",
+            "3": "4 oz baby spinach",
+            "4": "as written",
+            "6": "7 1/2 oz baby spinach",
+            "12": "15 oz baby spinach"
+          }
+        },
+        {
+          "text": "1/2 tsp kosher salt",
+          "parse": "parsed",
+          "at": {
+            "1": "1/8 tsp kosher salt",
+            "2": "1/4 tsp kosher salt",
+            "3": "3/8 tsp kosher salt",
+            "4": "as written",
+            "6": "3/4 tsp kosher salt",
+            "12": "1 1/2 tsp kosher salt"
+          }
+        },
+        {
+          "text": "Lemon wedges, to serve",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Brown Butter Oat Cookies",
+      "source": "tools/recipe-seed/recipes.mjs",
+      "servings": null,
+      "lines": [
+        {
+          "text": "1/2 cup unsalted butter",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "3/4 cup packed light brown sugar",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "1 large egg",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "1 tsp vanilla extract",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "1 cup all-purpose flour",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "1/2 tsp baking soda",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "1/2 tsp kosher salt",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "1 1/2 cups old-fashioned rolled oats",
+          "parse": "needs-review",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Winter Root Vegetable Traybake",
+      "source": "SampleRecipes",
+      "servings": 4,
+      "lines": [
+        {
+          "text": "600 g carrots, parsnips and swede, cut into chunks",
+          "parse": "parsed",
+          "at": {
+            "1": "150 g carrots, parsnips and swede, cut into chunks",
+            "2": "300 g carrots, parsnips and swede, cut into chunks",
+            "3": "450 g carrots, parsnips and swede, cut into chunks",
+            "4": "as written",
+            "6": "900 g carrots, parsnips and swede, cut into chunks",
+            "12": "1.8 kg carrots, parsnips and swede, cut into chunks"
+          }
+        },
+        {
+          "text": "2 red onions, cut into wedges",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 red onion, cut into wedges",
+            "2": "1 red onion, cut into wedges",
+            "3": "1 1/2 red onions, cut into wedges",
+            "4": "as written",
+            "6": "3 red onions, cut into wedges",
+            "12": "6 red onions, cut into wedges"
+          }
+        },
+        {
+          "text": "3 tbsp olive oil",
+          "parse": "parsed",
+          "at": {
+            "1": "2 1/4 tsp olive oil",
+            "2": "1 1/2 tbsp olive oil",
+            "3": "2 1/2 tbsp olive oil  {about}",
+            "4": "as written",
+            "6": "4 1/2 tbsp olive oil",
+            "12": "9 tbsp olive oil"
+          }
+        },
+        {
+          "text": "2 tsp wholegrain mustard",
+          "parse": "needs-review",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "as written",
+            "6": "not scaled",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "1 tbsp honey",
+          "parse": "parsed",
+          "at": {
+            "1": "3/4 tsp honey",
+            "2": "1 1/2 tsp honey",
+            "3": "2 1/4 tsp honey",
+            "4": "as written",
+            "6": "1 1/2 tbsp honey",
+            "12": "3 tbsp honey"
+          }
+        },
+        {
+          "text": "A few sprigs of thyme",
+          "parse": "needs-review",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        },
+        {
+          "text": "Salt and black pepper",
+          "parse": "needs-review",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Weeknight Chicken Traybake",
+      "source": "SampleRecipes",
+      "servings": 4,
+      "lines": [
+        {
+          "text": "8 bone-in chicken thighs, skin on",
+          "parse": "parsed",
+          "at": {
+            "1": "2 bone-in chicken thighs, skin on",
+            "2": "4 bone-in chicken thighs, skin on",
+            "3": "6 bone-in chicken thighs, skin on",
+            "4": "as written",
+            "6": "12 bone-in chicken thighs, skin on",
+            "12": "24 bone-in chicken thighs, skin on"
+          }
+        },
+        {
+          "text": "500 g new potatoes, halved",
+          "parse": "needs-review",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "as written",
+            "6": "not scaled",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "2 red peppers, cut into thick strips",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 red pepper, cut into thick strips",
+            "2": "1 red pepper, cut into thick strips",
+            "3": "1 1/2 red peppers, cut into thick strips",
+            "4": "as written",
+            "6": "3 red peppers, cut into thick strips",
+            "12": "6 red peppers, cut into thick strips"
+          }
+        },
+        {
+          "text": "1 lemon, cut into wedges",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 lemon, cut into wedges  {smallest}",
+            "2": "1/2 lemon, cut into wedges",
+            "3": "1 lemon, cut into wedges  {about}",
+            "4": "as written",
+            "6": "1 1/2 lemons, cut into wedges",
+            "12": "3 lemons, cut into wedges"
+          }
+        },
+        {
+          "text": "3 tbsp olive oil",
+          "parse": "parsed",
+          "at": {
+            "1": "2 1/4 tsp olive oil",
+            "2": "1 1/2 tbsp olive oil",
+            "3": "2 1/2 tbsp olive oil  {about}",
+            "4": "as written",
+            "6": "4 1/2 tbsp olive oil",
+            "12": "9 tbsp olive oil"
+          }
+        },
+        {
+          "text": "2 tsp smoked paprika",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 tsp smoked paprika",
+            "2": "1 tsp smoked paprika",
+            "3": "1 1/2 tsp smoked paprika",
+            "4": "as written",
+            "6": "1 tbsp smoked paprika",
+            "12": "2 tbsp smoked paprika"
+          }
+        },
+        {
+          "text": "4 cloves garlic, bashed",
+          "parse": "parsed",
+          "at": {
+            "1": "1 clove garlic, bashed",
+            "2": "2 cloves garlic, bashed",
+            "3": "3 cloves garlic, bashed",
+            "4": "as written",
+            "6": "6 cloves garlic, bashed",
+            "12": "12 cloves garlic, bashed"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Lemon Garlic Butter Salmon",
+      "source": "SampleRecipes",
+      "servings": 2,
+      "lines": [
+        {
+          "text": "2 salmon fillets, skin on",
+          "parse": "parsed",
+          "at": {
+            "1": "1 salmon fillet, skin on",
+            "2": "as written",
+            "3": "3 salmon fillets, skin on",
+            "4": "4 salmon fillets, skin on",
+            "6": "6 salmon fillets, skin on",
+            "12": "12 salmon fillets, skin on"
+          }
+        },
+        {
+          "text": "30 g butter",
+          "parse": "parsed",
+          "at": {
+            "1": "15 g butter",
+            "2": "as written",
+            "3": "45 g butter",
+            "4": "60 g butter",
+            "6": "90 g butter",
+            "12": "180 g butter"
+          }
+        },
+        {
+          "text": "2 cloves garlic, finely sliced",
+          "parse": "parsed",
+          "at": {
+            "1": "1 clove garlic, finely sliced",
+            "2": "as written",
+            "3": "3 cloves garlic, finely sliced",
+            "4": "4 cloves garlic, finely sliced",
+            "6": "6 cloves garlic, finely sliced",
+            "12": "12 cloves garlic, finely sliced"
+          }
+        },
+        {
+          "text": "1 lemon, half juiced and half in wedges",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 lemon, half juiced and half in wedges",
+            "2": "as written",
+            "3": "1 1/2 lemons, half juiced and half in wedges",
+            "4": "2 lemons, half juiced and half in wedges",
+            "6": "3 lemons, half juiced and half in wedges",
+            "12": "6 lemons, half juiced and half in wedges"
+          }
+        },
+        {
+          "text": "A handful of parsley, chopped",
+          "parse": "parsed",
+          "at": {
+            "1": "not scaled",
+            "2": "as written",
+            "3": "not scaled",
+            "4": "not scaled",
+            "6": "not scaled",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "Salt and black pepper",
+          "parse": "needs-review",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Slow-Cooked Beef Ragù",
+      "source": "SampleRecipes",
+      "servings": 6,
+      "lines": [
+        {
+          "text": "1 kg beef shin, cut into large pieces",
+          "parse": "needs-review",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "not scaled",
+            "6": "as written",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "2 onions, finely chopped",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 onion, finely chopped  {smallest}",
+            "2": "1/2 onion, finely chopped  {about}",
+            "3": "1 onion, finely chopped",
+            "4": "1 1/2 onions, finely chopped  {about}",
+            "6": "as written",
+            "12": "4 onions, finely chopped"
+          }
+        },
+        {
+          "text": "2 carrots, finely chopped",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 carrot, finely chopped  {smallest}",
+            "2": "1/2 carrot, finely chopped  {about}",
+            "3": "1 carrot, finely chopped",
+            "4": "1 1/2 carrots, finely chopped  {about}",
+            "6": "as written",
+            "12": "4 carrots, finely chopped"
+          }
+        },
+        {
+          "text": "2 sticks celery, finely chopped",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 stick celery, finely chopped  {smallest}",
+            "2": "1/2 stick celery, finely chopped  {about}",
+            "3": "1 stick celery, finely chopped",
+            "4": "1 1/2 sticks celery, finely chopped  {about}",
+            "6": "as written",
+            "12": "4 sticks celery, finely chopped"
+          }
+        },
+        {
+          "text": "3 cloves garlic, crushed",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 clove garlic, crushed",
+            "2": "1 clove garlic, crushed",
+            "3": "1 1/2 cloves garlic, crushed",
+            "4": "2 cloves garlic, crushed",
+            "6": "as written",
+            "12": "6 cloves garlic, crushed"
+          }
+        },
+        {
+          "text": "2 tbsp tomato purée",
+          "parse": "needs-review",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "not scaled",
+            "6": "as written",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "400 g tin chopped tomatoes",
+          "parse": "needs-review",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "not scaled",
+            "6": "as written",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "250 ml red wine",
+          "parse": "parsed",
+          "at": {
+            "1": "40 ml red wine",
+            "2": "85 ml red wine",
+            "3": "130 ml red wine",
+            "4": "170 ml red wine",
+            "6": "as written",
+            "12": "500 ml red wine"
+          }
+        },
+        {
+          "text": "2 bay leaves",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 bay leaf  {smallest}",
+            "2": "1/2 bay leaf  {about}",
+            "3": "1 bay leaf",
+            "4": "1 1/2 bay leaves  {about}",
+            "6": "as written",
+            "12": "4 bay leaves"
+          }
+        },
+        {
+          "text": "Olive oil, salt and black pepper",
+          "parse": "parsed",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Charred Summer Courgette Salad",
+      "source": "SampleRecipes",
+      "servings": 4,
+      "lines": [
+        {
+          "text": "4 courgettes, sliced lengthways",
+          "parse": "parsed",
+          "at": {
+            "1": "1 courgette, sliced lengthways",
+            "2": "2 courgettes, sliced lengthways",
+            "3": "3 courgettes, sliced lengthways",
+            "4": "as written",
+            "6": "6 courgettes, sliced lengthways",
+            "12": "12 courgettes, sliced lengthways"
+          }
+        },
+        {
+          "text": "2 tbsp olive oil",
+          "parse": "parsed",
+          "at": {
+            "1": "1 1/2 tsp olive oil",
+            "2": "1 tbsp olive oil",
+            "3": "1 1/2 tbsp olive oil",
+            "4": "as written",
+            "6": "3 tbsp olive oil",
+            "12": "6 tbsp olive oil"
+          }
+        },
+        {
+          "text": "1 lemon, zested and juiced",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 lemon, zested and juiced  {smallest}",
+            "2": "1/2 lemon, zested and juiced",
+            "3": "1 lemon, zested and juiced  {about}",
+            "4": "as written",
+            "6": "1 1/2 lemons, zested and juiced",
+            "12": "3 lemons, zested and juiced"
+          }
+        },
+        {
+          "text": "1 clove garlic, crushed",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 clove garlic, crushed  {smallest}",
+            "2": "1/2 clove garlic, crushed",
+            "3": "1 clove garlic, crushed  {about}",
+            "4": "as written",
+            "6": "1 1/2 cloves garlic, crushed",
+            "12": "3 cloves garlic, crushed"
+          }
+        },
+        {
+          "text": "A handful of mint leaves, torn",
+          "parse": "parsed",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "as written",
+            "6": "not scaled",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "50 g feta, crumbled",
+          "parse": "parsed",
+          "at": {
+            "1": "15 g feta, crumbled  {about}",
+            "2": "25 g feta, crumbled",
+            "3": "40 g feta, crumbled",
+            "4": "as written",
+            "6": "75 g feta, crumbled",
+            "12": "150 g feta, crumbled"
+          }
+        },
+        {
+          "text": "Salt and black pepper",
+          "parse": "needs-review",
+          "at": {
+            "1": "as written",
+            "2": "as written",
+            "3": "as written",
+            "4": "as written",
+            "6": "as written",
+            "12": "as written"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Chocolate Olive Oil Cake",
+      "source": "SampleRecipes",
+      "servings": 10,
+      "lines": [
+        {
+          "text": "150 ml olive oil, plus more for the tin",
+          "parse": "parsed",
+          "at": {
+            "1": "15 ml olive oil, plus more for the tin",
+            "2": "30 ml olive oil, plus more for the tin",
+            "3": "45 ml olive oil, plus more for the tin",
+            "4": "60 ml olive oil, plus more for the tin",
+            "6": "90 ml olive oil, plus more for the tin",
+            "12": "180 ml olive oil, plus more for the tin"
+          }
+        },
+        {
+          "text": "50 g cocoa powder",
+          "parse": "parsed",
+          "at": {
+            "1": "5 g cocoa powder",
+            "2": "10 g cocoa powder",
+            "3": "15 g cocoa powder",
+            "4": "20 g cocoa powder",
+            "6": "30 g cocoa powder",
+            "12": "60 g cocoa powder"
+          }
+        },
+        {
+          "text": "125 ml boiling water",
+          "parse": "parsed",
+          "at": {
+            "1": "15 ml boiling water  {about}",
+            "2": "25 ml boiling water",
+            "3": "40 ml boiling water",
+            "4": "50 ml boiling water",
+            "6": "75 ml boiling water",
+            "12": "150 ml boiling water"
+          }
+        },
+        {
+          "text": "2 tsp vanilla extract",
+          "parse": "parsed",
+          "at": {
+            "1": "1/4 tsp vanilla extract  {about}",
+            "2": "3/8 tsp vanilla extract",
+            "3": "5/8 tsp vanilla extract",
+            "4": "3/4 tsp vanilla extract",
+            "6": "1 1/4 tsp vanilla extract",
+            "12": "2 1/2 tsp vanilla extract"
+          }
+        },
+        {
+          "text": "150 g ground almonds",
+          "parse": "parsed",
+          "at": {
+            "1": "15 g ground almonds",
+            "2": "30 g ground almonds",
+            "3": "45 g ground almonds",
+            "4": "60 g ground almonds",
+            "6": "90 g ground almonds",
+            "12": "180 g ground almonds"
+          }
+        },
+        {
+          "text": "200 g caster sugar",
+          "parse": "needs-review",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "not scaled",
+            "6": "not scaled",
+            "12": "not scaled"
+          }
+        },
+        {
+          "text": "3 eggs",
+          "parse": "parsed",
+          "at": {
+            "1": "1/2 egg  {smallest}",
+            "2": "1/2 egg  {about}",
+            "3": "1 egg  {about}",
+            "4": "1 egg  {about}",
+            "6": "2 eggs  {about}",
+            "12": "4 eggs  {about}"
+          }
+        },
+        {
+          "text": "1/2 tsp bicarbonate of soda",
+          "parse": "parsed",
+          "at": {
+            "1": "1/8 tsp bicarbonate of soda  {smallest}",
+            "2": "1/8 tsp bicarbonate of soda  {smallest}",
+            "3": "1/8 tsp bicarbonate of soda  {about}",
+            "4": "1/4 tsp bicarbonate of soda  {about}",
+            "6": "1/4 tsp bicarbonate of soda  {about}",
+            "12": "5/8 tsp bicarbonate of soda"
+          }
+        },
+        {
+          "text": "A pinch of salt",
+          "parse": "parsed",
+          "at": {
+            "1": "not scaled",
+            "2": "not scaled",
+            "3": "not scaled",
+            "4": "not scaled",
+            "6": "not scaled",
+            "12": "not scaled"
+          }
+        }
+      ]
+    }
+  ]
+}

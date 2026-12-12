@@ -1393,6 +1393,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "servings",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -1412,6 +1424,16 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecipeServiceModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2916,6 +2938,16 @@
                 "$ref": "#/components/schemas/RecipeLineStructureServiceModel"
               }
             ]
+          },
+          "scaled": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeScaledLineServiceModel"
+              }
+            ]
           }
         }
       },
@@ -3305,6 +3337,89 @@
           }
         }
       },
+      "RecipeScaledLineServiceModel": {
+        "required": [
+          "state",
+          "amount",
+          "rest",
+          "quantity",
+          "unit",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rest": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeQuantityServiceModel"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecipeScalingServiceModel": {
+        "required": [
+          "servings",
+          "recipeServings",
+          "factor",
+          "rounding"
+        ],
+        "type": "object",
+        "properties": {
+          "servings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "recipeServings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "factor": {
+            "$ref": "#/components/schemas/RecipeRationalServiceModel"
+          },
+          "rounding": {
+            "type": "string"
+          }
+        }
+      },
       "RecipeServiceModel": {
         "required": [
           "id",
@@ -3426,6 +3541,16 @@
           },
           "tags": {
             "$ref": "#/components/schemas/RecipeTagsServiceModel"
+          },
+          "scaling": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeScalingServiceModel"
+              }
+            ]
           }
         }
       },

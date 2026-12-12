@@ -30,11 +30,23 @@ public sealed class RecipesController(IRecipeFacade recipes) : ControllerBase
     /// the canonical URL (<c>.claude/rules/seo-ssr.md</c>). A draft, a hidden and a retired recipe all answer
     /// exactly as a recipe that does not exist.
     /// </remarks>
+    /// <remarks>
+    /// Given <c>servings</c>, from 1 to 100, each ingredient line also carries <c>scaled</c>: the line at that many
+    /// servings, its measure multiplied and rounded to a kitchen measure by the server's rounding table (<c>kitchen-v1</c>,
+    /// named in <c>scaling.rounding</c>), so every client shows the same figure (RP.2.1, CK-01). The author's
+    /// <c>text</c> and the line's <c>structure</c> stay as written; so do the method, the times and the yield. A recipe
+    /// that does not say how many it serves is answered as written, with <c>scaling</c> null, and so is every line
+    /// when <c>servings</c> is the count it already serves. A count outside 1–100 is a 400 under <c>servings</c>.
+    /// </remarks>
+    /// <param name="slug">The recipe's slug, current or retired.</param>
+    /// <param name="servings">The serving count to scale the ingredients to, or none to read them as written.</param>
+    /// <param name="cancellationToken">The request's cancellation.</param>
     [HttpGet("{slug}")]
     [ProducesResponseType<RecipeServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-    public async Task<IActionResult> Get(string slug, CancellationToken cancellationToken) =>
-        Respond(await recipes.GetBySlugAsync(slug, cancellationToken));
+    public async Task<IActionResult> Get(string slug, [FromQuery] int? servings, CancellationToken cancellationToken) =>
+        Respond(await recipes.GetBySlugAsync(slug, servings, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);

@@ -91,7 +91,14 @@ structured, traceable and stable.
 ## Scaling and conversion
 
 - Domain code performs arithmetic with rational-friendly values and one versioned rounding table, so web, SSR and apps
-  agree. Countable items never become fractions below a sensible minimum ("0.33 eggs" is a defect).
+  agree. Countable items never become fractions below a sensible minimum ("0.33 eggs" is a defect). The table is
+  `Managers/Scaling/KitchenRounding` (`kitchen-v1`), named on every scaled read; a change to a figure is a new version,
+  and `Scaling/Fixtures/seed-recipes-scaled.json` shows what it moved (RP.2.1, `rp-2-1-scale-servings.md`, PC-227).
+- A scaled read is the public read with `?servings=` (1–100): each line carries `scaled`, the measure it begins with
+  rewritten and the rest of the author's words kept; its `text` and `structure` stay as written, and so do the method,
+  the times and the yield (PC-229, PC-231). Only a trusted line is scaled (PC-145); a line with an amount left alone
+  is `not-scaled` and the page says so (PC-228). Counts are halves below three, never below ½, and a recipe with no
+  serving count is not scaled (PC-226). A scaled read is not a view (PC-232).
 - Unit conversion distinguishes mass, volume, count and temperature; volume↔weight uses the ingredient's density and
   an ingredient with none keeps its unit and says so.
 - "To taste", package sizes and pan constraints are review flags, not scaled numbers.

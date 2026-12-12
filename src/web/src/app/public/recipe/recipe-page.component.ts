@@ -1,7 +1,7 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   PcBackLinkComponent,
   PcBadgeComponent,
@@ -13,13 +13,15 @@ import {
   PcNoticeComponent,
   PcPageHeadComponent,
   PcRuledListComponent,
+  PcServingsStepperComponent,
   PcSheetComponent,
   PcTopicCardComponent,
 } from '@pantry-cooks/ui';
 import { map } from 'rxjs';
 
 import { injectPublicOrigin } from '../../core/public-origin';
-import { AllergenState, DietState } from '../../models/recipe.models';
+import { AllergenState, DietState, Recipe } from '../../models/recipe.models';
+import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService } from '../../services/recipes-api.service';
 import { KitchenPanelComponent } from './kitchen-panel.component';
 import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
 import { RecipeHead } from './recipe-head';
@@ -36,6 +38,9 @@ import {
   SOURCE_WORDS,
   creditWords,
   minutesWords,
+  scaledAmountWords,
+  scaledNoteWords,
+  servingsWords,
   tagRows,
   taxonomyRows,
   timerWords,
@@ -58,6 +63,11 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
  * a later prompt adds — an ad, the reviews — stays off paper unless it asks to be on it. "Print or save as PDF" opens
  * the browser's own print dialog, whose PDF destination is the saved copy; nothing makes a PDF on the server.
  *
+ * The servings stepper (RP.2.1, CK-01) sits at the top of the ingredients, as the mockup has it, for a recipe that says
+ * how many it serves. A press reads the recipe again scaled to the new count and shows the server's amounts — the page
+ * multiplies and rounds nothing — keeping the amounts on screen until they arrive, and putting the count back if the
+ * read fails. The count is in the address (`?servings=6`), which the server renders scaled too.
+ *
  * The recipe is read by {@link recipePageResolver} before the page renders, which also sets the response's status:
  * a 301 for a retired slug, a 404 for a recipe that is not public, a 503 when Recipes did not answer. One page head
  * serves all three, its heading saying which.
@@ -78,6 +88,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     PcNoticeComponent,
     PcPageHeadComponent,
     PcRuledListComponent,
+    PcServingsStepperComponent,
     PcSheetComponent,
     PcTopicCardComponent,
     KitchenPanelComponent,
@@ -93,6 +104,8 @@ export class RecipePageComponent {
   private readonly head = inject(RecipeHead);
   private readonly document = inject(DOCUMENT);
   private readonly origin = injectPublicOrigin();
+  private readonly router = inject(Router);
+  private readonly recipes = inject(RecipesApiService);
 
   protected readonly page = toSignal(this.route.data.pipe(map((data) => data['page'] as RecipePage)), {
     requireSync: true,
@@ -111,6 +124,35 @@ export class RecipePageComponent {
         : 'This recipe can’t be shown right now';
   });
   protected readonly lede = computed(() => this.recipe()?.summary ?? '');
+
+  /**
+   * The recipe whose ingredient lines are on screen: the one the page was opened with, then each scaled read that
+   * answered (RP.2.1). Everything else on the page — the head, the method, the structured data — is the recipe as
+   * written, whatever the count.
+   */
+  protected readonly shown = linkedSignal<Recipe | null>(() => this.recipe());
+  /** How many the recipe serves as written; null for one that does not say, which shows no stepper. */
+  protected readonly baseServings = computed(() => this.recipe()?.yield?.servings ?? null);
+  /** The count on the stepper: the one asked for, ahead of the amounts while they are on their way. */
+  protected readonly servings = linkedSignal(() => this.shown()?.scaling?.servings ?? this.baseServings());
+  /** The count the amounts on screen are for. */
+  protected readonly shownServings = computed(() => this.shown()?.scaling?.servings ?? this.baseServings());
+  /** Whether the amounts on screen are for another count than the recipe's own. */
+  protected readonly scaled = computed(() => {
+    const shown = this.shownServings();
+    return shown !== null && shown !== this.baseServings();
+  });
+  /** A scaled read is on its way: the amounts on screen are the last ones the server gave. */
+  protected readonly scaling = signal(false);
+  /** The last scaled read failed: said once, beside the stepper, until the next press. */
+  protected readonly scalingFailed = signal(false);
+  protected readonly minServings = MIN_SERVINGS;
+  protected readonly maxServings = MAX_SERVINGS;
+  protected readonly scaledAmountWords = scaledAmountWords;
+  protected readonly scaledNoteWords = scaledNoteWords;
+  protected readonly servingsWords = servingsWords;
+  /** Which press the latest read answers, so an answer that arrives after a later press is dropped. */
+  private press = 0;
 
   protected readonly tested = computed(() => this.recipe()?.tested ?? false);
   protected readonly allergenRows = computed(() =>
@@ -164,6 +206,41 @@ export class RecipePageComponent {
       .pipe(takeUntilDestroyed())
       .subscribe((data) => this.head.show(data['page'] as RecipePage, this.origin));
     inject(DestroyRef).onDestroy(() => this.head.clear());
+  }
+
+  /**
+   * Reads the recipe scaled to `count` (RP.2.1), and shows its amounts when they arrive. The count is asked for even
+   * when it is the recipe's own, rather than reading the recipe as written: that read would count as another view of
+   * the page (PC-232), and the server answers its own count with the author's text anyway.
+   */
+  protected async scaleTo(count: number): Promise<void> {
+    const recipe = this.recipe();
+    const base = this.baseServings();
+    if (!recipe || base === null) return;
+
+    const press = ++this.press;
+    this.servings.set(count);
+    this.scaling.set(true);
+    this.scalingFailed.set(false);
+
+    const answer = await this.recipes.getRecipe(recipe.slug, count);
+    // A later press, or another recipe, has taken over: this answer is for nothing on screen.
+    if (press !== this.press || this.recipe()?.id !== recipe.id) return;
+
+    this.scaling.set(false);
+    if (!answer.ok || answer.value.id !== recipe.id) {
+      this.scalingFailed.set(true);
+      this.servings.set(this.shownServings());
+      return;
+    }
+
+    this.shown.set(answer.value);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { servings: count === base ? null : count },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /**

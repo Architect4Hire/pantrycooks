@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Problems;
+using PantryCooks.Recipes.Domain.Managers.Scaling;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 using PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
@@ -258,9 +259,16 @@ public sealed record RecipePictureServiceModel(
 /// </param>
 /// <param name="Structure">
 /// The line in structure — amount, unit, ingredient (RP.1.8, RC-02) — when its parse is one used without a person
-/// (<c>parsed</c> or <c>confirmed</c>); null while it waits for one, and for a line no save has parsed yet.
+/// (<c>parsed</c> or <c>confirmed</c>); null while it waits for one, and for a line no save has parsed yet. Always the
+/// amounts as written, at any serving count.
 /// </param>
-public sealed record RecipeIngredientLineServiceModel(Guid Id, string Text, RecipeLineStructureServiceModel? Structure);
+/// <param name="Scaled">
+/// The line at the serving count the read asked for (RP.2.1, CK-01), or null when the read is not scaled — no count
+/// was asked, the recipe does not say how many it serves, or the count asked is the one it serves, when the author's
+/// text is already right.
+/// </param>
+public sealed record RecipeIngredientLineServiceModel(
+    Guid Id, string Text, RecipeLineStructureServiceModel? Structure, RecipeScaledLineServiceModel? Scaled = null);
 
 /// <summary>
 /// One step of a recipe's method, as a page draws it (RC-04), and as its editors see it.
@@ -373,6 +381,10 @@ public sealed record RecipeYieldServiceModel(string? Text, int? Servings, Recipe
 /// Its diet tags and allergen flags (RP.1.9): every one, in its state, worked out from its ingredients on this read or
 /// set by a moderator. Labels, never claims: "not confirmed" is never "free of".
 /// </param>
+/// <param name="Scaling">
+/// How this read was scaled (RP.2.1), when it asked for a serving count and the recipe says how many it serves; null
+/// otherwise. Only the ingredient lines' <c>scaled</c> parts change: the method, the times and the yield are as written.
+/// </param>
 public sealed record RecipeServiceModel(
     Guid Id,
     string Slug,
@@ -391,7 +403,8 @@ public sealed record RecipeServiceModel(
     IReadOnlyList<RecipeStepGroupServiceModel> StepGroups,
     DateTimeOffset? PublishedAt,
     DateTimeOffset UpdatedAt,
-    RecipeTagsServiceModel Tags);
+    RecipeTagsServiceModel Tags,
+    RecipeScalingServiceModel? Scaling = null);
 
 /// <summary>
 /// One ingredient group as its editors see it: the name as it was typed, whether or not a page would draw it.

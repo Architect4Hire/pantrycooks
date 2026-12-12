@@ -7,6 +7,8 @@ import {
   RecipeSource,
   RecipeTaxonomy,
   RecipeTerm,
+  ScaledLine,
+  ScaledLineNote,
 } from '../../models/recipe.models';
 
 /**
@@ -50,6 +52,29 @@ export const SOURCE_WORDS: Readonly<Record<RecipeSource, string>> = {
  * An allergen's state in words. "Not in the listed ingredients" and never "free of": cross-contact is not assessed, so the
  * strongest thing the page can say is what the listed ingredients are (`.claude/rules/recipes.md`, PC-149).
  */
+/** A serving count with its noun: "1 serving", "6 servings". */
+export function servingsWords(count: number): string {
+  return count === 1 ? '1 serving' : `${count} servings`;
+}
+
+const SCALED_NOTE_WORDS: Readonly<Record<Exclude<ScaledLineNote, 'about'>, string>> = {
+  smallest: 'rounded up to the smallest measure',
+  'part-of-package': 'you’ll use part of it',
+};
+
+/**
+ * A scaled line's amount as the page writes it (RP.2.1): the server's figure, with "about" before it when the server
+ * says the figure is more than a tenth from the exact one — "about 1/2".
+ */
+export function scaledAmountWords(line: ScaledLine): string {
+  return line.notes.includes('about') ? `about ${line.amount}` : (line.amount ?? '');
+}
+
+/** What the page says after a scaled line, for each other note the server attached: "rounded up to the smallest measure". */
+export function scaledNoteWords(line: ScaledLine): string[] {
+  return line.notes.flatMap((note) => (note === 'about' ? [] : [SCALED_NOTE_WORDS[note]]));
+}
+
 export const ALLERGEN_STATE_WORDS: Readonly<Record<AllergenState, string>> = {
   contains: 'Contains',
   'does-not-contain': 'Not in the listed ingredients',

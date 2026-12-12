@@ -56,6 +56,28 @@
   margin-block-start: 0;
 }
 
+/* The servings stepper and what it says, above the ingredients (RP.2.1). */
+.servings {
+  margin-block-end: var(--pc-space-3);
+}
+
+.scaled-note {
+  margin: 0 0 var(--pc-space-3);
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  max-inline-size: var(--pc-measure-prose);
+}
+
+/* A scaled amount leads its line, as the mockup's quantity does. */
+.amount {
+  font-weight: 600;
+}
+
+.line-note {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
 .step-text {
   margin: 0;
 }
