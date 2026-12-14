@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Recipes.Domain.Data;
@@ -8,7 +9,7 @@ namespace PantryCooks.Recipes.Domain.Business;
 
 /// <summary>
 /// A moderator's override of a recipe's diet tags and allergen flags (RP.1.9, RC-07): set with a reason, cleared with
-/// one, and every action appended to the recipe's tag audit (PC-151, PC-152). The computed tags are the rules' and are
+/// one, and every action appended to the admin audit log (PC-151, PC-152, RP.3.1). The computed tags are the rules' and are
 /// never written; an override sits beside them.
 /// </summary>
 internal interface IRecipeTagBusiness
@@ -17,8 +18,8 @@ internal interface IRecipeTagBusiness
     Task<OperationResult<AdminRecipeServiceModel>> SetAsync(
         Guid recipeId, string tagKey, SetRecipeTagViewModel input, Guid? moderator, CancellationToken cancellationToken);
 
-    /// <summary>The recipe's tag audit, newest first.</summary>
-    Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(Guid recipeId, CancellationToken cancellationToken);
+    /// <summary>Whether staff may read this recipe at all, for the facade that then reads its audit.</summary>
+    Task<OperationResult<bool>> ExistsAsync(Guid recipeId, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeTagBusiness(IRecipeDataLayer recipes, IClock clock) : IRecipeTagBusiness
@@ -132,20 +133,16 @@ internal sealed class RecipeTagBusiness(IRecipeDataLayer recipes, IClock clock) 
                 SetAt = now,
             };
 
-        var entry = new RecipeTagAuditEntry
-        {
-            Id = Guid.CreateVersion7(now),
-            RecipeId = recipeId,
-            Tag = tag.Key,
-            Action = state is null ? RecipeTagAuditActions.Cleared : RecipeTagAuditActions.Set,
-            FromState = current.State,
-            ToState = state,
-            Reason = reason,
-            ActorAccountId = moderator,
-            At = now,
-        };
+        // The action goes to the admin audit log (RP.3.1, AD-09), which took these rows over from PC-152's interim
+        // record: written by the transaction below, so an override refused as stale records nothing.
+        var recorded = new AdminAuditEntryDraft(
+            state is null ? AdminAuditActions.RecipeTagOverrideCleared : AdminAuditActions.RecipeTagOverrideSet,
+            AdminAuditSubject.Of(recipeId, tag.Key),
+            reason,
+            From: current.State,
+            To: state);
 
-        if (!await recipes.SetTagOverrideAsync(recipeId, input.Version, wanted, entry, cancellationToken).ConfigureAwait(false))
+        if (!await recipes.SetTagOverrideAsync(recipeId, input.Version, wanted, tag.Key, recorded, cancellationToken).ConfigureAwait(false))
         {
             return OperationError.Of(
                 RecipeErrorCodes.Stale, "Someone changed this recipe since you read it. Read it again; nothing was changed.");
@@ -162,15 +159,8 @@ internal sealed class RecipeTagBusiness(IRecipeDataLayer recipes, IClock clock) 
             errors.GroupBy(error => error.Field, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.Select(error => error.Message).ToArray(), StringComparer.Ordinal));
 
-    public async Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(
-        Guid recipeId, CancellationToken cancellationToken)
-    {
-        if (await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false) is null)
-        {
-            return OperationError.Of(RecipeErrorCodes.RecipeNotFound, "There is no such recipe.");
-        }
-
-        var entries = await recipes.ListTagAuditAsync(recipeId, cancellationToken).ConfigureAwait(false);
-        return entries.Select(RecipeMapping.ToAudit).ToList();
-    }
+    public async Task<OperationResult<bool>> ExistsAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false) is null
+            ? OperationError.Of(RecipeErrorCodes.RecipeNotFound, "There is no such recipe.")
+            : true;
 }

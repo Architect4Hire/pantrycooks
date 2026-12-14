@@ -132,6 +132,8 @@ public sealed class FunnelTests : IAsyncLifetime
 
         public bool HasAnalyticsConsent { get; private set; }
 
+        public IReadOnlyList<string> PlatformRoles => [];
+
         public void Consenting(Guid accountId) => (IsUser, AccountId, HasAnalyticsConsent) = (true, accountId.ToString(), true);
 
         public void NotConsenting(Guid accountId) => (IsUser, AccountId, HasAnalyticsConsent) = (true, accountId.ToString(), false);

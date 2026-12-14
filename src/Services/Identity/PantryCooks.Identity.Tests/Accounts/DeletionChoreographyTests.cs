@@ -110,12 +110,16 @@ public sealed class DeletionChoreographyTests : IAsyncLifetime
     {
         var accountId = await SignedUpAndDeletedAsync();
 
-        // Media answers and Recipes has not (PC-101). Identity must not mark the account finished with: Recipes
-        // still holds its projection of that account's photographs, credit lines and all.
+        // Media answers and the others have not (PC-101). Identity must not mark the account finished with: Recipes
+        // still holds its projection of that account's photographs, credit lines and all, and Catalog still names it
+        // as the editor of every ingredient it changed (RP.3.1).
         Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Media));
         Assert.Null(await CompletedAtAsync(accountId));
 
-        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Recipes));
+        Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Recipes));
+        Assert.Null(await CompletedAtAsync(accountId));
+
+        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Catalog));
         Assert.NotNull(await CompletedAtAsync(accountId));
     }
 

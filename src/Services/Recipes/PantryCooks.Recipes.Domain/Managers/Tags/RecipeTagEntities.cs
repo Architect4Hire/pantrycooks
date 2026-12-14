@@ -36,35 +36,10 @@ public sealed class RecipeTagOverride
 }
 
 /// <summary>
-/// One moderator action on a recipe's tags (RP.1.9, PC-152): append-only, never changed or deleted by any route. The
-/// interim record until RP.3.1's admin audit log, which takes these rows over.
+/// What the recipe's tag-audit route calls an action (RP.1.9). The actions themselves are the admin audit log's
+/// (RP.3.1, <c>AdminAuditActions.RecipeTagOverrideSet</c> and <c>…Cleared</c>); these are the two words that route
+/// has always answered with, kept so its shape did not change when the log took the rows over.
 /// </summary>
-public sealed class RecipeTagAuditEntry
-{
-    public Guid Id { get; set; }
-
-    public Guid RecipeId { get; set; }
-
-    public string Tag { get; set; } = string.Empty;
-
-    /// <summary><c>set</c> or <c>cleared</c>.</summary>
-    public string Action { get; set; } = string.Empty;
-
-    /// <summary>The tag's state a reader saw before the action: computed or overridden.</summary>
-    public string FromState { get; set; } = string.Empty;
-
-    /// <summary>The state set, or null when an override was cleared.</summary>
-    public string? ToState { get; set; }
-
-    public string Reason { get; set; } = string.Empty;
-
-    /// <summary>The moderator, or null once their account is deleted.</summary>
-    public Guid? ActorAccountId { get; set; }
-
-    public DateTimeOffset At { get; set; }
-}
-
-/// <summary>What a tag audit entry records a moderator doing.</summary>
 public static class RecipeTagAuditActions
 {
     public const string Set = "set";
@@ -105,27 +80,5 @@ internal sealed class RecipeTagOverrideConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(tag => tag.ModeratorAccountId)
             .HasFilter("[ModeratorAccountId] IS NOT NULL")
             .HasDatabaseName("IX_RecipeTagOverrides_Moderator");
-    }
-}
-
-internal sealed class RecipeTagAuditEntryConfiguration : IEntityTypeConfiguration<RecipeTagAuditEntry>
-{
-    public void Configure(EntityTypeBuilder<RecipeTagAuditEntry> builder)
-    {
-        builder.ToTable("RecipeTagAuditEntries");
-        builder.HasKey(entry => entry.Id);
-        builder.Property(entry => entry.Id).ValueGeneratedNever();
-        builder.Property(entry => entry.Tag).IsRequired().HasMaxLength(RecipeTagLimits.Tag);
-        builder.Property(entry => entry.Action).IsRequired().HasMaxLength(RecipeTagLimits.State);
-        builder.Property(entry => entry.FromState).IsRequired().HasMaxLength(RecipeTagLimits.State);
-        builder.Property(entry => entry.ToState).HasMaxLength(RecipeTagLimits.State);
-        builder.Property(entry => entry.Reason).IsRequired().HasMaxLength(RecipeTagLimits.Reason);
-        builder.Property(entry => entry.At).IsRequired();
-
-        // No foreign key to the recipe: the log outlives what it is about, as an audit does.
-        builder.HasIndex(entry => new { entry.RecipeId, entry.At }).HasDatabaseName("IX_RecipeTagAuditEntries_Recipe");
-        builder.HasIndex(entry => entry.ActorAccountId)
-            .HasFilter("[ActorAccountId] IS NOT NULL")
-            .HasDatabaseName("IX_RecipeTagAuditEntries_Actor");
     }
 }

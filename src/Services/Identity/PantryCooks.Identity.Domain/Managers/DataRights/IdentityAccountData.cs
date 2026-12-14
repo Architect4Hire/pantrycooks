@@ -1,5 +1,6 @@
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 
 namespace PantryCooks.Identity.Domain.Managers.DataRights;
 
@@ -90,6 +91,7 @@ public static class IdentityAccountData
         },
         new("Roles", AccountErasure.NotAccountData, "The four platform roles: reference data."),
         new("DataProtectionKeys", AccountErasure.NotAccountData, "The key ring email links are protected with."),
+        .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,
     ];

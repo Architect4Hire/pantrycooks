@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Tests.Support;
@@ -50,7 +51,7 @@ public class ProvenanceTests
         await using var recipes = await RecipesHost.CreateAsync();
         var created = await CreateAsync(recipes, "soup");
 
-        recipes.Caller.SignedIn(Guid.CreateVersion7());
+        recipes.Caller.SignedIn(Guid.CreateVersion7(), PlatformRoleNames.Editor);
         var saved = await recipes.RenameAsync(created, "winter-soup");
 
         Assert.True(saved.Succeeded, saved.Error?.Code);
@@ -274,7 +275,7 @@ public class ProvenanceTests
         var published = await PublishAsync(recipes, await CreateAsync(recipes, "their-published"));
         var marked = (await MarkAsync(recipes, published, tested: true)).Value!;
 
-        recipes.Caller.SignedIn(Guid.CreateVersion7());
+        recipes.Caller.SignedIn(Guid.CreateVersion7(), PlatformRoleNames.Editor);
         var someoneElses = await CreateAsync(recipes, "someone-elses");
 
         await recipes.EraseAsync(recipes.EditorAccountId);

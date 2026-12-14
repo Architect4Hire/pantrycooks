@@ -138,10 +138,7 @@ internal interface IRecipeRepository
     /// recipe has gone or moved on, or is an account's private copy.
     /// </summary>
     Task<bool> SetTagOverrideAsync(
-        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, DateTimeOffset now, CancellationToken cancellationToken);
-
-    /// <summary>The recipe's tag audit, newest first.</summary>
-    Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken);
+        Guid recipeId, int version, RecipeTagOverride? wanted, string tag, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes Media's facts about one ready picture, renditions and all. Idempotent, and it ignores an event older
@@ -564,22 +561,18 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
     public async Task StageModeratorErasureAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        // The overrides and the log stay — they are the recipes' — and lose whom they name (PC-152).
+        // The overrides stay — they are the recipes' — and lose whom they name (PC-152). The actions themselves
+        // are the admin audit log's now, and its own erasure clears them (RP.3.1).
         foreach (var tag in await context.RecipeTagOverrides.Where(tag => tag.ModeratorAccountId == accountId)
             .ToListAsync(cancellationToken).ConfigureAwait(false))
         {
             tag.ModeratorAccountId = null;
         }
 
-        foreach (var entry in await context.RecipeTagAuditEntries.Where(entry => entry.ActorAccountId == accountId)
-            .ToListAsync(cancellationToken).ConfigureAwait(false))
-        {
-            entry.ActorAccountId = null;
-        }
     }
 
     public async Task<bool> SetTagOverrideAsync(
-        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, DateTimeOffset now, CancellationToken cancellationToken)
+        Guid recipeId, int version, RecipeTagOverride? wanted, string tag, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var recipe = await context.Recipes
             .Where(row => PublishableSources.Contains(row.Source))
@@ -591,7 +584,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         }
 
         var existing = await context.RecipeTagOverrides
-            .SingleOrDefaultAsync(tag => tag.RecipeId == recipeId && tag.Tag == entry.Tag, cancellationToken).ConfigureAwait(false);
+            .SingleOrDefaultAsync(row => row.RecipeId == recipeId && row.Tag == tag, cancellationToken).ConfigureAwait(false);
 
         if (wanted is null)
         {
@@ -613,20 +606,14 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             existing.SetAt = wanted.SetAt;
         }
 
-        context.RecipeTagAuditEntries.Add(entry);
+        // The action itself is already in the admin audit log's rows, added by Business and committed by this save
+        // (RP.3.1): one transaction holds the override and the record of it.
         Touch(recipe, now);
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
 
-    public async Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
-        await context.RecipeTagAuditEntries.AsNoTracking()
-            .Where(entry => entry.RecipeId == recipeId)
-            .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id)
-            .Select(entry => new TagAuditRecord(
-                entry.Id, entry.Tag, entry.Action, entry.FromState, entry.ToState, entry.Reason, entry.ActorAccountId, entry.At))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task<int> StageAuthorErasureAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
     {

@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
@@ -305,7 +306,7 @@ public class TagTests
         var recipe = await recipes.WithLinesAsync("skewered", "1 C rice", "8 wooden skewers");
         Assert.Equal(RecipeTagStates.NotConfirmed, StateOf(recipe, "peanuts"));
         var moderator = Guid.CreateVersion7();
-        recipes.Caller.SignedIn(moderator);
+        recipes.Caller.SignedIn(moderator, PlatformRoleNames.Moderator);
 
         var set = await SetAsync(recipes, recipe, "peanuts", RecipeTagStates.DoesNotContain, "The unknown line is wooden skewers, not food.");
 
@@ -545,7 +546,7 @@ public class TagTests
         await using var recipes = await KitchenAsync();
         var recipe = await recipes.WithLinesAsync("erased", "1 C rice");
         var moderator = Guid.CreateVersion7();
-        recipes.Caller.SignedIn(moderator);
+        recipes.Caller.SignedIn(moderator, PlatformRoleNames.Moderator);
         await SetAsync(recipes, recipe, "milk", RecipeTagStates.Contains, "Served with butter.");
 
         await recipes.EraseAsync(moderator);

@@ -18,10 +18,19 @@ public sealed class TestCaller : ICurrentCaller
 
     public bool HasAnalyticsConsent => false;
 
-    public void SignedIn(Guid accountId) =>
-        (IsUser, IsService, AccountId, ServiceName) = (true, false, accountId.ToString(), null);
+    /// <summary>
+    /// The platform roles the gateway's token carries (RP.3.1). The admin audit log writes down which role an action
+    /// was taken in, and refuses an action the caller's roles do not allow, so a test driving an editors' route signs
+    /// in with the roles that route requires.
+    /// </summary>
+    public IReadOnlyList<string> PlatformRoles { get; private set; } = [];
 
-    public void Service(string name) => (IsUser, IsService, AccountId, ServiceName) = (false, true, null, name);
+    public void SignedIn(Guid accountId, params string[] roles) =>
+        (IsUser, IsService, AccountId, ServiceName, PlatformRoles) = (true, false, accountId.ToString(), null, roles);
 
-    public void Anonymous() => (IsUser, IsService, AccountId, ServiceName) = (false, false, null, null);
+    public void Service(string name) =>
+        (IsUser, IsService, AccountId, ServiceName, PlatformRoles) = (false, true, null, name, []);
+
+    public void Anonymous() =>
+        (IsUser, IsService, AccountId, ServiceName, PlatformRoles) = (false, false, null, null, []);
 }

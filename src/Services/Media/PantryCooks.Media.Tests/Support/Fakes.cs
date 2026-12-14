@@ -152,6 +152,9 @@ public sealed class FakeCaller : ICurrentCaller
     public bool IsService => ServiceName is not null;
 
     public bool HasAnalyticsConsent { get; set; }
+
+    /// <summary>The platform roles the token carries (RP.3.1); Media records no admin action.</summary>
+    public IReadOnlyList<string> PlatformRoles { get; set; } = [];
 }
 
 /// <summary>The containers a test needs none of: its store is a dictionary.</summary>

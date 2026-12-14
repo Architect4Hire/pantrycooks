@@ -71,6 +71,85 @@ namespace PantryCooks.Media.Domain.Migrations
                     b.ToTable("AnalyticsEvents", "media");
                 });
 
+            modelBuilder.Entity("PantryCooks.BuildingBlocks.Persistence.Audit.AdminAuditEntryRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid?>("ActorAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorRole")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CorrelationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("FromState")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SubjectKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ToState")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorAccountId")
+                        .HasDatabaseName("IX_AdminAuditEntries_Actor")
+                        .HasFilter("[ActorAccountId] IS NOT NULL");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("IX_AdminAuditEntries_At");
+
+                    b.HasIndex("Action", "At")
+                        .HasDatabaseName("IX_AdminAuditEntries_Action_At");
+
+                    b.HasIndex("SubjectId", "At")
+                        .HasDatabaseName("IX_AdminAuditEntries_Subject_At")
+                        .HasFilter("[SubjectId] IS NOT NULL");
+
+                    b.ToTable("AdminAuditEntries", "media", t =>
+                        {
+                            t.HasTrigger("TR_AdminAuditEntries_AppendOnly");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("PantryCooks.BuildingBlocks.Persistence.Idempotency.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("Id")

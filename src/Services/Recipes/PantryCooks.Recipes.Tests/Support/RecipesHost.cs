@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PantryCooks.BuildingBlocks.Messaging;
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Catalog.Contracts;
@@ -31,7 +32,9 @@ public sealed class RecipesHost : IAsyncDisposable
         Catalog = catalog;
         CatalogIngredients = ingredients;
         Caller = caller;
-        caller.SignedIn(EditorAccountId);
+        // The editors' routes are the Editor, TestKitchen and Moderator roles' (RP.1.2, RP.1.7, RP.1.9), and the
+        // admin audit log records which of them acted, so the default session holds all three.
+        caller.SignedIn(EditorAccountId, PlatformRoleNames.Editor, PlatformRoleNames.TestKitchen, PlatformRoleNames.Moderator);
     }
 
     /// <summary>What Catalog's internal ingredient read answers the backfill (RP.1.8).</summary>
@@ -43,8 +46,8 @@ public sealed class RecipesHost : IAsyncDisposable
     public FakeCatalogTaxonomy Catalog { get; }
 
     /// <summary>
-    /// Who is asking: <see cref="EditorAccountId"/>, signed in, unless a test says otherwise. A recipe's author is
-    /// this account (PC-134).
+    /// Who is asking: <see cref="EditorAccountId"/>, signed in as staff, unless a test says otherwise. A recipe's
+    /// author is this account (PC-134), and the admin audit log's actor (RP.3.1).
     /// </summary>
     public TestCaller Caller { get; }
 

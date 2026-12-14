@@ -21,6 +21,14 @@ public interface ICurrentCaller
     /// <summary>The calling service's name on a service token; null otherwise.</summary>
     string? ServiceName { get; }
 
+    /// <summary>
+    /// The platform roles the gateway's user token carries (<c>.claude/rules/auth.md</c>, "Identity"): none for an
+    /// anonymous request and none for a service token, which never acts in a role. Read by the admin audit log, to
+    /// write down which role an action was taken in (RP.3.1), and by nothing that decides access — a route's own
+    /// <c>[Authorize(Roles = …)]</c> does that.
+    /// </summary>
+    IReadOnlyList<string> PlatformRoles { get; }
+
     bool IsUser { get; }
 
     bool IsService { get; }
@@ -50,6 +58,11 @@ internal sealed class CurrentCaller(IHttpContextAccessor accessor) : ICurrentCal
 
     public bool HasAnalyticsConsent =>
         IsUser && User!.HasClaim(GatewayTokenDefaults.AnalyticsConsentClaim, GatewayTokenDefaults.Granted);
+
+    public IReadOnlyList<string> PlatformRoles =>
+        IsUser
+            ? [.. User!.FindAll(GatewayTokenDefaults.RoleClaim).Select(claim => claim.Value).Distinct(StringComparer.Ordinal)]
+            : [];
 
     public string? ServiceName
     {

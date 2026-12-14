@@ -2,6 +2,7 @@ using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Catalog.Domain.Business;
+using PantryCooks.Catalog.Domain.Data;
 using PantryCooks.Catalog.Domain.Managers.Analytics;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Starter;
@@ -169,4 +170,29 @@ internal sealed class StarterCatalogueFacade(IStarterCatalogueBusiness business,
 
     public async Task<bool> ImportStarterTaxonomyAsync(CancellationToken cancellationToken) =>
         !(await taxonomy.ImportStarterAsync(StarterTaxonomy.Version, StarterTaxonomy.Terms, cancellationToken).ConfigureAwait(false)).AlreadyApplied;
+}
+
+/// <summary>
+/// Catalog's part of an account's deletion (PC-53), which it joined in RP.3.1: the actor of every admin action it
+/// recorded. Called by its <c>AccountDeletionRequested</c> consumer and by nothing else.
+/// </summary>
+public interface ICatalogErasureFacade
+{
+    /// <summary>
+    /// Clears the account from every action it took and publishes Catalog's answer. Idempotent: an account with
+    /// nothing left still answers, because the inbox is what makes a delivery happen once and Identity is still owed
+    /// the reply.
+    /// </summary>
+    /// <returns>How many recorded actions lost their actor.</returns>
+    Task<int> EraseAccountAsync(string accountId, CancellationToken cancellationToken);
+}
+
+internal sealed class CatalogErasureFacade(ICatalogErasureDataLayer catalog) : ICatalogErasureFacade
+{
+    public Task<int> EraseAccountAsync(string accountId, CancellationToken cancellationToken) =>
+        Guid.TryParse(accountId, out var account)
+            ? catalog.EraseAccountAsync(account, cancellationToken)
+
+            // An account id the producer's outbox wrote is still checked to be one (.claude/rules/messaging.md).
+            : throw new ArgumentException("Not an account id.", nameof(accountId));
 }

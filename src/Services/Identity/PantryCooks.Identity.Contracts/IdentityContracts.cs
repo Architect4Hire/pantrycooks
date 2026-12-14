@@ -83,6 +83,13 @@ public static class AccountDeletionParticipants
     /// </summary>
     public const string Recipes = "recipes";
 
+    /// <summary>
+    /// Catalog (RP.3.1) holds the actor of every admin action it recorded — who created, saved, merged, retired or
+    /// reinstated an ingredient (AD-09, the record PC-62 left to that prompt). The catalogue itself is platform
+    /// reference data and is nobody's.
+    /// </summary>
+    public const string Catalog = "catalog";
+
     /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
-    public static IReadOnlyList<string> All { get; } = [Media, Recipes];
+    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog];
 }

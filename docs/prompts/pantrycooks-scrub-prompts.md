@@ -2905,7 +2905,7 @@ anything that differs from what was asked.
 
 # Phase 3 — Community and moderation
 
-## RP.3.1 Admin audit log — MVP
+## RP.3.1 Admin audit log — MVP — done
 
 ```text
 SCOPE: An append-only audit log of every admin and moderator action, with a read view for administrators.
@@ -2916,6 +2916,56 @@ UTILIZATION: architecture-reviewer after implementation.
 BEHAVIOR: Inspect what exists; show the audit shape; wait for approval; implement; verify with tests that rows
 cannot be changed; report anything that differs from what was asked.
 ```
+
+- Delivered: an append-only record of every admin and moderator action, one row in the recording service's own schema,
+  written by the transaction that writes the change, with a read view each service answers for itself. The decisions
+  are in `docs/architecture-decisions/rp-3-1-admin-audit-log.md` (PC-246..PC-254). The owner approved the shape before
+  implementation and chose on four questions: both services that have admin writes are wired, and Catalog joins the
+  account-deletion workflow with them (PC-251); RP.1.9's interim tag record is taken over, its rows migrated and its
+  table dropped (PC-253); only `PlatformAdmin` reads the log (PC-252); and PC-32 stands, so RP.3.1 adds no MFA
+  (PC-254).
+
+  The shape:
+
+  ```text
+  BuildingBlocks   AdminAuditActions          13 declared actions · <service>.<subject>.<verb> · roles · reason?
+                   IAdminAuditLog.Record      an AdminAuditEntryDraft, from a DataLayer, inside the write
+                   IAdminAuditFacade          the read view's whole seam, which every service answers alike
+  Persistence      <schema>.AdminAuditEntries action · service · subject(+id, key) · actor(+role) · reason ·
+                                              from/to · correlationId · at   — mapped into every service's schema
+                   AdminAuditAppendOnly       the trigger: no delete, no update but clearing the actor
+                   AdminAuditDataErasure      Anonymize · not exported
+  Recipes          GET /api/v1/admin/recipes/audit    PlatformAdmin
+  Catalog          GET /api/v1/admin/catalog/audit    PlatformAdmin
+                   Catalog.AccountDataErased.v1 + its AccountDeletionRequested consumer (PC-53)
+  ```
+
+- What differs from what was asked:
+  - **No MFA** (PC-254). The restriction's "admin routes need MFA" is NF-08's, which PC-32 set aside for every account
+    and every platform role; adding it is still a decision record of its own. Recorded as not met.
+  - **No single route answers for every service** (PC-246). Schema per service means each answers its own slice under
+    its own admin prefix, so an administrator's page reads the services it wants side by side. A cross-service
+    reporting path is RP.12.21's, as PC-81 says of the funnel.
+  - **The read view's seam lives in the building blocks**, not in each service: the table, the vocabulary and the page
+    are the platform's, and a service declares a one-line controller.
+  - **Recording moved from Business to the DataLayer** (PC-250). `RecipeDataLayer` clears the change tracker when it
+    opens a transaction, so a row recorded above it was silently thrown away — found by the first test run, and the
+    reason Business now hands a draft down instead.
+  - **A job with no session records as the service** rather than being refused (PC-249): the sample recipe seeder
+    calls the editors' facade with nobody asking, and a log that refused would stop a change it cannot attribute.
+  - **Catalog became an account-deletion participant** (PC-251), with a consumer, an event, an Identity subscription
+    filtered to it, and its name on `AccountDeletionParticipants.All` — the consequence of recording who edited the
+    catalogue, which PC-62 avoided by recording nobody.
+  - **`ICurrentCaller` gained `PlatformRoles`**, read by the audit log and by nothing that decides access.
+  - **No event, no `[OperationLimit]`**, and the taxonomy editors' writes are unaudited because no route changes a
+    term yet (RP.4.5).
+- Verification: every suite passes — BuildingBlocks 215 (up from 181), Catalog 312 (304), Recipes 827 (816), Identity
+  162, Media 141, Search 167 (33 skipped, needing the search engine), Platform 201. The three tests that prove a row
+  cannot be changed or deleted were **shown to fail with the trigger taken out**, so they prove the database and not
+  the interceptor. Five migrations add the table and its trigger, one of them migrating RP.1.9's rows across; the
+  OpenAPI snapshots for Recipes and Catalog and Catalog's event snapshot were regenerated and their diffs are purely
+  additive. **Not run:** the live AppHost, so the SQL Server trigger and the row migration have been read rather than
+  executed.
 
 ## RP.3.2 Moderation queue — MVP
 

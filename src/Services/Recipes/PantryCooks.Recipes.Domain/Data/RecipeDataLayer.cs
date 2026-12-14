@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Recipes.Contracts;
@@ -61,14 +63,13 @@ internal interface IRecipeDataLayer
     Task<(Guid Id, string State)?> FindIngredientByKeyAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>Writes a person's reading of one line Business checked, from the version they read (PC-145).</summary>
-    Task<LineWrite> ConfirmLineAsync(Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken);
+    Task<LineWrite> ConfirmLineAsync(
+        Guid recipeId, int version, Guid lineId, LineParse parse, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
-    /// <summary>Sets or clears one tag's override with its audit entry, from the version read (RP.1.9).</summary>
+    /// <summary>Sets or clears one tag's override, from the version read (RP.1.9), and records the action (RP.3.1).</summary>
     Task<bool> SetTagOverrideAsync(
-        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, CancellationToken cancellationToken);
+        Guid recipeId, int version, RecipeTagOverride? wanted, string tag, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
-    /// <summary>The recipe's tag audit, newest first.</summary>
-    Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken);
 
     /// <summary>Lines the sweep should parse again, in id order after a line (PC-145).</summary>
     Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(Guid? afterLineId, int take, CancellationToken cancellationToken);
@@ -84,21 +85,24 @@ internal interface IRecipeDataLayer
     /// Writes a new draft recipe with its first slug and its gallery, in one transaction. False when the slug was
     /// taken between the check and the write — two editors choosing one slug at once.
     /// </summary>
-    Task<bool> CreateAsync(Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, CancellationToken cancellationToken);
+    Task<bool> CreateAsync(
+        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, AdminAuditEntryDraft audit,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Saves the recipe, renaming it when the slug differs, in one transaction. <see cref="SaveOutcome.SlugTaken"/>
     /// when the slug went to another recipe between the check and the write.
     /// </summary>
-    Task<SaveOutcome> SaveAsync(Guid recipeId, RecipeContent content, int version, CancellationToken cancellationToken);
+    Task<SaveOutcome> SaveAsync(
+        Guid recipeId, RecipeContent content, int version, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
     /// <summary>Writes the publication Business decided, from the version the editor read.</summary>
     Task<bool> MarkPublishedAsync(
-        Guid recipeId, int version, DateTimeOffset publishedAt, CancellationToken cancellationToken);
+        Guid recipeId, int version, DateTimeOffset publishedAt, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
     /// <summary>Writes the test kitchen's verdict Business decided, from the version the tester read.</summary>
     Task<bool> MarkTestedAsync(
-        Guid recipeId, int version, DateTimeOffset? testedAt, CancellationToken cancellationToken);
+        Guid recipeId, int version, DateTimeOffset? testedAt, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
     /// <summary>
     /// Applies Media's facts about one ready picture to the projection. False, having written nothing, when the
@@ -176,6 +180,7 @@ internal sealed class RecipeDataLayer(
     IIngredientProjectionRepository ingredients,
     RecipesDbContext context,
     IOutbox outbox,
+    IAdminAuditLog audit,
     IClock clock,
     IOptions<RecipeViewRankingOptions> viewRanking,
     ILogger<RecipeDataLayer> logger) : IRecipeDataLayer
@@ -247,12 +252,13 @@ internal sealed class RecipeDataLayer(
         ingredients.FindByKeyAsync(key, cancellationToken);
 
     public async Task<LineWrite> ConfirmLineAsync(
-        Guid recipeId, int version, Guid lineId, LineParse parse, CancellationToken cancellationToken)
+        Guid recipeId, int version, Guid lineId, LineParse parse, AdminAuditEntryDraft recorded, CancellationToken cancellationToken)
     {
         var outcome = LineWrite.Stale;
 
         await InTransactionAsync(async ct =>
         {
+            Record(recorded);
             outcome = await recipes.ConfirmLineAsync(recipeId, version, lineId, parse, Now(), ct).ConfigureAwait(false);
             if (outcome != LineWrite.Written)
             {
@@ -268,16 +274,18 @@ internal sealed class RecipeDataLayer(
     }
 
     public Task<bool> SetTagOverrideAsync(
-        Guid recipeId, int version, RecipeTagOverride? wanted, RecipeTagAuditEntry entry, CancellationToken cancellationToken) =>
+        Guid recipeId, int version, RecipeTagOverride? wanted, string tag, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken) =>
         InTransactionAsync(
             // An override changes a diet tag or an allergen flag the public is shown, and a consumer indexes
             // (RP.1.16, PC-196), so the recipe's event goes with it — a clearing included, which puts the computed
             // state back.
-            ct => WriteThenStageAsync(recipeId, () => recipes.SetTagOverrideAsync(recipeId, version, wanted, entry, Now(), ct), ct),
+            ct => WriteThenStageAsync(recipeId, () =>
+            {
+                Record(recorded);
+                return recipes.SetTagOverrideAsync(recipeId, version, wanted, tag, Now(), ct);
+            }, ct),
             cancellationToken);
-
-    public Task<IReadOnlyList<TagAuditRecord>> ListTagAuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
-        recipes.ListTagAuditAsync(recipeId, cancellationToken);
 
     public Task<List<RecipeIngredientLineRecord>> ListLinesToParseAsync(Guid? afterLineId, int take, CancellationToken cancellationToken) =>
         recipes.ListLinesToParseAsync(afterLineId, take, cancellationToken);
@@ -305,7 +313,8 @@ internal sealed class RecipeDataLayer(
         recipes.ListForReviewAsync(after, take, cancellationToken);
 
     public async Task<bool> CreateAsync(
-        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, CancellationToken cancellationToken)
+        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
     {
         var written = await WithoutSlugCollisionAsync(
             slug,
@@ -331,6 +340,7 @@ internal sealed class RecipeDataLayer(
                     written = origin with { AuthorAccountId = null };
                 }
 
+                Record(recorded);
                 await recipes.AddAsync(recipeId, content, slug, written, Now(), ct).ConfigureAwait(false);
                 return true;
             }, cancellationToken),
@@ -342,7 +352,7 @@ internal sealed class RecipeDataLayer(
     }
 
     public async Task<SaveOutcome> SaveAsync(
-        Guid recipeId, RecipeContent content, int version, CancellationToken cancellationToken)
+        Guid recipeId, RecipeContent content, int version, AdminAuditEntryDraft recorded, CancellationToken cancellationToken)
     {
         var outcome = SaveOutcome.Saved;
 
@@ -358,6 +368,7 @@ internal sealed class RecipeDataLayer(
                     return false;
                 }
 
+                Record(recorded);
                 if (!await recipes.SaveAsync(recipeId, content, version, Now(), ct).ConfigureAwait(false))
                 {
                     // Gone or moved on. Which of the two is Business's to tell, from the read it already made.
@@ -383,15 +394,25 @@ internal sealed class RecipeDataLayer(
     }
 
     public Task<bool> MarkPublishedAsync(
-        Guid recipeId, int version, DateTimeOffset publishedAt, CancellationToken cancellationToken) =>
+        Guid recipeId, int version, DateTimeOffset publishedAt, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken) =>
         InTransactionAsync(
-            ct => WriteThenStageAsync(recipeId, () => recipes.MarkPublishedAsync(recipeId, version, publishedAt, Now(), ct), ct),
+            ct => WriteThenStageAsync(recipeId, () =>
+            {
+                Record(recorded);
+                return recipes.MarkPublishedAsync(recipeId, version, publishedAt, Now(), ct);
+            }, ct),
             cancellationToken);
 
     public Task<bool> MarkTestedAsync(
-        Guid recipeId, int version, DateTimeOffset? testedAt, CancellationToken cancellationToken) =>
+        Guid recipeId, int version, DateTimeOffset? testedAt, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken) =>
         InTransactionAsync(
-            ct => WriteThenStageAsync(recipeId, () => recipes.MarkTestedAsync(recipeId, version, testedAt, Now(), ct), ct),
+            ct => WriteThenStageAsync(recipeId, () =>
+            {
+                Record(recorded);
+                return recipes.MarkTestedAsync(recipeId, version, testedAt, Now(), ct);
+            }, ct),
             cancellationToken);
 
     public async Task<(List<(RecipeRecord Recipe, long Revision)> Recipes, int IdsRead, Guid? LastIdRead)> ListPublishedAsync(
@@ -485,8 +506,12 @@ internal sealed class RecipeDataLayer(
         // has none for long, and a create checks the tombstone before it writes one (CreateAsync).
         await recipes.StageAuthorErasureAsync(accountId, Now(), cancellationToken).ConfigureAwait(false);
 
-        // And whom the tag overrides and their log name (RP.1.9): the rows are the recipes', the name is the person's.
+        // And whom the tag overrides name (RP.1.9): the rows are the recipes', the name is the person's.
         await recipes.StageModeratorErasureAsync(accountId, cancellationToken).ConfigureAwait(false);
+
+        // Every admin action this account took stays and loses its actor (RP.3.1): an audit outlives the person, and
+        // clearing the actor is the one change the log's append-only trigger allows.
+        await AdminAuditDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);
 
         // The recipe box goes outright (RP.1.19): the saves, the shelves and the private notes are the account's
         // own, so there is nothing of them worth keeping without the person whose box it was.
@@ -684,6 +709,13 @@ internal sealed class RecipeDataLayer(
     /// than half of it; begun only when there is none already, because a message handler brings its own
     /// (<c>BuildingBlocks.Messaging</c>).
     /// </summary>
+    /// <summary>
+    /// Records the admin action Business decided, inside the transaction that is about to write it (RP.3.1, AD-09).
+    /// Here rather than in Business because <see cref="InTransactionAsync"/> clears the change tracker when it opens
+    /// the transaction, and because a write that refuses rolls the row back with itself.
+    /// </summary>
+    private void Record(AdminAuditEntryDraft recorded) => audit.Record(recorded);
+
     private Task<bool> InTransactionAsync(Func<CancellationToken, Task<bool>> work, CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is not null)

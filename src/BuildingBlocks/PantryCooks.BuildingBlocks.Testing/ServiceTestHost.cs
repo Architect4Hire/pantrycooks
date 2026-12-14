@@ -12,6 +12,7 @@ using PantryCooks.BuildingBlocks.Messaging.Consuming;
 using PantryCooks.BuildingBlocks.Messaging.Publishing;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 
@@ -75,6 +76,27 @@ public sealed record AnalyticsRow(
 {
     internal static AnalyticsRow From(AnalyticsEventRow row) => new(
         row.Id, row.EventName, row.Version, row.Service, row.AccountId, row.SpanId, row.OccurredAt, row.Fields);
+}
+
+/// <summary>One recorded admin action as a test reads it. The row itself is internal to the building blocks.</summary>
+public sealed record AdminAuditRow(
+    Guid Id,
+    string Action,
+    string Service,
+    string Subject,
+    Guid? SubjectId,
+    string? SubjectKey,
+    Guid? ActorAccountId,
+    string ActorRole,
+    string? Reason,
+    string? FromState,
+    string? ToState,
+    string CorrelationId,
+    DateTimeOffset At)
+{
+    internal static AdminAuditRow From(AdminAuditEntryRow row) => new(
+        row.Id, row.Action, row.Service, row.Subject, row.SubjectId, row.SubjectKey, row.ActorAccountId, row.ActorRole,
+        row.Reason, row.FromState, row.ToState, row.CorrelationId, row.At);
 }
 
 /// <summary>What one analytics sweep did.</summary>
@@ -159,6 +181,22 @@ public sealed class ServiceTestHost<TContext> : IAsyncDisposable where TContext 
         QueryAsync(async context => (await context.AnalyticsEvents.AsNoTracking().OrderBy(row => row.OccurredAt).ToListAsync()
             .ConfigureAwait(false)).Select(AnalyticsRow.From).ToList());
 
+    /// <summary>The admin actions this service has recorded, oldest first.</summary>
+    public Task<List<AdminAuditRow>> AdminAuditAsync() =>
+        QueryAsync(async context => (await context.AdminAuditEntries.AsNoTracking().OrderBy(row => row.At).ThenBy(row => row.Id)
+            .ToListAsync().ConfigureAwait(false)).Select(AdminAuditRow.From).ToList());
+
+    /// <summary>
+    /// Runs <paramref name="statement"/> against the host's SQLite database, for a test that needs the database's own
+    /// answer rather than EF's — that the audit log's trigger refuses an update or a delete, say.
+    /// </summary>
+    public Task ExecuteSqlAsync(string statement) =>
+        QueryAsync(async context =>
+        {
+            await context.Database.ExecuteSqlRawAsync(statement).ConfigureAwait(false);
+            return 0;
+        });
+
     /// <summary>How many recorded events were dropped rather than written, since this host started.</summary>
     public long AnalyticsDropped => Services.GetRequiredService<AnalyticsBuffer>().Dropped;
 
@@ -215,7 +253,9 @@ public sealed class ServiceTestHost<TContext> : IAsyncDisposable where TContext 
         ServicePersistence.AddServicePersistenceCore(services, configuration, serviceName, schema);
         services.AddDbContext<TContext>((provider, options) => options
             .UseSqlite(connection)
-            .AddInterceptors(provider.GetRequiredService<OutboxSignalInterceptor>()));
+            .AddInterceptors(
+                provider.GetRequiredService<OutboxSignalInterceptor>(),
+                provider.GetRequiredService<AdminAuditAppendOnlyInterceptor>()));
         services.AddScoped<ServiceDbContext>(provider => provider.GetRequiredService<TContext>());
 
         services.AddOptions<MessagingOptions>();
@@ -228,7 +268,12 @@ public sealed class ServiceTestHost<TContext> : IAsyncDisposable where TContext 
 
         await using (var scope = provider.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<TContext>().Database.EnsureCreatedAsync().ConfigureAwait(false);
+            var context = scope.ServiceProvider.GetRequiredService<TContext>();
+            await context.Database.EnsureCreatedAsync().ConfigureAwait(false);
+
+            // EnsureCreated runs no migration, so the audit log's append-only trigger would not exist: a test that
+            // proves a recorded action cannot be changed must prove it against the database, as a deployment has it.
+            await AdminAuditAppendOnly.CreateSqliteAsync(context).ConfigureAwait(false);
         }
 
         return new ServiceTestHost<TContext>(connection, provider, publisher, clock);

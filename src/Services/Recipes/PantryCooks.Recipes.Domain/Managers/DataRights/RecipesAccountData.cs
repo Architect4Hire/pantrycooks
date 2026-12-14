@@ -1,5 +1,6 @@
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 
 namespace PantryCooks.Recipes.Domain.Managers.DataRights;
 
@@ -92,12 +93,6 @@ public static class RecipesAccountData
         {
             NotExportedBecause = ExportPending,
         },
-        new("RecipeTagAuditEntries", AccountErasure.Anonymize,
-            "The append-only record of every tag override set or cleared (RP.1.9): the tag, the states, the reason, "
-            + "when, and the moderator's account. The record stays, as an audit does; the deletion clears who acted.")
-        {
-            NotExportedBecause = ExportPending,
-        },
         new("RecipeTagRefreshes", AccountErasure.NotAccountData,
             "An ingredient whose Catalog allergen or diet answers changed, waiting for its published recipes to say "
             + "their tags again (RP.1.16): an ingredient id and a place in the sweep, nobody's own."),
@@ -131,6 +126,7 @@ public static class RecipesAccountData
         {
             NotExportedBecause = "Written as the account's pictures are erased; there is no account left to export it to.",
         },
+        .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,
     ];

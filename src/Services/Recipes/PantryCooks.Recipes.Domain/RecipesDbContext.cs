@@ -125,8 +125,6 @@ public sealed class RecipesDbContext : ServiceDbContext
     /// <summary>Moderators' overrides of a recipe's diet and allergen tags (RP.1.9).</summary>
     internal DbSet<RecipeTagOverride> RecipeTagOverrides => Set<RecipeTagOverride>();
 
-    /// <summary>Every moderator action on a recipe's tags, append-only (RP.1.9).</summary>
-    internal DbSet<RecipeTagAuditEntry> RecipeTagAuditEntries => Set<RecipeTagAuditEntry>();
 
     /// <summary>The ingredients whose changed Catalog answers the published recipes must say again (RP.1.16, PC-197).</summary>
     internal DbSet<RecipeTagRefresh> RecipeTagRefreshes => Set<RecipeTagRefresh>();
@@ -164,7 +162,6 @@ public sealed class RecipesDbContext : ServiceDbContext
         modelBuilder.ApplyConfiguration(new CatalogIngredientAllergenConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogIngredientDietConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTagOverrideConfiguration());
-        modelBuilder.ApplyConfiguration(new RecipeTagAuditEntryConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTagRefreshConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeBoxFolderConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeBoxSaveConfiguration());

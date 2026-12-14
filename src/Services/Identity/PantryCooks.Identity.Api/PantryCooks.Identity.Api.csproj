@@ -8,6 +8,9 @@
     <!-- Identity completes a deletion on each participant's AccountDataErased (PC-53); only its Contracts crosses. -->
     <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
     <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+
+    <!-- And Catalog's, which answers for the admin audit log's actor (RP.3.1, PC-62). -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

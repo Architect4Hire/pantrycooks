@@ -1,0 +1,115 @@
+using PantryCooks.BuildingBlocks.Auth;
+
+namespace PantryCooks.BuildingBlocks.Audit;
+
+/// <summary>
+/// One action the admin audit log records (RP.3.1, AD-09): what it is called, whose service does it, what kind of
+/// thing it is done to, whether a reason is required, and the roles that may do it.
+/// </summary>
+/// <param name="Service">The service that records it, lower case, as its schema is named.</param>
+/// <param name="Subject">The kind of thing acted on: <c>recipe</c>, <c>ingredient</c>, <c>tag</c>.</param>
+/// <param name="Verb">What was done: <c>created</c>, <c>published</c>, <c>retired</c>.</param>
+/// <param name="RequiresReason">Whether the action is refused without words from the person who took it.</param>
+/// <param name="Roles">
+/// The platform roles allowed to take it. An actor without one of them is an <see cref="AdminAuditContractException"/>:
+/// the route's own <c>[Authorize]</c> should have refused the request first, so a row that would say otherwise is a
+/// defect in the route, not something to write down.
+/// </param>
+public sealed record AdminAuditAction(
+    string Service, string Subject, string Verb, bool RequiresReason, IReadOnlyList<string> Roles)
+{
+    /// <summary>The action's name on the wire and in the row: <c>recipes.recipe.published</c>.</summary>
+    public string Name { get; } = $"{Service}.{Subject}.{Verb}";
+}
+
+/// <summary>
+/// Every action the platform audits, declared here and nowhere else (RP.3.1, AD-09). A call site names a constant;
+/// an undeclared name throws and nothing is written, so the log's vocabulary is a reviewed list rather than whatever
+/// a caller spelled.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Adding an action is a reviewed change to this catalogue in the change that needs it — never a literal at a call
+/// site, exactly as <c>AnalyticsCatalogue</c> is (RP.0.11, PC-74). Renaming or removing one is a breaking change to
+/// the read view's answers.
+/// </para>
+/// <para>
+/// The log is append-only, so a row written under an old name stays under it. A rename therefore leaves the old
+/// name readable in the view, which is why it is a breaking change rather than an edit.
+/// </para>
+/// </remarks>
+public static class AdminAuditActions
+{
+    // --- Recipes (RP.1.2, RP.1.7, RP.1.8, RP.1.9) ------------------------------------------------------------
+    public const string RecipeCreated = "recipes.recipe.created";
+    public const string RecipeSaved = "recipes.recipe.saved";
+    public const string RecipePublished = "recipes.recipe.published";
+    public const string RecipeTestKitchenSet = "recipes.recipe.test-kitchen-set";
+    public const string RecipeTestKitchenCleared = "recipes.recipe.test-kitchen-cleared";
+    public const string IngredientLineParseConfirmed = "recipes.ingredient-line.parse-confirmed";
+    public const string RecipeTagOverrideSet = "recipes.tag.override-set";
+    public const string RecipeTagOverrideCleared = "recipes.tag.override-cleared";
+
+    // --- Catalog (RP.0.9) ------------------------------------------------------------------------------------
+    public const string IngredientCreated = "catalog.ingredient.created";
+    public const string IngredientSaved = "catalog.ingredient.saved";
+    public const string IngredientMerged = "catalog.ingredient.merged";
+    public const string IngredientRetired = "catalog.ingredient.retired";
+    public const string IngredientReinstated = "catalog.ingredient.reinstated";
+
+    /// <summary>
+    /// What a row says took the action, where it was not a person in a role: the service itself, as a background job
+    /// of its own seeding or sweeping (RP.3.1). Written <c>service:&lt;name&gt;</c>, which no platform role can be
+    /// mistaken for, with no account — because there was none.
+    /// </summary>
+    public const string ServiceActorPrefix = "service:";
+
+    /// <summary>The role a row carries for an action the service took as itself.</summary>
+    public static string ServiceActor(string service) => ServiceActorPrefix + service.ToLowerInvariant();
+
+    /// <summary>The subjects an action is about, as a row names the kind of thing it acted on.</summary>
+    public static class Subjects
+    {
+        public const string Recipe = "recipe";
+        public const string IngredientLine = "ingredient-line";
+        public const string Tag = "tag";
+        public const string Ingredient = "ingredient";
+    }
+
+    private static readonly string[] Editor = [PlatformRoleNames.Editor];
+    private static readonly string[] TestKitchen = [PlatformRoleNames.TestKitchen];
+    private static readonly string[] Moderator = [PlatformRoleNames.Moderator];
+
+    /// <summary>Every declared action, by name.</summary>
+    public static IReadOnlyDictionary<string, AdminAuditAction> All { get; } = new[]
+    {
+        new AdminAuditAction("recipes", Subjects.Recipe, "created", RequiresReason: false, Editor),
+        new AdminAuditAction("recipes", Subjects.Recipe, "saved", RequiresReason: false, Editor),
+        new AdminAuditAction("recipes", Subjects.Recipe, "published", RequiresReason: false, Editor),
+        new AdminAuditAction("recipes", Subjects.Recipe, "test-kitchen-set", RequiresReason: false, TestKitchen),
+        new AdminAuditAction("recipes", Subjects.Recipe, "test-kitchen-cleared", RequiresReason: false, TestKitchen),
+        new AdminAuditAction("recipes", Subjects.IngredientLine, "parse-confirmed", RequiresReason: false, Editor),
+
+        // A tag override is the one action whose reason the route already demands (RP.1.9, PC-151), and the one the
+        // log inherited rows for: PC-152's interim record is these two names.
+        new AdminAuditAction("recipes", Subjects.Tag, "override-set", RequiresReason: true, Moderator),
+        new AdminAuditAction("recipes", Subjects.Tag, "override-cleared", RequiresReason: true, Moderator),
+
+        // Catalog's editor routes take no reason today, so none is required of them: RP.3.1 records who changed an
+        // ingredient (PC-62), it does not change what those routes accept.
+        new AdminAuditAction("catalog", Subjects.Ingredient, "created", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.Ingredient, "saved", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.Ingredient, "merged", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.Ingredient, "retired", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.Ingredient, "reinstated", RequiresReason: false, Editor),
+    }.ToDictionary(action => action.Name, StringComparer.Ordinal);
+
+    /// <summary>The declared action, or null when the catalogue does not know the name.</summary>
+    public static AdminAuditAction? Of(string? name) =>
+        name is not null && All.TryGetValue(name, out var action) ? action : null;
+
+    /// <summary>Every action one service records, by name, for its own read view and its tests.</summary>
+    public static IReadOnlyList<AdminAuditAction> For(string service) =>
+        [.. All.Values.Where(action => string.Equals(action.Service, service, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(action => action.Name, StringComparer.Ordinal)];
+}

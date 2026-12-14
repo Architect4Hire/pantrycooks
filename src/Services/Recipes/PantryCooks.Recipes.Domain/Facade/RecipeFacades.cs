@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Analytics;
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
@@ -318,14 +319,41 @@ internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes, ICurrentCa
 }
 
 internal sealed class RecipeTagFacade(
-    IRecipeTagBusiness tags, ITagRefreshSweepBusiness refreshes, ICurrentCaller caller) : IRecipeTagFacade
+    IRecipeTagBusiness tags,
+    ITagRefreshSweepBusiness refreshes,
+    ICurrentCaller caller,
+    IAdminAuditFacade audit) : IRecipeTagFacade
 {
     public Task<OperationResult<AdminRecipeServiceModel>> SetAsync(
         Guid recipeId, string tag, SetRecipeTagViewModel input, CancellationToken cancellationToken) =>
         tags.SetAsync(recipeId, tag, input, Guid.TryParse(caller.AccountId, out var moderator) ? moderator : null, cancellationToken);
 
-    public Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(Guid recipeId, CancellationToken cancellationToken) =>
-        tags.AuditAsync(recipeId, cancellationToken);
+    /// <summary>
+    /// The recipe's tag actions, read out of the admin audit log (RP.3.1), which took these rows over from RP.1.9's
+    /// interim record. Facade to facade, as module traffic inside a service is (<c>.claude/rules/backend.md</c>):
+    /// the log's table is the platform's and no repository of Recipes' reads it.
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>> AuditAsync(
+        Guid recipeId, CancellationToken cancellationToken)
+    {
+        // Business says whether staff may read this recipe at all; an unknown one is a 404 before the log is asked.
+        var exists = await tags.ExistsAsync(recipeId, cancellationToken).ConfigureAwait(false);
+        if (!exists.Succeeded)
+        {
+            return exists.Error;
+        }
+
+        var page = await audit.ReadAsync(
+            new AdminAuditQuery(
+                Subject: AdminAuditActions.Subjects.Tag,
+                SubjectId: recipeId,
+                Limit: AdminAuditPolicy.MaxPageSize),
+            cancellationToken).ConfigureAwait(false);
+
+        return page.Succeeded
+            ? (OperationResult<IReadOnlyList<RecipeTagAuditServiceModel>>)page.Value.Items.Select(RecipeMapping.ToAudit).ToList()
+            : page.Error;
+    }
 
     public Task<int> SweepTagRefreshesAsync(CancellationToken cancellationToken) =>
         refreshes.SweepAsync(cancellationToken);

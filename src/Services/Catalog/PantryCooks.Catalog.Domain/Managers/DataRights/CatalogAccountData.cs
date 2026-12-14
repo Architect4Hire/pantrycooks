@@ -1,19 +1,22 @@
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 
 namespace PantryCooks.Catalog.Domain.Managers.DataRights;
 
 /// <summary>
-/// Every table in the <c>catalog</c> schema, with what an account's deletion does to it (RP.0.8). Catalog is
-/// platform reference data and holds nothing about any account: its funnel rows (RP.0.11) name nobody, because
-/// Catalog has not declared that it erases them (<c>ErasesAnalyticsAccounts</c>, PC-82) and so records anonymous
-/// counts only. The day it joins the deletion workflow (PC-53) and declares the erasure, its rows may name a
-/// consenting account — in that same change. <c>AccountDataCoverageTests</c> fails on a table left off, and on one
-/// listed here that gains an account key.
+/// Every table in the <c>catalog</c> schema, with what an account's deletion does to it (RP.0.8). The catalogue
+/// itself is platform reference data and holds nothing about any account; what Catalog holds about a person is the
+/// admin audit log's actor — who changed an ingredient (RP.3.1, AD-09, the record PC-62 left to that prompt) — which
+/// is why Catalog joined the deletion workflow in that change (PC-53). Its funnel rows (RP.0.11) still name nobody,
+/// because Catalog has not declared that it erases them (<c>ErasesAnalyticsAccounts</c>, PC-82) and so records
+/// anonymous counts only; the day it declares that, in that same change, its rows may name a consenting account.
+/// <c>AccountDataCoverageTests</c> fails on a table left off, and on one listed here that gains an account key.
 /// </summary>
 /// <remarks>
-/// Who changed an ingredient is not recorded here: that is the admin audit log's (RP.3.1, AD-09), which would make it
-/// account data this list then has to account for (rp-0-9-ingredient-catalogue.md, PC-62).
+/// Who changed an ingredient is not on the ingredient: it is one row of the admin audit log, which every service's
+/// context maps and whose erasure clears the actor and keeps the action
+/// (<c>AdminAuditDataErasure</c>, rp-0-9-ingredient-catalogue.md, PC-62).
 /// </remarks>
 public static class CatalogAccountData
 {
@@ -33,14 +36,15 @@ public static class CatalogAccountData
         new("StarterImports", AccountErasure.NotAccountData,
             "Which version of the starter catalogue and the starter taxonomy was loaded, and when."),
         new("TaxonomyTerms", AccountErasure.NotAccountData,
-            "Platform reference data: the managed terms a recipe is described by (RP.1.6). Who changed one is the "
-            + "admin audit log's (RP.3.1), as for an ingredient (PC-62)."),
+            "Platform reference data: the managed terms a recipe is described by (RP.1.6). Who changed one will be "
+            + "the admin audit log's, with the editors' terms (RP.4.5); no route changes a term today."),
         new("TaxonomyTermNames", AccountErasure.NotAccountData, "A taxonomy term's words in one locale."),
         new("Aisles", AccountErasure.NotAccountData, Vocabulary),
         new("Allergens", AccountErasure.NotAccountData, Vocabulary),
         new("Diets", AccountErasure.NotAccountData, Vocabulary),
         new("NutritionSources", AccountErasure.NotAccountData, Vocabulary),
         new("MeasurementUnits", AccountErasure.NotAccountData, Vocabulary),
+        .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,
     ];

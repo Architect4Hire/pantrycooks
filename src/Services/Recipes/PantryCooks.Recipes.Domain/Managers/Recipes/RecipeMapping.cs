@@ -1,4 +1,5 @@
 using System.Globalization;
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
@@ -217,8 +218,20 @@ internal static class RecipeMapping
         return new RecipeTagsServiceModel([.. tags.Diets.Select(Of)], [.. tags.Allergens.Select(Of)]);
     }
 
-    public static RecipeTagAuditServiceModel ToAudit(TagAuditRecord entry) => new(
-        entry.Id, entry.Tag, entry.Action, entry.FromState, entry.ToState, entry.Reason, entry.ActorAccountId, entry.At);
+    /// <summary>
+    /// One tag action as the recipe's audit route answers it, read out of the admin audit log (RP.3.1). The route's
+    /// shape is unchanged from RP.1.9's: <c>action</c> is still <c>set</c> or <c>cleared</c>, and the log's own
+    /// <c>recipes.tag.override-set</c> is this route's word for it.
+    /// </summary>
+    public static RecipeTagAuditServiceModel ToAudit(AdminAuditEntryServiceModel entry) => new(
+        entry.Id,
+        entry.SubjectKey ?? string.Empty,
+        entry.Action == AdminAuditActions.RecipeTagOverrideSet ? RecipeTagAuditActions.Set : RecipeTagAuditActions.Cleared,
+        entry.FromState ?? string.Empty,
+        entry.ToState,
+        entry.Reason ?? string.Empty,
+        entry.ActorAccountId,
+        entry.At);
 
     /// <summary>
     /// The heading a page draws for one group, with the rule applied once, here, on the server (RC-03,

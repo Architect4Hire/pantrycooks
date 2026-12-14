@@ -127,7 +127,9 @@ structured, traceable and stable.
   `recipes.RecipeTagRefreshes`, written in the projection's own transaction and worked through by
   `TagRefreshSweep` a page of recipes at a time (PC-197). A consumer that went on saying a recipe is free of an
   allergen after Catalog said otherwise is the staleness these exist to prevent.
-- A moderator override carries a reason and is recorded, append-only, with who and when (PC-151, PC-152). An override
+- A moderator override carries a reason and is recorded, append-only, with who and when (PC-151, PC-152). The
+  record is the **admin audit log's** since RP.3.1, which took RP.1.9's interim rows over (PC-253); the recipe's own
+  `GET /api/v1/admin/recipes/{id}/tags/audit` answers the same shape out of it. An override
   that tells a cook they may go ahead — free of an allergen, suited to a diet — is refused over what the ingredients
   are known to contain or not to suit, and over a diet the allergens contradict; it holds only for the lines and the
   Catalog answers it was made against and lapses when either changes. A cautious one holds until cleared. Dairy-free

@@ -76,6 +76,10 @@ client (through a Gateway class, like any external system) or reads a local proj
 - DataLayer defines the transaction boundary for multi-write operations.
 - Side effects that must follow a committed transaction use the service's outbox (`.claude/rules/messaging.md`) or a
   durable job record. A transaction never spans two services.
+- An admin or moderator action is recorded with `IAdminAuditLog.Record` **from a DataLayer**, immediately before the
+  write and inside its transaction, as `IOutbox.Enqueue` is (RP.3.1, AD-09): a DataLayer that opens a transaction
+  clears the change tracker first, so a row recorded above it is thrown away, and a change that refuses must record
+  nothing. What to record is a Business's decision, carried down as an `AdminAuditEntryDraft`.
 
 ## Limits
 

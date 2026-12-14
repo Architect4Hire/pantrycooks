@@ -47,6 +47,9 @@ public sealed class TestCaller : ICurrentCaller
     /// <summary>What the gateway's token said about the <c>analytics</c> purpose (RP.0.11).</summary>
     public bool HasAnalyticsConsent { get; private set; }
 
+    /// <summary>The platform roles the token carries (RP.3.1); none unless a test sets them.</summary>
+    public IReadOnlyList<string> PlatformRoles { get; set; } = [];
+
     public void SignedIn(Guid accountId, bool analyticsConsent = false)
     {
         (IsUser, IsService, AccountId, ServiceName, HasAnalyticsConsent) =

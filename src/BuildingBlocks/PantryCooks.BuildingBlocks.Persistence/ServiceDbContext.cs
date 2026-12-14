@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Idempotency;
 using PantryCooks.BuildingBlocks.Persistence.Inbox;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
@@ -9,8 +10,8 @@ namespace PantryCooks.BuildingBlocks.Persistence;
 
 /// <summary>
 /// The base of every service's <c>&lt;Name&gt;DbContext</c>: everything it maps lives in <see cref="Schema"/>, its
-/// own schema of the one shared database, beside the outbox, inbox, idempotency and analytics tables every service
-/// has (<c>.claude/rules/services.md</c>, "Data ownership").
+/// own schema of the one shared database, beside the outbox, inbox, idempotency, analytics and admin-audit tables
+/// every service has (<c>.claude/rules/services.md</c>, "Data ownership").
 /// </summary>
 /// <remarks>
 /// <para>
@@ -41,6 +42,13 @@ public abstract class ServiceDbContext(DbContextOptions options) : DbContext(opt
     /// <summary>The funnel's rows (RP.0.11): written by the analytics writer, swept by it, read by a report.</summary>
     internal DbSet<AnalyticsEventRow> AnalyticsEvents => Set<AnalyticsEventRow>();
 
+    /// <summary>
+    /// The admin audit log's rows (RP.3.1, AD-09): written by <c>IAdminAuditLog</c> in the transaction of the change
+    /// they describe, read by the service's audit view, and never changed or deleted — the database refuses it, save
+    /// for an account's deletion clearing the actor.
+    /// </summary>
+    internal DbSet<AdminAuditEntryRow> AdminAuditEntries => Set<AdminAuditEntryRow>();
+
     /// <summary>Set by <see cref="IOutbox"/> and cleared by the interceptor that wakes the dispatcher on commit.</summary>
     internal bool OutboxRowsAdded { get; set; }
 
@@ -56,6 +64,7 @@ public abstract class ServiceDbContext(DbContextOptions options) : DbContext(opt
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new IdempotencyRecordConfiguration());
         modelBuilder.ApplyConfiguration(new AnalyticsEventRowConfiguration());
+        modelBuilder.ApplyConfiguration(new AdminAuditEntryRowConfiguration());
 
         base.OnModelCreating(modelBuilder);
     }

@@ -262,8 +262,15 @@ internal sealed class RequestWithCorrelationId : IHttpContextAccessor
 public sealed record FakeCaller(string? AccountId, string? ServiceName, bool IsUser, bool IsService, bool HasAnalyticsConsent)
     : ICurrentCaller
 {
+    /// <summary>The platform roles the token carries (RP.3.1); none unless a test gives some.</summary>
+    public IReadOnlyList<string> PlatformRoles { get; init; } = [];
+
     public static FakeCaller User(Guid accountId, bool analyticsConsent) =>
         new(accountId.ToString(), null, IsUser: true, IsService: false, analyticsConsent);
+
+    /// <summary>A signed-in account holding <paramref name="roles"/>, as a staff session does.</summary>
+    public static FakeCaller Staff(Guid accountId, params string[] roles) =>
+        new(accountId.ToString(), null, IsUser: true, IsService: false, HasAnalyticsConsent: false) { PlatformRoles = roles };
 
     public static FakeCaller Service(string name, Guid? onBehalfOf = null) =>
         new(onBehalfOf?.ToString(), name, IsUser: false, IsService: true, HasAnalyticsConsent: false);

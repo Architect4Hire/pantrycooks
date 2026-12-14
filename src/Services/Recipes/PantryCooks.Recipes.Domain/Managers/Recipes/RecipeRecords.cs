@@ -198,6 +198,3 @@ internal sealed record RecipeRecord(
 internal sealed record TagOverrideRecord(
     string Tag, string State, string Reason, string LinesFingerprint, Guid? ModeratorAccountId, DateTimeOffset SetAt);
 
-/// <summary>One moderator action on a recipe's tags, as the append-only log holds it (RP.1.9).</summary>
-internal sealed record TagAuditRecord(
-    Guid Id, string Tag, string Action, string FromState, string? ToState, string Reason, Guid? ActorAccountId, DateTimeOffset At);

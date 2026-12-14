@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Idempotency;
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Messages;
 using PantryCooks.BuildingBlocks.Persistence.Idempotency;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
@@ -54,7 +56,9 @@ public static class ServicePersistence
         builder.Services.AddDbContext<TContext>((provider, options) =>
         {
             options.UseServiceSqlServer(builder.Configuration.GetConnectionString(DatabaseResourceName), schema);
-            options.AddInterceptors(provider.GetRequiredService<OutboxSignalInterceptor>());
+            options.AddInterceptors(
+                provider.GetRequiredService<OutboxSignalInterceptor>(),
+                provider.GetRequiredService<AdminAuditAppendOnlyInterceptor>());
         });
 
         // Health check, OpenTelemetry for SqlClient, and the retrying execution strategy.
@@ -104,6 +108,7 @@ public static class ServicePersistence
 
         services.AddSingleton<OutboxSignal>();
         services.AddSingleton<OutboxSignalInterceptor>();
+        services.AddSingleton<AdminAuditAppendOnlyInterceptor>();
         services.AddSingleton<IMessageCorrelation, MessageCorrelation>();
         services.AddScoped<IOutbox, Outbox.Outbox>();
 
@@ -117,6 +122,14 @@ public static class ServicePersistence
         // The funnel's recorder and the A/B flags (RP.0.11): every service records through them, and the rows land
         // in its own schema.
         services.AddServiceAnalyticsCore(configuration);
+
+        // The admin audit log (RP.3.1, AD-09): the recorder every service writes its admin actions with, and the
+        // read view's seam, which the building blocks own end to end so a service adds only its route.
+        services.AddScoped<IAdminAuditLog, AdminAuditRecorder>();
+        services.AddScoped<IAdminAuditFacade, AdminAuditFacade>();
+        services.AddScoped<IAdminAuditBusiness, AdminAuditBusiness>();
+        services.AddScoped<IAdminAuditDataLayer, AdminAuditDataLayer>();
+        services.AddScoped<IAdminAuditRepository, AdminAuditRepository>();
 
         services.AddExceptionHandler<ConcurrencyConflictHandler>();
 

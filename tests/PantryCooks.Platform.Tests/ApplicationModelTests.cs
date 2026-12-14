@@ -375,9 +375,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     public void Every_subscription_is_named_for_its_consumer_and_filtered_to_what_that_consumer_handles()
     {
         // Identity tells the services that hold account data to erase it and completes the deletion on their
-        // answers (PC-53); Recipes reads a finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into its
-        // own projections. No topic exists without a subscriber (PC-18), and no subscription receives an event its
-        // consumer does not handle.
+        // answers (PC-53, now Media, Recipes and Catalog — the last since the admin audit log names who changed an
+        // ingredient, RP.3.1); Recipes reads a finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into
+        // its own projections. No topic exists without a subscriber (PC-18), and no subscription receives an event
+        // its consumer does not handle.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
             .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}")
             .Order(StringComparer.Ordinal)
@@ -385,8 +386,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         Assert.Equal(
             [
-                "catalog-events/recipes", "catalog-events/search",
-                "identity-events/media", "identity-events/recipes",
+                "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
+                "identity-events/catalog", "identity-events/media", "identity-events/recipes",
                 "media-events/identity", "media-events/recipes",
                 "recipes-events/identity", "recipes-events/search",
             ],
@@ -394,11 +395,17 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         foreach (var (topic, consumer, eventTypes) in new (string Topic, string Consumer, string[] EventTypes)[]
         {
-            // Both services that hold an account's data are told to erase it, and both answer (PC-53, PC-101).
+            // Every service that holds an account's data is told to erase it, and every one answers (PC-53, PC-101,
+            // and Catalog since RP.3.1's audit log names who changed an ingredient).
             ("identity-events", "media", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "recipes", ["Identity.AccountDeletionRequested.v1"]),
+            ("identity-events", "catalog", ["Identity.AccountDeletionRequested.v1"]),
             ("media-events", "identity", ["Media.AccountDataErased.v1"]),
             ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
+
+            // Catalog's answer goes to Identity alone, on its own subscription, so Catalog's reference data is not
+            // delivered to Identity and its erasure answers are not delivered to Recipes or Search (RP.3.1).
+            ("catalog-events", "identity", ["Catalog.AccountDataErased.v1"]),
 
             // Recipes' own subscription on Media's topic, so Media's pictures are not delivered to Identity and
             // Media's erasure answers are not delivered to Recipes.
@@ -562,13 +569,13 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // its two hosts authenticate with (PC-176).
             "search-api", "search-worker", "service-credential-search", "search-index", "search-index-master-key",
 
-            // Four topics, each with its first subscription (PC-18): an account's deletion, which Media and
-            // Recipes both erase for and both answer (PC-53, PC-101), Recipes' own subscription for a finished
+            // Four topics, each with its first subscription (PC-18): an account's deletion, which Media, Recipes and
+            // Catalog all erase for and all answer (PC-53, PC-101, RP.3.1), Recipes' own subscription for a finished
             // picture (RP.1.2), and Catalog's taxonomy, which Recipes projects (RP.1.6).
-            "identity-events", "identity-events-media", "identity-events-recipes",
+            "identity-events", "identity-events-media", "identity-events-recipes", "identity-events-catalog",
             "media-events", "media-events-identity", "media-events-recipes",
             "recipes-events", "recipes-events-identity", "recipes-events-search",
-            "catalog-events", "catalog-events-recipes", "catalog-events-search",
+            "catalog-events", "catalog-events-recipes", "catalog-events-search", "catalog-events-identity",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

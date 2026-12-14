@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Auth;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using PantryCooks.BuildingBlocks.Messages;
@@ -63,7 +64,8 @@ public class TagPublicationTests
             Assert.Equal(IngredientApplication.Applied, await recipes.ApplyIngredientAsync(ingredient));
         }
 
-        recipes.Caller.SignedIn(Guid.CreateVersion7());
+        recipes.Caller.SignedIn(
+            Guid.CreateVersion7(), PlatformRoleNames.Editor, PlatformRoleNames.TestKitchen, PlatformRoleNames.Moderator);
         return recipes;
     }
 

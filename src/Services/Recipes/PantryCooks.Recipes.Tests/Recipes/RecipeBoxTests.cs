@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PantryCooks.BuildingBlocks.Persistence;
@@ -253,7 +254,7 @@ public class RecipeBoxTests
 
         // The editors retitle it and then take it down. The box never reads a title off a recipe its owner may not
         // read, so the entry keeps the name the cook saved.
-        recipes.Caller.SignedIn(recipes.EditorAccountId);
+        recipes.Caller.SignedIn(recipes.EditorAccountId, PlatformRoleNames.Editor);
         var renamed = await recipes.Editor(admin => admin.SaveAsync(
             recipe.Id,
             new SaveRecipeViewModel(recipe.Version, "Something else entirely", null, recipe.Summary),

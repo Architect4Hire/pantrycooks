@@ -57,7 +57,8 @@ public class EventContractTests
     public void Every_event_it_publishes_has_a_topic_with_a_subscriber()
     {
         // The emulator refuses a topic with no subscription (PC-18), so an event and its subscriber move together:
-        // Catalog's are Recipes' projections of the taxonomy (RP.1.6) and of the ingredients (RP.1.8, PC-141).
+        // Catalog's are Recipes' projections of the taxonomy (RP.1.6) and of the ingredients (RP.1.8, PC-141), and
+        // its answer to an account's deletion, which Identity alone reads (RP.3.1, PC-53).
         var declared = JsonSerializer.Deserialize<JsonElement>(
             File.ReadAllText(EventContract.SnapshotPath(SourcePath(), "events-v1.json")));
 
@@ -66,7 +67,9 @@ public class EventContractTests
             .Select(message => message.GetProperty("eventType").GetString())
             .ToList();
 
-        Assert.Equal(["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"], events.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["Catalog.AccountDataErased.v1", "Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"],
+            events.Order(StringComparer.Ordinal));
 
         var appHost = string.Join(
             '\n',
@@ -74,14 +77,27 @@ public class EventContractTests
                 .Split('\n')
                 .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
 
-        // The one statement that declares Catalog's topic, whitespace aside, names every event it publishes.
         var compact = string.Concat(appHost.Where(character => !char.IsWhiteSpace(character)));
         const string Opening = "AddEventTopic(\"catalog\",firstSubscriber:\"recipes\",ordered:false,";
         var start = compact.IndexOf(Opening, StringComparison.Ordinal);
         Assert.True(start >= 0, "Catalog's topic is declared with Recipes as its first subscriber.");
-        var declaration = compact[start..compact.IndexOf(");", start, StringComparison.Ordinal)];
 
-        Assert.All(events, eventType => Assert.Contains($"\"{eventType}\"", declaration, StringComparison.Ordinal));
+        // The topic's declaration and every subscription on it: an event reaches a consumer through either, and a
+        // consumer that may not see Catalog's reference data gets its own subscription filtered to what it handles.
+        var topology = compact[start..compact.IndexOf(");", start, StringComparison.Ordinal)]
+            + string.Concat(Subscriptions(compact, "catalogEvents.AddSubscriber("));
+
+        Assert.All(events, eventType => Assert.Contains($"\"{eventType}\"", topology, StringComparison.Ordinal));
+    }
+
+    /// <summary>Every <c>AddSubscriber</c> call on one topic, from the AppHost with its whitespace taken out.</summary>
+    private static IEnumerable<string> Subscriptions(string compact, string opening)
+    {
+        for (var at = compact.IndexOf(opening, StringComparison.Ordinal); at >= 0;
+            at = compact.IndexOf(opening, at + opening.Length, StringComparison.Ordinal))
+        {
+            yield return compact[at..compact.IndexOf(");", at, StringComparison.Ordinal)];
+        }
     }
 
     private static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;

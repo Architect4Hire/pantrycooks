@@ -9,7 +9,7 @@ table or a domain assembly.
 | Service | Schema | Owns | Publishes (examples) |
 |---|---|---|---|
 | **Identity** | `identity` | accounts, ASP.NET Identity, platform roles, preferences (diets, allergens, units), consent, data-rights orchestration | `AccountDeletionRequested` (RP.1.1); `AccountRegistered`, `AccountPreferencesChanged` with their first subscriber |
-| **Catalog** | `catalog` | ingredients, aliases, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition source data | `TaxonomyTermChanged` (RP.1.6), `IngredientChanged` (RP.1.8); `IngredientsMerged` with its first subscriber |
+| **Catalog** | `catalog` | ingredients, aliases, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition source data | `TaxonomyTermChanged` (RP.1.6), `IngredientChanged` (RP.1.8), `AccountDataErased` (RP.3.1); `IngredientsMerged` with its first subscriber |
 | **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `AccountDataErased` (RP.1.2), `RecipeVersionPublished` (RP.1.13, Search), `RecipeViewsRanked` (RP.1.17, Search); `RecipeSubmitted`, `RecipeHidden`, `RecipeSaved` with their first subscribers |
 | **Search** | `search` | the search index (Meilisearch, built from Search's own copy of the published recipes, RP.1.13), queries and facets, saved searches and alerts, recommendations, trending and the home feed (RP.1.17), the category hubs and their copy (RP.1.18) | commands on `search-indexing` (RP.1.13); `SavedSearchMatched` with its first subscriber |
 | **Community** | `community` | ratings, reviews, tweaks, made-its, Q&A, comments, profiles, follows, collections, badges, reports, the moderation queue | `ReviewPublished`, `RatingChanged`, `ModerationDecided`, `ProfileVisibilityChanged` |
@@ -33,7 +33,7 @@ src/
 ├── AppHost/PantryCooks.AppHost/
 ├── ServiceDefaults/PantryCooks.ServiceDefaults/
 ├── BuildingBlocks/
-│   ├── PantryCooks.BuildingBlocks/            # results, problems, paging, time, idempotency, audit, auth token validation
+│   ├── PantryCooks.BuildingBlocks/            # results, problems, paging, time, idempotency, admin audit, auth token validation
 │   ├── PantryCooks.BuildingBlocks.Persistence/# schema-aware DbContext base, outbox and inbox tables, query filters
 │   └── PantryCooks.BuildingBlocks.Messaging/  # Service Bus publisher, consumer host, outbox dispatcher, envelope
 ├── Services/<Name>/

@@ -19,6 +19,9 @@ public sealed class TestCaller : ICurrentCaller
 
     public bool HasAnalyticsConsent => false;
 
+    /// <summary>The platform roles the token carries (RP.3.1); Search records no admin action.</summary>
+    public IReadOnlyList<string> PlatformRoles => [];
+
     public void SignedIn(Guid accountId) =>
         (IsUser, IsService, AccountId, ServiceName) = (true, false, accountId.ToString(), null);
 

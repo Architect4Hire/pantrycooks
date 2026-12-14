@@ -4,6 +4,10 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
     <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
     <ProjectReference Include="..\PantryCooks.Catalog.Domain\PantryCooks.Catalog.Domain.csproj" />
+
+    <!-- Catalog answers Identity's AccountDeletionRequested, because the admin audit log names who edited an
+         ingredient (RP.3.1, PC-62); only its Contracts crosses the boundary. -->
+    <ProjectReference Include="..\..\Identity\PantryCooks.Identity.Contracts\PantryCooks.Identity.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

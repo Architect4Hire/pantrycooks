@@ -299,6 +299,10 @@ var identityEvents = messaging.AddEventTopic(
 // Recipes holds a projection of the pictures an account uploaded, so it is a participant too (PC-101).
 identityEvents.AddSubscriber("recipes", ordered: false, "Identity.AccountDeletionRequested.v1");
 
+// And Catalog, which since RP.3.1 records who changed an ingredient (AD-09, PC-62) and so holds the one thing it has
+// ever held about anyone: the actor of each recorded action.
+identityEvents.AddSubscriber("catalog", ordered: false, "Identity.AccountDeletionRequested.v1");
+
 // Media answers, and Identity completes the deletion when every participant has.
 var mediaEvents = messaging.AddEventTopic(
     "media", firstSubscriber: "identity", ordered: false, "Media.AccountDataErased.v1");
@@ -323,6 +327,10 @@ recipesEvents.AddSubscriber(
 // Unordered: each message is the whole term or ingredient with its version, so the projection's guard orders them.
 var catalogEvents = messaging.AddEventTopic(
     "catalog", firstSubscriber: "recipes", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
+
+// And Catalog answers the deletion, on its own subscription for Identity, filtered to that one event so Catalog's
+// reference data is not delivered to Identity (RP.3.1, PC-53).
+catalogEvents.AddSubscriber("identity", ordered: false, "Catalog.AccountDataErased.v1");
 
 // Search projects the same two (RP.1.13): a term's name is a recipe's tag, and an ingredient's words are the index's
 // synonyms (PC-180).

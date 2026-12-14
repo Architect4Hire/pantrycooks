@@ -32,8 +32,9 @@ moderation, not a copy into a public table.
   have answered — every service on `AccountDeletionParticipants.All`, which is in code, not configuration. A new
   service that stores account data joins this workflow in the same change: a handler, its own answer, and its name on
   that list (built in RP.1.1 with Media, `rp-1-1-photo-pipeline.md`, PC-92; joined by Recipes in RP.1.2 for its
-  projection of an account's photographs, `rp-1-2-recipe-core.md`, PC-101, and widened in RP.1.19 to erase that
-  account's recipe box with it, `rp-1-19-recipe-box.md`). A service holding **published** content
+  projection of an account's photographs, `rp-1-2-recipe-core.md`, PC-101, widened in RP.1.19 to erase that
+  account's recipe box with it, `rp-1-19-recipe-box.md`, and joined by Catalog in RP.3.1, whose admin audit log is
+  the first thing Catalog has ever held about anyone, `rp-3-1-admin-audit-log.md`, PC-251). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
   author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's
@@ -64,6 +65,10 @@ moderation, not a copy into a public table.
 - Set ownership server-side on creation. Reject attempts to change ownership by update mapping.
 - Published content is read through repositories that filter on publication state and moderation visibility; a
   public query that can return a draft or hidden row is a defect.
+- Every admin and moderator action a service takes is one row of the admin audit log it maps in its own schema
+  (`AdminAuditEntries`, RP.3.1, AD-09): append-only at the database, and an account's deletion clears the actor and
+  keeps the action (`AccountErasure.Anonymize`). A service that records its first action joins the deletion workflow
+  in that same change.
 - Every table a service's context maps is on its account-data list (`AccountDataTable`, RP.0.8): what an account's
   deletion does to it and what the data export carries, column by column. `AccountDataCoverage` in the service's guard
   tests fails on a table left off, on account data listed as none, and on a column neither exported nor withheld with

@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Catalog.Contracts;
@@ -45,6 +46,11 @@ internal interface IRecipeAdminBusiness
 
 internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) : IRecipeAdminBusiness
 {
+    /// <summary>The two words the audit log reads the test kitchen's mark by.</summary>
+    private const string Tested = "tested";
+
+    private const string NotTested = "not-tested";
+
     /// <summary>How many recipes a page of the editors' list holds by default, and at most.</summary>
     public const int DefaultPageSize = 50;
 
@@ -139,7 +145,12 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
 
         var recipeId = Guid.CreateVersion7();
 
-        if (!await recipes.CreateAsync(recipeId, content.Value.Content, slug, origin, cancellationToken).ConfigureAwait(false))
+        // Recorded by the write that creates it (RP.3.1, AD-09): a create the unique slug key refuses writes neither
+        // the recipe nor the row.
+        var recorded = new AdminAuditEntryDraft(
+            AdminAuditActions.RecipeCreated, AdminAuditSubject.Of(recipeId, slug), To: RecipeStatuses.Draft);
+
+        if (!await recipes.CreateAsync(recipeId, content.Value.Content, slug, origin, recorded, cancellationToken).ConfigureAwait(false))
         {
             // Another editor took the slug between the check and the write.
             return SlugTaken(slug);
@@ -192,8 +203,16 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             return content.Error;
         }
 
+        // The slug it is saved under: a rename says which it became, so the log reads as the page's history does.
+        var renamed = slug is not null && !string.Equals(slug, existing.Slug, StringComparison.Ordinal);
+        var recorded = new AdminAuditEntryDraft(
+            AdminAuditActions.RecipeSaved,
+            AdminAuditSubject.Of(recipeId, slug ?? existing.Slug),
+            From: renamed ? existing.Slug : null,
+            To: renamed ? slug : null);
+
         var outcome = await recipes.SaveAsync(
-            recipeId, content.Value.Content, input.Version, cancellationToken).ConfigureAwait(false);
+            recipeId, content.Value.Content, input.Version, recorded, cancellationToken).ConfigureAwait(false);
 
         return outcome switch
         {
@@ -255,7 +274,13 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
         // is what a page shows and what a sitemap will order by.
         var publishedAt = existing.PublishedAt ?? now.UtcNow;
 
-        return await recipes.MarkPublishedAsync(recipeId, version, publishedAt, cancellationToken).ConfigureAwait(false)
+        var recorded = new AdminAuditEntryDraft(
+            AdminAuditActions.RecipePublished,
+            AdminAuditSubject.Of(recipeId, existing.Slug),
+            From: existing.Status,
+            To: RecipeStatuses.Published);
+
+        return await recipes.MarkPublishedAsync(recipeId, version, publishedAt, recorded, cancellationToken).ConfigureAwait(false)
             ? await GetAsync(recipeId, cancellationToken).ConfigureAwait(false)
             : Stale();
     }
@@ -303,8 +328,15 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             return Stale();
         }
 
+        // The trail PC-139 recorded as missing: who marked a recipe tested, and who took the mark off.
+        var recorded = new AdminAuditEntryDraft(
+            tested ? AdminAuditActions.RecipeTestKitchenSet : AdminAuditActions.RecipeTestKitchenCleared,
+            AdminAuditSubject.Of(recipeId, existing.Slug),
+            From: existing.TestedAt is null ? NotTested : Tested,
+            To: tested ? Tested : NotTested);
+
         return await recipes.MarkTestedAsync(
-                recipeId, input.Version, tested ? now.UtcNow : null, cancellationToken).ConfigureAwait(false)
+                recipeId, input.Version, tested ? now.UtcNow : null, recorded, cancellationToken).ConfigureAwait(false)
             ? await GetAsync(recipeId, cancellationToken).ConfigureAwait(false)
             : Stale();
     }
@@ -579,7 +611,15 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IClock now) 
             input.Optional ?? false,
             ParserVersion: null);
 
-        return await recipes.ConfirmLineAsync(recipeId, input.Version, lineId, parse, cancellationToken).ConfigureAwait(false) switch
+        // The line is the subject; the recipe's slug is how a person finds it. Never the line's text, which is the
+        // author's words and not a key.
+        var recorded = new AdminAuditEntryDraft(
+            AdminAuditActions.IngredientLineParseConfirmed,
+            AdminAuditSubject.Of(lineId, existing.Slug),
+            From: existing.Lines.FirstOrDefault(line => line.Id == lineId)?.Parse?.Parse.Status ?? ParseStatuses.Unparsed,
+            To: ParseStatuses.Confirmed);
+
+        return await recipes.ConfirmLineAsync(recipeId, input.Version, lineId, parse, recorded, cancellationToken).ConfigureAwait(false) switch
         {
             LineWrite.Written => await GetAsync(recipeId, cancellationToken).ConfigureAwait(false),
             LineWrite.UnknownLine => LineNotFound(),

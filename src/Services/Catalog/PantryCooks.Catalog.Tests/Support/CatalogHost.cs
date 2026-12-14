@@ -1,10 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Catalog.Api.Consumers;
 using PantryCooks.Catalog.Domain;
 using PantryCooks.Catalog.Domain.Facade;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Reference;
+using PantryCooks.Identity.Contracts;
 
 namespace PantryCooks.Catalog.Tests.Support;
 
@@ -16,12 +21,39 @@ public sealed class CatalogHost : IAsyncDisposable
 {
     public const string Locale = CatalogVocabulary.DefaultLocale;
 
-    private CatalogHost(ServiceTestHost<CatalogDbContext> host) => Host = host;
+    private CatalogHost(ServiceTestHost<CatalogDbContext> host, TestCaller caller)
+    {
+        Host = host;
+        Caller = caller;
+
+        // The editors' routes are the Editor role's (RP.0.9), and the admin audit log records who acted (RP.3.1).
+        caller.SignedIn(EditorAccountId, PlatformRoleNames.Editor);
+    }
 
     public ServiceTestHost<CatalogDbContext> Host { get; }
 
-    public static async Task<CatalogHost> CreateAsync() =>
-        new(await ServiceTestHost<CatalogDbContext>.CreateAsync(CatalogDomain.ServiceName, services => CatalogDomain.AddCatalog(services)));
+    /// <summary>Who is asking: <see cref="EditorAccountId"/>, signed in as an editor, unless a test says otherwise.</summary>
+    public TestCaller Caller { get; }
+
+    /// <summary>The account the host's editor requests come from by default.</summary>
+    public Guid EditorAccountId { get; } = Guid.CreateVersion7();
+
+    public static async Task<CatalogHost> CreateAsync()
+    {
+        var caller = new TestCaller();
+
+        return new(
+            await ServiceTestHost<CatalogDbContext>.CreateAsync(
+                CatalogDomain.ServiceName,
+                services =>
+                {
+                    CatalogDomain.AddCatalog(services);
+                    services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
+                    services.AddScoped<AccountDeletionRequestedConsumer>();
+                },
+                messaging => messaging.Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
+            caller);
+    }
 
     public Task<T> Catalog<T>(Func<ICatalogFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ICatalogFacade>()));
@@ -59,6 +91,10 @@ public sealed class CatalogHost : IAsyncDisposable
         Assert.True(created.Succeeded, created.Error?.Code + " " + string.Join("; ", created.Error?.FieldErrors.Select(pair => $"{pair.Key}: {string.Join(" ", pair.Value)}") ?? []));
         return created.Value!;
     }
+
+    /// <summary>Delivers one <c>Identity.AccountDeletionRequested.v1</c> through the consumer host, as the broker would.</summary>
+    public Task<DeliveryResult> DeliverDeletionAsync(string accountId, Action<Envelope>? envelope = null) =>
+        Host.DeliverAsync(new AccountDeletionRequestedV1(accountId, Host.Clock.UtcNow), envelope);
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
 }

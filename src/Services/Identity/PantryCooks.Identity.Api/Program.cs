@@ -19,7 +19,8 @@ builder.AddServiceDefaults();
 builder.AddIdentityDomain();
 builder.AddServiceMessaging(messaging => messaging
     .Subscribe<AccountDataErasedV1, MediaAccountDataErasedConsumer>()
-    .Subscribe<PantryCooks.Recipes.Contracts.AccountDataErasedV1, RecipesAccountDataErasedConsumer>());
+    .Subscribe<PantryCooks.Recipes.Contracts.AccountDataErasedV1, RecipesAccountDataErasedConsumer>()
+    .Subscribe<PantryCooks.Catalog.Contracts.AccountDataErasedV1, CatalogAccountDataErasedConsumer>());
 builder.AddServiceApi(IdentityService.Name);
 
 var app = builder.Build();

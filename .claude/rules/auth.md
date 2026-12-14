@@ -84,3 +84,11 @@ partner alone, so two partners cannot correlate one person. No route, contract o
 
 Moderation decisions, role changes, household member removal, account deletion, grocery account connection, payment
 changes, secret rotation and destructive deletion require explicit policies and audit events.
+
+Every admin and moderator action is recorded in the admin audit log (RP.3.1, AD-09,
+`docs/architecture-decisions/rp-3-1-admin-audit-log.md`): one row in the recording service's own schema, written by
+the transaction that writes the change, append-only at the database, and naming the account and the platform role it
+was taken in. The actions are declared in `AdminAuditActions` and nowhere else; an undeclared one throws. Each
+service answers its own slice at `GET /api/v1/admin/<service>/audit`, which **only `PlatformAdmin`** may read — a
+moderator's own actions are not a moderator's to review. An account's deletion clears the actor and keeps the
+action.

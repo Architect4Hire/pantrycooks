@@ -1,5 +1,6 @@
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 
 namespace PantryCooks.Search.Domain.Managers.DataRights;
 
@@ -34,6 +35,7 @@ public static class SearchAccountData
             + "out from the leaderboard (RP.1.17, PC-203)."),
         new("BackfillProgress", AccountErasure.NotAccountData,
             "How far Search's fill of its copy from Recipes has read (PC-179), and the index's rebuild for a new document shape (RP.1.15)."),
+        .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,
     ];

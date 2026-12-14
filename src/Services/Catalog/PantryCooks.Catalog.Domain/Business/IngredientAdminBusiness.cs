@@ -2,6 +2,7 @@ using PantryCooks.BuildingBlocks.Text;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Catalog.Contracts;
@@ -34,7 +35,10 @@ internal interface IIngredientAdminBusiness
 }
 
 internal sealed class IngredientAdminBusiness(
-    IIngredientDataLayer data, IOptions<CatalogOptions> options, IClock clock, ILogger<IngredientAdminBusiness> logger) : IIngredientAdminBusiness
+    IIngredientDataLayer data,
+    IOptions<CatalogOptions> options,
+    IClock clock,
+    ILogger<IngredientAdminBusiness> logger) : IIngredientAdminBusiness
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
@@ -120,7 +124,16 @@ internal sealed class IngredientAdminBusiness(
         }
 
         var now = clock.UtcNow;
-        var result = await data.CreateAsync(Guid.CreateVersion7(now), key, draft, now, cancellationToken).ConfigureAwait(false);
+        var ingredientId = Guid.CreateVersion7(now);
+
+        // Who changed the catalogue, which RP.0.9 left to this prompt (PC-62). Added here and committed by the write
+        // below, so an ingredient the unique key refuses records nothing.
+        var recorded = new AdminAuditEntryDraft(
+            AdminAuditActions.IngredientCreated,
+            AdminAuditSubject.Of(ingredientId, key),
+            To: IngredientStatuses.Active);
+
+        var result = await data.CreateAsync(ingredientId, key, draft, now, recorded, cancellationToken).ConfigureAwait(false);
         if (result.Status == IngredientWriteStatus.Saved)
         {
             logger.LogInformation("Created ingredient {IngredientKey}.", key);
@@ -146,7 +159,11 @@ internal sealed class IngredientAdminBusiness(
         var diets = input.Diets;
         RefuseBlankMeasure(input.Measure, errors);
         var measure = MeasureAnswer(input.Measure);
-        if ((diets is null || input.Measure is null) && await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } current)
+
+        // Read once, whether or not an omission has to be filled in: the audit row names the ingredient by its key
+        // as well as its id (RP.3.1), so the log still says which ingredient after the row itself has been merged away.
+        var current = await data.FindAsync(id, cancellationToken).ConfigureAwait(false);
+        if (current is not null)
         {
             diets ??= [.. current.DietAnswers.Select(answer => new DietAnswerViewModel(answer.DietKey, answer.Status, answer.Source, answer.Citation))];
             measure = input.Measure is null ? current.Measure : measure;
@@ -160,7 +177,9 @@ internal sealed class IngredientAdminBusiness(
             return Invalid(errors);
         }
 
-        var result = await data.SaveAsync(id, version, draft, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        var recorded = new AdminAuditEntryDraft(AdminAuditActions.IngredientSaved, AdminAuditSubject.Of(id, current?.Key));
+
+        var result = await data.SaveAsync(id, version, draft, clock.UtcNow, recorded, cancellationToken).ConfigureAwait(false);
         if (result is { Status: IngredientWriteStatus.Saved, Ingredient: { } saved })
         {
             logger.LogInformation("Saved ingredient {IngredientKey} at version {Version}.", saved.Key, saved.Version);
@@ -177,7 +196,15 @@ internal sealed class IngredientAdminBusiness(
             return Invalid([("version", "Load the ingredient again, then make your change.")]);
         }
 
-        var result = await data.SetStatusAsync(id, version, status, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        // Retire and reinstate are two actions, not one with a value: the log reads as a list of what was done.
+        var existing = await data.FindAsync(id, cancellationToken).ConfigureAwait(false);
+        var recorded = new AdminAuditEntryDraft(
+            status == IngredientStatuses.Retired ? AdminAuditActions.IngredientRetired : AdminAuditActions.IngredientReinstated,
+            AdminAuditSubject.Of(id, existing?.Key),
+            From: existing?.Status,
+            To: status);
+
+        var result = await data.SetStatusAsync(id, version, status, clock.UtcNow, recorded, cancellationToken).ConfigureAwait(false);
         if (result is { Status: IngredientWriteStatus.Saved, Ingredient: { } saved })
         {
             logger.LogInformation("Ingredient {IngredientKey} is {Status} at version {Version}.", saved.Key, saved.Status, saved.Version);
@@ -274,7 +301,14 @@ internal sealed class IngredientAdminBusiness(
             return MergeInvalid($"Together they would have more than {IngredientRules.MaxSynonymsPerLocale} synonyms. Remove some first.");
         }
 
-        var result = await data.MergeAsync(id, version, targetId, targetVersion, draft, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        // Recorded on the ingredient that goes, naming the one it goes into: the row has to say where its words went.
+        var recorded = new AdminAuditEntryDraft(
+            AdminAuditActions.IngredientMerged,
+            AdminAuditSubject.Of(id, source.Key),
+            From: source.Status,
+            To: $"{IngredientStatuses.Merged}:{target.Key}");
+
+        var result = await data.MergeAsync(id, version, targetId, targetVersion, draft, clock.UtcNow, recorded, cancellationToken).ConfigureAwait(false);
         if (result.Status == IngredientWriteStatus.Saved)
         {
             logger.LogInformation("Merged ingredient {SourceKey} into {TargetKey}.", source.Key, target.Key);

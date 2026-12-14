@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Testing;
 
 namespace PantryCooks.BuildingBlocks.Tests.Contracts;
@@ -95,7 +96,7 @@ public class AccountDataCoverageTests
 
     /// <summary>The service's own tables, plus the ones every service's context maps for it.</summary>
     private static IEnumerable<AccountDataTable> Complete(params AccountDataTable[] own) =>
-        [.. own, .. TransportDataErasure.Tables, .. AnalyticsDataErasure.Tables];
+        [.. own, .. TransportDataErasure.Tables, .. AnalyticsDataErasure.Tables, .. AdminAuditDataErasure.Tables];
 
     [Fact]
     public void A_list_that_names_every_table_with_its_columns_passes() =>

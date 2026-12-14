@@ -1,5 +1,6 @@
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
 
 namespace PantryCooks.Media.Domain.Managers.DataRights;
 
@@ -48,6 +49,7 @@ public static class MediaAccountData
         {
             NotExportedBecause = "Written as the account's pictures are erased; there is no account left to export it to.",
         },
+        .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,
     ];

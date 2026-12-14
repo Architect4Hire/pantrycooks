@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 
 namespace PantryCooks.Catalog.Domain.Data;
@@ -35,21 +36,26 @@ internal interface IIngredientDataLayer
     Task<IReadOnlyList<IngredientSummaryRecord>> ListAsync(
         string? status, string? normalizedQuery, string? afterKey, int take, string locale, CancellationToken cancellationToken);
 
-    Task<IngredientWriteResult> CreateAsync(Guid id, string key, IngredientDraft draft, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<IngredientWriteResult> CreateAsync(
+        Guid id, string key, IngredientDraft draft, DateTimeOffset now, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
-    Task<IngredientWriteResult> SaveAsync(Guid id, int expectedVersion, IngredientDraft draft, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<IngredientWriteResult> SaveAsync(
+        Guid id, int expectedVersion, IngredientDraft draft, DateTimeOffset now, AdminAuditEntryDraft audit,
+        CancellationToken cancellationToken);
 
-    Task<IngredientWriteResult> SetStatusAsync(Guid id, int expectedVersion, string status, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<IngredientWriteResult> SetStatusAsync(
+        Guid id, int expectedVersion, string status, DateTimeOffset now, AdminAuditEntryDraft audit,
+        CancellationToken cancellationToken);
 
     Task<IngredientWriteResult> MergeAsync(
         Guid sourceId, int sourceVersion, Guid targetId, int targetVersion, IngredientDraft targetDraft, DateTimeOffset now,
-        CancellationToken cancellationToken);
+        AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
     Task<StarterImportResult> ImportStarterAsync(
         string version, IReadOnlyList<(Guid Id, string Key, IngredientDraft Draft)> entries, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
-internal sealed class IngredientDataLayer(IIngredientRepository ingredients) : IIngredientDataLayer
+internal sealed class IngredientDataLayer(IIngredientRepository ingredients, IAdminAuditLog audit) : IIngredientDataLayer
 {
     public Task<IngredientRecord?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         ingredients.FindAsync(id, cancellationToken);
@@ -82,19 +88,44 @@ internal sealed class IngredientDataLayer(IIngredientRepository ingredients) : I
         string? status, string? normalizedQuery, string? afterKey, int take, string locale, CancellationToken cancellationToken) =>
         ingredients.ListAsync(status, normalizedQuery, afterKey, take, locale, cancellationToken);
 
-    public Task<IngredientWriteResult> CreateAsync(Guid id, string key, IngredientDraft draft, DateTimeOffset now, CancellationToken cancellationToken) =>
-        ingredients.CreateAsync(id, key, draft, now, cancellationToken);
+    public Task<IngredientWriteResult> CreateAsync(
+        Guid id, string key, IngredientDraft draft, DateTimeOffset now, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
+    {
+        Record(recorded);
+        return ingredients.CreateAsync(id, key, draft, now, cancellationToken);
+    }
 
-    public Task<IngredientWriteResult> SaveAsync(Guid id, int expectedVersion, IngredientDraft draft, DateTimeOffset now, CancellationToken cancellationToken) =>
-        ingredients.SaveAsync(id, expectedVersion, draft, now, cancellationToken);
+    public Task<IngredientWriteResult> SaveAsync(
+        Guid id, int expectedVersion, IngredientDraft draft, DateTimeOffset now, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
+    {
+        Record(recorded);
+        return ingredients.SaveAsync(id, expectedVersion, draft, now, cancellationToken);
+    }
 
-    public Task<IngredientWriteResult> SetStatusAsync(Guid id, int expectedVersion, string status, DateTimeOffset now, CancellationToken cancellationToken) =>
-        ingredients.SetStatusAsync(id, expectedVersion, status, now, cancellationToken);
+    public Task<IngredientWriteResult> SetStatusAsync(
+        Guid id, int expectedVersion, string status, DateTimeOffset now, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
+    {
+        Record(recorded);
+        return ingredients.SetStatusAsync(id, expectedVersion, status, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Records the admin action Business decided, immediately before the write that commits it (RP.3.1, AD-09). Here
+    /// rather than in Business because a write the repository refuses clears the change tracker, which is what makes
+    /// a refused change record nothing.
+    /// </summary>
+    private void Record(AdminAuditEntryDraft recorded) => audit.Record(recorded);
 
     public Task<IngredientWriteResult> MergeAsync(
         Guid sourceId, int sourceVersion, Guid targetId, int targetVersion, IngredientDraft targetDraft, DateTimeOffset now,
-        CancellationToken cancellationToken) =>
-        ingredients.MergeAsync(sourceId, sourceVersion, targetId, targetVersion, targetDraft, now, cancellationToken);
+        AdminAuditEntryDraft recorded, CancellationToken cancellationToken)
+    {
+        Record(recorded);
+        return ingredients.MergeAsync(sourceId, sourceVersion, targetId, targetVersion, targetDraft, now, cancellationToken);
+    }
 
     public Task<StarterImportResult> ImportStarterAsync(
         string version, IReadOnlyList<(Guid Id, string Key, IngredientDraft Draft)> entries, DateTimeOffset now, CancellationToken cancellationToken) =>
