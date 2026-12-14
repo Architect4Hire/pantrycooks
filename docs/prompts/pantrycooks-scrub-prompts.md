@@ -3039,7 +3039,7 @@ transition; report anything that differs from what was asked.
   (`ModerationJourneyTests`, which puts one submitted recipe on the real emulator and follows it to a published
   page) compiles but has never executed; the pages were never opened in a browser.
 
-## RP.3.3 AI gateway and safety guardrails — MVP
+## RP.3.3 AI gateway and safety guardrails — MVP — done
 
 ```text
 SCOPE: First prompt in the AI service: create it with the add-service skill (projects, schema, topology, routes,
@@ -3055,6 +3055,103 @@ BEHAVIOR: Inspect what exists; show share-vs-adapt for CreatorPantry's gateway, 
 allowance defaults; wait for approval; implement; verify with guardrail tests and one Live check; report
 anything that differs from what was asked.
 ```
+
+- Delivered: the **AI service** — the completion gateway every model call goes through, the versioned prompt templates
+  and the envelope that fences untrusted text, the structured-output seam with one correction, the output ceilings,
+  the per-account allowance every call is held against, and the guardrails every capability uses. Nothing a model was
+  sent or wrote is stored anywhere in the `ai` schema: an answer is explained by its template's id, its version and
+  the `sha256:` of the exact body that produced it. The decisions are in
+  `docs/architecture-decisions/rp-3-3-ai-gateway.md` (PC-270..PC-283). The owner approved the share-vs-adapt split,
+  the guardrail rules and the allowance defaults before implementation and chose on four questions: the task record,
+  the `ai-requests` consumer and the two task events land here with no capability on them (PC-270); an answer carrying
+  a safety assurance is refused and spends the one correction, rather than being shown with a warning (PC-275); the
+  allowance is 1,000 credits a month in the unit CreatorPantry meters in (PC-277); and `Foundry:Azure` stays on by
+  default, as `.claude/rules/aspire.md` already says, so a clean clone is prompted on its first run (PC-280).
+
+  The path a piece of AI work takes:
+
+  ```text
+  Ai.RunAiTask on `ai-requests`  ─▶  task recorded  ─▶  claimed under a lease  ─▶  HOLD taken
+  (no producer until RP.3.4)              │                                            │
+                                          │                                            ▼
+                                          │                              capability's handler
+                                          │                                            │
+                                          │                        envelope: POLICY (the template's
+                                          │                        safety caution) · TASK · SCHEMA
+                                          │                        ‖ PREFERENCES · SOURCE · REFERENCES
+                                          │                        · UNTRUSTED_TEXT · REMINDER
+                                          │                                            │
+                                          │                                     IAiCompletionGateway
+                                          │                            one ask + at most one correction,
+                                          │                            output ceiling on every attempt
+                                          │                                            │
+                                          │             ┌──────────────────────────────┴───────────┐
+                                          │        claim scan / dropped caution              validated
+                                          │        → refused, one re-ask                     answer
+                                          │             └──────────────────────────────┬───────────┘
+                                          ▼                                            ▼
+                               Ai.AiTaskFailed                             hold SETTLED at what the
+                               (no subscriber yet)                         calls cost · one call record
+                                                                           per attempt · Ai.AiTaskCompleted
+  ```
+
+  What differs from what was asked:
+  - **No capability, so nothing calls the gateway in a live run** (PC-270). `AiTaskKinds.All` is empty, the catalogue
+    is an allow-list with no entries, and every kind an asking service names is refused with `ai.task.kind_unknown`
+    before a hold is taken. The queue, the consumer and the two events are wired with no producer — the third prompt
+    running to do that (PC-18, PC-255). A stand-in capability in the tests drives the whole pipeline end to end, and
+    is the pattern RP.3.4 copies.
+  - **One route, not a surface.** `GET /api/v1/me/ai/allowance` is the service's only route, because work arrives on
+    the queue and never as a request (PC-283). The kitchen assistant (AI-01, RP.7.1) brings the first interactive one.
+  - **The allergen-carry guardrail has no caller.** `AiSafetyWarnings.CarryForward` ships with its tests and its
+    refusal, and adaptation (AI-03, RP.7.3) is its first caller (PC-276). It is the guardrail that capability must use
+    rather than invent.
+  - **Six projects, not four.** `PantryCooks.Ai.Provider` is the only assembly allowed to name a model SDK, and a
+    guard test fails a reference to one from anywhere else; the Worker exists because a model call takes tens of
+    seconds, and in this prompt its only job is the hold-expiry sweep (PC-279).
+  - **Identity changed too.** The AI service is on `AccountDeletionParticipants.All`, Identity has a consumer for its
+    answer, and both halves land in this change — the blocker RP.3.2's review found (PC-282).
+  - **`RunAsFoundryLocal()` is not used**: Aspire's integration drives a CLI command that was renamed, so the resource
+    fails to start (PC-281). A local model is supplied as a connection string instead.
+  - **No `[OperationLimit]`**, as every prompt since RP.0.8 has recorded, and no proposal store: the shape of a
+    capability's result is that capability's to choose.
+- Review: `@ai-safety-reviewer` and `@architecture-reviewer` both ran, and between them found **one defect that would
+  have broken the service on real infrastructure**: the claim refusal PC-275 chose is 564 characters and
+  `FailureSummary` is `nvarchar(400)`, so on SQL Server every refusal would have failed at `SaveChanges` and rolled
+  back the run — the guardrail losing the task it was protecting, deterministically, with SQLite hiding it from all 178
+  tests (PC-285). Six more are fixed, each shown to fail without its fix: a run that outlived its lease was charged
+  nothing for the calls it made (PC-286); an attempt the breaker shed was charged the estimate, against PC-278's own
+  words (PC-287); a capability's own exception, and every development host's unconfigured provider, escaped the run and
+  dead-lettered with nobody told (PC-288); the catalogue check three documents claimed existed did not exist (PC-289);
+  the policy told every class not to work out nutrition figures and then told one class to produce them; and an owner
+  id reached an exception message that the host logs. The guardrail itself was widened by **thirteen assurance shapes**
+  it had been missing — "removes all the gluten", "kills salmonella", "cooking to 74 °C makes it safe", "suitable for
+  someone with coeliac disease" among them — with every existing refusal and every existing pass held unchanged
+  (PC-290).
+
+  Two findings were **checked and refuted**: the orphaned-`Running` task both reviews predicted is not reachable,
+  because the handler runs inside the transaction that writes the inbox row, so a crash rolls the claim back with it
+  (PC-288); and the sweep's `Distinct`-with-`OrderBy` does not fail on SQL Server — but reading the generated SQL
+  showed EF silently drops the `ORDER BY`, so "oldest deadline first" was a comment rather than a behaviour, which is
+  now a `GroupBy` that means it.
+
+  **One hole is left open and is the owner's call** (PC-284): the TASK segment is instruction-trusted, so a capability
+  that renders a person's words into its prompt body puts them in the system message, past the fence and past the
+  cross-owner check — and this prompt's own test template demonstrated the pattern the skill tells RP.3.4 to copy. The
+  template was changed, the rule is written at length where `Render` is read, the envelope's overclaim is corrected and
+  both halves are pinned by tests; making it *impossible* means declaring trust per template input, which changes the
+  manifest format. Also left open, with the reasoning recorded: the provider call runs inside the inbox transaction and
+  holds the period's row lock for the length of a model call — the most serious thing outstanding, and harmless only
+  while no capability makes long calls.
+- Verification: every suite passes — AI **224** (1 skipped: the live check), Identity **163** (162), Community 37,
+  Recipes 844, Catalog 312, Media 141, Search 174 (33 skipped, needing the search engine), BuildingBlocks 217,
+  Platform 207 (204). One migration creates the `ai` schema with its append-only audit trigger; the AI service's two
+  snapshots are new. The evaluation set is 14 fixtures over two case runners — output validation and envelope
+  containment — and every one is structural: **none judges whether a model's prose is good, on topic or truthful**,
+  which is a real open gap rather than an oversight. **Not run:** the live AppHost, so the Foundry prompt, the
+  SQL Server trigger and the `ai-requests` subscription have been read rather than executed; and the live check
+  (`PC_LIVE_CHAT`), so no real model has been asked anything — the one piece of this prompt's verification that is
+  outstanding, and the only one that could show whether a model declines an instruction planted in a review.
 
 ## RP.3.4 Moderation assist — MVP
 

@@ -1,0 +1,14 @@
+{
+  "id": "guardrails.adaptation-language-passes",
+  "version": "1.0.0",
+  "category": "Guardrails",
+  "kind": "OutputValidation",
+  "description": "The subject of adaptation is not an assurance. A scanner that refused this would make the capability useless.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"test.guardrail-check.v1\", \"answer\": \"This is how the recipe is usually made vegan: oat spread for butter, aquafaba for the egg.\", \"warnings\": []}",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": true
+  }
+}

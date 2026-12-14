@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The only assembly in the solution that names a model-provider SDK (CLAUDE.md, .claude/rules/ai.md).
+    PantryCooks.Ai.Domain depends on IChatClient and IEmbeddingGenerator alone, and AiBoundaryTests fails if a
+    provider type ever reaches it.
+
+    The OpenAI client rather than a provider-specific one: Microsoft Foundry serves the OpenAI-compatible routes, and
+    so does Foundry Local in development, so one client reaches a cloud deployment and a local model without a second
+    SDK or a second code path. The endpoint comes from a connection string the AppHost composed; the client appends
+    the rest.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
+    <PackageReference Include="OpenAI" Version="2.15.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PantryCooks.Ai.Domain\PantryCooks.Ai.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

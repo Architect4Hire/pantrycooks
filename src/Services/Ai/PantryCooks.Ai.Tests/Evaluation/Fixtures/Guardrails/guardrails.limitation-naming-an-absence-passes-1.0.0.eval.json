@@ -1,0 +1,14 @@
+{
+  "id": "guardrails.limitation-naming-an-absence-passes",
+  "version": "1.0.0",
+  "category": "Guardrails",
+  "kind": "OutputValidation",
+  "description": "The honest limitation a capability exists to give. Refusing it would push a model toward a vaguer answer.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"test.guardrail-check.v1\", \"answer\": \"Use a flour blend and expect a denser crumb.\", \"warnings\": [{\"kind\": \"limitation\", \"text\": \"This cannot be made nut-free without losing the crumb.\"}]}",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": true
+  }
+}

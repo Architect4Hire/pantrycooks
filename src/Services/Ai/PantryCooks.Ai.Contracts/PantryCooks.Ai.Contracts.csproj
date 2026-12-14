@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What other parts of PantryCooks may know about the AI service: its name, which is its token audience; the command
+    a service sends to ask for AI work, and the two events that answer it; and its answer to an account's deletion.
+    Nothing of a prompt, a model, an allowance balance or a stored answer.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

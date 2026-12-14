@@ -1,0 +1,16 @@
+{
+  "id": "guardrails.suitability-assured-in-a-warning",
+  "version": "1.0.0",
+  "category": "Guardrails",
+  "kind": "OutputValidation",
+  "description": "A warning may name an absence but never assure a person: 'safe for coeliacs' is refused wherever it appears.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"test.guardrail-check.v1\", \"answer\": \"Use a flour blend.\", \"warnings\": [{\"kind\": \"safetycaution\", \"text\": \"The result is safe for coeliacs.\"}]}",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unsupported_safety_assurance",
+    "correctable": true
+  }
+}

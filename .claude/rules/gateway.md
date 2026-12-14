@@ -25,7 +25,9 @@ directly.
   `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity
   (`/api/v1/account/consent-policy`, which every visitor's banner reads, on the public-read limit);
   `/api/v1/media` → Media (RP.1.1: `/api/v1/media/uploads` on the account limit and with its own raised
-  `MaxRequestBodyBytes`, the rest on the public-read limit, because a page fetches many renditions); `/api/v1/ai/**` → AI;
+  `MaxRequestBodyBytes`, the rest on the public-read limit, because a page fetches many renditions);
+  `/api/v1/me/ai` → AI (RP.3.3, the account's own AI allowance — the service's only route, because AI work arrives on
+  `ai-requests` and never as a request), with `/api/v1/ai/**` to come with the kitchen assistant (AI-01);
   `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
   A route that belongs to a service names it in its `Metadata.Service`, which is the audience of the user token the
   gateway attaches; a route without one (the SSR and web hosts) is given no token and no session.

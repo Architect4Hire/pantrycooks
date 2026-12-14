@@ -36,7 +36,8 @@ moderation, not a copy into a public table.
   account's recipe box with it, `rp-1-19-recipe-box.md`, joined by Catalog in RP.3.1, whose admin audit log is
   the first thing Catalog has ever held about anyone, `rp-3-1-admin-audit-log.md`, PC-251, and by Community in
   RP.3.2, whose moderation queue names who submitted each item and who decided about it,
-  `rp-3-2-moderation-queue.md`, PC-260). A service holding **published** content
+  `rp-3-2-moderation-queue.md`, PC-260, and by the AI service in RP.3.3, the first service all of whose data is one
+  account's own and is therefore all deleted, `rp-3-3-ai-gateway.md`, PC-282). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
   author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's

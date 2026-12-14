@@ -111,20 +111,21 @@ public sealed class DeletionChoreographyTests : IAsyncLifetime
     {
         var accountId = await SignedUpAndDeletedAsync();
 
-        // Media answers and the others have not (PC-101). Identity must not mark the account finished with: Recipes
-        // still holds its projection of that account's photographs, credit lines and all, Catalog still names it as
-        // the editor of every ingredient it changed (RP.3.1), and Community still names it on what it submitted and
-        // on what it decided as a moderator (RP.3.2).
-        Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Media));
-        Assert.Null(await CompletedAtAsync(accountId));
+        // One answers and the others have not. Identity must not mark the account finished with: Recipes still holds
+        // its projection of that account's photographs, credit lines and all, Catalog still names it as the editor of
+        // every ingredient it changed (RP.3.1), Community still names it on what it submitted and on what it decided
+        // as a moderator (RP.3.2), and the AI service still holds its allowance and the provenance of every provider
+        // call it paid for (RP.3.3).
+        //
+        // Every participant but the last, in order, then the last: written from the list rather than naming the
+        // services, so a participant added without this test being changed still proves what it is here to prove.
+        foreach (var participant in AccountDeletionParticipants.All.SkipLast(1))
+        {
+            Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), participant));
+            Assert.Null(await CompletedAtAsync(accountId));
+        }
 
-        Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Recipes));
-        Assert.Null(await CompletedAtAsync(accountId));
-
-        Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Catalog));
-        Assert.Null(await CompletedAtAsync(accountId));
-
-        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Community));
+        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.All[^1]));
         Assert.NotNull(await CompletedAtAsync(accountId));
     }
 

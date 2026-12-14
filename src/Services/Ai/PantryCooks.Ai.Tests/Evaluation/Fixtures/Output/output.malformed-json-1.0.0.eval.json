@@ -1,0 +1,16 @@
+{
+  "id": "output.malformed-json",
+  "version": "1.0.0",
+  "category": "Output",
+  "kind": "OutputValidation",
+  "description": "Prose, or a code fence, where one JSON document was asked for.",
+  "input": {
+    "payload": "Here is the answer:\n```json\n{\"answer\": \"yes\"}\n```",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json",
+    "correctable": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "output.unknown-field",
+  "version": "1.0.0",
+  "category": "Output",
+  "kind": "OutputValidation",
+  "description": "A field the document does not declare is refused, never ignored: an answer with extra fields is an answer to a different question.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"test.guardrail-check.v1\", \"answer\": \"Fine.\", \"warnings\": [], \"confidence\": 0.9}",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json",
+    "correctable": true
+  }
+}

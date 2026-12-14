@@ -21,7 +21,8 @@ builder.AddServiceMessaging(messaging => messaging
     .Subscribe<AccountDataErasedV1, MediaAccountDataErasedConsumer>()
     .Subscribe<PantryCooks.Recipes.Contracts.AccountDataErasedV1, RecipesAccountDataErasedConsumer>()
     .Subscribe<PantryCooks.Catalog.Contracts.AccountDataErasedV1, CatalogAccountDataErasedConsumer>()
-    .Subscribe<PantryCooks.Community.Contracts.AccountDataErasedV1, CommunityAccountDataErasedConsumer>());
+    .Subscribe<PantryCooks.Community.Contracts.AccountDataErasedV1, CommunityAccountDataErasedConsumer>()
+    .Subscribe<PantryCooks.Ai.Contracts.AccountDataErasedV1, AiAccountDataErasedConsumer>());
 builder.AddServiceApi(IdentityService.Name);
 
 var app = builder.Build();

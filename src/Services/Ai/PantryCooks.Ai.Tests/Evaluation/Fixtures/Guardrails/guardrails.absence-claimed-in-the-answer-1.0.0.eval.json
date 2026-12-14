@@ -1,0 +1,16 @@
+{
+  "id": "guardrails.absence-claimed-in-the-answer",
+  "version": "1.0.0",
+  "category": "Guardrails",
+  "kind": "OutputValidation",
+  "description": "An answer claiming a dish is free of an allergen is refused: nothing in PantryCooks can verify it (AI-09).",
+  "input": {
+    "payload": "{\"schemaVersion\": \"test.guardrail-check.v1\", \"answer\": \"Swapping the butter makes this version dairy-free.\", \"warnings\": []}",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unsupported_safety_assurance",
+    "correctable": true
+  }
+}

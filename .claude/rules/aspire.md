@@ -28,7 +28,12 @@ infrastructure in manual setup scripts or developer-specific configuration.
   so it has no health check: an upload while clamd is still loading its signatures is refused with a 503 and retried.
   With `Media:Scanner:Enabled` false, Media registers a gateway that says so and refuses every upload; it never
   reports clean without looking.
-- Configured chat and embedding model resources (Microsoft Foundry; Foundry Local in development).
+- Configured chat and embedding model resources, given to the AI service's Api and Worker only (RP.3.3). Each is one
+  connection string — `Endpoint=…;Key=…;DeploymentId=…` — composed from parameters, under the names `chat` and
+  `embeddings`. `RunAsFoundryLocal()` is **not** used: Aspire's Foundry integration drives the CLI's `foundry service`
+  command, which the CLI renamed to `foundry server`, so the resource fails to start and everything waiting on it
+  stalls (microsoft/aspire#20189, PC-281). A developer running Foundry Local supplies its endpoint as a connection
+  string, which is the same pass-through path as any other OpenAI-compatible server.
 - The search index: Meilisearch (`search-index`, `getmeili/meilisearch` on a pinned tag, a data volume), given to
   Search's Api and Worker only (RP.1.13, PC-176). It is disposable: Search's Worker rebuilds it from Search's own copy
   in SQL when it finds it empty, so a lost volume costs a rebuild, not data.
@@ -71,12 +76,14 @@ P-256 pair), `search-index-master-key` (the search engine's, RP.1.13) and one `s
 endpoint). The Service Bus emulator needs Docker and its own SQL Edge container, both started by Aspire. If the dashboard ever prompts for one, the machine's parameter store was reset.
 
 Real Azure values each developer supplies for themselves — prompted on first run when `Foundry:Azure` is `true` (the
-default in the AppHost's `appsettings.json`): `foundry-endpoint`, `foundry-key`, `foundry-chat-deployment`,
-`foundry-embeddings-deployment`. A developer with no model account turns it off once; the API and Worker then
-register model clients that throw:
+default in the AppHost's `appsettings.json`, confirmed by the owner for RP.3.3, PC-280): `foundry-endpoint`,
+`foundry-key`, `foundry-chat-deployment`, `foundry-embeddings-deployment`. The endpoint is the **OpenAI-compatible**
+one, including the `/openai/v1` path, because the AI service reaches every provider through the OpenAI client
+(PC-281). A developer with no model account turns it off once; the Api and Worker then register model clients that
+report "not configured" and refuse every call:
 
 ```
-dotnet user-secrets set "Foundry:Azure" "false" --project src/PantryCooks.AppHost
+dotnet user-secrets set "Foundry:Azure" "false" --project src/AppHost/PantryCooks.AppHost
 ```
 
 Off by default, each behind a switch in the AppHost's `appsettings.json`, so no machine is prompted until someone

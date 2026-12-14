@@ -13,6 +13,14 @@
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Testing/PantryCooks.BuildingBlocks.Testing.csproj" />
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Tests/PantryCooks.BuildingBlocks.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Ai/">
+    <Project Path="src/Services/Ai/PantryCooks.Ai.Api/PantryCooks.Ai.Api.csproj" />
+    <Project Path="src/Services/Ai/PantryCooks.Ai.Contracts/PantryCooks.Ai.Contracts.csproj" />
+    <Project Path="src/Services/Ai/PantryCooks.Ai.Domain/PantryCooks.Ai.Domain.csproj" />
+    <Project Path="src/Services/Ai/PantryCooks.Ai.Provider/PantryCooks.Ai.Provider.csproj" />
+    <Project Path="src/Services/Ai/PantryCooks.Ai.Tests/PantryCooks.Ai.Tests.csproj" />
+    <Project Path="src/Services/Ai/PantryCooks.Ai.Worker/PantryCooks.Ai.Worker.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Catalog/">
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Api/PantryCooks.Catalog.Api.csproj" />
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Contracts/PantryCooks.Catalog.Contracts.csproj" />

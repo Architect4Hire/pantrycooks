@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <!-- Run with dotnet run on this project, not dotnet test (CLAUDE.md, "Usage"). -->
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <PackageReference Include="xunit.v3" Version="4.0.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Testing\PantryCooks.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\PantryCooks.Ai.Api\PantryCooks.Ai.Api.csproj" />
+    <!-- Aliased because both hosts have a top-level Program, and the Api's is the one WebApplicationFactory needs. -->
+    <ProjectReference Include="..\PantryCooks.Ai.Worker\PantryCooks.Ai.Worker.csproj" Aliases="AiWorker" />
+  </ItemGroup>
+
+  <!--
+    The templates the tests load. The service itself ships none — RP.3.3 builds no capability — so these are what
+    prove the loader, the checksum guard, the renderer and the envelope end to end, against real embedded resources
+    rather than inline strings. Prompts/Templates holds sound ones; Prompts/Broken holds deliberately malformed ones,
+    and the loader's resource filter is what keeps the two sets apart.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Prompts\**\*.prompt.md" />
+    <EmbeddedResource Include="Evaluation\Fixtures\**\*.eval.json" />
+  </ItemGroup>
+
+</Project>

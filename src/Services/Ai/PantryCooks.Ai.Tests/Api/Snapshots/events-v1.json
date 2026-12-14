@@ -1,0 +1,123 @@
+[
+  {
+    "eventType": "Ai.AccountDataErased.v1",
+    "kind": "event",
+    "destination": "ai-events",
+    "type": "PantryCooks.Ai.Contracts.AccountDataErasedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "erasedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Ai.AiTaskCompleted.v1",
+    "kind": "event",
+    "destination": "ai-events",
+    "type": "PantryCooks.Ai.Contracts.AiTaskCompletedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "taskId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "completedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Ai.AiTaskFailed.v1",
+    "kind": "event",
+    "destination": "ai-events",
+    "type": "PantryCooks.Ai.Contracts.AiTaskFailedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "taskId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "reason",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "isRetryable",
+        "type": "Boolean",
+        "nullable": false
+      },
+      {
+        "name": "failedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Ai.RunAiTask.v1",
+    "kind": "command",
+    "destination": "ai-requests",
+    "type": "PantryCooks.Ai.Contracts.RunAiTaskV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "taskId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "subjectId",
+        "type": "Guid",
+        "nullable": true
+      },
+      {
+        "name": "requestedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  }
+]

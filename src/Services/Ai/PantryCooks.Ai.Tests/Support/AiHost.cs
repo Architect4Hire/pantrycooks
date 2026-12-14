@@ -1,0 +1,157 @@
+extern alias AiWorker;
+
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PantryCooks.Ai.Api.Consumers;
+using PantryCooks.Ai.Contracts;
+using PantryCooks.Ai.Domain;
+using PantryCooks.Ai.Domain.Facade;
+using PantryCooks.Ai.Domain.Managers;
+using PantryCooks.Ai.Domain.Managers.Metering;
+using PantryCooks.Ai.Domain.Managers.Prompts;
+using PantryCooks.Ai.Domain.Managers.Tasks;
+using PantryCooks.BuildingBlocks.Auth;
+using PantryCooks.BuildingBlocks.Messaging;
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Identity.Contracts;
+
+namespace PantryCooks.Ai.Tests.Support;
+
+/// <summary>
+/// The AI domain on in-memory SQLite (<see cref="ServiceTestHost{TContext}"/>), with a fake provider and whichever
+/// capabilities the test registers. Each call runs in a fresh scope, as one request or one handler would.
+/// </summary>
+/// <remarks>
+/// The host registers the real consumers and drives them the way the broker would, so a run is proved through the
+/// consumer host with its inbox and its transaction rather than by calling a facade and hoping the wiring matches.
+/// </remarks>
+public sealed class AiHost : IAsyncDisposable
+{
+    private AiHost(ServiceTestHost<AiDbContext> host, TestCaller caller, FakeChatClient provider, bool withCapability)
+    {
+        Host = host;
+        Caller = caller;
+        Provider = provider;
+        Capability = withCapability
+            ? host.Services.GetServices<IAiTaskHandler>().OfType<TestTaskHandler>().Single()
+            : null;
+    }
+
+    public ServiceTestHost<AiDbContext> Host { get; }
+
+    /// <summary>Who is asking. The service itself by default, as a worker is.</summary>
+    public TestCaller Caller { get; }
+
+    /// <summary>What the model does next, and what it was sent.</summary>
+    public FakeChatClient Provider { get; }
+
+    /// <summary>
+    /// The capability this host registered, or null when it registered none — which is the AI service's shipped state
+    /// in RP.3.3.
+    /// </summary>
+    public TestTaskHandler? Capability { get; }
+
+    /// <summary>
+    /// Builds a host.
+    /// </summary>
+    /// <param name="withCapability">
+    /// Whether to register <see cref="TestTaskHandler"/> and its catalogue entry. False is the AI service's shipped
+    /// state in RP.3.3: the foundation with no capability on it.
+    /// </param>
+    /// <param name="declaredWithoutHandler">
+    /// Declares the catalogue entry without the handler, to prove a deployment assembled that way refuses rather than
+    /// reaching a provider.
+    /// </param>
+    /// <param name="settings">Overrides for the allowance options.</param>
+    public static async Task<AiHost> CreateAsync(
+        bool withCapability = false,
+        bool declaredWithoutHandler = false,
+        Action<AiQuotaOptions>? settings = null)
+    {
+        var caller = new TestCaller();
+        caller.AsService(AiService.Name);
+
+        var provider = new FakeChatClient();
+
+        return new AiHost(
+            await ServiceTestHost<AiDbContext>.CreateAsync(
+                AiDomain.ServiceName,
+                services =>
+                {
+                    AiDomain.AddAi(services, catalog =>
+                    {
+                        if (withCapability || declaredWithoutHandler)
+                        {
+                            catalog.Add(TestTaskHandler.Descriptor);
+                        }
+                    });
+
+                    services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
+                    services.Replace(ServiceDescriptor.Singleton<IChatClient>(provider));
+
+                    // The test assembly's templates stand in for a capability's, which the service itself ships none of.
+                    services.Replace(ServiceDescriptor.Singleton<IPromptTemplateStore>(TestTemplates.Sound));
+
+                    services.Configure<AiQuotaOptions>(options => settings?.Invoke(options));
+
+                    if (withCapability)
+                    {
+                        services.AddSingleton<IAiTaskHandler, TestTaskHandler>();
+                    }
+
+                    services.AddScoped<AiWorker::PantryCooks.Ai.Worker.Consumers.RunAiTaskConsumer>();
+                    services.AddScoped<AccountDeletionRequestedConsumer>();
+                },
+                messaging => messaging
+                    .Receive<RunAiTaskV1, AiWorker::PantryCooks.Ai.Worker.Consumers.RunAiTaskConsumer>()
+                    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
+            caller,
+            provider,
+            withCapability);
+    }
+
+    /// <summary>An account's own allowance, read as the <c>/api/v1/me/ai/allowance</c> route reads it.</summary>
+    public Task<OperationResult<AiAllowanceServiceModel>> AllowanceAsync(Guid accountId)
+    {
+        Caller.SignedIn(accountId);
+
+        return Host.InScopeAsync(provider =>
+            provider.GetRequiredService<IAiAllowanceFacade>().GetAsync(CancellationToken.None));
+    }
+
+    /// <summary>Delivers one <c>Ai.RunAiTask.v1</c> through the consumer host, as the broker would.</summary>
+    public Task<DeliveryResult> RunAsync(
+        Guid taskId, string kind, Guid accountId, Guid? subjectId = null, string producer = "community") =>
+        Host.DeliverAsync(
+            new RunAiTaskV1(taskId, kind, accountId.ToString(), subjectId, Host.Clock.UtcNow),
+            envelope =>
+            {
+                envelope.Producer = producer;
+                envelope.AccountId = accountId.ToString();
+            });
+
+    /// <summary>Delivers one <c>Identity.AccountDeletionRequested.v1</c> through the consumer host.</summary>
+    public Task<DeliveryResult> DeliverDeletionAsync(string accountId) =>
+        Host.DeliverAsync(new AccountDeletionRequestedV1(accountId, Host.Clock.UtcNow));
+
+    /// <summary>Releases lapsed holds, as the Worker's sweep does.</summary>
+    public Task<int> SweepAsync()
+    {
+        Caller.AsService(AiService.Name);
+
+        return Host.InScopeAsync(provider =>
+            provider.GetRequiredService<IAiMaintenanceFacade>().ReleaseExpiredHoldsAsync(CancellationToken.None));
+    }
+
+    /// <summary>Reads one account's rows, acting for that account as a handler would.</summary>
+    public Task<T> ForAccountAsync<T>(Guid accountId, Func<AiDbContext, Task<T>> read) =>
+        Host.InScopeAsync(provider =>
+        {
+            using var acting = provider.GetRequiredService<IAiAccountContext>().ActFor(accountId);
+            return read(provider.GetRequiredService<AiDbContext>());
+        });
+
+    public ValueTask DisposeAsync() => Host.DisposeAsync();
+}

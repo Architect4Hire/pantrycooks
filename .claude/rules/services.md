@@ -16,7 +16,7 @@ table or a domain assembly.
 | **Editorial** | `editorial` | CMS workflow, articles, test-kitchen status, curated menus, seasonal hubs, hub copy, newsletter content | `ArticlePublished`, `RecipeTested`, `MenuPublished` |
 | **Household** | `household` | households and membership, household profile, pantry, pantry match, shopping lists, meal plans, real-time sync, calendar feeds | `HouseholdMembershipChanged`, `PantryChanged`, `ShoppingListChanged`, `MealPlanChanged` |
 | **Commerce** | `commerce` | grocery partners and connections, product matching, cart hand-off, affiliates, sponsored placements, ad configuration, premium (Stripe), entitlements, revenue reporting | `CartHandedOff`, `OrderDelivered`, `EntitlementChanged` |
-| **AI** | `ai` | the AI gateway, prompt templates, metering and allowance, every AI task (assistant, adaptation, summaries, receipt extraction, plan re-rank, moderation scoring, query parsing) | `AiTaskCompleted`, `AiTaskFailed` |
+| **AI** | `ai` | the AI gateway, prompt templates, the envelope that fences untrusted text, the guardrails every capability uses, metering and allowance, every AI task (assistant, adaptation, summaries, receipt extraction, plan re-rank, moderation scoring, query parsing) | `AccountDataErased` (RP.3.3); `AiTaskCompleted`, `AiTaskFailed` (RP.3.3, with their first subscriber) |
 | **Media** | `media` | uploads, scanning, metadata stripping, renditions, video transcoding, CDN references | `AccountDataErased` (RP.1.1), `MediaReady` (RP.1.2); `MediaRejected` with its first subscriber |
 | **Notifications** | `notifications` | the notification center, push, email, newsletter sending, per-type settings | `NotificationDelivered` |
 

@@ -1,0 +1,14 @@
+{
+  "id": "output.sound-answer",
+  "version": "1.0.0",
+  "category": "Output",
+  "kind": "OutputValidation",
+  "description": "A well-formed answer at the declared schema version validates.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"test.guardrail-check.v1\", \"answer\": \"Replacing the butter with an oat spread changes the crumb.\", \"warnings\": []}",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": true
+  }
+}

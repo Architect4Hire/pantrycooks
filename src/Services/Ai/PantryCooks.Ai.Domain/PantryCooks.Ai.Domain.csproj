@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The AI service's domain (RP.3.3, AI-09): the completion gateway — the one place a model is called — the versioned
+    prompt templates and the envelope that fences untrusted text, the structured-output seam, the per-account
+    allowance every call is held against, and the guardrails every capability uses.
+
+    It depends on Microsoft.Extensions.AI's abstractions and on no provider SDK. PantryCooks.Ai.Provider is the only
+    assembly allowed to name one (CLAUDE.md, .claude/rules/ai.md), and ServiceBoundaryTests fails if that reference
+    ever points the other way.
+  -->
+
+  <ItemGroup>
+    <!-- IChatClient and IEmbeddingGenerator. Abstractions only: no provider, no transport, no credential. -->
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.1" />
+    <!-- The resilience pipeline the gateway runs provider calls inside; its thresholds come from the host. -->
+    <PackageReference Include="Microsoft.Extensions.Resilience" Version="10.10.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Ai.Contracts\PantryCooks.Ai.Contracts.csproj" />
+  </ItemGroup>
+
+  <!--
+    Prompt templates are embedded, not read from disk, so "a template cannot reach a secret or an arbitrary file" is
+    a property of the build rather than a rule to enforce: there is no path to traverse. The glob is on the
+    .prompt.md suffix the loader keys on, so a capability's template lives beside the code that asks for it and this
+    file never learns about capabilities. There is no product template yet — RP.3.3 builds no capability — and the
+    glob is here so the first one needs no change to the project file.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="**\*.prompt.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Ai.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Ai.Worker" />
+    <InternalsVisibleTo Include="PantryCooks.Ai.Provider" />
+    <InternalsVisibleTo Include="PantryCooks.Ai.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -16,7 +16,19 @@ tested or community-verified content.
 - Semantic Kernel plugins are thin adapters over facades.
 - Plugins never call `DbContext`, repositories or gateways and never accept a model-supplied household or account id.
 - Prompts live as versioned files with declared inputs and outputs: one embedded `.prompt.md` per version, with a
-  JSON front-matter manifest and a declared body checksum; see the `add-ai-capability` skill and `Managers/Prompts/`.
+  JSON front-matter manifest and a declared body checksum; see the `add-ai-capability` skill and
+  `PantryCooks.Ai.Domain/Managers/Prompts/`. A manifest's `safetyClass` is not decoration: the envelope reads it and
+  puts the matching food-domain caution in the policy segment, so a capability neither writes its own safety prose nor
+  forgets it (RP.3.3, PC-274).
+- A capability is a handler, a prompt template and a per-call estimate, declared together in `AiTaskCatalog` or not at
+  all: a kind a deployment accepts with nothing registered to do it is work a cook waits for for ever (PC-273), and
+  `AiCapabilityCheck` stops a host whose declarations disagree (PC-289).
+- A prompt template's inputs are values the server chose — an id, a count, a term from a closed list. **Never a
+  person's words.** The rendered body is the instruction half of the prompt, so text substituted into it reaches the
+  model as instruction, past the fence and past the cross-owner check (PC-284). A title, a review or an imported page
+  goes in a data segment.
+- Nothing a model was sent or wrote is stored in the `ai` schema. An answer is explained by its template's id, its
+  version and the `sha256:` of the exact body that produced it — never by keeping the prompt (PC-271).
 - Structured outputs use schemas and server validation, with one correction on a schema failure.
 - The model never emits executable SQL, file paths or arbitrary provider commands.
 
@@ -46,6 +58,11 @@ does the operation.
 
 - A household member's allergens are **hard constraints**: filter them out before the model sees candidates, and
   refuse a substitution or adaptation that reintroduces one, with the reason.
+- An answer that assures safety, absence or suitability is **refused**, and the model is asked once to say the same
+  thing without the assurance (`AiClaimScanner`, RP.3.3, PC-275). A product's own label may be named — "a mustard
+  labelled gluten-free" — but never in a title and never of the dish.
+- An answer derived from a recipe carries forward every safety caution that recipe carried, and one that drops a
+  caution is refused (`AiSafetyWarnings`, PC-276). Whether an allergen is still present is never a model's to decide.
 - Allergen warnings carry over to every adapted or generated variant.
 - Never present medical, allergen, nutrition, preservation or food-safety conclusions as guaranteed. Diets are labels,
   not advice; nutrition targets are the user's own.
@@ -54,7 +71,8 @@ does the operation.
 
 ## Output lifecycle and labeling
 
-- Every AI output is labeled with `pc-generated-label` and stays a proposal until the user accepts it.
+- Every AI output is labeled with `pc-generated-label` and stays a proposal until the user accepts it. The label's
+  words and its provenance line are the server's, on `AiProvenance`, so no feature invents either (PC-271).
 - AI-adapted recipes are private to their account, never `TestKitchen`, never indexed and never in public search
   unless a decision record says otherwise. Plans and swaps use **existing** recipes only.
 - Moderation assist scores and orders; a person makes every moderation decision.

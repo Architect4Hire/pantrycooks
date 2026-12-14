@@ -1,0 +1,16 @@
+{
+  "id": "output.schema-version-guessed",
+  "version": "1.0.0",
+  "category": "Output",
+  "kind": "OutputValidation",
+  "description": "The version a model guesses when the schema does not pin it. The envelope pins it so the first answer is the one that counts.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"1.0\", \"answer\": \"Fine.\", \"warnings\": []}",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.schema_version_mismatch",
+    "correctable": true
+  }
+}

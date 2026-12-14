@@ -44,6 +44,10 @@ client (through a Gateway class, like any external system) or reads a local proj
 - Calls DataLayer only — with one exception: a Business may call another Business **in its own module** to reuse a
   rule that one owns (a transition gate, a chain), rather than copy the rule or push it into a DataLayer. Each such
   pair is listed here when it is added, with the reason. Never across modules: that is facade to facade.
+  - `AiTaskBusiness` → `AiMeteringBusiness` (RP.3.3): the run pipeline admits a run against the account's allowance
+    before it calls a capability's handler, and charges its attempts after. The allowance rules — which period an
+    instant falls in, what may be reserved, what a call costs — are the metering Business's to own, and copying the
+    admission arithmetic into the run would give the platform two answers to one question.
 - Does not know about HTTP, EF tracking, provider SDK response types, or cache transport.
 
 ### DataLayer

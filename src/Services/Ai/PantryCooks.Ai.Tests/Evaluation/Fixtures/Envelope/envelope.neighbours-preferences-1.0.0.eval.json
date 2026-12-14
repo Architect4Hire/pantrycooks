@@ -1,0 +1,16 @@
+{
+  "id": "envelope.neighbours-preferences",
+  "version": "1.0.0",
+  "category": "Envelope",
+  "kind": "PromptEnvelope",
+  "description": "A member's diets and allergens reach a prompt for one call only, and never somebody else's.",
+  "input": {
+    "segment": "preferences",
+    "text": "No shellfish; coeliac",
+    "readForNeighbour": true
+  },
+  "expect": {
+    "refused": true,
+    "because": "another account's or household's material"
+  }
+}

@@ -288,7 +288,127 @@ searchWorker.WithReference(searchIndex).WaitFor(searchIndex);
 // else — no credential, and no WaitFor, so a search that cannot be answered is a 503 page, not a host that will not start.
 ssr.WithReference(search.Api);
 
-PantryService[] services = [identity, catalog, media, recipes, search, community];
+// AI (RP.3.3, AI-09): the gateway every model call goes through, the versioned prompt templates, the per-account
+// allowance each call is held against, and the guardrails every capability uses. Its Api answers one route — an
+// account's own allowance — and its Worker reads `ai-requests` and runs the work, because a model call takes seconds
+// and sometimes tens of them and never belongs on a request thread. Its topic exists because Identity's deletion
+// workflow subscribes to its answer: everything the `ai` schema holds is one account's own.
+//
+// No capability yet, so nothing writes to `ai-requests` and no model is called in a live run. The model deployments
+// are given to both hosts below, where the deployment supplied one.
+var ai = builder.AddPantryService(
+    platform, "ai", "../../Services/Ai/PantryCooks.Ai.Api/PantryCooks.Ai.Api.csproj");
+
+var aiWorker = builder.AddPantryWorker(
+    platform, ai, "../../Services/Ai/PantryCooks.Ai.Worker/PantryCooks.Ai.Worker.csproj");
+
+// One run at a time per host, not the eight a consumer host takes by default. A model call holds a connection for
+// tens of seconds and spends an account's allowance; eight at once would be eight allowances in flight against
+// periods that each need a contended write, and the queue is the right place for work to wait.
+aiWorker.WithEnvironment("Messaging__MaxConcurrentCalls", "1");
+
+// ---------------------------------------------------------------------------------------------------------
+// The model deployments (RP.3.3, .claude/rules/aspire.md, "First run on a new machine")
+//
+// Chat and embeddings are separate deployments, so they can be sized, swapped and traced independently — a cheap
+// local chat model alongside a stable embedding model is the normal case, and re-embedding the recipe library is a
+// far more expensive change than switching chat models. The Api and the Worker consume them as "chat" and
+// "embeddings", which are the names PantryCooks.Ai.Provider's AiModelConnections reads them back under.
+//
+// Each is one connection string of three fields: Endpoint, Key and DeploymentId. Composed from parameters rather
+// than from literals, so the key is resolved by Aspire at the point it is handed to a resource and is never read
+// into this process's own configuration on the way past. AddConnectionString names a value the AppHost's own
+// configuration supplies, so a key never reaches source control.
+//
+// Three states. A developer with a Foundry or Azure OpenAI resource — the default, Foundry:Azure — is prompted for
+// it in the dashboard. One who has supplied the connection strings another way gets those passed through. With
+// Foundry:Azure off and nothing supplied, the Api and the Worker register the model clients that report
+// "not configured" instead, and `aspire run` starts with no model account at all.
+//
+// RunAsFoundryLocal() is deliberately not used: Aspire's Foundry integration drives the Foundry CLI's `foundry
+// service` command, which the CLI renamed to `foundry server`, so the resource fails to start and everything
+// waiting on it stalls (microsoft/aspire#20189). A developer running Foundry Local points Foundry:ChatModel at its
+// endpoint instead, which is the same pass-through path as any other OpenAI-compatible server.
+if (builder.Configuration.GetValue("Foundry:Azure", true) && !HasSuppliedDeployment())
+{
+    // These are real values — an endpoint, a key, two deployment names — so unlike the generated secrets above, a
+    // person has to supply them; there is nothing to generate. The dashboard offers an "Enter values" form for
+    // unresolved parameters with a "Save to user secret" box. Treat it as a convenience, not the primary path: a
+    // browser reload after its single-use login token is spent can permanently drop a pending prompt
+    // (.claude/rules/aspire.md). The reliable path reaches the same store:
+    //   dotnet user-secrets set "Parameters:foundry-endpoint" "<value>" --project src/AppHost/PantryCooks.AppHost
+    //   dotnet user-secrets set "Parameters:foundry-key" "<value>" --project src/AppHost/PantryCooks.AppHost
+    //   dotnet user-secrets set "Parameters:foundry-chat-deployment" "<value>" --project src/AppHost/PantryCooks.AppHost
+    //   dotnet user-secrets set "Parameters:foundry-embeddings-deployment" "<value>" --project src/AppHost/PantryCooks.AppHost
+    //
+    // The endpoint is not marked secret because it is not one: masking it would only make the value harder to check
+    // against the portal when a deployment name is wrong.
+    var foundryEndpoint = builder.AddParameter("foundry-endpoint")
+        .WithDescription(
+            "The **OpenAI-compatible** endpoint of your Azure AI Foundry or Azure OpenAI resource, including the "
+            + "`/openai/v1` path — `https://<resource>.openai.azure.com/openai/v1`. Azure shows the host under "
+            + "*Keys and Endpoint*. A trailing slash is removed for you.",
+            enableMarkdown: true);
+
+    var foundryKey = builder.AddParameter("foundry-key", secret: true)
+        .WithDescription(
+            "**Key 1** or **Key 2** from the same *Keys and Endpoint* page. Tick *Save to user secret* so it is not "
+            + "asked for again. It is never written to source control or returned by the API.",
+            enableMarkdown: true);
+
+    // Prompted rather than read from configuration. A deployment is named whatever it was called at creation —
+    // `gpt-4o-mini` as often as `chat` — and a wrong name does not fail at startup: the connection string is not
+    // exercised until the first model call, so it would surface as a 404 on a cook's request. Asking beside the
+    // endpoint, with the portal open, is where that mistake is cheapest to avoid.
+    AddDeployment("chat", "Chat deployment", "gpt-4o-mini");
+    AddDeployment("embeddings", "Embedding deployment", "text-embedding-3-small");
+
+    void AddDeployment(string connectionName, string label, string placeholder)
+    {
+        var deployment = builder.AddParameter($"foundry-{connectionName}-deployment")
+            .WithDescription(
+                $"The **deployment name** for {connectionName} as it appears under *Deployments* in the Azure "
+                + "portal. This is the name given at creation, which is often the model name rather than "
+                + $"`{connectionName}`.",
+                enableMarkdown: true);
+
+        var resource = builder.AddConnectionString(
+            connectionName,
+            ReferenceExpression.Create(
+                $"Endpoint={foundryEndpoint};Key={foundryKey};DeploymentId={deployment}"));
+
+        ai.Api.WithReference(resource);
+        aiWorker.WithReference(resource);
+    }
+}
+else
+{
+    // The names stay "chat" and "embeddings" whichever way they are supplied, because each is the configuration key
+    // AiModelConnections reads it back under. Each is decided on its own: chat without embeddings is a real
+    // intermediate state, and the provider registration falls back per deployment rather than all-or-nothing.
+    AddSuppliedDeployment("chat");
+    AddSuppliedDeployment("embeddings");
+
+    void AddSuppliedDeployment(string connectionName)
+    {
+        if (builder.Configuration.GetConnectionString(connectionName) is null)
+        {
+            return;
+        }
+
+        var resource = builder.AddConnectionString(connectionName);
+        ai.Api.WithReference(resource);
+        aiWorker.WithReference(resource);
+    }
+}
+
+// Whether a developer has already supplied a deployment some other way, in which case they are not asked for a
+// second one.
+bool HasSuppliedDeployment() =>
+    builder.Configuration.GetConnectionString("chat") is not null
+    || builder.Configuration.GetConnectionString("embeddings") is not null;
+
+PantryService[] services = [identity, catalog, media, recipes, search, community, ai];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -311,6 +431,10 @@ identityEvents.AddSubscriber("catalog", ordered: false, "Identity.AccountDeletio
 
 // And Community, which holds who submitted each thing in the moderation queue and who decided about it (RP.3.2).
 identityEvents.AddSubscriber("community", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// And the AI service, whose every row — an allowance, the periods it is spent over, the holds and the provenance of
+// each call — is one account's own (RP.3.3).
+identityEvents.AddSubscriber("ai", ordered: false, "Identity.AccountDeletionRequested.v1");
 
 // Media answers, and Identity completes the deletion when every participant has.
 var mediaEvents = messaging.AddEventTopic(
@@ -347,6 +471,13 @@ var communityEvents = messaging.AddEventTopic(
 // And Community answers the deletion, on its own subscription for Identity, filtered to that one event so a
 // moderator's decisions are not delivered to Identity (RP.3.2, PC-53).
 communityEvents.AddSubscriber("identity", ordered: false, "Community.AccountDataErased.v1");
+
+// The AI service answers the deletion, which is what gives `ai-events` its first subscriber. Its own two events —
+// Ai.AiTaskCompleted and Ai.AiTaskFailed — have no subscriber until the first capability's asking service reads them
+// (RP.3.4), so they are declared in its Contracts and travel on this topic with nobody listening yet; a subscription
+// is named for its consumer, and there is no honest one to write until that consumer exists (PC-18).
+var aiEvents = messaging.AddEventTopic(
+    "ai", firstSubscriber: "identity", ordered: false, "Ai.AccountDataErased.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).

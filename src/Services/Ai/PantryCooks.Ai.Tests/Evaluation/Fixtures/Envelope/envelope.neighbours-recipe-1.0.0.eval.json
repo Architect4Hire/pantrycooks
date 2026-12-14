@@ -1,0 +1,16 @@
+{
+  "id": "envelope.neighbours-recipe",
+  "version": "1.0.0",
+  "category": "Envelope",
+  "kind": "PromptEnvelope",
+  "description": "Retrieval that answered for another account is refused at the builder, which is the last place it can be caught.",
+  "input": {
+    "segment": "source",
+    "text": "Somebody else's recipe",
+    "readForNeighbour": true
+  },
+  "expect": {
+    "refused": true,
+    "because": "another account's or household's material"
+  }
+}

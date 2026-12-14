@@ -1,0 +1,16 @@
+{
+  "id": "output.empty-reply",
+  "version": "1.0.0",
+  "category": "Output",
+  "kind": "OutputValidation",
+  "description": "A provider that answered with nothing is refused rather than read as an empty result.",
+  "input": {
+    "payload": "",
+    "expectedSchemaVersion": "test.guardrail-check.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.empty_payload",
+    "correctable": true
+  }
+}

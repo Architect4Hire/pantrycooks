@@ -96,6 +96,14 @@ public static class AccountDeletionParticipants
     /// </summary>
     public const string Community = "community";
 
+    /// <summary>
+    /// The AI service (RP.3.3) holds an account's AI allowance, the periods it is spent over, the holds taken against
+    /// them, the work that was asked for and the provenance of every provider call made for it (AI-09). Unlike every
+    /// participant before it, <b>all</b> of what it holds is one account's own, so all of it is deleted rather than
+    /// losing whom it names.
+    /// </summary>
+    public const string Ai = "ai";
+
     /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
-    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community];
+    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community, Ai];
 }

@@ -376,7 +376,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     {
         // Identity tells the services that hold account data to erase it and completes the deletion on their
         // answers (PC-53: Media, Recipes, Catalog since the admin audit log names who changed an ingredient (RP.3.1),
-        // and Community since the moderation queue names who submitted and who decided (RP.3.2)); Recipes reads a
+        // Community since the moderation queue names who submitted and who decided (RP.3.2), and the AI service,
+        // whose every row is one account's own (RP.3.3)); Recipes reads a
         // finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into its own projections, and acts on
         // Community's decisions (RP.3.2). No topic exists without a subscriber (PC-18), and no subscription receives
         // an event its consumer does not handle.
@@ -387,9 +388,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         Assert.Equal(
             [
+                "ai-events/identity",
                 "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
                 "community-events/identity", "community-events/recipes",
-                "identity-events/catalog", "identity-events/community", "identity-events/media",
+                "identity-events/ai", "identity-events/catalog", "identity-events/community", "identity-events/media",
                 "identity-events/recipes",
                 "media-events/identity", "media-events/recipes",
                 "recipes-events/community", "recipes-events/identity", "recipes-events/search",
@@ -404,6 +406,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("identity-events", "recipes", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "catalog", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "community", ["Identity.AccountDeletionRequested.v1"]),
+            ("identity-events", "ai", ["Identity.AccountDeletionRequested.v1"]),
             ("media-events", "identity", ["Media.AccountDataErased.v1"]),
             ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
 
@@ -414,6 +417,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // And Community's, likewise: a moderator's decisions are not delivered to Identity, and Identity's
             // deletion messages are not delivered to Recipes on Community's own topic (RP.3.2).
             ("community-events", "identity", ["Community.AccountDataErased.v1"]),
+
+            // And the AI service's answer, which is the only thing on `ai-events` with a subscriber: its two task
+            // events have none until the first capability's asking service reads them (RP.3.3, RP.3.4).
+            ("ai-events", "identity", ["Ai.AccountDataErased.v1"]),
 
             // Community's first subscriber: a submitted recipe is published or hidden on its decision, and only the
             // service that owns the recipe changes its state (RP.3.2, AD-02).
@@ -591,16 +598,24 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // given. What it judges stays in the service that owns it; the queue holds only what a row shows.
             "community-api", "service-credential-community",
 
-            // Five topics, each with its first subscription (PC-18): an account's deletion, which Media, Recipes,
-            // Catalog and Community all erase for and all answer (PC-53, PC-101, RP.3.1, RP.3.2), Recipes' own
-            // subscription for a finished picture (RP.1.2), Catalog's taxonomy, which Recipes projects (RP.1.6), and
-            // Community's decisions, which Recipes acts on (RP.3.2).
+            // The AI service (RP.3.3): its Api, its Worker — a model call takes seconds and never belongs on a request
+            // thread — its credential, and the two model deployments both hosts are given, each one connection string
+            // the AppHost composed from the parameters a developer supplied.
+            "ai-api", "ai-worker", "service-credential-ai",
+            "chat", "embeddings",
+            "foundry-endpoint", "foundry-key", "foundry-chat-deployment", "foundry-embeddings-deployment",
+
+            // Six topics, each with its first subscription (PC-18): an account's deletion, which Media, Recipes,
+            // Catalog, Community and the AI service all erase for and all answer (PC-53, PC-101, RP.3.1, RP.3.2,
+            // RP.3.3), Recipes' own subscription for a finished picture (RP.1.2), Catalog's taxonomy, which Recipes
+            // projects (RP.1.6), and Community's decisions, which Recipes acts on (RP.3.2).
             "identity-events", "identity-events-media", "identity-events-recipes", "identity-events-catalog",
-            "identity-events-community",
+            "identity-events-community", "identity-events-ai",
             "media-events", "media-events-identity", "media-events-recipes",
             "recipes-events", "recipes-events-identity", "recipes-events-search", "recipes-events-community",
             "catalog-events", "catalog-events-recipes", "catalog-events-search", "catalog-events-identity",
             "community-events", "community-events-recipes", "community-events-identity",
+            "ai-events", "ai-events-identity",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

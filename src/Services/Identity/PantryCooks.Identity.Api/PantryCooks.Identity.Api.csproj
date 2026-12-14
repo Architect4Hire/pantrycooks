@@ -14,6 +14,10 @@
 
     <!-- And Community's, which answers for the moderation queue's author and moderator (RP.3.2, PC-260). -->
     <ProjectReference Include="..\..\Community\PantryCooks.Community.Contracts\PantryCooks.Community.Contracts.csproj" />
+
+    <!-- And the AI service's, which answers for an account's AI allowance and the provenance of every call it paid
+         for (RP.3.3). -->
+    <ProjectReference Include="..\..\Ai\PantryCooks.Ai.Contracts\PantryCooks.Ai.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
