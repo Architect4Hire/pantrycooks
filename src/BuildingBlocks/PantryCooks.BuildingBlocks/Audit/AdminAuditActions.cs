@@ -50,6 +50,16 @@ public static class AdminAuditActions
     public const string RecipeTagOverrideSet = "recipes.tag.override-set";
     public const string RecipeTagOverrideCleared = "recipes.tag.override-cleared";
 
+    // --- Recipes, on a moderator's decision (RP.3.2) ---------------------------------------------------------
+    public const string RecipeModerationPublished = "recipes.recipe.moderation-published";
+    public const string RecipeModerationHidden = "recipes.recipe.moderation-hidden";
+    public const string RecipeModerationReturned = "recipes.recipe.moderation-returned";
+
+    // --- Community (RP.3.2) ----------------------------------------------------------------------------------
+    public const string ModerationApproved = "community.moderation-item.approved";
+    public const string ModerationRejected = "community.moderation-item.rejected";
+    public const string ModerationChangesRequested = "community.moderation-item.changes-requested";
+
     // --- Catalog (RP.0.9) ------------------------------------------------------------------------------------
     public const string IngredientCreated = "catalog.ingredient.created";
     public const string IngredientSaved = "catalog.ingredient.saved";
@@ -74,6 +84,9 @@ public static class AdminAuditActions
         public const string IngredientLine = "ingredient-line";
         public const string Tag = "tag";
         public const string Ingredient = "ingredient";
+
+        /// <summary>One thing in the moderation queue (RP.3.2): a submission, a review, a photograph, a report.</summary>
+        public const string ModerationItem = "moderation-item";
     }
 
     private static readonly string[] Editor = [PlatformRoleNames.Editor];
@@ -94,6 +107,20 @@ public static class AdminAuditActions
         // log inherited rows for: PC-152's interim record is these two names.
         new AdminAuditAction("recipes", Subjects.Tag, "override-set", RequiresReason: true, Moderator),
         new AdminAuditAction("recipes", Subjects.Tag, "override-cleared", RequiresReason: true, Moderator),
+
+        // What a moderator's decision did to a recipe (RP.3.2): Recipes records its own transition, as the service,
+        // because the decision reaches it as a message and the recipe's state is Recipes' to change. The reason is
+        // Community's and does not travel on the event, so none is required here.
+        new AdminAuditAction("recipes", Subjects.Recipe, "moderation-published", RequiresReason: false, Moderator),
+        new AdminAuditAction("recipes", Subjects.Recipe, "moderation-hidden", RequiresReason: false, Moderator),
+        new AdminAuditAction("recipes", Subjects.Recipe, "moderation-returned", RequiresReason: false, Moderator),
+
+        // Every moderation decision is a person's and is written down (AD-02, RP.3.2). A refusal and a request for
+        // changes are shown to the author, so each says why in the moderator's own words; an approval needs no
+        // justifying (PC-258).
+        new AdminAuditAction("community", Subjects.ModerationItem, "approved", RequiresReason: false, Moderator),
+        new AdminAuditAction("community", Subjects.ModerationItem, "rejected", RequiresReason: true, Moderator),
+        new AdminAuditAction("community", Subjects.ModerationItem, "changes-requested", RequiresReason: true, Moderator),
 
         // Catalog's editor routes take no reason today, so none is required of them: RP.3.1 records who changed an
         // ingredient (PC-62), it does not change what those routes accept.

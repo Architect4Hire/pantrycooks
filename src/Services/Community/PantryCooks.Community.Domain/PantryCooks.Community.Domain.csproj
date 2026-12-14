@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Community service's domain (RP.3.2, AD-02): the moderation queue in the `community` schema — one item per
+    thing waiting to be judged, the moderator's decision on it and the reason, and the event the owning service acts
+    on. Ratings, reviews, made-its, Q&A, profiles, follows and collections arrive with their own prompts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Community.Contracts\PantryCooks.Community.Contracts.csproj" />
+
+    <!-- Community takes its queue items from Recipes' RecipeSubmitted; only its Contracts crosses the boundary. -->
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Community.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Community.Tests" />
+  </ItemGroup>
+
+</Project>

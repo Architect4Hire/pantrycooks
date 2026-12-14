@@ -13,6 +13,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  *
  * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each.
  *
+ * `admin/moderation` (RP.3.2) is the moderators' queue: everything a member has written that is waiting to be judged,
+ * and what was decided about it.
+ *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), and its privacy choices, data export and deletion (RP.0.8).
  * Each is one short form, so the reading width. The doors into the account — signing in and up, an address confirmed,
@@ -98,6 +101,15 @@ const pages: Routes = [
           import('./features/account/preferences/preferences.component').then((m) => m.PreferencesComponent),
       },
     ],
+  },
+  {
+    // The moderation queue (RP.3.2, AD-02): the Moderator role's alone, which the server decides on every request;
+    // the page says so when it refuses. A library at the standard width, with each decision in a drawer.
+    path: 'admin/moderation',
+    title: 'Moderation queue · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/admin/moderation/queue/moderation-queue.component').then((m) => m.ModerationQueueComponent),
   },
   {
     // The catalogue editors' pages (RP.0.9): the Editor role's alone, which the server decides on every request; the

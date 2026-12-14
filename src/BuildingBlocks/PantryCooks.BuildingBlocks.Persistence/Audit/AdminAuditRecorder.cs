@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Auth;
@@ -93,6 +94,16 @@ internal sealed class AdminAuditRecorder(
             CorrelationId = Truncate(correlation.CorrelationId, Outbox.OutboxPolicy.CorrelationIdMaxLength),
             At = at,
         });
+    }
+
+    public void Forget()
+    {
+        foreach (var added in context.ChangeTracker.Entries<AdminAuditEntryRow>()
+            .Where(entry => entry.State is EntityState.Added)
+            .ToList())
+        {
+            added.State = EntityState.Detached;
+        }
     }
 
     private static void Bounded(AdminAuditAction action, string part, string? value, int limit)

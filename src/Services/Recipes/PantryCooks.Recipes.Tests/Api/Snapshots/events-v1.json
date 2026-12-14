@@ -19,6 +19,74 @@
     ]
   },
   {
+    "eventType": "Recipes.RecipeHidden.v1",
+    "kind": "event",
+    "destination": "recipes-events",
+    "type": "PantryCooks.Recipes.Contracts.RecipeHiddenV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "Int64",
+        "nullable": false
+      },
+      {
+        "name": "slug",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "state",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "hiddenAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Recipes.RecipeSubmitted.v1",
+    "kind": "event",
+    "destination": "recipes-events",
+    "type": "PantryCooks.Recipes.Contracts.RecipeSubmittedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "authorAccountId",
+        "type": "String",
+        "nullable": true
+      },
+      {
+        "name": "submittedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "eventType": "Recipes.RecipeVersionPublished.v1",
     "kind": "event",
     "destination": "recipes-events",

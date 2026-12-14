@@ -12,6 +12,13 @@ internal interface ISearchProjectionBusiness
 {
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeAsync(RecipeUpdate update, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes a recipe that has left the public out of Search's copy and out of the index (RP.3.2). A removal no newer
+    /// than what Search already knows changes nothing.
+    /// </summary>
+    Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeRemovalAsync(
+        RecipeRemoval removal, CancellationToken cancellationToken);
+
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyIngredientAsync(IngredientUpdate update, CancellationToken cancellationToken);
 
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(TermUpdate update, CancellationToken cancellationToken);
@@ -44,6 +51,21 @@ internal sealed class SearchProjectionBusiness(ISearchDataLayer search) : ISearc
         }
 
         return await search.ApplyRecipesAsync([update], cancellationToken).ConfigureAwait(false) > 0
+            ? (ProjectionOutcome.Applied, null)
+            : (ProjectionOutcome.AlreadyCurrent, null);
+    }
+
+    public async Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeRemovalAsync(
+        RecipeRemoval removal, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(removal);
+
+        if (removal.Problem() is { } problem)
+        {
+            return (ProjectionOutcome.Unprojectable, problem);
+        }
+
+        return await search.RemoveRecipeAsync(removal, cancellationToken).ConfigureAwait(false)
             ? (ProjectionOutcome.Applied, null)
             : (ProjectionOutcome.AlreadyCurrent, null);
     }

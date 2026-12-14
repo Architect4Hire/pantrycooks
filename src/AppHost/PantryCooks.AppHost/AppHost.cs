@@ -266,6 +266,12 @@ var recipes = builder.AddPantryService(
 // (a 503) rather than the host refusing to start (.claude/rules/services.md, "Operation").
 ssr.WithReference(recipes.Api);
 
+// Community (RP.3.2, AD-02): the moderation queue. Nothing user-generated is public until a person has passed it
+// here. Things enter it by event — Recipes' RecipeSubmitted today — and it publishes Community.ModerationDecided,
+// which the service that owns the thing acts on. It uses nothing beyond what every service is given.
+var community = builder.AddPantryService(
+    platform, "community", "../../Services/Community/PantryCooks.Community.Api/PantryCooks.Community.Api.csproj");
+
 // Search (RP.1.13, SR-01): full-text search over the published recipes. Its Api answers a search and keeps Search's
 // copy of the recipes and of Catalog's words; its Worker writes the engine from that copy, from the commands on
 // `search-indexing`, so an index update never runs on a request thread. Both are given the engine and nothing else
@@ -282,7 +288,7 @@ searchWorker.WithReference(searchIndex).WaitFor(searchIndex);
 // else — no credential, and no WaitFor, so a search that cannot be answered is a 503 page, not a host that will not start.
 ssr.WithReference(search.Api);
 
-PantryService[] services = [identity, catalog, media, recipes, search];
+PantryService[] services = [identity, catalog, media, recipes, search, community];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -303,6 +309,9 @@ identityEvents.AddSubscriber("recipes", ordered: false, "Identity.AccountDeletio
 // ever held about anyone: the actor of each recorded action.
 identityEvents.AddSubscriber("catalog", ordered: false, "Identity.AccountDeletionRequested.v1");
 
+// And Community, which holds who submitted each thing in the moderation queue and who decided about it (RP.3.2).
+identityEvents.AddSubscriber("community", ordered: false, "Identity.AccountDeletionRequested.v1");
+
 // Media answers, and Identity completes the deletion when every participant has.
 var mediaEvents = messaging.AddEventTopic(
     "media", firstSubscriber: "identity", ordered: false, "Media.AccountDataErased.v1");
@@ -320,7 +329,24 @@ var recipesEvents = messaging.AddEventTopic(
 // leaderboard its trending row is ranked from (RP.1.17, PC-202). Unordered: each message carries its own place —
 // a recipe's revision, a snapshot's instant — so Search's copy orders them.
 recipesEvents.AddSubscriber(
-    "search", ordered: false, "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1");
+    "search", ordered: false,
+    "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeHidden.v1", "Recipes.RecipeViewsRanked.v1");
+
+// And Community takes a submitted recipe into the moderation queue (RP.3.2, AD-02). Nothing publishes
+// Recipes.RecipeSubmitted yet — the guided submission form is RP.3.5's (CM-01, PC-255) — so this is a path with
+// nothing travelling on it until that prompt. Declared now because the consumer that reads it is.
+recipesEvents.AddSubscriber("community", ordered: false, "Recipes.RecipeSubmitted.v1");
+
+// Community tells the service that owns a thing what a moderator decided about it (RP.3.2, AD-02). Recipes is its
+// first subscriber: a submitted recipe reaches `published` or `hidden` on this message and nowhere else, which is
+// what gives `community-events` its topic. Unordered: a decision names the version it was made about, so Recipes
+// refuses one about a recipe that has moved on, in whatever order deliveries arrive.
+var communityEvents = messaging.AddEventTopic(
+    "community", firstSubscriber: "recipes", ordered: false, "Community.ModerationDecided.v1");
+
+// And Community answers the deletion, on its own subscription for Identity, filtered to that one event so a
+// moderator's decisions are not delivered to Identity (RP.3.2, PC-53).
+communityEvents.AddSubscriber("identity", ordered: false, "Community.AccountDataErased.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).

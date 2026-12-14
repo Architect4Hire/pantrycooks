@@ -14,7 +14,12 @@ structured, traceable and stable.
 - State: `Draft → Submitted → InReview → Published → Hidden | Retired`. Recipes publishes `RecipeSubmitted`; it moves
   the recipe to `Published` or `Hidden` only on Community's `ModerationDecided`, and to `Retired` on an editor's
   command. Every transition is audited and published as an event (`RecipeVersionPublished`, `RecipeHidden`), which
-  Search, Household and Community consume.
+  Search, Household and Community consume. RP.3.2 built that consumer (`rp-3-2-moderation-queue.md`): an approval
+  publishes a submitted recipe, a refusal hides it — publishing `RecipeHidden`, which takes it out of Search's index,
+  the hubs and the home feed — and changes asked for send it back to its author as a draft (PC-261, PC-262). A
+  decision names the version it was made about, and a recipe that has moved on since is left alone (PC-263). **Not
+  yet true:** nothing submits a recipe, so the queue is empty until the submission form (CM-01, RP.3.5, PC-255);
+  `InReview` is still unreached, because RP.3.2's queue claims nothing; and no route retires a recipe.
 - `TestKitchen` status is decided in Editorial's workflow; Recipes stores it on Editorial's `RecipeTested` event.
   **Not yet true:** until RP.4.2 builds that workflow, the `TestKitchen` platform role alone marks an **editorial**
   recipe tested on Recipes' interim route `PUT /api/v1/admin/recipes/{id}/test-kitchen`, which RP.4.2 retires

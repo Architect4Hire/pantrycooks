@@ -375,10 +375,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     public void Every_subscription_is_named_for_its_consumer_and_filtered_to_what_that_consumer_handles()
     {
         // Identity tells the services that hold account data to erase it and completes the deletion on their
-        // answers (PC-53, now Media, Recipes and Catalog — the last since the admin audit log names who changed an
-        // ingredient, RP.3.1); Recipes reads a finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into
-        // its own projections. No topic exists without a subscriber (PC-18), and no subscription receives an event
-        // its consumer does not handle.
+        // answers (PC-53: Media, Recipes, Catalog since the admin audit log names who changed an ingredient (RP.3.1),
+        // and Community since the moderation queue names who submitted and who decided (RP.3.2)); Recipes reads a
+        // finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into its own projections, and acts on
+        // Community's decisions (RP.3.2). No topic exists without a subscriber (PC-18), and no subscription receives
+        // an event its consumer does not handle.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
             .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}")
             .Order(StringComparer.Ordinal)
@@ -387,9 +388,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.Equal(
             [
                 "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
-                "identity-events/catalog", "identity-events/media", "identity-events/recipes",
+                "community-events/identity", "community-events/recipes",
+                "identity-events/catalog", "identity-events/community", "identity-events/media",
+                "identity-events/recipes",
                 "media-events/identity", "media-events/recipes",
-                "recipes-events/identity", "recipes-events/search",
+                "recipes-events/community", "recipes-events/identity", "recipes-events/search",
             ],
             subscriptions);
 
@@ -400,12 +403,25 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("identity-events", "media", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "recipes", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "catalog", ["Identity.AccountDeletionRequested.v1"]),
+            ("identity-events", "community", ["Identity.AccountDeletionRequested.v1"]),
             ("media-events", "identity", ["Media.AccountDataErased.v1"]),
             ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
 
             // Catalog's answer goes to Identity alone, on its own subscription, so Catalog's reference data is not
             // delivered to Identity and its erasure answers are not delivered to Recipes or Search (RP.3.1).
             ("catalog-events", "identity", ["Catalog.AccountDataErased.v1"]),
+
+            // And Community's, likewise: a moderator's decisions are not delivered to Identity, and Identity's
+            // deletion messages are not delivered to Recipes on Community's own topic (RP.3.2).
+            ("community-events", "identity", ["Community.AccountDataErased.v1"]),
+
+            // Community's first subscriber: a submitted recipe is published or hidden on its decision, and only the
+            // service that owns the recipe changes its state (RP.3.2, AD-02).
+            ("community-events", "recipes", ["Community.ModerationDecided.v1"]),
+
+            // And the moderation queue's own way in: a recipe its author submitted (RP.3.2). Nothing publishes it
+            // until the submission form (CM-01, PC-255).
+            ("recipes-events", "community", ["Recipes.RecipeSubmitted.v1"]),
 
             // Recipes' own subscription on Media's topic, so Media's pictures are not delivered to Identity and
             // Media's erasure answers are not delivered to Recipes.
@@ -418,8 +434,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // Search's index (RP.1.13): every published recipe as it now stands (PC-178), and Catalog's terms (a recipe's
             // tags) and ingredients (the synonyms, PC-180). The view leaderboard the trending row is ranked from is
             // Recipes' too (RP.1.17, PC-202), on the same subscription.
+            // RecipeHidden is on the same subscription since RP.3.2: a recipe that has left the public leaves the
+            // index, the hubs and the home feed with it.
             ("recipes-events", "search",
-                ["Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1"]),
+                ["Recipes.RecipeHidden.v1", "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1"]),
             ("catalog-events", "search", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
         })
         {
@@ -569,13 +587,20 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // its two hosts authenticate with (PC-176).
             "search-api", "search-worker", "service-credential-search", "search-index", "search-index-master-key",
 
-            // Four topics, each with its first subscription (PC-18): an account's deletion, which Media, Recipes and
-            // Catalog all erase for and all answer (PC-53, PC-101, RP.3.1), Recipes' own subscription for a finished
-            // picture (RP.1.2), and Catalog's taxonomy, which Recipes projects (RP.1.6).
+            // Community (RP.3.2) and its credential: the moderation queue, using nothing beyond what every service is
+            // given. What it judges stays in the service that owns it; the queue holds only what a row shows.
+            "community-api", "service-credential-community",
+
+            // Five topics, each with its first subscription (PC-18): an account's deletion, which Media, Recipes,
+            // Catalog and Community all erase for and all answer (PC-53, PC-101, RP.3.1, RP.3.2), Recipes' own
+            // subscription for a finished picture (RP.1.2), Catalog's taxonomy, which Recipes projects (RP.1.6), and
+            // Community's decisions, which Recipes acts on (RP.3.2).
             "identity-events", "identity-events-media", "identity-events-recipes", "identity-events-catalog",
+            "identity-events-community",
             "media-events", "media-events-identity", "media-events-recipes",
-            "recipes-events", "recipes-events-identity", "recipes-events-search",
+            "recipes-events", "recipes-events-identity", "recipes-events-search", "recipes-events-community",
             "catalog-events", "catalog-events-recipes", "catalog-events-search", "catalog-events-identity",
+            "community-events", "community-events-recipes", "community-events-identity",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

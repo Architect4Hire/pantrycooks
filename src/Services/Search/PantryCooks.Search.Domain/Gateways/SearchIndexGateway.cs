@@ -45,6 +45,12 @@ internal interface ISearchIndexGateway
     /// <summary>Writes the documents, replacing any with the same id, and waits until the engine has applied them.</summary>
     Task UpsertAsync(IReadOnlyList<IndexedRecipe> documents, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deletes the recipes' documents, and waits until the engine has applied it. Idempotent: deleting a document the
+    /// index does not hold is not an error.
+    /// </summary>
+    Task DeleteAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken);
+
     /// <summary>Replaces every synonym the index holds, and waits until the engine has applied them.</summary>
     Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken);
 
@@ -97,6 +103,15 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
         documents.Count == 0
             ? Task.CompletedTask
             : WaitAsync(Recipes.AddDocumentsAsync(documents, SearchIndexSchema.PrimaryKey, cancellationToken), cancellationToken);
+
+    public Task DeleteAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken) =>
+        recipeIds.Count == 0
+            ? Task.CompletedTask
+            : WaitAsync(
+                Recipes.DeleteDocumentsAsync(
+                    [.. recipeIds.Select(id => id.ToString("D", System.Globalization.CultureInfo.InvariantCulture))],
+                    cancellationToken),
+                cancellationToken);
 
     public Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken) =>
         WaitAsync(Recipes.UpdateSynonymsAsync(synonyms, cancellationToken), cancellationToken);

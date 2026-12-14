@@ -2967,7 +2967,7 @@ cannot be changed; report anything that differs from what was asked.
   additive. **Not run:** the live AppHost, so the SQL Server trigger and the row migration have been read rather than
   executed.
 
-## RP.3.2 Moderation queue — MVP
+## RP.3.2 Moderation queue — MVP — done
 
 ```text
 SCOPE: First prompt in the Community service: create it with the add-service skill (projects, schema, topology,
@@ -2981,6 +2981,63 @@ UTILIZATION: architecture-reviewer after implementation.
 BEHAVIOR: Inspect what exists; show the queue states; wait for approval; implement; verify with tests per
 transition; report anything that differs from what was asked.
 ```
+
+- Delivered: the **Community service** and its moderation queue — one queue for submissions, reviews, photographs and
+  reports, with approve, refuse and request-changes, each decision a person's, recorded in the append-only admin audit
+  log by the transaction that writes it, and published as `Community.ModerationDecided.v1`. Recipes acts on it: an
+  approval publishes a submitted recipe, a refusal hides it and publishes `Recipes.RecipeHidden.v1`, and changes asked
+  for send it back to its author as a draft. Search drops a hidden recipe's document, so it leaves the search, the
+  hubs and the home feed. The decisions are in
+  `docs/architecture-decisions/rp-3-2-moderation-queue.md` (PC-255..PC-264). The owner approved the shape before
+  implementation and chose on four questions: the queue's way in is wired now and has no producer until the
+  submission form (PC-255); Search's removal, which RP.1.13 and RP.1.18 both deferred to this prompt, is included
+  (PC-262); a refusal and a request for changes say why and an approval need not (PC-258); and the queue holds no part
+  of the thing it judges and calls no service to read it (PC-259).
+
+  The states:
+
+  ```text
+  Recipes.RecipeSubmitted.v1  ─▶  pending  ─┬─ approved           ─▶ ModerationDecided ─▶ Recipes: published
+  (review, photo, report with               ├─ rejected (reason)                           + RecipeVersionPublished
+   RP.3.7, RP.3.8, RP.3.10)                 └─ changes-requested                           Recipes: hidden
+                                               (reason)                                    + RecipeHidden ─▶ Search
+                                  ▲                 │                                      Recipes: draft
+                                  └── resubmitted ──┘  (the history is kept)
+  ```
+
+  What differs from what was asked:
+  - **The queue is empty in a live run** (PC-255). Nothing submits a recipe until RP.3.5's form, so the intake path —
+    the contract, the consumer and the subscription — is wired and has no producer. Reviews, photographs and reports
+    arrive with RP.3.7, RP.3.8 and RP.3.10.
+  - **A moderator cannot read what they are judging** from the queue (PC-259): the item carries the title, the kind,
+    the author and the state, and the page links to the subject. The largest known gap, and RP.3.5's page to close.
+  - **Three services, not one.** The prompt names Community, but a decision is only worth taking if the owning
+    service acts on it, and `community-events` cannot exist without a subscriber (PC-18). Recipes and Search each
+    gained a consumer.
+  - **`in-review` stays unreached** (PC-264): the queue claims nothing, so no item is "with a moderator"; two
+    moderators reaching for one are settled by `community.moderation-item.decided.conflict`.
+  - **The decision's reason does not travel** (PC-257): a consumer needs what was decided, not why.
+  - **No `[OperationLimit]`**, as every prompt since RP.0.8 has recorded, and no new switch or Aspire resource.
+- Review: `@architecture-reviewer` and `@service-boundary-auditor` both ran. **One blocker, and it was mine**:
+  Community went on `AccountDeletionParticipants.All` with no consumer in Identity for its answer, so every account
+  deletion would have waited for ever. Identity now has that consumer, its test host runs all four participants'
+  real consumers, and a new test delivers each answer through the consumer host — shown to fail with the
+  subscription taken out. Seven more findings are fixed, each with a test or a recorded decision (PC-265..PC-269):
+  the author's account no longer travels on the decision; a write refused inside a handler's own transaction takes
+  its audit row back (`IAdminAuditLog.Forget`, both tests shown to fail with it emptied); a refusal no longer hides
+  a draft or reopens a retired recipe; a recipe leaving the public with no revision to say so on throws instead of
+  committing silently; and Community's erasure goes through Business. **One is left open and is the owner's call**:
+  Search's tombstone is read without a lock, so a publication and a hiding of one recipe delivered to two of the
+  eight concurrent handlers at the same instant can leave the recipe in Search's copy. The fixes are per-recipe
+  session ordering on `recipes-events/search` (which `messaging.md` already contemplates) or folding the tombstone
+  into the copy; both change RP.1.13's delivery, so neither was taken here.
+- Verification: every suite passes — Community **37**, Recipes **844** (up from 827), Search **141** (33 skipped,
+  needing the search engine), Identity **163**, Catalog 312, Media 141, BuildingBlocks **217**, Platform 205 (202),
+  and the web's **361 specs** (up from 349) with the page contract and Prettier clean. One migration creates the
+  `community` schema with its append-only audit trigger and one adds Search's tombstone; Community's two snapshots
+  are new, and Recipes' event snapshot moved additively. **Not run:** the live AppHost, so the cross-service journey
+  (`ModerationJourneyTests`, which puts one submitted recipe on the real emulator and follows it to a published
+  page) compiles but has never executed; the pages were never opened in a browser.
 
 ## RP.3.3 AI gateway and safety guardrails — MVP
 

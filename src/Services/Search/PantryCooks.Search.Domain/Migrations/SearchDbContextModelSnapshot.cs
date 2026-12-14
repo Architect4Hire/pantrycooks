@@ -436,6 +436,27 @@ namespace PantryCooks.Search.Domain.Migrations
                     b.ToTable("RecipeViewCounts", "search");
                 });
 
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.RemovedRecipe", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RemovedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("RecipeId");
+
+                    b.ToTable("RemovedRecipes", "search");
+                });
+
             modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.SearchIngredient", b =>
                 {
                     b.Property<Guid>("IngredientId")

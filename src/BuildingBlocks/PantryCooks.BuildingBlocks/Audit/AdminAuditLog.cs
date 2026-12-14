@@ -64,4 +64,17 @@ public interface IAdminAuditLog
     /// action's roles.
     /// </exception>
     void Record(AdminAuditEntryDraft entry);
+
+    /// <summary>
+    /// Takes back every row recorded through this log that has not been saved yet, for a write that was refused
+    /// inside a transaction the caller did not open — a consumer host's, which commits the handler's inbox row in it
+    /// (RP.3.2, PC-266).
+    /// </summary>
+    /// <remarks>
+    /// A DataLayer that opens its own transaction never needs this: it rolls back and clears the change tracker, and
+    /// the row goes with the change. This is for the one case where neither is the caller's to do. It is never a way
+    /// to unrecord something that happened: a committed row can never be changed or deleted
+    /// (<c>AdminAuditAppendOnly</c>).
+    /// </remarks>
+    void Forget();
 }

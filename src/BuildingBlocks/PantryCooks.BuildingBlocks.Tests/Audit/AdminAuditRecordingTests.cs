@@ -66,6 +66,52 @@ public class AdminAuditRecordingTests
     }
 
     [Fact]
+    public async Task A_recorded_action_the_caller_takes_back_is_never_written()
+    {
+        var caller = Editor();
+        await using var host = await HostAsync(caller);
+
+        // What a DataLayer does when the write it recorded is refused inside a transaction it did not open — a
+        // consumer host's, which commits the handler's inbox row in the same save (RP.3.2, PC-266). It cannot roll
+        // that transaction back or clear the tracker, both of which belong to whoever opened it, so it takes back
+        // only its own row. Without this, a change that never happened would be recorded as if it had.
+        await host.InScopeAsync(async provider =>
+        {
+            var audit = provider.GetRequiredService<IAdminAuditLog>();
+            audit.Record(Published(Guid.CreateVersion7()));
+            audit.Forget();
+
+            // Whatever else the transaction goes on to save, the row that was taken back is not among it.
+            await provider.GetRequiredService<WidgetsDbContext>().SaveChangesAsync();
+        });
+
+        Assert.Empty(await host.AdminAuditAsync());
+    }
+
+    [Fact]
+    public async Task Taking_one_action_back_leaves_what_was_recorded_beside_it()
+    {
+        var caller = Editor();
+        await using var host = await HostAsync(caller);
+        var kept = Guid.CreateVersion7();
+
+        // Forget is for the refusal that has just happened, and the rows already committed are not its to touch: a
+        // committed row can never be changed or deleted at all (AdminAuditAppendOnly).
+        await RecordAsync(host, Published(kept, "kept-stew"));
+
+        await host.InScopeAsync(async provider =>
+        {
+            var audit = provider.GetRequiredService<IAdminAuditLog>();
+            audit.Record(Published(Guid.CreateVersion7(), "refused-stew"));
+            audit.Forget();
+            await provider.GetRequiredService<WidgetsDbContext>().SaveChangesAsync();
+        });
+
+        var row = Assert.Single(await host.AdminAuditAsync());
+        Assert.Equal("kept-stew", row.SubjectKey);
+    }
+
+    [Fact]
     public async Task An_action_the_catalogue_does_not_declare_is_refused_and_nothing_is_written()
     {
         await using var host = await HostAsync(Editor());
@@ -238,9 +284,10 @@ public class AdminAuditRecordingTests
                 StringComparer.Ordinal));
         }
 
-        // The two services that record anything today (RP.3.1); nothing is declared for a service with no route.
+        // The three services that record anything today — Catalog's and Recipes' editors (RP.3.1) and Community's
+        // moderators (RP.3.2) — and nothing is declared for a service with no route.
         Assert.Equal(
-            ["catalog", "recipes"],
+            ["catalog", "community", "recipes"],
             AdminAuditActions.All.Values.Select(action => action.Service).Distinct().Order(StringComparer.Ordinal));
     }
 }

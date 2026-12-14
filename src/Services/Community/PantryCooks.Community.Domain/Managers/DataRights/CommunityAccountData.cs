@@ -1,0 +1,43 @@
+using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Persistence.Analytics;
+using PantryCooks.BuildingBlocks.Persistence.Audit;
+
+namespace PantryCooks.Community.Domain.Managers.DataRights;
+
+/// <summary>
+/// Every table in the <c>community</c> schema, with what an account's deletion does to it (RP.0.8). Community holds
+/// two things about a person: who submitted the item in the moderation queue, and who decided about it. Both are
+/// cleared and both rows stay — a moderation decision is the record of what the platform did, and an audit of it
+/// outlives the people in it (<c>AccountErasure.Anonymize</c>), which is why Community joins the deletion workflow in
+/// the change that creates it (PC-53). Its funnel rows (RP.0.11) name nobody, because Community has not declared that
+/// it erases them (<c>ErasesAnalyticsAccounts</c>, PC-82) and so records anonymous counts only.
+/// <c>AccountDataCoverageTests</c> fails on a table left off, and on a column neither exported nor withheld with a
+/// reason.
+/// </summary>
+public static class CommunityAccountData
+{
+    private const string ExportPending =
+        "The export's open question (PC-53): how a second service's part reaches Identity's archive is decided by "
+        + "the prompt that joins the export. Deletion does not wait for it.";
+
+    public static IReadOnlyList<AccountDataTable> Tables { get; } =
+    [
+        new("ModerationItems", AccountErasure.Anonymize,
+            "One thing waiting for a moderator, or judged (RP.3.2): its kind, the service and id of the thing judged, "
+            + "the title as its author wrote it, when it was submitted and queued, the state, the decision in force "
+            + "with the moderator's reason, and when. The deletion clears the author and the moderator and keeps the "
+            + "row: a decision is the platform's record of what it did.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("ModerationDecisions", AccountErasure.Anonymize,
+            "Every decision ever taken on one item: what was decided, why in the moderator's words, and when. The "
+            + "deletion clears the moderator and keeps the row.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        .. AdminAuditDataErasure.Tables,
+        .. TransportDataErasure.Tables,
+        .. AnalyticsDataErasure.Tables,
+    ];
+}

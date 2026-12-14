@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Auth;
+using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Identity.Api.Consumers;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain;
 using PantryCooks.Identity.Domain.Facade;
@@ -40,13 +42,30 @@ public sealed class IdentityHost : IAsyncDisposable
         var messages = new RecordingAccountMessages();
         var caller = new TestCaller();
 
-        var host = await ServiceTestHost<IdentityDbContext>.CreateAsync(IdentityDomain.ServiceName, services =>
-        {
-            IdentityDomain.AddAccounts(services);
-            services.AddDataProtection().UseEphemeralDataProtectionProvider();
-            services.AddSingleton<IAccountMessageGateway>(messages);
-            services.AddSingleton<ICurrentCaller>(caller);
-        });
+        var host = await ServiceTestHost<IdentityDbContext>.CreateAsync(
+            IdentityDomain.ServiceName,
+            services =>
+            {
+                IdentityDomain.AddAccounts(services);
+                services.AddDataProtection().UseEphemeralDataProtectionProvider();
+                services.AddSingleton<IAccountMessageGateway>(messages);
+                services.AddSingleton<ICurrentCaller>(caller);
+
+                // The Api's own consumers, so a delivery runs the code that runs in production — the inbox, the
+                // transaction and the handler — rather than a stand-in. One per participant in a deletion (PC-53).
+                services.AddScoped<MediaAccountDataErasedConsumer>();
+                services.AddScoped<RecipesAccountDataErasedConsumer>();
+                services.AddScoped<CatalogAccountDataErasedConsumer>();
+                services.AddScoped<CommunityAccountDataErasedConsumer>();
+            },
+
+            // Exactly what Identity's Program subscribes to: a participant whose answer is not subscribed here is a
+            // deletion that never completes, which is what DeletionChoreographyTests proves by delivering each.
+            messaging => messaging
+                .Subscribe<Media.Contracts.AccountDataErasedV1, MediaAccountDataErasedConsumer>()
+                .Subscribe<Recipes.Contracts.AccountDataErasedV1, RecipesAccountDataErasedConsumer>()
+                .Subscribe<Catalog.Contracts.AccountDataErasedV1, CatalogAccountDataErasedConsumer>()
+                .Subscribe<Community.Contracts.AccountDataErasedV1, CommunityAccountDataErasedConsumer>());
 
         return new IdentityHost(host, messages, caller);
     }
@@ -67,6 +86,25 @@ public sealed class IdentityHost : IAsyncDisposable
     public Task<bool> ErasureAnsweredAsync(string accountId, string service) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IAccountDeletionFacade>()
             .RecordErasureAnswerAsync(accountId, service, CancellationToken.None));
+
+    /// <summary>
+    /// Delivers one participant's <c>AccountDataErased</c> through the consumer host, as the broker would: the whole
+    /// path a real answer travels, so a participant Identity waits for but does not subscribe to is caught here.
+    /// </summary>
+    /// <param name="service">One of <see cref="AccountDeletionParticipants.All"/>.</param>
+    public Task<DeliveryResult> DeliverErasureAnswerAsync(string accountId, string service) =>
+        service switch
+        {
+            AccountDeletionParticipants.Media =>
+                Host.DeliverAsync(new Media.Contracts.AccountDataErasedV1(accountId, Host.Clock.UtcNow)),
+            AccountDeletionParticipants.Recipes =>
+                Host.DeliverAsync(new Recipes.Contracts.AccountDataErasedV1(accountId, Host.Clock.UtcNow)),
+            AccountDeletionParticipants.Catalog =>
+                Host.DeliverAsync(new Catalog.Contracts.AccountDataErasedV1(accountId, Host.Clock.UtcNow)),
+            AccountDeletionParticipants.Community =>
+                Host.DeliverAsync(new Community.Contracts.AccountDataErasedV1(accountId, Host.Clock.UtcNow)),
+            _ => throw new ArgumentException($"{service} is not a participant in a deletion.", nameof(service)),
+        };
 
     public Task<T> DataRights<T>(Func<IDataRightsFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IDataRightsFacade>()));

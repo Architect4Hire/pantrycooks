@@ -65,10 +65,11 @@ public class EventContractTests
     public void Every_event_it_publishes_has_a_topic_with_a_subscriber()
     {
         // The emulator refuses a topic with no subscription (PC-18), so an event and its first subscriber move
-        // together. Recipes publishes three — its answer to an account's deletion (PC-101), which Identity reads,
-        // RecipeVersionPublished, which Search indexes (RP.1.13), and RecipeViewsRanked, the week's most-viewed
-        // recipes, which Search's trending row is ranked on (RP.1.17, PC-202) — and RecipeSubmitted and RecipeHidden
-        // arrive with theirs.
+        // together. Recipes publishes five: its answer to an account's deletion (PC-101), which Identity reads;
+        // RecipeVersionPublished, which Search indexes (RP.1.13); RecipeViewsRanked, the week's most-viewed recipes,
+        // which Search's trending row is ranked on (RP.1.17, PC-202); RecipeHidden, which says a recipe has left the
+        // public so Search drops its document (RP.3.2); and RecipeSubmitted, which is declared with the moderation
+        // queue that consumes it and has no producer until the submission form (CM-01, PC-255).
         var declared = JsonSerializer.Deserialize<JsonElement>(
             SourceTree.Read("src/Services/Recipes/PantryCooks.Recipes.Tests/Api/Snapshots/events-v1.json"));
 
@@ -78,7 +79,10 @@ public class EventContractTests
             .ToList();
 
         Assert.Equal(
-            ["Recipes.AccountDataErased.v1", "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1"],
+            [
+                "Recipes.AccountDataErased.v1", "Recipes.RecipeHidden.v1", "Recipes.RecipeSubmitted.v1",
+                "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1",
+            ],
             events.Order(StringComparer.Ordinal));
 
         var appHost = string.Join(
@@ -95,9 +99,14 @@ public class EventContractTests
             compact,
             StringComparison.Ordinal);
         Assert.Contains(
-            "AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\",\"Recipes.RecipeViewsRanked.v1\")",
+            "AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\",\"Recipes.RecipeHidden.v1\","
+            + "\"Recipes.RecipeViewsRanked.v1\")",
             compact,
             StringComparison.Ordinal);
+
+        // And the moderation queue, which takes a submitted recipe in (RP.3.2, AD-02).
+        Assert.Contains(
+            "AddSubscriber(\"community\",ordered:false,\"Recipes.RecipeSubmitted.v1\")", compact, StringComparison.Ordinal);
     }
 }
 

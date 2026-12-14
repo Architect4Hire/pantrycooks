@@ -90,6 +90,12 @@ public static class AccountDeletionParticipants
     /// </summary>
     public const string Catalog = "catalog";
 
+    /// <summary>
+    /// Community (RP.3.2) holds who submitted each thing in the moderation queue and who decided about it — the
+    /// first thing it has ever held about anyone (AD-02). The decisions themselves stay and lose the people in them.
+    /// </summary>
+    public const string Community = "community";
+
     /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
-    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog];
+    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community];
 }

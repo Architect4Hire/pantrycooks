@@ -69,6 +69,12 @@ public interface ISearchProjectionFacade
 {
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeAsync(RecipeVersionPublishedV1 message, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes a recipe that has left the public out of Search's copy and out of the index (RP.3.2): moderation hid it,
+    /// or an editor retired it.
+    /// </summary>
+    Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeRemovalAsync(RecipeHiddenV1 message, CancellationToken cancellationToken);
+
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyIngredientAsync(IngredientChangedV1 message, CancellationToken cancellationToken);
 
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(TaxonomyTermChangedV1 message, CancellationToken cancellationToken);
@@ -156,6 +162,10 @@ internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projectio
     public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeAsync(
         RecipeVersionPublishedV1 message, CancellationToken cancellationToken) =>
         projection.ApplyRecipeAsync(RecipeUpdate.From(message), cancellationToken);
+
+    public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeRemovalAsync(
+        RecipeHiddenV1 message, CancellationToken cancellationToken) =>
+        projection.ApplyRecipeRemovalAsync(RecipeRemoval.From(message), cancellationToken);
 
     public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyIngredientAsync(
         IngredientChangedV1 message, CancellationToken cancellationToken) =>

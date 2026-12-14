@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain.Managers.DataRights;
 using PantryCooks.Identity.Tests.Support;
@@ -111,15 +112,42 @@ public sealed class DeletionChoreographyTests : IAsyncLifetime
         var accountId = await SignedUpAndDeletedAsync();
 
         // Media answers and the others have not (PC-101). Identity must not mark the account finished with: Recipes
-        // still holds its projection of that account's photographs, credit lines and all, and Catalog still names it
-        // as the editor of every ingredient it changed (RP.3.1).
+        // still holds its projection of that account's photographs, credit lines and all, Catalog still names it as
+        // the editor of every ingredient it changed (RP.3.1), and Community still names it on what it submitted and
+        // on what it decided as a moderator (RP.3.2).
         Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Media));
         Assert.Null(await CompletedAtAsync(accountId));
 
         Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Recipes));
         Assert.Null(await CompletedAtAsync(accountId));
 
-        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Catalog));
+        Assert.False(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Catalog));
+        Assert.Null(await CompletedAtAsync(accountId));
+
+        Assert.True(await identity.ErasureAnsweredAsync(accountId.ToString(), AccountDeletionParticipants.Community));
+        Assert.NotNull(await CompletedAtAsync(accountId));
+    }
+
+    [Fact]
+    public async Task Every_participants_answer_reaches_identity_through_its_own_subscription()
+    {
+        var accountId = await SignedUpAndDeletedAsync();
+
+        // Delivered the way a real answer arrives — the broker, the inbox, the handler — rather than by calling the
+        // facade. A participant Identity waits for but has no consumer for would be completed and ignored
+        // (MessageProcessor's "a type this source does not handle"), and its deletion would never finish: the gap
+        // RP.3.2 left for Community until this test was written.
+        foreach (var participant in AccountDeletionParticipants.All)
+        {
+            var delivered = await identity.DeliverErasureAnswerAsync(accountId.ToString(), participant);
+
+            Assert.Equal(DeliveryKind.Completed, delivered.Kind);
+            var recorded = await identity.Host.QueryAsync(context => context.AccountDeletionAcknowledgements
+                .AnyAsync(row => row.AccountId == accountId && row.Service == participant));
+
+            Assert.True(recorded, $"{participant}'s answer did not reach Identity.");
+        }
+
         Assert.NotNull(await CompletedAtAsync(accountId));
     }
 

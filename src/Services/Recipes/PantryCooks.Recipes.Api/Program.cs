@@ -2,6 +2,7 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Hosting;
 using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.Catalog.Contracts;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Api.Consumers;
@@ -16,13 +17,15 @@ using PantryCooks.Recipes.Domain;
 //
 // It publishes two events: Recipes.AccountDataErased, its answer to Identity's AccountDeletionRequested (PC-53,
 // PC-101), and Recipes.RecipeVersionPublished, what a published recipe now shows the public, which Search indexes
-// (RP.1.13, PC-178). RecipeSubmitted and RecipeHidden arrive with their first subscribers, because a topic is declared
-// with a subscription (PC-18) and an event no one reads is dead code. Its internal read of every published recipe is
-// what Search fills an empty index from (PC-179).
+// (RP.1.13, PC-178), and Recipes.RecipeHidden, which says a recipe has left the public so Search drops its document
+// (RP.3.2). Recipes.RecipeSubmitted is declared with the queue that consumes it and has no producer until the
+// submission form (CM-01, PC-255). Its internal read of every published recipe is what Search fills an empty index
+// from (PC-179).
 //
-// It consumes four: Media.MediaReady, into the projection a recipe page draws its photographs from;
+// It consumes five: Media.MediaReady, into the projection a recipe page draws its photographs from;
 // Catalog.TaxonomyTermChanged, into the projection a recipe's terms are checked against and drawn from;
-// Catalog.IngredientChanged, into the projection its ingredient line parser matches against (RP.1.8); and
+// Catalog.IngredientChanged, into the projection its ingredient line parser matches against (RP.1.8);
+// Community.ModerationDecided, which publishes a submitted recipe, hides it or sends it back (RP.3.2); and
 // Identity's deletion, which erases the pictures' projection.
 //
 // And it makes two synchronous reads of another service: Catalog's list of every taxonomy term (PC-130) and of every
@@ -36,6 +39,7 @@ builder.AddServiceMessaging(messaging => messaging
     .Subscribe<MediaReadyV1, MediaReadyConsumer>()
     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
+    .Subscribe<ModerationDecidedV1, ModerationDecidedConsumer>()
     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>());
 builder.AddServiceApi(RecipesService.Name);
 

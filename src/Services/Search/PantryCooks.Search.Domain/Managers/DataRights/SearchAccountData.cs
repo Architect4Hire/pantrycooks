@@ -33,6 +33,9 @@ public static class SearchAccountData
         new("TrendingRecipes", AccountErasure.NotAccountData,
             "Published content: the order the home page's trending row is drawn in, as Search's Worker last worked it "
             + "out from the leaderboard (RP.1.17, PC-203)."),
+        new("RemovedRecipes", AccountErasure.NotAccountData,
+            "Which recipes have left the public and at which revision (RP.3.2), so a publication delivered after the "
+            + "hiding cannot put one back in the index. A recipe id and an instant; nobody's own."),
         new("BackfillProgress", AccountErasure.NotAccountData,
             "How far Search's fill of its copy from Recipes has read (PC-179), and the index's rebuild for a new document shape (RP.1.15)."),
         .. AdminAuditDataErasure.Tables,

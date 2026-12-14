@@ -1,0 +1,65 @@
+[
+  {
+    "eventType": "Community.AccountDataErased.v1",
+    "kind": "event",
+    "destination": "community-events",
+    "type": "PantryCooks.Community.Contracts.AccountDataErasedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "erasedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Community.ModerationDecided.v1",
+    "kind": "event",
+    "destination": "community-events",
+    "type": "PantryCooks.Community.Contracts.ModerationDecidedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "itemId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "subjectService",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "subjectId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "subjectVersion",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "decision",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "decidedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  }
+]

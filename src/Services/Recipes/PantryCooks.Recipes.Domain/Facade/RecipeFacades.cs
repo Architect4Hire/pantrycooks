@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain.Business;
@@ -195,6 +196,20 @@ public interface IRecipeIngredientFacade
 }
 
 /// <summary>
+/// What a moderator's decision does to a recipe (RP.3.2, AD-02), called by its handler for
+/// <c>Community.ModerationDecided.v1</c>. There is no route: a submitted recipe reaches <c>published</c> or
+/// <c>hidden</c> on that message and nowhere else (<c>.claude/rules/recipes.md</c>, "Sources and states").
+/// </summary>
+public interface IRecipeModerationFacade
+{
+    /// <summary>
+    /// Applies one decision and answers what it did. Idempotent: a recipe already in the state the decision asks for
+    /// is left alone, and a decision about a version the recipe has moved on from writes nothing.
+    /// </summary>
+    Task<ModerationApplication> ApplyAsync(ModerationDecidedV1 decision, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Recipes' part of an account's deletion (PC-53, PC-101), called by its handler for
 /// <c>Identity.AccountDeletionRequested.v1</c>.
 /// </summary>
@@ -384,6 +399,12 @@ internal sealed class RecipeIngredientFacade(IIngredientProjectionBusiness ingre
         ingredients.ApplyAsync(ingredient, cancellationToken);
 
     public Task<int> BackfillAsync(CancellationToken cancellationToken) => ingredients.BackfillAsync(cancellationToken);
+}
+
+internal sealed class RecipeModerationFacade(IRecipeModerationBusiness moderation) : IRecipeModerationFacade
+{
+    public Task<ModerationApplication> ApplyAsync(ModerationDecidedV1 decision, CancellationToken cancellationToken) =>
+        moderation.ApplyAsync(decision, cancellationToken);
 }
 
 internal sealed class RecipeErasureFacade(IRecipeDataLayer recipes) : IRecipeErasureFacade

@@ -40,7 +40,9 @@ public class AccountDataCoverageTests
 
 /// <summary>
 /// The messages it owns match the reviewed <c>Api/Snapshots/events-v1.json</c>: no event yet, and the two commands on
-/// its own queue (RP.1.13). And what it consumes is what the AppHost subscribes it to, filter by filter.
+/// its own queue (RP.1.13). And what it consumes is what the AppHost subscribes it to, filter by filter —
+/// <c>Recipes.RecipeHidden.v1</c> among them since RP.3.2, which takes a recipe that has left the public out of the
+/// index.
 /// </summary>
 public class EventContractTests
 {
@@ -59,7 +61,8 @@ public class EventContractTests
 
         // A subscription on each topic it reads, filtered to exactly the events its Program subscribes to.
         Assert.Contains(
-            "AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\",\"Recipes.RecipeViewsRanked.v1\")",
+            "AddSubscriber(\"search\",ordered:false,\"Recipes.RecipeVersionPublished.v1\",\"Recipes.RecipeHidden.v1\","
+            + "\"Recipes.RecipeViewsRanked.v1\")",
             compact,
             StringComparison.Ordinal);
         Assert.Contains(

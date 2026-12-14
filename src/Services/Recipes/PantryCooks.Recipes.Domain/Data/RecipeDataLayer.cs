@@ -100,6 +100,16 @@ internal interface IRecipeDataLayer
     Task<bool> MarkPublishedAsync(
         Guid recipeId, int version, DateTimeOffset publishedAt, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Writes what a moderator's decision does to the recipe (RP.3.2), from the version that was judged, with the
+    /// audit row and the event in the same transaction: a publication stages
+    /// <c>Recipes.RecipeVersionPublished.v1</c>, and a recipe leaving the public stages
+    /// <c>Recipes.RecipeHidden.v1</c>, so a consumer is told whichever way it went.
+    /// </summary>
+    Task<bool> ApplyModerationAsync(
+        Guid recipeId, int version, string status, DateTimeOffset? publishedAt, bool leavingThePublic,
+        AdminAuditEntryDraft audit, CancellationToken cancellationToken);
+
     /// <summary>Writes the test kitchen's verdict Business decided, from the version the tester read.</summary>
     Task<bool> MarkTestedAsync(
         Guid recipeId, int version, DateTimeOffset? testedAt, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
@@ -415,6 +425,30 @@ internal sealed class RecipeDataLayer(
             }, ct),
             cancellationToken);
 
+    public Task<bool> ApplyModerationAsync(
+        Guid recipeId, int version, string status, DateTimeOffset? publishedAt, bool leavingThePublic,
+        AdminAuditEntryDraft recorded, CancellationToken cancellationToken) =>
+        InTransactionAsync(async ct =>
+        {
+            Record(recorded);
+
+            if (!await recipes.MarkModeratedAsync(recipeId, version, status, publishedAt, Now(), ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            if (leavingThePublic)
+            {
+                // The recipe is no longer published, so StagePublicationAsync would write nothing: a consumer is
+                // told it has gone instead, on a revision from the same sequence as its publications.
+                await StageHidingAsync(recipeId, status, ct).ConfigureAwait(false);
+                return true;
+            }
+
+            await StagePublicationAsync([recipeId], ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken);
+
     public async Task<(List<(RecipeRecord Recipe, long Revision)> Recipes, int IdsRead, Guid? LastIdRead)> ListPublishedAsync(
         Guid? after, int take, CancellationToken cancellationToken)
     {
@@ -574,6 +608,33 @@ internal sealed class RecipeDataLayer(
         }
     }
 
+    /// <summary>
+    /// Writes <c>Recipes.RecipeHidden.v1</c> into the outbox, in the caller's transaction (RP.3.2): the one message
+    /// that says a recipe a consumer holds must stop being shown.
+    /// </summary>
+    /// <remarks>
+    /// Its revision comes from the recipe's own sequence, advanced whatever state it is now in, so a publication
+    /// still in flight when the recipe was hidden is older than this and a consumer leaves it out.
+    /// </remarks>
+    private async Task StageHidingAsync(Guid recipeId, string status, CancellationToken cancellationToken)
+    {
+        // Only a publishable source has a revision to advance, and only a recipe that was public is staged here, so
+        // there is no honest way to answer nothing: a message that said the recipe had gone would never be sent, and
+        // every consumer would go on showing it. Thrown rather than returned, so the delivery is retried and then
+        // dead-lettered where it can be seen (PC-268).
+        if (await recipes.AdvanceRevisionAsync(recipeId, cancellationToken).ConfigureAwait(false) is not { } revision)
+        {
+            throw new InvalidOperationException(
+                "A recipe leaving the public has no revision to say so on; its consumers would keep showing it.");
+        }
+
+        var recipe = await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("A recipe could not be read back in its own transaction.");
+
+        outbox.Enqueue(new RecipeHiddenV1(recipeId, revision, recipe.Slug, status, Now()));
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<(int Published, bool More)> RefreshTagsPageAsync(int take, CancellationToken cancellationToken)
     {
         var published = 0;
@@ -720,7 +781,12 @@ internal sealed class RecipeDataLayer(
     {
         if (context.Database.CurrentTransaction is not null)
         {
-            return work(cancellationToken);
+            // Already inside one — a consumer host's, which also writes the inbox row in it. The tracker cannot be
+            // cleared and the transaction cannot be rolled back here, both of which belong to whoever opened it, so a
+            // refused write takes back only what this call added: the audit row it recorded before trying
+            // (RP.3.2, PC-266). Without this, a transition the repository refuses would still be recorded by the
+            // handler's own SaveChanges.
+            return WithoutRecordingARefusalAsync(work, cancellationToken);
         }
 
         var strategy = context.Database.CreateExecutionStrategy();
@@ -741,4 +807,20 @@ internal sealed class RecipeDataLayer(
             return true;
         }, cancellationToken);
     }
+    /// <summary>
+    /// Runs <paramref name="work"/> in the transaction already open and, when it refuses, detaches every admin audit
+    /// row it added, so a change that did not happen is not recorded (RP.3.2, PC-266).
+    /// </summary>
+    private async Task<bool> WithoutRecordingARefusalAsync(
+        Func<CancellationToken, Task<bool>> work, CancellationToken cancellationToken)
+    {
+        if (await work(cancellationToken).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        audit.Forget();
+        return false;
+    }
+
 }

@@ -9,7 +9,11 @@ namespace PantryCooks.Search.Domain.Business;
 /// </summary>
 internal interface ISearchIndexingBusiness
 {
-    /// <summary>Indexes the recipes as Search's copy now holds them; answers how many documents were written.</summary>
+    /// <summary>
+    /// Writes the index for the recipes as Search's copy now holds them: a document for each the copy holds, and a
+    /// deletion for each it does not, which is how a recipe that has left the public leaves the index (RP.3.2).
+    /// Answers how many documents were written.
+    /// </summary>
     Task<int> IndexRecipesAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken);
 
     /// <summary>Replaces the index's synonyms with the copy's; answers how many words have synonyms.</summary>
@@ -36,11 +40,18 @@ internal sealed class SearchIndexingBusiness(ISearchDataLayer search) : ISearchI
             return 0;
         }
 
-        // A recipe the copy does not hold is not indexed: there is nothing to say about it. Taking a recipe out of the
-        // index arrives with RecipeHidden, when a recipe can leave the public (RP.3.2).
         var sources = await search.DocumentSourcesAsync(recipeIds, cancellationToken).ConfigureAwait(false);
         var documents = sources.Select(SearchDocuments.Build).ToList();
 
+        // A recipe the copy no longer holds has left the public (RP.3.2): its document is deleted rather than
+        // written, so a hidden recipe leaves the search, the hubs and the home feed. The command says only which
+        // recipes to write; what the copy holds decides which way each goes, which is what makes a redelivery
+        // harmless either way.
+        var gone = recipeIds
+            .Where(id => !sources.Any(source => source.Recipe.RecipeId == id))
+            .ToList();
+
+        await search.DeleteFromIndexAsync(gone, cancellationToken).ConfigureAwait(false);
         await search.IndexAsync(documents, cancellationToken).ConfigureAwait(false);
         return documents.Count;
     }

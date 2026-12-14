@@ -16,7 +16,8 @@ using PantryCooks.Search.Domain;
 // its own `search-indexing` queue, from its outbox in the same transaction as its copy changed: Search.IndexRecipes and
 // Search.SyncSynonyms, which its Worker handles.
 //
-// It consumes four: Recipes.RecipeVersionPublished, into its copy of the published recipes; Recipes.RecipeViewsRanked,
+// It consumes five: Recipes.RecipeVersionPublished, into its copy of the published recipes; Recipes.RecipeHidden,
+// which takes a recipe that has left the public out of that copy and out of the index (RP.3.2); Recipes.RecipeViewsRanked,
 // the week's most-viewed recipes as Recipes' own funnel counted them, which is the one signal the home page's trending
 // row is ranked on (RP.1.17, PC-202); Catalog.IngredientChanged, whose words are the index's synonyms
 // (courgette = zucchini, PC-180); and Catalog.TaxonomyTermChanged, whose names are a recipe's tags.
@@ -31,6 +32,7 @@ builder.AddSearchDomain();
 builder.AddMeilisearchClient(SearchDomain.IndexConnectionName);
 builder.AddServiceMessaging(messaging => messaging
     .Subscribe<RecipeVersionPublishedV1, RecipeVersionPublishedConsumer>()
+    .Subscribe<RecipeHiddenV1, RecipeHiddenConsumer>()
     .Subscribe<RecipeViewsRankedV1, RecipeViewsRankedConsumer>()
     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>());

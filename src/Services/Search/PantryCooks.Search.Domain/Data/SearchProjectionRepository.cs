@@ -14,6 +14,12 @@ internal interface ISearchProjectionRepository
     /// <summary>Writes the recipe's copy when the update is newer than what is held; answers whether it wrote.</summary>
     Task<bool> UpsertRecipeAsync(RecipeUpdate update, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deletes the recipe's copy and writes the tombstone that keeps it out (RP.3.2); answers whether it wrote. A
+    /// removal no newer than what is already known changes nothing.
+    /// </summary>
+    Task<bool> RemoveRecipeAsync(RecipeRemoval removal, CancellationToken cancellationToken);
+
     /// <summary>Writes the ingredient's copy when newer; answers whether its state or words changed.</summary>
     Task<bool> UpsertIngredientAsync(IngredientUpdate update, CancellationToken cancellationToken);
 
@@ -118,6 +124,25 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
             return false;
         }
 
+        // A recipe that left the public (RP.3.2): its copy was deleted, so there is no revision on a row to compare
+        // against. The tombstone holds it, and a publication no newer than the hiding is one that was already in
+        // flight when the recipe was taken down — writing it would put a hidden recipe back in the index.
+        if (await context.RemovedRecipes
+                .AsNoTracking()
+                .SingleOrDefaultAsync(removed => removed.RecipeId == update.RecipeId, cancellationToken)
+                .ConfigureAwait(false) is { } tombstone)
+        {
+            if (!ProjectionGuard.IsNewer(tombstone.Revision, update.Revision))
+            {
+                return false;
+            }
+
+            // Newer: moderation has let the recipe back, so the tombstone goes with this publication.
+            await context.RemovedRecipes
+                .Where(removed => removed.RecipeId == update.RecipeId)
+                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         if (existing is null)
         {
             existing = new RecipeDocument { RecipeId = update.RecipeId };
@@ -149,6 +174,42 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         {
             context.RecipeDocumentTerms.Add(new RecipeDocumentTerm { RecipeId = update.RecipeId, TermId = termId, Position = position });
         }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task<bool> RemoveRecipeAsync(RecipeRemoval removal, CancellationToken cancellationToken)
+    {
+        var tombstone = await context.RemovedRecipes
+            .SingleOrDefaultAsync(removed => removed.RecipeId == removal.RecipeId, cancellationToken).ConfigureAwait(false);
+
+        if (tombstone is not null && !ProjectionGuard.IsNewer(tombstone.Revision, removal.Revision))
+        {
+            // The same delivery again, or an older hiding after a later one.
+            return false;
+        }
+
+        if (tombstone is null)
+        {
+            tombstone = new RemovedRecipe { RecipeId = removal.RecipeId, State = removal.State };
+            context.RemovedRecipes.Add(tombstone);
+        }
+
+        tombstone.Revision = removal.Revision;
+        tombstone.State = removal.State;
+        tombstone.RemovedAt = removal.RemovedAt;
+
+        // The copy's row goes, so every read of the copy — a search, a hub, the home feed, a rebuild — leaves the
+        // recipe out without being asked to. Its terms go with it (the foreign key cascades).
+        await context.RecipeDocuments
+            .Where(document => document.RecipeId == removal.RecipeId)
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+        // And its place in the trending row, which is a copy of its own.
+        await context.TrendingRecipes
+            .Where(trending => trending.RecipeId == removal.RecipeId)
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;

@@ -27,6 +27,28 @@ internal sealed class RecipeVersionPublishedConsumer(
     }
 }
 
+/// <summary>
+/// Recipes says a recipe has left the public (RP.3.2): moderation hid it, or an editor retired it. Its copy goes, and
+/// the command to write the index again goes with it in the same transaction — the Worker deletes the document,
+/// because the copy no longer holds the recipe. A hidden recipe therefore leaves the search, the hubs and the home
+/// feed.
+/// </summary>
+/// <remarks>
+/// A tombstone at the message's revision stays behind, so a publication that was already in flight when the recipe
+/// was taken down cannot put it back (<c>.claude/rules/messaging.md</c>, "Consuming").
+/// </remarks>
+internal sealed class RecipeHiddenConsumer(
+    ISearchProjectionFacade projection, ILogger<RecipeHiddenConsumer> logger)
+    : IIntegrationMessageHandler<RecipeHiddenV1>
+{
+    public async Task HandleAsync(RecipeHiddenV1 message, MessageContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var (outcome, problem) = await projection.ApplyRecipeRemovalAsync(message, cancellationToken).ConfigureAwait(false);
+        ProjectionOutcomes.Report(outcome, problem, logger, "hidden recipe");
+    }
+}
+
 /// <summary>Catalog has created or changed an ingredient: its words are the index's synonyms (PC-180).</summary>
 internal sealed class IngredientChangedConsumer(
     ISearchProjectionFacade projection, ILogger<IngredientChangedConsumer> logger)

@@ -102,6 +102,32 @@ internal sealed record RecipeUpdate(
     }
 }
 
+/// <summary>
+/// A recipe that has left the public, as Recipes' <c>RecipeHidden</c> says it (RP.3.2): its copy is deleted and a
+/// tombstone written at this revision, so a publication delivered after the hiding cannot put it back.
+/// </summary>
+internal sealed record RecipeRemoval(Guid RecipeId, long Revision, string State, DateTimeOffset RemovedAt)
+{
+    public static RecipeRemoval From(RecipeHiddenV1 message) => new(
+        message.RecipeId, message.Revision, message.State ?? string.Empty, message.HiddenAt);
+
+    /// <summary>Why it cannot be applied, or null when it can.</summary>
+    public string? Problem()
+    {
+        if (RecipeId == Guid.Empty)
+        {
+            return "no recipe id";
+        }
+
+        if (State.Length is 0 or > ProjectionLengths.Code)
+        {
+            return "a state outside Recipes' own bounds";
+        }
+
+        return Revision < 0 ? "a negative revision" : null;
+    }
+}
+
 /// <summary>An ingredient's copy as Catalog's message or read gives it.</summary>
 internal sealed record IngredientUpdate(
     Guid IngredientId, string Key, string State, Guid? MergedIntoId, int Version, IReadOnlyList<string> Words)

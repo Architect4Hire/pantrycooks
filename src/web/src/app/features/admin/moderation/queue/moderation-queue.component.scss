@@ -1,0 +1,102 @@
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}
+
+.entry-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+}
+
+.entry-title {
+  font-size: var(--pc-font-size-lg);
+  margin: 0;
+}
+
+.entry-reason {
+  color: var(--pc-text-muted);
+  margin: 0;
+}
+
+.entry-actions {
+  margin-block-start: auto;
+}
+
+.elsewhere {
+  color: var(--pc-text-muted);
+  max-inline-size: var(--pc-measure-prose);
+}
+
+.history h3 {
+  font-size: var(--pc-font-size-md);
+  margin-block: var(--pc-space-4) var(--pc-space-2);
+}
+
+.history ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history span {
+  color: var(--pc-text-muted);
+  display: block;
+}
+
+.history p {
+  margin: var(--pc-space-1) 0 0;
+}
+
+.decide {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+  margin: var(--pc-space-4) 0;
+  padding: 0;
+}
+
+.decide legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.decide-option {
+  align-items: start;
+  column-gap: var(--pc-space-2);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  min-block-size: 44px;
+  padding-block: var(--pc-space-1);
+}
+
+.decide-option input {
+  grid-row: 1 / span 2;
+  margin-block-start: 0.2em;
+}
+
+.decide-label {
+  font-weight: 600;
+}
+
+.decide-detail {
+  color: var(--pc-text-muted);
+  grid-column: 2;
+}
+
+.pager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}
+
+.pager-summary {
+  color: var(--pc-text-muted);
+  margin: 0;
+}

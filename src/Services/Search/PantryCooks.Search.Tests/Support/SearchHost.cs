@@ -84,6 +84,7 @@ public sealed class SearchHost : IAsyncDisposable
                     services.AddScoped<RecipeVersionPublishedConsumer>();
                     services.AddScoped<IngredientChangedConsumer>();
                     services.AddScoped<TaxonomyTermChangedConsumer>();
+                    services.AddScoped<RecipeHiddenConsumer>();
                     services.AddScoped<RecipeViewsRankedConsumer>();
                     services.AddScoped<IndexRecipesConsumer>();
                     services.AddScoped<SyncSynonymsConsumer>();
@@ -92,6 +93,7 @@ public sealed class SearchHost : IAsyncDisposable
                     .Subscribe<RecipeVersionPublishedV1, RecipeVersionPublishedConsumer>()
                     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
                     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
+                    .Subscribe<RecipeHiddenV1, RecipeHiddenConsumer>()
                     .Subscribe<RecipeViewsRankedV1, RecipeViewsRankedConsumer>()
                     .Receive<IndexRecipesV1, IndexRecipesConsumer>()
                     .Receive<SyncSynonymsV1, SyncSynonymsConsumer>()),

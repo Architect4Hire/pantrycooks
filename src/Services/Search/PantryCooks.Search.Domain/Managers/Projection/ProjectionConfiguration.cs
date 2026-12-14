@@ -165,3 +165,14 @@ internal sealed class TrendingRecipeConfiguration : IEntityTypeConfiguration<Tre
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class RemovedRecipeConfiguration : IEntityTypeConfiguration<RemovedRecipe>
+{
+    public void Configure(EntityTypeBuilder<RemovedRecipe> builder)
+    {
+        builder.ToTable("RemovedRecipes");
+        builder.HasKey(removed => removed.RecipeId);
+        builder.Property(removed => removed.RecipeId).ValueGeneratedNever();
+        builder.Property(removed => removed.State).IsRequired().HasMaxLength(ProjectionLengths.Code);
+    }
+}

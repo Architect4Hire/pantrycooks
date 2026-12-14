@@ -6,8 +6,10 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Catalog.Contracts;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Api.Consumers;
+using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain;
 using PantryCooks.Recipes.Domain.Facade;
 using PantryCooks.Recipes.Domain.Gateways.Catalog;
@@ -76,13 +78,15 @@ public sealed class RecipesHost : IAsyncDisposable
                     services.AddScoped<MediaReadyConsumer>();
                     services.AddScoped<TaxonomyTermChangedConsumer>();
                     services.AddScoped<IngredientChangedConsumer>();
+                    services.AddScoped<ModerationDecidedConsumer>();
 
                     configure?.Invoke(services);
                 },
                 messaging => messaging
                     .Subscribe<MediaReadyV1, MediaReadyConsumer>()
                     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
-                    .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()),
+                    .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
+                    .Subscribe<ModerationDecidedV1, ModerationDecidedConsumer>()),
             catalog,
             ingredients,
             caller);
@@ -492,12 +496,46 @@ public sealed class RecipesHost : IAsyncDisposable
             CancellationToken.None));
 
     /// <summary>
+    /// Delivers one <c>Community.ModerationDecided.v1</c> through the consumer host, as the broker would (RP.3.2).
+    /// </summary>
+    public Task<DeliveryResult> DeliverModerationAsync(
+        Guid recipeId,
+        int version,
+        string decision,
+        Action<BuildingBlocks.Testing.Envelope>? envelope = null,
+        string? kind = null,
+        string? service = null) =>
+        Host.DeliverAsync(
+            new ModerationDecidedV1(
+                Guid.CreateVersion7(),
+                kind ?? ModerationKinds.RecipeSubmission,
+                service ?? RecipesService.Name,
+                recipeId,
+                version,
+                decision,
+                Host.Clock.UtcNow),
+            envelope);
+
+    /// <summary>Applies one decision as the consumer's facade call does. What it did.</summary>
+    public Task<ModerationApplication> ApplyModerationAsync(Guid recipeId, int version, string decision) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeModerationFacade>().ApplyAsync(
+            new ModerationDecidedV1(
+                Guid.CreateVersion7(),
+                ModerationKinds.RecipeSubmission,
+                RecipesService.Name,
+                recipeId,
+                version,
+                decision,
+                Host.Clock.UtcNow),
+            CancellationToken.None));
+
+    /// <summary>
     /// Puts a recipe into a state no code reaches yet, so a test can stand where the prompt that does will put it.
     /// </summary>
     /// <remarks>
-    /// <c>hidden</c> is Community's <c>ModerationDecided</c> (CM-07) and <c>retired</c> is an editor's command;
-    /// neither exists. Written straight to the row, because the point of the test is that the publish gate holds
-    /// when they do.
+    /// <c>submitted</c> and <c>in-review</c> are the submission form's (CM-01, RP.3.5) and <c>retired</c> is an
+    /// editor's command; neither route exists. Written straight to the row, because the point of the test is what
+    /// happens from that state, not how it was reached.
     /// </remarks>
     public Task ForceStatusAsync(Guid recipeId, string status) => Host.InScopeAsync(async provider =>
     {

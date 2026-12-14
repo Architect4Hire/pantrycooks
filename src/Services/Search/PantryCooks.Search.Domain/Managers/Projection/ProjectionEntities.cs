@@ -258,3 +258,28 @@ public sealed class TrendingRecipe
     /// <summary>When the pass that wrote it ran.</summary>
     public DateTimeOffset ComputedAt { get; set; }
 }
+
+/// <summary>
+/// A recipe that has left the public (RP.3.2): moderation hid it, or an editor retired it. The copy's row is deleted
+/// with it, so every read of the copy — a search, a hub, the home feed, a rebuild — leaves it out without asking;
+/// this is the tombstone that keeps it out.
+/// </summary>
+/// <remarks>
+/// Without it, a <c>RecipeVersionPublished</c> still in flight when the recipe was hidden would be delivered after
+/// the hiding, find no row, and write the recipe back into the index. The revision is the same sequence as its
+/// publications, so an older message is recognised and ignored, and a genuine later publication — a recipe moderation
+/// let back — is newer and wins.
+/// </remarks>
+public sealed class RemovedRecipe
+{
+    public Guid RecipeId { get; set; }
+
+    /// <summary>The revision of the message that said it had gone; higher is newer.</summary>
+    public long Revision { get; set; }
+
+    /// <summary>What Recipes said it now is: <c>hidden</c> or <c>retired</c>.</summary>
+    public required string State { get; set; }
+
+    /// <summary>When Search was told.</summary>
+    public DateTimeOffset RemovedAt { get; set; }
+}

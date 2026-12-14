@@ -49,6 +49,16 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
         return Task.CompletedTask;
     }
 
+    Task ISearchIndexGateway.DeleteAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken)
+    {
+        foreach (var id in recipeIds)
+        {
+            documents.Remove(id.ToString("D", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken)
     {
         Synonyms = synonyms;

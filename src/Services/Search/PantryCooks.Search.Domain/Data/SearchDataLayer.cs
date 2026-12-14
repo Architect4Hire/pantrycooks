@@ -29,6 +29,13 @@ internal interface ISearchDataLayer
 
     Task<BackfillProgress?> RecipesBackfillAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deletes the recipe's copy, writes the tombstone that keeps it out, and, in the same transaction, the command
+    /// to write the index again — which is what takes the document out of the engine (RP.3.2). Answers whether it
+    /// wrote.
+    /// </summary>
+    Task<bool> RemoveRecipeAsync(RecipeRemoval removal, CancellationToken cancellationToken);
+
     /// <summary>Writes each newer ingredient and, when any word changed, the command to replace the synonyms (PC-180).</summary>
     Task<int> ApplyIngredientsAsync(IReadOnlyList<IngredientUpdate> updates, CancellationToken cancellationToken);
 
@@ -54,6 +61,9 @@ internal interface ISearchDataLayer
     Task<int> IndexDocumentCountAsync(CancellationToken cancellationToken);
 
     Task IndexAsync(IReadOnlyList<IndexedRecipe> documents, CancellationToken cancellationToken);
+
+    /// <summary>Takes the recipes' documents out of the index. Idempotent: deleting one that is not there is no error.</summary>
+    Task DeleteFromIndexAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken);
 
     Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken);
 
@@ -148,6 +158,20 @@ internal sealed class SearchDataLayer(
     public Task<BackfillProgress?> RecipesBackfillAsync(CancellationToken cancellationToken) =>
         projection.BackfillProgressAsync(BackfillProgress.RecipesFill(ProjectionShape.CopyVersion), cancellationToken);
 
+    public async Task<bool> RemoveRecipeAsync(RecipeRemoval removal, CancellationToken cancellationToken) =>
+        await InTransactionAsync(async ct =>
+        {
+            if (!await projection.RemoveRecipeAsync(removal, ct).ConfigureAwait(false))
+            {
+                return 0;
+            }
+
+            // The same command as an indexing: the Worker writes the index from Search's copy, and a recipe the copy
+            // no longer holds is deleted from the engine rather than written to it.
+            await EnqueueIndexingAsync([removal.RecipeId], ct).ConfigureAwait(false);
+            return 1;
+        }, cancellationToken).ConfigureAwait(false) > 0;
+
     public Task<int> ApplyIngredientsAsync(IReadOnlyList<IngredientUpdate> updates, CancellationToken cancellationToken) =>
         InTransactionAsync(async ct =>
         {
@@ -212,6 +236,9 @@ internal sealed class SearchDataLayer(
 
     public Task IndexAsync(IReadOnlyList<IndexedRecipe> documents, CancellationToken cancellationToken) =>
         index.UpsertAsync(documents, cancellationToken);
+
+    public Task DeleteFromIndexAsync(IReadOnlyList<Guid> recipeIds, CancellationToken cancellationToken) =>
+        index.DeleteAsync(recipeIds, cancellationToken);
 
     public Task ReplaceSynonymsAsync(Dictionary<string, IEnumerable<string>> synonyms, CancellationToken cancellationToken) =>
         index.ReplaceSynonymsAsync(synonyms, cancellationToken);

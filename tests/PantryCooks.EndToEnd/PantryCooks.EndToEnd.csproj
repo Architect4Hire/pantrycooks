@@ -18,6 +18,12 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" Version="17.0.0" />
+    <!--
+      The moderation journey (RP.3.2) puts one submitted recipe on the real topic with the envelope Recipes' outbox
+      will write, because no route submits a recipe yet (PC-255). Only this project and the building blocks' own
+      messaging may name the SDK (ServiceBoundaryShapeTests).
+    -->
+    <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <!-- A journey grants a platform role in Identity's own tables, as there is no route for it yet (RP.0.9). -->
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />

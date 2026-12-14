@@ -13,13 +13,27 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 
 ## Moderation
 
-- The queue lives in **Community**. Other services submit items by event (`RecipeSubmitted` from Recipes, media from
-  Media) and act on `ModerationDecided`; only the owning service changes its own item's visibility.
-
-- One queue for submissions, reviews, photos, comments and reports, with approve, reject and request-changes actions,
-  each with a reason. Every decision is a person's and is written to the append-only admin audit log.
+- The queue lives in **Community** (RP.3.2, AD-02, `rp-3-2-moderation-queue.md`). Other services submit items by
+  event (`RecipeSubmitted` from Recipes, media from Media) and act on `ModerationDecided`; only the owning service
+  changes its own item's visibility. There is no route that puts something in the queue, so nothing can be queued in
+  another account's name.
+- One queue for submissions, reviews, photos, comments and reports, with approve, reject and request-changes actions.
+  A refusal and a request for changes are refused without a reason, because the author is shown it; an approval needs
+  none (PC-258). Every decision is a person's and is written to the append-only admin audit log in the transaction
+  that records it.
+- An item is one version of one thing — `(service, subject, version)` is unique, which is what makes intake
+  idempotent in the database — and is judged once per time it is queued. Changes asked for and sent back put it back
+  in the queue and keep every decision ever taken on it (PC-256).
+- The queue holds what a row shows — the kind, the title as its author wrote it, who wrote it, when, the state and the
+  reason — and no part of the thing itself. Community makes no call to read another service's content; the page links
+  to the subject, whose own service answers for it (PC-259).
+- A decision carries no reason on the wire: a consumer needs to know what was decided, not why
+  (`Community.ModerationDecided.v1`, PC-257). The words stay in Community, where a moderator and the author read
+  them.
 - AI pre-scoring (spam, toxicity, duplicates) orders and flags the queue; it never publishes or removes anything.
-- Hidden content returns 404 publicly and stays visible to its author with the reason.
+- Hidden content returns 404 publicly and stays visible to its author with the reason. **Not yet true:** the author's
+  own view of a refused or returned submission arrives with the submission form (CM-01, RP.3.5); the reason is
+  recorded and readable by moderators now.
 - Blocking: a blocked account sees none of the blocker's content and cannot reply to or mention them.
 - A private profile shows nothing beyond the display name.
 

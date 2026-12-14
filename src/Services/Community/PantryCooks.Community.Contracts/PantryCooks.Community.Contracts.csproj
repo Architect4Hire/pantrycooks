@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What other parts of PantryCooks may know about Community: its name, which is its token audience; the moderation
+    vocabulary (what kinds of thing are judged and what a moderator may decide); the ModerationDecided event the
+    owning service acts on; and its answer to an account's deletion. Nothing of the queue's own rows.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

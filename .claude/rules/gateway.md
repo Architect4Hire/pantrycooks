@@ -17,7 +17,9 @@ directly.
   `/api/v1/me/recipe-box`, `/api/v1/admin/recipes/audit` (RP.3.1, `PlatformAdmin`'s read of this service's admin
   audit log) → Recipes;
   `/api/v1/search/recipes`, `/api/v1/search/home` (RP.1.17, the home feed) and `/api/v1/search/hubs` (RP.1.18, the
-  category hubs and one of them) → Search (RP.1.13, all on the public-read limit); `/api/v1/catalog`, `/api/v1/admin/catalog` (including `/audit`, RP.3.1) → Catalog (RP.0.9); `/api/v1/reviews`, `/api/v1/profiles`, `/api/v1/admin/moderation` → Community;
+  category hubs and one of them) → Search (RP.1.13, all on the public-read limit); `/api/v1/catalog`, `/api/v1/admin/catalog` (including `/audit`, RP.3.1) → Catalog (RP.0.9); `/api/v1/admin/moderation` (RP.3.2, the moderators' queue) and `/api/v1/admin/community/audit` (RP.3.2,
+  `PlatformAdmin`'s read of this service's admin audit log) → Community, with `/api/v1/reviews` and
+  `/api/v1/profiles` to come;
   `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity

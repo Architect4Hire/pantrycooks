@@ -1,0 +1,201 @@
+<pc-page-head
+  heading="Moderation queue"
+  lede="Nothing a member writes is public until someone here has passed it. Every decision is recorded with your name, your role and your words."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  <pc-status-pill pcPageHeadBadges tone="progress">{{ waitingCount() }} waiting</pc-status-pill>
+</pc-page-head>
+
+@if (notice(); as said) {
+  <pc-notice tone="success" role="status">{{ said }}</pc-notice>
+}
+
+<pc-toolbar ariaLabel="Filter the queue" [loading]="listState() === 'loading'">
+  <div pcToolbarFilters pcChipGroup label="Show">
+    @for (option of states; track option.value) {
+      <button pcChip type="button" [pressed]="state() === option.value" (click)="showState(option.value)">
+        {{ option.label }}
+      </button>
+    }
+  </div>
+  <pc-select-field pcToolbarFilters label="Show one kind of thing">
+    <select [value]="kind() ?? ''" (change)="showKind($any($event.target).value)">
+      <option value="">Every kind</option>
+      @for (one of kinds; track one) {
+        <option [value]="one">{{ kindWords[one] }}</option>
+      }
+    </select>
+  </pc-select-field>
+</pc-toolbar>
+
+<pc-list-shell heading="Items" loadingLayout="rows" [state]="listState()" [errorMessage]="errorMessage()">
+  <!-- A refusal that a second try cannot change (no Moderator role) offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid minColumn="20rem">
+    @for (item of items(); track item.id) {
+      <li>
+        <pc-card>
+          <article class="entry">
+            <div class="entry-badges">
+              <pc-badge [tone]="kindTone(item.kind)">{{ kindWords[item.kind] }}</pc-badge>
+              <pc-status-pill [tone]="stateTone(item.state)">{{ stateWords[item.state] }}</pc-status-pill>
+            </div>
+            <h3 class="entry-title">{{ item.title }}</h3>
+            <dl pcFacts layout="inline">
+              <div pcFact label="Submitted">{{ item.submittedAt | date: 'medium' }}</div>
+              <div pcFact label="Version">{{ item.subjectVersion }}</div>
+            </dl>
+            @if (item.reason; as why) {
+              <p class="entry-reason">{{ why }}</p>
+            }
+            <div class="entry-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="review(item)">
+                {{ item.state === 'pending' ? 'Review' : 'Read the decision' }}
+              </button>
+            </div>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  <div pcListShellEmpty>
+    @if (filtered()) {
+      <pc-empty-state
+        variant="no-results"
+        illustration="search"
+        title="Nothing here"
+        description="No item is in that state, or of that kind, just now."
+      >
+        <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="clearFilters()">
+          Clear filters
+        </button>
+      </pc-empty-state>
+    } @else {
+      <pc-empty-state
+        illustration="sparkle"
+        title="Nothing is waiting"
+        description="Submissions, reviews, photos and reports arrive here as members write them."
+      />
+    }
+  </div>
+
+  <div pcListShellPagination class="pager">
+    <p class="pager-summary" role="status">{{ summary() }}</p>
+    @if (moreProblem(); as refused) {
+      <pc-notice tone="error" role="alert">{{ refused.title }}</pc-notice>
+    }
+    @if (nextCursor()) {
+      <button
+        pcButton
+        variant="secondary"
+        type="button"
+        [busy]="loadingMore()"
+        [attr.aria-disabled]="loadingMore() || null"
+        (click)="loadMore()"
+      >
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>
+
+@if (reviewing(); as reviewing) {
+  <pc-drawer
+    [open]="true"
+    [heading]="reviewing.item.title"
+    [description]="kindWords[reviewing.item.kind] + ' · version ' + reviewing.item.subjectVersion"
+    (closeRequested)="closeReview()"
+  >
+    <dl pcFacts layout="stacked">
+      <div pcFact label="Submitted">{{ reviewing.item.submittedAt | date: 'medium' }}</div>
+      <div pcFact label="In the queue since">{{ reviewing.item.queuedAt | date: 'medium' }}</div>
+      <div pcFact label="State">{{ stateWords[reviewing.item.state] }}</div>
+    </dl>
+
+    <p class="elsewhere">
+      Its words, pictures and method are the {{ reviewing.item.subjectService }} service’s. Read them there before
+      deciding.
+    </p>
+
+    @if (reviewing.decisions.length > 0) {
+      <section class="history" aria-labelledby="moderation-history">
+        <h3 id="moderation-history">What has been decided</h3>
+        <ul>
+          @for (past of reviewing.decisions; track past.decidedAt) {
+            <li>
+              <strong>{{ stateWords[past.decision] }}</strong>
+              <span>{{ past.decidedAt | date: 'medium' }}</span>
+              @if (past.reason; as why) {
+                <p>{{ why }}</p>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (reviewing.item.state === 'pending') {
+      <fieldset class="decide">
+        <legend>Your decision</legend>
+        @for (option of decisions; track option) {
+          <label class="decide-option">
+            <input
+              type="radio"
+              name="moderation-decision"
+              [value]="option"
+              [checked]="decision() === option"
+              (change)="decision.set(option)"
+            />
+            <span class="decide-label">{{ decisionWords[option] }}</span>
+            <span class="decide-detail">{{ decisionSentences[option] }}</span>
+          </label>
+        }
+      </fieldset>
+
+      <pc-field
+        forId="moderation-reason"
+        label="Why"
+        [required]="needsReason(decision())"
+        [hint]="
+          needsReason(decision())
+            ? 'The author is shown this. Say what is wrong, or what to change.'
+            : 'Optional. Only moderators and platform administrators read it.'
+        "
+        [error]="reasonError()"
+      >
+        <textarea
+          id="moderation-reason"
+          rows="4"
+          maxlength="500"
+          [value]="reason()"
+          (input)="reason.set($any($event.target).value)"
+        ></textarea>
+      </pc-field>
+
+      @if (decisionProblem(); as refused) {
+        @if (!reasonError()) {
+          <pc-notice tone="error" role="alert">{{ decisionMessage() }}</pc-notice>
+        }
+      }
+    } @else {
+      <pc-notice tone="neutral">
+        This item has already been decided. A decision is taken once per time an item is queued.
+      </pc-notice>
+    }
+
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="closeReview()">Close</button>
+      @if (reviewing.item.state === 'pending') {
+        <button pcButton type="button" [busy]="deciding()" [attr.aria-disabled]="deciding() || null" (click)="decide()">
+          {{ decisionWords[decision()] }}
+        </button>
+      }
+    </div>
+  </pc-drawer>
+}

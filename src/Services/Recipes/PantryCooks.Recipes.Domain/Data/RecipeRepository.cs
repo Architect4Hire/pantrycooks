@@ -85,6 +85,17 @@ internal interface IRecipeRepository
         Guid recipeId, int version, DateTimeOffset publishedAt, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Writes the state a moderation decision puts the recipe in (RP.3.2): published, hidden, or back to a draft for
+    /// its author. False, having written nothing, when the recipe has gone or has moved on.
+    /// </summary>
+    /// <param name="publishedAt">
+    /// The instant the recipe first became public, where this decision settles it; null leaves it as it is.
+    /// </param>
+    Task<bool> MarkModeratedAsync(
+        Guid recipeId, int version, string status, DateTimeOffset? publishedAt, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Writes the test kitchen's verdict Business decided: the instant it was marked tested, or null to take the mark
     /// off. False, having written nothing, when the recipe has gone or has moved on.
     /// </summary>
@@ -172,6 +183,13 @@ internal interface IRecipeRepository
     /// until it commits, so a later revision is always the later commit.
     /// </summary>
     Task<long?> AdvancePublicRevisionAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Advances the recipe's public revision whatever state it is now in, and answers the new one, for a message
+    /// about a recipe that has just left the public (RP.3.2): <c>Recipes.RecipeHidden.v1</c> carries a revision from
+    /// the same sequence as its publications, so a publication delivered late cannot put a hidden recipe back.
+    /// </summary>
+    Task<long?> AdvanceRevisionAsync(Guid recipeId, CancellationToken cancellationToken);
 
     /// <summary>The published recipes whose hero picture is one of <paramref name="assetIds"/>.</summary>
     Task<List<Guid>> ListPublishedShowingAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken);
@@ -668,6 +686,34 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         return true;
     }
 
+    public async Task<bool> MarkModeratedAsync(
+        Guid recipeId, int version, string status, DateTimeOffset? publishedAt, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var recipe = await context.Recipes
+            .SingleOrDefaultAsync(row => row.Id == recipeId, cancellationToken).ConfigureAwait(false);
+
+        if (recipe is null || recipe.Version != version)
+        {
+            return false;
+        }
+
+        // The values Business decided, written as they are: which state a decision puts a recipe in, and whether
+        // this is the publication that settles its date, are product rules and are not decided here
+        // (.claude/rules/backend.md, "Repository and Gateway").
+        recipe.Status = status;
+        if (publishedAt is { } published)
+        {
+            recipe.PublishedAt = published;
+        }
+
+        recipe.UpdatedAt = now;
+        recipe.Version++;
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     public async Task ProjectPictureAsync(PictureUpdate update, CancellationToken cancellationToken)
     {
         var picture = update.Picture;
@@ -818,11 +864,27 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         return pictures.Count;
     }
 
-    public async Task<long?> AdvancePublicRevisionAsync(Guid recipeId, CancellationToken cancellationToken)
+    public Task<long?> AdvancePublicRevisionAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        AdvanceAsync(
+            context.Recipes.Where(recipe => recipe.Id == recipeId && recipe.Status == RecipeStatuses.Published
+                && PublishableSources.Contains(recipe.Source)),
+            recipeId,
+            cancellationToken);
+
+    public Task<long?> AdvanceRevisionAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        AdvanceAsync(
+            context.Recipes.Where(recipe => recipe.Id == recipeId && PublishableSources.Contains(recipe.Source)),
+            recipeId,
+            cancellationToken);
+
+    /// <summary>
+    /// Advances the public revision of whichever recipes <paramref name="rows"/> names, and reads the new one back;
+    /// null when it named none.
+    /// </summary>
+    private async Task<long?> AdvanceAsync(
+        IQueryable<Recipe> rows, Guid recipeId, CancellationToken cancellationToken)
     {
-        var advanced = await context.Recipes
-            .Where(recipe => recipe.Id == recipeId && recipe.Status == RecipeStatuses.Published
-                && PublishableSources.Contains(recipe.Source))
+        var advanced = await rows
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(recipe => recipe.PublicRevision, recipe => recipe.PublicRevision + 1),
                 cancellationToken)
