@@ -32,6 +32,16 @@ public enum AiEvaluationKind
     /// message — structural containment only. It does not and cannot prove a model declines an injected instruction.
     /// </summary>
     PromptEnvelope = 2,
+
+    /// <summary>
+    /// Runs the moderation-scoring capability's own output validator over a payload (AI-07, RP.3.4).
+    /// </summary>
+    /// <remarks>
+    /// Its own kind, because a kind's case runner calls one capability's validator and no other: fixtures put under
+    /// <see cref="OutputValidation"/> would run the test capability's and validate nothing about this one. A
+    /// capability that defines a document and a validator defines a kind with them.
+    /// </remarks>
+    ModerationScoreValidation = 3,
 }
 
 /// <summary>One evaluation fixture, as its <c>.eval.json</c> declares it.</summary>

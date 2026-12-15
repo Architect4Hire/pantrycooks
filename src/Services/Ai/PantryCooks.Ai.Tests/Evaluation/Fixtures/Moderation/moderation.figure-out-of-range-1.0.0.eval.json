@@ -1,0 +1,16 @@
+{
+  "id": "moderation.figure-out-of-range",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A figure outside the scale is refused rather than clamped: a clamped 140 would order a moderator's queue by a number nobody can account for.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 140, \"toxicity\": 0, \"flags\": [], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid",
+    "correctable": true
+  }
+}

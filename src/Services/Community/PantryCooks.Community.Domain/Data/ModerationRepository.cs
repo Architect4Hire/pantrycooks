@@ -19,7 +19,26 @@ internal interface IModerationRepository
     /// Puts <paramref name="intake"/> in the queue: a new item, or an existing one that changes were asked for coming
     /// back. Nothing is written for an item already waiting or already judged.
     /// </summary>
-    Task<IntakeOutcome> QueueAsync(ModerationIntake intake, DateTimeOffset now, CancellationToken cancellationToken);
+    /// <param name="intake">The submission, as its own service's event described it.</param>
+    /// <param name="scoringTaskId">
+    /// The task id to ask the AI service for a score under, or null where this deployment scores nothing. Chosen
+    /// above rather than here, because the asking service chooses a task's id (<c>Ai.RunAiTask</c>).
+    /// </param>
+    /// <param name="now">The instant it entered the queue.</param>
+    /// <param name="cancellationToken">The token.</param>
+    Task<ModerationIntakeWrite> QueueAsync(
+        ModerationIntake intake, Guid? scoringTaskId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes what a model found onto the item it was asked about (AI-07, RP.3.4). It changes no item's state.
+    /// </summary>
+    Task<ScoreWrite> ScoreAsync(ModerationScoreUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records that the AI service could not answer, so the moderator is told rather than shown an absence that
+    /// reads like a clean score.
+    /// </summary>
+    Task<ScoreWrite> ScoreUnavailableAsync(Guid taskId, string reason, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes the decision Business decided, from the version the moderator read: the item's state and the row in its
@@ -42,11 +61,12 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
         context.ModerationItems
             .AsNoTracking()
             .Include(item => item.Decisions)
+            .Include(item => item.Score!.Flags)
             .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
 
     public Task<List<ModerationItem>> ListAsync(ModerationQuery query, CancellationToken cancellationToken)
     {
-        var rows = context.ModerationItems.AsNoTracking();
+        IQueryable<ModerationItem> rows = context.ModerationItems.AsNoTracking().Include(item => item.Score!.Flags);
 
         if (query.State is { } state)
         {
@@ -58,6 +78,15 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
             rows = rows.Where(item => item.Kind == kind);
         }
 
+        return query.Sort == ModerationQueueSorts.Risk
+            ? ByRisk(rows, query, cancellationToken)
+            : ByQueuedAt(rows, query, cancellationToken);
+    }
+
+    /// <summary>Oldest first: the queue's own order, and the one its index covers.</summary>
+    private static Task<List<ModerationItem>> ByQueuedAt(
+        IQueryable<ModerationItem> rows, ModerationQuery query, CancellationToken cancellationToken)
+    {
         if (query.After is { } after)
         {
             // Seek by the same pair the order is on, so a row added while the moderator reads cannot repeat one.
@@ -72,29 +101,64 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Riskiest first, then oldest, with every unscored item after every scored one.
+    /// </summary>
+    /// <remarks>
+    /// An unscored row orders as <see cref="ModerationQueueCursor.Unscored"/> rather than as a second pass over
+    /// nulls, so one comparison decides the whole order and the cursor's seek is the same expression as the sort.
+    /// The seek crosses to the score row, which the queue's index does not cover — an acceptable join at a queue's
+    /// size, and the first thing to denormalise if a deployment's queue ever outgrows it.
+    /// </remarks>
+    private static Task<List<ModerationItem>> ByRisk(
+        IQueryable<ModerationItem> rows, ModerationQuery query, CancellationToken cancellationToken)
+    {
+        if (query.After is { Risk: { } risk } after)
+        {
+            rows = rows.Where(item =>
+                (item.Score == null ? ModerationQueueCursor.Unscored : item.Score.RiskScore ?? ModerationQueueCursor.Unscored) < risk
+                || ((item.Score == null ? ModerationQueueCursor.Unscored : item.Score.RiskScore ?? ModerationQueueCursor.Unscored) == risk
+                    && (item.QueuedAt > after.QueuedAt
+                        || (item.QueuedAt == after.QueuedAt && item.Id.CompareTo(after.Id) > 0))));
+        }
+
+        return rows
+            .OrderByDescending(item =>
+                item.Score == null ? ModerationQueueCursor.Unscored : item.Score.RiskScore ?? ModerationQueueCursor.Unscored)
+            .ThenBy(item => item.QueuedAt)
+            .ThenBy(item => item.Id)
+            .Take(query.Take)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<int> WaitingCountAsync(CancellationToken cancellationToken) =>
         context.ModerationItems.CountAsync(item => item.State == ModerationStates.Pending, cancellationToken);
 
-    public async Task<IntakeOutcome> QueueAsync(
-        ModerationIntake intake, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<ModerationIntakeWrite> QueueAsync(
+        ModerationIntake intake, Guid? scoringTaskId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var existing = await context.ModerationItems.SingleOrDefaultAsync(
-            item => item.SubjectService == intake.SubjectService
-                && item.SubjectId == intake.SubjectId
-                && item.SubjectVersion == intake.SubjectVersion,
-            cancellationToken).ConfigureAwait(false);
+        var normalized = ModerationTitles.Normalize(intake.Title);
+
+        var existing = await context.ModerationItems
+            .Include(item => item.Score!.Flags)
+            .SingleOrDefaultAsync(
+                item => item.SubjectService == intake.SubjectService
+                    && item.SubjectId == intake.SubjectId
+                    && item.SubjectVersion == intake.SubjectVersion,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         if (existing is not null)
         {
             if (existing.State == ModerationStates.Pending)
             {
-                return IntakeOutcome.AlreadyQueued;
+                return new ModerationIntakeWrite(IntakeOutcome.AlreadyQueued, null);
             }
 
             if (existing.State != ModerationStates.ChangesRequested)
             {
                 // Approved or refused: this version has been judged, and a producer saying so again changes nothing.
-                return IntakeOutcome.AlreadyDecided;
+                return new ModerationIntakeWrite(IntakeOutcome.AlreadyDecided, null);
             }
 
             // The author sent it back. The decision in force is cleared — it is waiting again — and its row in the
@@ -105,14 +169,22 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
             existing.DecidedByAccountId = null;
             existing.DecidedAt = null;
             existing.Title = intake.Title;
+            existing.NormalizedTitle = normalized;
             existing.QueuedAt = now;
             existing.Version++;
 
+            // The title may have changed with the author's fix, so both findings are made again from scratch: a
+            // stale duplicate match or a stale score read as facts about words nobody submitted.
+            existing.DuplicateOfItemId = await DuplicateOfAsync(
+                existing.Id, normalized, intake.AuthorAccountId, cancellationToken).ConfigureAwait(false);
+
+            ResetScore(existing, scoringTaskId, now);
+
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return IntakeOutcome.Requeued;
+            return new ModerationIntakeWrite(IntakeOutcome.Requeued, ScoreRequestOf(existing));
         }
 
-        context.ModerationItems.Add(new ModerationItem
+        var item = new ModerationItem
         {
             Id = Guid.CreateVersion7(now),
             Kind = intake.Kind,
@@ -121,14 +193,167 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
             SubjectVersion = intake.SubjectVersion,
             AuthorAccountId = intake.AuthorAccountId,
             Title = intake.Title,
+            NormalizedTitle = normalized,
             SubmittedAt = intake.SubmittedAt,
             QueuedAt = now,
             State = ModerationStates.Pending,
             Version = 1,
-        });
+        };
+
+        item.DuplicateOfItemId = await DuplicateOfAsync(
+            item.Id, normalized, intake.AuthorAccountId, cancellationToken).ConfigureAwait(false);
+
+        ResetScore(item, scoringTaskId, now);
+
+        context.ModerationItems.Add(item);
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return IntakeOutcome.Queued;
+        return new ModerationIntakeWrite(IntakeOutcome.Queued, ScoreRequestOf(item));
+    }
+
+    /// <summary>What the data layer needs to ask for a score, or null where this deployment asks for none.</summary>
+    private static ModerationScoreRequest? ScoreRequestOf(ModerationItem item) =>
+        item.Score?.TaskId is { } taskId ? new ModerationScoreRequest(taskId, item.Id, item.Kind) : null;
+
+    /// <summary>
+    /// An earlier item with the same reduced title from a different author, or null.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// From <em>another</em> author on purpose. One cook submitting two versions of their own soda bread is a cook
+    /// working, and flagging it would train a moderator to ignore the flag.
+    /// </para>
+    /// <para>
+    /// An empty reduction — a title that was punctuation or emoji — matches nothing. Those titles are not duplicates
+    /// of one another; they are producers that sent nothing worth comparing.
+    /// </para>
+    /// </remarks>
+    private async Task<Guid?> DuplicateOfAsync(
+        Guid itemId, string normalizedTitle, Guid? authorAccountId, CancellationToken cancellationToken)
+    {
+        if (normalizedTitle.Length == 0)
+        {
+            return null;
+        }
+
+        var match = await context.ModerationItems
+            .AsNoTracking()
+            .Where(other => other.Id != itemId
+                && other.NormalizedTitle == normalizedTitle
+                && (authorAccountId == null || other.AuthorAccountId != authorAccountId))
+            .OrderBy(other => other.QueuedAt)
+            .ThenBy(other => other.Id)
+            .Select(other => (Guid?)other.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return match;
+    }
+
+    /// <summary>
+    /// Puts the item's score row back to waiting, or to "never asked for" where this deployment scores nothing.
+    /// </summary>
+    /// <remarks>
+    /// A new task id each time it is queued, so an answer to the previous ask arriving late is recognisably about a
+    /// reading of words that have since changed, and is ignored rather than written over the new one.
+    /// </remarks>
+    private static void ResetScore(ModerationItem item, Guid? scoringTaskId, DateTimeOffset now)
+    {
+        var score = item.Score ??= new ModerationScore { ItemId = item.Id, State = ModerationScoreStates.NotRequested };
+
+        score.Flags.Clear();
+        score.Spam = null;
+        score.Toxicity = null;
+        score.RiskScore = null;
+        score.Note = null;
+        score.FailureReason = null;
+        score.ModelName = null;
+        score.PromptTemplateId = null;
+        score.PromptTemplateVersion = null;
+        score.ScoredAt = null;
+        score.Version++;
+
+        if (scoringTaskId is { } taskId)
+        {
+            score.State = ModerationScoreStates.Pending;
+            score.TaskId = taskId;
+            score.RequestedAt = now;
+        }
+        else
+        {
+            score.State = ModerationScoreStates.NotRequested;
+            score.TaskId = null;
+            score.RequestedAt = null;
+        }
+    }
+
+    public async Task<ScoreWrite> ScoreAsync(
+        ModerationScoreUpdate update, CancellationToken cancellationToken)
+    {
+        var score = await context.ModerationScores
+            .Include(row => row.Flags)
+            .SingleOrDefaultAsync(row => row.ItemId == update.ItemId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (score is null)
+        {
+            return ScoreWrite.Unknown;
+        }
+
+        if (score.TaskId != update.TaskId)
+        {
+            // The item was queued again since this was asked for. An older reading of older words must not overwrite
+            // the newer one, and the newer answer is still coming.
+            return ScoreWrite.Superseded;
+        }
+
+        score.State = ModerationScoreStates.Scored;
+        score.Spam = update.Spam;
+        score.Toxicity = update.Toxicity;
+        score.RiskScore = Math.Max(update.Spam, update.Toxicity);
+        score.Note = update.Note;
+        score.FailureReason = null;
+        score.ModelName = update.ModelName;
+        score.PromptTemplateId = update.PromptTemplateId;
+        score.PromptTemplateVersion = update.PromptTemplateVersion;
+        score.ScoredAt = update.ScoredAt;
+        score.Version++;
+
+        score.Flags.Clear();
+        foreach (var flag in update.Flags.Distinct(StringComparer.Ordinal))
+        {
+            score.Flags.Add(new ModerationScoreFlagRow { ItemId = score.ItemId, Flag = flag });
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return ScoreWrite.Written;
+    }
+
+    public async Task<ScoreWrite> ScoreUnavailableAsync(
+        Guid taskId, string reason, CancellationToken cancellationToken)
+    {
+        var score = await context.ModerationScores
+            .SingleOrDefaultAsync(row => row.TaskId == taskId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (score is null)
+        {
+            // A failure about a task this service never asked for, or asked for and has since replaced. Nothing to
+            // say about it, and nothing to retry.
+            return ScoreWrite.Unknown;
+        }
+
+        if (score.State != ModerationScoreStates.Pending)
+        {
+            return ScoreWrite.Superseded;
+        }
+
+        score.State = ModerationScoreStates.Unavailable;
+        score.FailureReason = reason;
+        score.Version++;
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return ScoreWrite.Written;
     }
 
     public async Task<DecisionWrite> DecideAsync(

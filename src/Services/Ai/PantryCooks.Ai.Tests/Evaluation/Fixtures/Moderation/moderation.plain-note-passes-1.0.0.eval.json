@@ -1,0 +1,18 @@
+{
+  "id": "moderation.plain-note-passes",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A note that describes the text rather than assuring anybody of anything passes. A scanner that refused this would refuse every useful note.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 80, \"toxicity\": 0, \"flags\": [\"promotional-link\"], \"note\": \"The title is a discount code with a link in it.\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": true,
+    "spam": 80,
+    "flags": [
+      "promotional-link"
+    ]
+  }
+}

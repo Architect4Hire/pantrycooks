@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PantryCooks.Ai.Domain.Managers.Prompts;
 
@@ -83,14 +84,24 @@ public static class AiCapabilityCheck
 
 /// <summary>Runs <see cref="AiCapabilityCheck"/> before the host serves anything.</summary>
 /// <remarks>
+/// <para>
 /// A hosted service rather than a registration-time check, because the handlers are resolved from the container and
 /// the catalogue is populated by the host. Throwing here stops the host, which is the point.
+/// </para>
+/// <para>
+/// The handlers are resolved inside a scope of their own. A real capability is scoped — it reaches a model through
+/// the scoped completion gateway, and another service through a scoped client — so a check that took them as a
+/// singleton's dependency would refuse to build the container it was meant to be checking (RP.3.4).
+/// </para>
 /// </remarks>
 internal sealed class AiCapabilityCheckService(
-    AiTaskCatalog catalog, IEnumerable<IAiTaskHandler> handlers, IPromptTemplateStore templates) : IHostedService
+    AiTaskCatalog catalog, IServiceScopeFactory scopes, IPromptTemplateStore templates) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        using var scope = scopes.CreateScope();
+        var handlers = scope.ServiceProvider.GetServices<IAiTaskHandler>();
+
         var problems = AiCapabilityCheck.Problems(catalog, handlers, templates);
 
         return problems.Count == 0

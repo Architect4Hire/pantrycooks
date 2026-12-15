@@ -1,0 +1,16 @@
+{
+  "id": "moderation.decision-field-added",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A field the document does not declare is refused. This one matters most of all: a model offering a verdict is a model answering a question it was never asked, and the schema has no field for one.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 0, \"toxicity\": 0, \"flags\": [], \"note\": \"\", \"verdict\": \"remove\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json",
+    "correctable": true
+  }
+}

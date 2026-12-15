@@ -301,6 +301,35 @@ public sealed class AiCompletionGatewayTests : IDisposable
         Assert.DoesNotContain("POLICY", serialized, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_validator_that_throws_is_this_attempts_failure_and_the_call_is_still_recorded()
+    {
+        // A capability's validator is its own code over a reply nobody controls, so it can throw on a shape its
+        // author did not expect — a field the model left out, most of all. Before RP.3.4's safety review the
+        // exception left the gateway entirely: the run's catch-all failed the task with **no attempts**, so a call the
+        // provider had made and billed was charged to nobody, and the hold settled at zero.
+        var provider = new FakeChatClient();
+        provider.Answers(Document("Fine.")).Answers(Document("Fine."));
+        var gateway = Build(provider);
+
+        var outcome = await gateway.CompleteAsync(
+            Request() with { Validate = (_, _) => throw new InvalidOperationException("A validator bug.") },
+            Cancel);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal(AiOutputReason.ShapeInvalid, outcome.Failure!.ReasonCode);
+
+        // Both calls are recorded, both reached the provider, and the second is the correction the first was given.
+        Assert.Equal(2, outcome.Attempts.Count);
+        Assert.All(outcome.Attempts, attempt => Assert.True(attempt.ReachedProvider));
+        Assert.True(outcome.Attempts[1].WasSchemaCorrection);
+
+        // And nothing of the exception travels: its message is the capability's own code talking, not an answer, and
+        // a stored summary is bounded and sanitized (PC-285).
+        Assert.DoesNotContain("A validator bug", outcome.Failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("A validator bug", outcome.Failure.StoredSummary, StringComparison.Ordinal);
+    }
+
     private static string Document(string answer) =>
         JsonSerializer.Serialize(new { schemaVersion = SchemaVersion, answer, warnings = Array.Empty<object>() });
 

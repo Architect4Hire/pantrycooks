@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.Community.Domain.Business;
@@ -20,6 +22,15 @@ public static class CommunityDomain
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.AddServiceDbContext<CommunityDbContext, TBuilder>(ServiceName);
+
+        builder.Services.AddOptions<CommunityModerationOptions>()
+            .Bind(builder.Configuration.GetSection(CommunityModerationOptions.SectionName))
+            .ValidateOnStart();
+
+        // Checked at startup, where a deployment notices: a host that scores but has nowhere to meter it would
+        // either charge the wrong person or ask for work nothing pays for (RP.3.4).
+        builder.Services.AddSingleton<IValidateOptions<CommunityModerationOptions>, CommunityModerationOptionsValidator>();
+
         AddCommunity(builder.Services);
         return builder;
     }
@@ -27,8 +38,14 @@ public static class CommunityDomain
     /// <summary>The queue's layers. Tests call it beside their own context.</summary>
     internal static IServiceCollection AddCommunity(IServiceCollection services)
     {
+        // Registered here as well as bound above, so every layer has options whichever entry point built the host: a
+        // test host that calls this alone must still get a working default rather than an empty one.
+        services.AddOptions<CommunityModerationOptions>();
+
         services.AddScoped<IModerationFacade, ModerationFacade>();
         services.AddScoped<IModerationIntakeFacade, ModerationIntakeFacade>();
+        services.AddScoped<IModerationScoringFacade, ModerationScoringFacade>();
+        services.AddScoped<IModerationQueueReadFacade, ModerationQueueReadFacade>();
         services.AddScoped<ICommunityErasureFacade, CommunityErasureFacade>();
 
         services.AddScoped<IModerationBusiness, ModerationBusiness>();
@@ -38,5 +55,28 @@ public static class CommunityDomain
 
         ProblemResults.RegisterCodes(typeof(CommunityErrorCodes).Assembly);
         return services;
+    }
+}
+
+/// <summary>
+/// The moderation settings a host refuses to start with (RP.3.4).
+/// </summary>
+/// <remarks>
+/// One check, and it is the one whose symptom would appear furthest from its cause: a deployment that scores with no
+/// account to meter it against would write a command naming an empty account, and the AI service would refuse it per
+/// item with nothing on any screen to say why.
+/// </remarks>
+internal sealed class CommunityModerationOptionsValidator : IValidateOptions<CommunityModerationOptions>
+{
+    public ValidateOptionsResult Validate(string? name, CommunityModerationOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return options.ScoringEnabled && ModerationScoringAccount.Resolve(options) is null
+            ? ValidateOptionsResult.Fail(
+                $"{CommunityModerationOptions.SectionName}:ScoringAccountId must be an account the AI allowance is "
+                + "metered against. Scoring is the platform's work and is never charged to the author of the thing "
+                + "being judged, so it cannot fall back to one.")
+            : ValidateOptionsResult.Success;
     }
 }

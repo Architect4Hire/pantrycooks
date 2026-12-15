@@ -46,6 +46,21 @@ public static class ModerationLengths
     /// both and a reason the log would refuse must not be accepted here (RP.3.1).
     /// </summary>
     public const int Reason = 500;
+
+    /// <summary>A model's name or a prompt template's id, as the AI service reports them.</summary>
+    public const int ModelName = 120;
+
+    /// <summary>
+    /// The sentence a model writes for the moderator, bounded by the AI service's own ceiling
+    /// (<c>ModerationScoreFlags.MaxNoteLength</c>) so nothing it accepts is cut here.
+    /// </summary>
+    public const int ScoreNote = 200;
+
+    /// <summary>
+    /// The title reduced to what a duplicate is matched on. The same bound as the title, because the reduction only
+    /// ever shortens it.
+    /// </summary>
+    public const int NormalizedTitle = Title;
 }
 
 /// <summary>
@@ -92,6 +107,28 @@ internal sealed class ModerationItem
     /// <summary>Its title as the author wrote it, so the queue says what the row is about.</summary>
     public required string Title { get; set; }
 
+    /// <summary>
+    /// The title reduced to what a duplicate is matched on: case folded, punctuation dropped, spaces collapsed
+    /// (<see cref="ModerationTitles.Normalize"/>).
+    /// </summary>
+    /// <remarks>
+    /// Stored rather than computed in the query, because a match has to be an index seek: a comparison the database
+    /// works out per row would read the whole queue for every submission.
+    /// </remarks>
+    public required string NormalizedTitle { get; set; }
+
+    /// <summary>
+    /// An earlier item with the same reduced title from a different author, or null.
+    /// </summary>
+    /// <remarks>
+    /// <b>Community's own arithmetic, never a model's.</b> A title match is a comparison of two strings, which is
+    /// deterministic domain code and stays that way (<c>.claude/rules/ai.md</c>, "Deterministic work stays
+    /// deterministic"); a model asked to guess at duplicates with no library in front of it would be guessing. It is
+    /// kept apart from <c>ModerationScores</c> for the same reason: a moderator should be able to tell what the
+    /// platform matched from what a model thought.
+    /// </remarks>
+    public Guid? DuplicateOfItemId { get; set; }
+
     /// <summary>When the producing service said it was submitted.</summary>
     public DateTimeOffset SubmittedAt { get; set; }
 
@@ -118,6 +155,12 @@ internal sealed class ModerationItem
 
     /// <summary>Every decision ever taken on this item, oldest first.</summary>
     public ICollection<ModerationDecisionRow> Decisions { get; } = [];
+
+    /// <summary>
+    /// What a model found in it, or null in a deployment that has never written one (AI-07, RP.3.4). A reading of
+    /// the item; it changes nothing about the item's state.
+    /// </summary>
+    public ModerationScore? Score { get; set; }
 }
 
 /// <summary>

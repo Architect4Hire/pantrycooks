@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using AiContracts = PantryCooks.Ai.Contracts;
 
 namespace PantryCooks.Community.Domain.Business;
 
@@ -15,7 +16,7 @@ namespace PantryCooks.Community.Domain.Business;
 internal interface IModerationBusiness
 {
     Task<OperationResult<ModerationQueueServiceModel>> ListAsync(
-        string? state, string? kind, string? cursor, int? limit, CancellationToken cancellationToken);
+        string? state, string? kind, string? sort, string? cursor, int? limit, CancellationToken cancellationToken);
 
     Task<OperationResult<ModerationItemDetailServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken);
 
@@ -27,6 +28,21 @@ internal interface IModerationBusiness
     /// cannot be queued at all answers null, which the consumer dead-letters.
     /// </summary>
     Task<IntakeOutcome?> QueueAsync(ModerationIntake intake, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One queued item as another service reads it back (AI-07, RP.3.4): exactly what Community holds, with no
+    /// author on it. Null when there is no such item.
+    /// </summary>
+    Task<ModerationQueueItemV1?> FindForServiceAsync(Guid itemId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records what a model found in one item (AI-07, RP.3.4). Answers false where nothing was written, which a
+    /// consumer completes rather than retries.
+    /// </summary>
+    Task<bool> ScoreAsync(ModerationScoredIntake scored, CancellationToken cancellationToken);
+
+    /// <summary>Records that the AI service could not answer about one task it was asked.</summary>
+    Task<bool> ScoreUnavailableAsync(Guid taskId, string reason, CancellationToken cancellationToken);
 
     /// <summary>
     /// Clears an account from the queue and publishes Community's answer (PC-53). No rule of its own today, and here
@@ -48,7 +64,7 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
     public const string AnyState = "all";
 
     public async Task<OperationResult<ModerationQueueServiceModel>> ListAsync(
-        string? state, string? kind, string? cursor, int? limit, CancellationToken cancellationToken)
+        string? state, string? kind, string? sort, string? cursor, int? limit, CancellationToken cancellationToken)
     {
         // The queue's own view is what is waiting; a moderator asks for a decided state, or for every state, by name.
         var asked = string.IsNullOrWhiteSpace(state) ? ModerationStates.Pending : state.Trim();
@@ -86,7 +102,20 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
                 $"Ask for between 1 and {MaxPageSize} items.");
         }
 
-        (DateTimeOffset QueuedAt, Guid Id)? after = null;
+        // Oldest first unless the moderator asks for the riskiest: a score orders the queue when somebody asks it to,
+        // never on its own (RP.3.4).
+        var wantedSort = string.IsNullOrWhiteSpace(sort) ? ModerationQueueSorts.Queued : sort.Trim();
+
+        if (!ModerationQueueSorts.All.Contains(wantedSort, StringComparer.Ordinal))
+        {
+            return OperationError.ForField(
+                CommunityErrorCodes.QueueInvalid,
+                "That is not an order the queue answers in.",
+                "sort",
+                $"Ask for one of {string.Join(", ", ModerationQueueSorts.All)}.");
+        }
+
+        ModerationQueueCursorValue? after = null;
         if (!string.IsNullOrWhiteSpace(cursor))
         {
             after = ModerationQueueCursor.Read(cursor);
@@ -98,21 +127,41 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
                     "cursor",
                     "Leave it out to read from the start.");
             }
+
+            // A cursor carries the order it was written in. Resuming a risk-ordered page from a queue-ordered cursor
+            // would read from the wrong place in a different order and quietly skip rows, which is worse than saying
+            // so (.claude/rules/api-contract.md: changing pagination semantics is breaking).
+            if ((after.Value.Risk is not null) != (wantedSort == ModerationQueueSorts.Risk))
+            {
+                return OperationError.ForField(
+                    CommunityErrorCodes.CursorInvalid,
+                    "That cursor was written for a different order.",
+                    "cursor",
+                    "Read the first page again in the order you want.");
+            }
         }
 
         var take = limit ?? DefaultPageSize;
 
         // One more than the page, so the next cursor is written only when there really is a next page.
         var (rows, waiting) = await moderation
-            .ListAsync(new ModerationQuery(wanted, wantedKind, after, take + 1), cancellationToken)
+            .ListAsync(new ModerationQuery(wanted, wantedKind, wantedSort, after, take + 1), cancellationToken)
             .ConfigureAwait(false);
 
         var page = rows.Count > take ? rows.Take(take).ToList() : [.. rows];
-        var next = rows.Count > take ? ModerationQueueCursor.Write(page[^1].QueuedAt, page[^1].Id) : null;
+        var next = rows.Count > take ? ModerationQueueCursor.Write(CursorOf(page[^1], wantedSort)) : null;
 
         return new ModerationQueueServiceModel(
             [.. page.Select(ModerationMapping.ToModel)], next, waiting);
     }
+
+    /// <summary>Where a page ended, in the order it was read in.</summary>
+    private static ModerationQueueCursorValue CursorOf(ModerationItem last, string sort) => new(
+        last.QueuedAt,
+        last.Id,
+        sort == ModerationQueueSorts.Risk
+            ? last.Score?.RiskScore ?? ModerationQueueCursor.Unscored
+            : null);
 
     public async Task<OperationResult<ModerationItemDetailServiceModel>> GetAsync(
         Guid id, CancellationToken cancellationToken) =>
@@ -230,8 +279,69 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
             cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<ModerationQueueItemV1?> FindForServiceAsync(Guid itemId, CancellationToken cancellationToken) =>
+        await moderation.FindAsync(itemId, cancellationToken).ConfigureAwait(false) is { } item
+            ? new ModerationQueueItemV1(
+                item.Id, item.Kind, item.SubjectService, item.SubjectId, item.SubjectVersion, item.Title, item.State)
+            : null;
+
+    public async Task<bool> ScoreAsync(ModerationScoredIntake scored, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scored);
+
+        // The AI service holds its own answer to its own schema, and this is the second check — because a message is
+        // trusted only because a producer's outbox wrote it, and is still checked (.claude/rules/messaging.md,
+        // "Consuming"). A figure or a flag outside what the platform publishes is a producer defect; the score is
+        // dropped rather than stored, because a queue ordered by a number nobody can explain is worse than one with
+        // no score at all.
+        if (scored.ItemId == Guid.Empty
+            || scored.TaskId == Guid.Empty
+            || !InRange(scored.Spam)
+            || !InRange(scored.Toxicity)
+            || scored.Flags.Count > AiContracts.ModerationScoreFlags.MaxPerScore
+            || scored.Flags.Any(flag => !AiContracts.ModerationScoreFlags.All.Contains(flag, StringComparer.Ordinal))
+            || scored.Note is { Length: > ModerationLengths.ScoreNote }
+            || string.IsNullOrWhiteSpace(scored.ModelName))
+        {
+            return false;
+        }
+
+        var written = await moderation.ScoreAsync(
+            new ModerationScoreUpdate(
+                scored.ItemId,
+                scored.TaskId,
+                scored.Spam,
+                scored.Toxicity,
+                scored.Flags,
+                string.IsNullOrWhiteSpace(scored.Note) ? null : scored.Note.Trim(),
+                Truncated(scored.ModelName, ModerationLengths.ModelName),
+                Truncated(scored.PromptTemplateId, ModerationLengths.ModelName),
+                Truncated(scored.PromptTemplateVersion, ModerationLengths.Code),
+                scored.ScoredAt),
+            cancellationToken).ConfigureAwait(false);
+
+        return written is ScoreWrite.Written;
+    }
+
+    public async Task<bool> ScoreUnavailableAsync(Guid taskId, string reason, CancellationToken cancellationToken)
+    {
+        if (taskId == Guid.Empty || string.IsNullOrWhiteSpace(reason))
+        {
+            return false;
+        }
+
+        var written = await moderation
+            .ScoreUnavailableAsync(taskId, Truncated(reason, ModerationLengths.Code), cancellationToken)
+            .ConfigureAwait(false);
+
+        return written is ScoreWrite.Written;
+    }
+
     public Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
         moderation.EraseAccountAsync(accountId, cancellationToken);
+
+    private static bool InRange(int score) =>
+        score >= 0 && score <= AiContracts.ModerationScoreFlags.MaxScore;
 
     private static string Truncated(string value, int max) =>
         value.Length <= max ? value : value[..max];

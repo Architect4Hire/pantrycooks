@@ -364,10 +364,18 @@ namespace PantryCooks.Community.Domain.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
+                    b.Property<Guid?>("DuplicateOfItemId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("NormalizedTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTimeOffset>("QueuedAt")
                         .HasColumnType("datetimeoffset");
@@ -412,6 +420,9 @@ namespace PantryCooks.Community.Domain.Migrations
                     b.HasIndex("DecidedByAccountId")
                         .HasDatabaseName("IX_ModerationItems_Decider");
 
+                    b.HasIndex("NormalizedTitle")
+                        .HasDatabaseName("IX_ModerationItems_NormalizedTitle");
+
                     b.HasIndex("State", "QueuedAt", "Id")
                         .HasDatabaseName("IX_ModerationItems_Queue");
 
@@ -420,6 +431,83 @@ namespace PantryCooks.Community.Domain.Migrations
                         .HasDatabaseName("UX_ModerationItems_Subject");
 
                     b.ToTable("ModerationItems", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationScore", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ModelName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("PromptTemplateId")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("PromptTemplateVersion")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset?>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("RiskScore")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ScoredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("Spam")
+                        .HasColumnType("int");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Toxicity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("RiskScore")
+                        .HasDatabaseName("IX_ModerationScores_Risk");
+
+                    b.HasIndex("TaskId")
+                        .HasDatabaseName("IX_ModerationScores_Task");
+
+                    b.ToTable("ModerationScores", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationScoreFlagRow", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Flag")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("ItemId", "Flag");
+
+                    b.ToTable("ModerationScoreFlags", "community");
                 });
 
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationDecisionRow", b =>
@@ -431,9 +519,34 @@ namespace PantryCooks.Community.Domain.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationScore", b =>
+                {
+                    b.HasOne("PantryCooks.Community.Domain.Managers.Moderation.ModerationItem", null)
+                        .WithOne("Score")
+                        .HasForeignKey("PantryCooks.Community.Domain.Managers.Moderation.ModerationScore", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationScoreFlagRow", b =>
+                {
+                    b.HasOne("PantryCooks.Community.Domain.Managers.Moderation.ModerationScore", null)
+                        .WithMany("Flags")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationItem", b =>
                 {
                     b.Navigation("Decisions");
+
+                    b.Navigation("Score");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationScore", b =>
+                {
+                    b.Navigation("Flags");
                 });
 #pragma warning restore 612, 618
         }

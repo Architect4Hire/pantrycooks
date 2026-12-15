@@ -12,11 +12,11 @@ table or a domain assembly.
 | **Catalog** | `catalog` | ingredients, aliases, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition source data | `TaxonomyTermChanged` (RP.1.6), `IngredientChanged` (RP.1.8), `AccountDataErased` (RP.3.1); `IngredientsMerged` with its first subscriber |
 | **Recipes** | `recipes` | recipes, versions, ingredient lines and parsing, diet/allergen tags, scaling and conversion, nutrition, submissions and drafts, recipe box, notes, personal edits, imports, AI variants, PantryPress/CreatorPantry intake | `AccountDataErased` (RP.1.2), `RecipeVersionPublished` (RP.1.13, Search), `RecipeViewsRanked` (RP.1.17, Search), `RecipeHidden` (RP.3.2, Search), `RecipeSubmitted` (RP.3.2, Community); `RecipeSaved` with its first subscriber |
 | **Search** | `search` | the search index (Meilisearch, built from Search's own copy of the published recipes, RP.1.13), queries and facets, saved searches and alerts, recommendations, trending and the home feed (RP.1.17), the category hubs and their copy (RP.1.18) | commands on `search-indexing` (RP.1.13); `SavedSearchMatched` with its first subscriber |
-| **Community** | `community` | ratings, reviews, tweaks, made-its, Q&A, comments, profiles, follows, collections, badges, reports, the moderation queue | `ModerationDecided` (RP.3.2, Recipes), `AccountDataErased` (RP.3.2); `ReviewPublished`, `RatingChanged`, `ProfileVisibilityChanged` with their first subscribers |
+| **Community** | `community` | ratings, reviews, tweaks, made-its, Q&A, comments, profiles, follows, collections, badges, reports, the moderation queue and its AI scores (RP.3.4) | `ModerationDecided` (RP.3.2, Recipes), `AccountDataErased` (RP.3.2), commands on `ai-requests` (RP.3.4); `ReviewPublished`, `RatingChanged`, `ProfileVisibilityChanged` with their first subscribers |
 | **Editorial** | `editorial` | CMS workflow, articles, test-kitchen status, curated menus, seasonal hubs, hub copy, newsletter content | `ArticlePublished`, `RecipeTested`, `MenuPublished` |
 | **Household** | `household` | households and membership, household profile, pantry, pantry match, shopping lists, meal plans, real-time sync, calendar feeds | `HouseholdMembershipChanged`, `PantryChanged`, `ShoppingListChanged`, `MealPlanChanged` |
 | **Commerce** | `commerce` | grocery partners and connections, product matching, cart hand-off, affiliates, sponsored placements, ad configuration, premium (Stripe), entitlements, revenue reporting | `CartHandedOff`, `OrderDelivered`, `EntitlementChanged` |
-| **AI** | `ai` | the AI gateway, prompt templates, the envelope that fences untrusted text, the guardrails every capability uses, metering and allowance, every AI task (assistant, adaptation, summaries, receipt extraction, plan re-rank, moderation scoring, query parsing) | `AccountDataErased` (RP.3.3); `AiTaskCompleted`, `AiTaskFailed` (RP.3.3, with their first subscriber) |
+| **AI** | `ai` | the AI gateway, prompt templates, the envelope that fences untrusted text, the guardrails every capability uses, metering and allowance, every AI task (assistant, adaptation, summaries, receipt extraction, plan re-rank, moderation scoring, query parsing) | `AccountDataErased` (RP.3.3), `ModerationScored` (RP.3.4, Community), `AiTaskFailed` (RP.3.4, Community); `AiTaskCompleted` with its first subscriber |
 | **Media** | `media` | uploads, scanning, metadata stripping, renditions, video transcoding, CDN references | `AccountDataErased` (RP.1.1), `MediaReady` (RP.1.2); `MediaRejected` with its first subscriber |
 | **Notifications** | `notifications` | the notification center, push, email, newsletter sending, per-type settings | `NotificationDelivered` |
 
@@ -85,8 +85,11 @@ tests/
   reading a recipe for the kitchen assistant; Recipes reading every taxonomy term (RP.1.6, the first such call) and
   every canonical ingredient, a page at a time (RP.1.8), from Catalog when it starts, to backfill the projections
   their events keep; Search reading the same from Catalog, and Recipes' published recipes while its copy is empty
-  (RP.1.13, PC-179). Each is an edge in the AppHost's
-  `internalCalls`, which is what lets the gateway mint the caller a token for the callee.
+  (RP.1.13, PC-179); the AI service reading the queued item it was asked to score from Community (RP.3.4) — made by
+  its Worker, after a hold is taken and before a model is asked anything, and the only hop that run makes. Each is an
+  edge in the AppHost's `internalCalls`, which is what lets the gateway mint the caller a token for the callee; where
+  the caller is a Worker, that host is given the callee's reference too, because discovery has to reach the host that
+  actually calls.
 - **No synchronous chains.** A request may make at most one synchronous hop to another service; a call that needs a
   second hop is redesigned as a projection or an event.
 - **Commands** that must be done by another service exactly once (an AI task, a media rendition, an email) go on

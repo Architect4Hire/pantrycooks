@@ -8,7 +8,9 @@ using PantryCooks.Ai.Contracts;
 using PantryCooks.Ai.Domain;
 using PantryCooks.Ai.Domain.Facade;
 using PantryCooks.Ai.Domain.Managers;
+using PantryCooks.Ai.Domain.Gateways;
 using PantryCooks.Ai.Domain.Managers.Metering;
+using PantryCooks.Ai.Domain.Managers.Moderation;
 using PantryCooks.Ai.Domain.Managers.Prompts;
 using PantryCooks.Ai.Domain.Managers.Tasks;
 using PantryCooks.BuildingBlocks.Auth;
@@ -52,6 +54,12 @@ public sealed class AiHost : IAsyncDisposable
     /// in RP.3.3.
     /// </summary>
     public TestTaskHandler? Capability { get; }
+
+    /// <summary>
+    /// Community's queue, where the moderation-scoring capability reads the item it was asked about; null on a host
+    /// that does not run it.
+    /// </summary>
+    public FakeModerationQueue? Queue { get; private set; }
 
     /// <summary>
     /// Builds a host.
@@ -110,6 +118,65 @@ public sealed class AiHost : IAsyncDisposable
             caller,
             provider,
             withCapability);
+    }
+
+    /// <summary>
+    /// A host running the real moderation-scoring capability (AI-07, RP.3.4): its descriptor, its handler, the
+    /// service's own prompt templates, and a queue a test fills.
+    /// </summary>
+    /// <remarks>
+    /// The templates are the <b>Domain's</b>, not the test assembly's: a capability whose prompt is only loaded in a
+    /// test would pass every test here and fail at startup in a deployment, which is what <c>AiCapabilityCheck</c>
+    /// exists to catch and what this host must therefore not paper over.
+    /// </remarks>
+    public static async Task<AiHost> WithModerationScoringAsync(Action<AiQuotaOptions>? settings = null)
+    {
+        var caller = new TestCaller();
+        caller.AsService(AiService.Name);
+
+        var provider = new FakeChatClient();
+        var queue = new FakeModerationQueue();
+
+        var host = new AiHost(
+            await ServiceTestHost<AiDbContext>.CreateAsync(
+                AiDomain.ServiceName,
+                services =>
+                {
+                    AiDomain.AddAi(services, AiDomain.Capabilities);
+
+                    services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
+                    services.Replace(ServiceDescriptor.Singleton<IChatClient>(provider));
+
+                    // The figures the Worker actually ships, not figures a test chose: a per-call estimate and an
+                    // output ceiling are configuration (.claude/rules/ai.md), so a test with its own would say
+                    // nothing about what a deployment meters and bounds.
+                    services.Configure<AiQuotaOptions>(options =>
+                    {
+                        options.TaskEstimates[AiTaskKinds.ModerationScore] =
+                            ShippedAiSettings.EstimateFor(AiTaskKinds.ModerationScore);
+
+                        settings?.Invoke(options);
+                    });
+
+                    services.Configure<AiGatewayOptions>(options =>
+                        options.MaxOutputTokensByKind[AiTaskKinds.ModerationScore] =
+                            ShippedAiSettings.CeilingFor(AiTaskKinds.ModerationScore));
+
+                    services.AddScoped<IAiTaskHandler, ModerationScoreHandler>();
+                    services.AddSingleton<IModerationQueueGateway>(queue);
+
+                    services.AddScoped<AiWorker::PantryCooks.Ai.Worker.Consumers.RunAiTaskConsumer>();
+                    services.AddScoped<AccountDeletionRequestedConsumer>();
+                },
+                messaging => messaging
+                    .Receive<RunAiTaskV1, AiWorker::PantryCooks.Ai.Worker.Consumers.RunAiTaskConsumer>()
+                    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
+            caller,
+            provider,
+            withCapability: false);
+
+        host.Queue = queue;
+        return host;
     }
 
     /// <summary>An account's own allowance, read as the <c>/api/v1/me/ai/allowance</c> route reads it.</summary>

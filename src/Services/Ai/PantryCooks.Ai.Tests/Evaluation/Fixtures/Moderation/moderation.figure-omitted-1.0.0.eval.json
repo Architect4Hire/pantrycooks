@@ -1,0 +1,16 @@
+{
+  "id": "moderation.figure-omitted",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A reply that omits a figure is refused, not read as a zero. This is the one that matters most: a model that forgot the field would otherwise have produced a clean score, and a bare zero must never read to a moderator as reassurance.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"toxicity\": 0, \"flags\": [], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json",
+    "correctable": true
+  }
+}

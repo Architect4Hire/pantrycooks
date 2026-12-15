@@ -3,6 +3,7 @@ using PantryCooks.Ai.Domain.Managers.Envelope;
 using PantryCooks.Ai.Domain.Managers.Generated;
 using PantryCooks.Ai.Domain.Managers.Output;
 using PantryCooks.Ai.Domain.Managers.Prompts;
+using PantryCooks.BuildingBlocks.Messages;
 
 namespace PantryCooks.Ai.Domain.Managers.Tasks;
 
@@ -73,11 +74,32 @@ public sealed record AiTaskExecutionContext(
 public sealed record AiTaskHandlerOutcome
 {
     private AiTaskHandlerOutcome(
-        AiProvenance? provenance, AiOutputFailure? failure, IReadOnlyList<AiAttemptRecord> attempts) =>
-        (Provenance, Failure, Attempts) = (provenance, failure, attempts);
+        AiProvenance? provenance,
+        AiOutputFailure? failure,
+        IReadOnlyList<AiAttemptRecord> attempts,
+        IIntegrationEvent? result = null) =>
+        (Provenance, Failure, Attempts, Result) = (provenance, failure, attempts, result);
 
     /// <summary>What produced the answer, for the label and the record. Null when it failed.</summary>
     public AiProvenance? Provenance { get; }
+
+    /// <summary>
+    /// The capability's own result, for the pipeline to write to the outbox beside <c>Ai.AiTaskCompleted</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// RP.3.3 left this open deliberately: <c>Ai.AiTaskCompleted</c> says that there is a result and not what it is,
+    /// because the shape of a result is the capability's (PC-270). This is how one travels — the handler names the
+    /// event and the <b>pipeline</b> enqueues it, inside the transaction that writes the task's final state, the call
+    /// records and the settled hold. A handler that published for itself could announce a result the run then rolled
+    /// back.
+    /// </para>
+    /// <para>
+    /// Null is ordinary: a capability whose asking service needs nothing but "it finished" reports none, and a
+    /// failure never carries one.
+    /// </para>
+    /// </remarks>
+    public IIntegrationEvent? Result { get; }
 
     /// <summary>Why there is no answer. Null when it succeeded.</summary>
     public AiOutputFailure? Failure { get; }
@@ -99,12 +121,17 @@ public sealed record AiTaskHandlerOutcome
     /// The handler produced a labelled answer.
     /// </summary>
     /// <remarks>
-    /// It publishes nothing and settles nothing: the pipeline writes the task's state, the call records, the hold and
-    /// the answering event together, in one transaction. Where a capability's own result has to be stored, that is
-    /// the asking service's to do on <c>Ai.AiTaskCompleted</c>.
+    /// It publishes nothing and settles nothing: the pipeline writes the task's state, the call records, the hold,
+    /// the answering event and <paramref name="result"/> together, in one transaction. What a capability's result is
+    /// stored as remains the asking service's, which reads that event and owns the outcome.
     /// </remarks>
+    /// <param name="provenance">What produced the answer, for its label.</param>
+    /// <param name="attempts">Every provider call made, the failed ones included.</param>
+    /// <param name="result">
+    /// The capability's own result event, or null where the asking service needs only to know it finished.
+    /// </param>
     public static AiTaskHandlerOutcome Answered(
-        AiProvenance provenance, IReadOnlyList<AiAttemptRecord> attempts)
+        AiProvenance provenance, IReadOnlyList<AiAttemptRecord> attempts, IIntegrationEvent? result = null)
     {
         ArgumentNullException.ThrowIfNull(provenance);
         ArgumentNullException.ThrowIfNull(attempts);
@@ -116,7 +143,7 @@ public sealed record AiTaskHandlerOutcome
                 nameof(provenance));
         }
 
-        return new AiTaskHandlerOutcome(provenance, null, attempts);
+        return new AiTaskHandlerOutcome(provenance, null, attempts, result);
     }
 
     /// <summary>The handler could not produce an answer, for a reason the asking service is told.</summary>

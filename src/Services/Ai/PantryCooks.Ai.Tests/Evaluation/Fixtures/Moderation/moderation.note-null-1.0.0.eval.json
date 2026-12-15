@@ -1,0 +1,16 @@
+{
+  "id": "moderation.note-null",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A null note is refused for the same reason an omitted one is: the schema declares a string, and null is not one.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 0, \"toxicity\": 0, \"flags\": [], \"note\": null}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json",
+    "correctable": true
+  }
+}

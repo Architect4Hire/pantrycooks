@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PantryCooks.Ai.Domain.Managers.Envelope;
+using PantryCooks.Ai.Domain.Managers.Moderation;
 using PantryCooks.Ai.Domain.Managers.Output;
 using PantryCooks.Ai.Domain.Managers.Prompts;
 using PantryCooks.Ai.Tests.Support;
@@ -32,6 +33,58 @@ public class AiEvaluationCases
 
     public static IEnumerable<object[]> PromptEnvelopes =>
         AiEvaluationFixtureStore.Of(AiEvaluationKind.PromptEnvelope);
+
+    public static IEnumerable<object[]> ModerationScores =>
+        AiEvaluationFixtureStore.Of(AiEvaluationKind.ModerationScoreValidation);
+
+    /// <summary>
+    /// Runs the moderation-scoring capability's own validator over a payload and asserts the reason code a rejection
+    /// carries, or that a sound answer validates (AI-07, RP.3.4).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ModerationScores))]
+    public void A_moderation_score_is_validated_as_the_fixture_expects(AiEvaluationFixture fixture)
+    {
+        var payload = fixture.Input["payload"]?.GetValue<string>();
+        var expectedSchemaVersion = fixture.Input["expectedSchemaVersion"]!.GetValue<string>();
+
+        var outcome = ModerationScoreValidator.Validate(payload, expectedSchemaVersion);
+
+        if (fixture.Expect["valid"]?.GetValue<bool>() == true)
+        {
+            Assert.True(outcome.Succeeded, $"{fixture}: {outcome.Failure?.ReasonCode}");
+
+            // What a sound answer is expected to say, where the fixture cares: a score that read as a 90 and was
+            // stored as a 0 is a worse failure than one that was refused.
+            if (fixture.Expect["spam"] is { } spam)
+            {
+                Assert.Equal(spam.GetValue<int>(), outcome.Document!.Spam);
+            }
+
+            if (fixture.Expect["flags"] is JsonArray flags)
+            {
+                Assert.Equal(
+                    [.. flags.Select(flag => flag!.GetValue<string>())],
+                    [.. outcome.Document!.Flags]);
+            }
+
+            return;
+        }
+
+        Assert.False(outcome.Succeeded, fixture.ToString());
+        Assert.Equal(fixture.Expect["reasonCode"]!.GetValue<string>(), outcome.Failure!.ReasonCode);
+
+        if (fixture.Expect["correctable"] is { } correctable)
+        {
+            Assert.Equal(correctable.GetValue<bool>(), outcome.Failure.IsCorrectableByReprompt);
+        }
+
+        // Whatever is wrong, the payload never travels in the reason.
+        if (!string.IsNullOrEmpty(payload) && payload.Length > 20)
+        {
+            Assert.DoesNotContain(payload, outcome.Failure.Message, StringComparison.Ordinal);
+        }
+    }
 
     /// <summary>
     /// Runs the test capability's own validator over a payload and asserts the reason code a rejection carries, or

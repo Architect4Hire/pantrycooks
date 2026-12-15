@@ -31,8 +31,10 @@ namespace PantryCooks.Community.Api.Controllers;
 public sealed class ModerationController(IModerationFacade moderation) : ControllerBase
 {
     /// <summary>
-    /// The queue, oldest first, a page at a time. <c>state</c> is <c>pending</c> (the default), <c>approved</c>,
-    /// <c>rejected</c>, <c>changes-requested</c> or <c>all</c>; <c>kind</c> narrows it to one kind of thing.
+    /// The queue, a page at a time. <c>state</c> is <c>pending</c> (the default), <c>approved</c>, <c>rejected</c>,
+    /// <c>changes-requested</c> or <c>all</c>; <c>kind</c> narrows it to one kind of thing; <c>sort</c> is
+    /// <c>queued</c> (the default, oldest first) or <c>risk</c>, which puts what a model scored highest first and
+    /// every unscored item after it. A cursor carries the order it was written in, and is refused by the other.
     /// </summary>
     [HttpGet]
     [ProducesResponseType<ModerationQueueServiceModel>(StatusCodes.Status200OK)]
@@ -40,10 +42,11 @@ public sealed class ModerationController(IModerationFacade moderation) : Control
     public async Task<IActionResult> List(
         [FromQuery] string? state,
         [FromQuery] string? kind,
+        [FromQuery] string? sort,
         [FromQuery] string? cursor,
         [FromQuery] int? limit,
         CancellationToken cancellationToken) =>
-        Respond(await moderation.ListAsync(state, kind, cursor, limit, cancellationToken));
+        Respond(await moderation.ListAsync(state, kind, sort, cursor, limit, cancellationToken));
 
     /// <summary>One item and every decision ever taken on it, oldest first.</summary>
     [HttpGet("{id:guid}")]

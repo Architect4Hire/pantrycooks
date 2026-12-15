@@ -1,0 +1,16 @@
+{
+  "id": "moderation.empty-reply",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "An empty reply is refused. For this capability an empty answer is never a result: a score with no figures is not 'nothing needs changing', it is nothing.",
+  "input": {
+    "payload": "",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.empty_payload",
+    "correctable": true
+  }
+}

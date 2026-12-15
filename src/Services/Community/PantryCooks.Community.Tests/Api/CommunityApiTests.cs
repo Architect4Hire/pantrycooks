@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using PantryCooks.BuildingBlocks.Auth;
+using PantryCooks.Community.Contracts;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Tests.Support;
@@ -39,6 +40,37 @@ public sealed class CommunityApiTests(CommunityApiFactory api) : IClassFixture<C
 
         // Product routes take user tokens only (.claude/rules/auth.md, "Gateway-to-service trust").
         Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync(Queue, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_order_the_queue_does_not_answer_in_is_a_problem_on_its_field()
+    {
+        using var moderator = api.AsModerator();
+
+        using var response = await moderator.GetAsync($"{Queue}?sort=alphabetical", Cancel);
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(CommunityErrorCodes.QueueInvalid, problem.GetProperty("code").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("sort", out _));
+    }
+
+    [Fact]
+    public async Task The_internal_queue_read_takes_a_service_token_and_nothing_else()
+    {
+        using var visitor = api.Anonymous();
+        using var moderator = api.AsModerator();
+        using var service = api.AsService("ai");
+
+        var route = "/" + CommunityInternalRoutes.QueueItemFor(Guid.CreateVersion7());
+
+        // Internal routes are never routed from browsers and take service tokens only
+        // (.claude/rules/auth.md, "Gateway-to-service trust").
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(route, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await moderator.GetAsync(route, Cancel)).StatusCode);
+
+        // The AI service may ask, and gets 404 for an item this host does not hold.
+        Assert.Equal(HttpStatusCode.NotFound, (await service.GetAsync(route, Cancel)).StatusCode);
     }
 
     [Fact]

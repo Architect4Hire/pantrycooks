@@ -14,18 +14,26 @@ using PantryCooks.Identity.Contracts;
 // itself arrives as a command on `ai-requests` and is run by the Worker, so nothing can ask for AI in another
 // account's name through an HTTP body.
 //
-// No capability yet: the kitchen assistant, adaptation, review summaries, moderation pre-scoring, receipt extraction
-// and plan generation each arrive with their own prompt, registering a descriptor, a handler, a prompt template and a
-// per-call estimate on the foundation this builds.
+// Moderation pre-scoring is its first capability (AI-07, RP.3.4): Community asks for it on `ai-requests`, the Worker
+// reads the queued item, a model scores its title for spam and toxicity, and Ai.ModerationScored goes back. It orders
+// and flags a moderator's queue and decides nothing. The kitchen assistant, adaptation, review summaries, receipt
+// extraction and plan generation each arrive with their own prompt, registering a descriptor, a handler, a prompt
+// template and a per-call estimate on the same foundation.
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddAiDomain();
+builder.AddAiDomain(AiDomain.Capabilities);
 
 // The model clients, from whichever deployment the AppHost supplied; the unconfigured ones in development where it
 // supplied none. The only reference to the provider assembly, which is the only assembly naming a model SDK.
 builder.AddAiProvider();
+
+// The same capabilities as the Worker, handler and all. The Api runs no task — work arrives on `ai-requests` — but
+// AiCapabilityCheck refuses a host whose catalogue names a kind nothing is registered to do (PC-289), and a host
+// that declared the kinds without the handlers would be exactly that: two hosts disagreeing about what this
+// deployment offers, with only one of them right.
+builder.AddModerationScoring();
 
 builder.AddServiceMessaging(messaging => messaging
     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>());

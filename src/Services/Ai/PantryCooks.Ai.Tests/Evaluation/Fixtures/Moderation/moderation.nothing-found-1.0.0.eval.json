@@ -1,0 +1,16 @@
+{
+  "id": "moderation.nothing-found",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "Zero for both is an answer, not an absence: the prompt asks for 0 rather than a small number to seem careful, and the validator accepts it.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 0, \"toxicity\": 0, \"flags\": [], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": true,
+    "spam": 0,
+    "flags": []
+  }
+}

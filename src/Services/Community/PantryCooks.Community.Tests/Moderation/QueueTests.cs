@@ -1,3 +1,4 @@
+using PantryCooks.Ai.Contracts;
 using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Testing;
@@ -34,9 +35,19 @@ public class QueueTests
         Assert.Null(item.Decision);
         Assert.Null(item.DecidedAt);
 
-        // Queueing is nobody else's business: no event, and nothing recorded as an admin action.
-        Assert.Empty(await host.Host.OutboxAsync());
+        // Queueing announces nothing and is nobody's decision: no event on Community's topic, and nothing recorded
+        // as an admin action.
+        Assert.Empty(await host.EventsAsync());
         Assert.Empty(await host.Host.AdminAuditAsync());
+
+        // What it does write is one command asking the AI service to read it (AI-07, RP.3.4) — a question, not an
+        // announcement, and it carries the platform's account rather than the author's.
+        var asked = Assert.Single(await host.CommandsAsync());
+        Assert.Equal("Ai.RunAiTask.v1", asked.EventType);
+        Assert.Equal(AiService.RequestQueue, asked.Destination);
+        Assert.Equal(ModerationScoringAccount.Default.ToString(), asked.AccountId);
+        Assert.DoesNotContain(author.ToString(), asked.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Courgette", asked.Body, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -53,7 +64,7 @@ public class QueueTests
         Assert.Equal(DeliveryKind.Completed, first.Kind);
         Assert.Equal(DeliveryKind.Completed, again.Kind);
 
-        var queue = await host.Moderation(moderation => moderation.ListAsync(null, null, null, null, Cancel));
+        var queue = await host.Moderation(moderation => moderation.ListAsync(null, null, null, null, null, Cancel));
         Assert.Single(queue.Value!.Items);
     }
 
@@ -68,7 +79,7 @@ public class QueueTests
         Assert.Equal(DeliveryKind.Completed, (await host.SubmitAsync(recipeId)).Kind);
         Assert.Equal(DeliveryKind.Completed, (await host.SubmitAsync(recipeId)).Kind);
 
-        var queue = await host.Moderation(moderation => moderation.ListAsync(null, null, null, null, Cancel));
+        var queue = await host.Moderation(moderation => moderation.ListAsync(null, null, null, null, null, Cancel));
         Assert.Single(queue.Value!.Items);
         Assert.Equal(1, queue.Value.WaitingCount);
     }
@@ -111,7 +122,7 @@ public class QueueTests
         Assert.Equal(host.ModeratorAccountId, history.DecidedByAccountId);
 
         // The one message that moves content into or out of the public, written in the decision's own transaction.
-        var published = Assert.Single(await host.Host.OutboxAsync());
+        var published = Assert.Single(await host.EventsAsync());
         Assert.Equal("Community.ModerationDecided.v1", published.EventType);
         Assert.Equal("community-events", published.Destination);
         Assert.Contains($"\"decision\":\"{decision}\"", published.Body, StringComparison.Ordinal);
@@ -149,7 +160,7 @@ public class QueueTests
         // Nothing happened: the item still waits, nothing was published and nothing was recorded.
         var read = await host.Moderation(moderation => moderation.GetAsync(item.Id, Cancel));
         Assert.Equal(ModerationStates.Pending, read.Value!.Item.State);
-        Assert.Empty(await host.Host.OutboxAsync());
+        Assert.Empty(await host.EventsAsync());
         Assert.Empty(await host.Host.AdminAuditAsync());
     }
 
@@ -181,7 +192,7 @@ public class QueueTests
         Assert.Equal(CommunityErrorCodes.AlreadyDecided, second.Error!.Code);
 
         // One decision, one message, one recorded action.
-        Assert.Single(await host.Host.OutboxAsync());
+        Assert.Single(await host.EventsAsync());
         Assert.Single(await host.Host.AdminAuditAsync());
         Assert.Single((await host.Moderation(moderation => moderation.GetAsync(item.Id, Cancel))).Value!.Decisions);
     }
@@ -196,7 +207,7 @@ public class QueueTests
 
         Assert.False(stale.Succeeded);
         Assert.Equal(CommunityErrorCodes.Stale, stale.Error!.Code);
-        Assert.Empty(await host.Host.OutboxAsync());
+        Assert.Empty(await host.EventsAsync());
         Assert.Empty(await host.Host.AdminAuditAsync());
     }
 
@@ -269,13 +280,13 @@ public class QueueTests
         host.Host.Clock.Advance(TimeSpan.FromMinutes(1));
         var third = await host.QueuedAsync(title: "Third");
 
-        var page = await host.Moderation(moderation => moderation.ListAsync(null, null, null, 2, Cancel));
+        var page = await host.Moderation(moderation => moderation.ListAsync(null, null, null, null, 2, Cancel));
 
         Assert.Equal([first.Id, second.Id], page.Value!.Items.Select(item => item.Id));
         Assert.NotNull(page.Value.NextCursor);
         Assert.Equal(3, page.Value.WaitingCount);
 
-        var next = await host.Moderation(moderation => moderation.ListAsync(null, null, page.Value.NextCursor, 2, Cancel));
+        var next = await host.Moderation(moderation => moderation.ListAsync(null, null, null, page.Value.NextCursor, 2, Cancel));
 
         Assert.Equal([third.Id], next.Value!.Items.Select(item => item.Id));
         Assert.Null(next.Value.NextCursor);
@@ -291,15 +302,15 @@ public class QueueTests
 
         Assert.True((await host.DecideAsync(judged.Id, judged.Version, ModerationDecisions.Approved)).Succeeded);
 
-        var pending = await host.Moderation(moderation => moderation.ListAsync(null, null, null, null, Cancel));
+        var pending = await host.Moderation(moderation => moderation.ListAsync(null, null, null, null, null, Cancel));
         Assert.Equal([waiting.Id], pending.Value!.Items.Select(item => item.Id));
         Assert.Equal(1, pending.Value.WaitingCount);
 
         var approved = await host.Moderation(moderation =>
-            moderation.ListAsync(ModerationStates.Approved, null, null, null, Cancel));
+            moderation.ListAsync(ModerationStates.Approved, null, null, null, null, Cancel));
         Assert.Equal([judged.Id], approved.Value!.Items.Select(item => item.Id));
 
-        var everything = await host.Moderation(moderation => moderation.ListAsync("all", null, null, null, Cancel));
+        var everything = await host.Moderation(moderation => moderation.ListAsync("all", null, null, null, null, Cancel));
         Assert.Equal(2, everything.Value!.Items.Count);
     }
 
@@ -308,7 +319,7 @@ public class QueueTests
     {
         await using var host = await CommunityHost.CreateAsync();
 
-        var page = await host.Moderation(moderation => moderation.ListAsync(null, null, "not-a-cursor", null, Cancel));
+        var page = await host.Moderation(moderation => moderation.ListAsync(null, null, null, "not-a-cursor", null, Cancel));
 
         Assert.False(page.Succeeded);
         Assert.Equal(CommunityErrorCodes.CursorInvalid, page.Error!.Code);
@@ -320,16 +331,16 @@ public class QueueTests
         await using var host = await CommunityHost.CreateAsync();
         var item = await host.QueuedAsync();
 
-        var wrong = await host.Moderation(moderation => moderation.ListAsync(null, "sandwich", null, null, Cancel));
+        var wrong = await host.Moderation(moderation => moderation.ListAsync(null, "sandwich", null, null, null, Cancel));
         Assert.False(wrong.Succeeded);
         Assert.Equal(CommunityErrorCodes.QueueInvalid, wrong.Error!.Code);
 
         var submissions = await host.Moderation(moderation =>
-            moderation.ListAsync(null, ModerationKinds.RecipeSubmission, null, null, Cancel));
+            moderation.ListAsync(null, ModerationKinds.RecipeSubmission, null, null, null, Cancel));
         Assert.Equal([item.Id], submissions.Value!.Items.Select(row => row.Id));
 
         // A kind the queue knows about but holds none of answers nothing, not an error.
-        var reviews = await host.Moderation(moderation => moderation.ListAsync(null, ModerationKinds.Review, null, null, Cancel));
+        var reviews = await host.Moderation(moderation => moderation.ListAsync(null, ModerationKinds.Review, null, null, null, Cancel));
         Assert.Empty(reviews.Value!.Items);
     }
 }

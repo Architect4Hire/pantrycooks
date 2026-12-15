@@ -18,17 +18,24 @@ public static class AiService
 /// this deployment offers it.
 /// </summary>
 /// <remarks>
-/// <b>Empty, deliberately, and the emptiness is the point.</b> RP.3.3 builds the gateway, the metering and the
-/// guardrails every capability uses, and no capability. Moderation pre-scoring is the first one (AI-07, RP.3.4) and
-/// adds the first member here, beside its handler, its prompt template and its per-call estimate; the assistant,
-/// adaptation, review summaries, receipt extraction and plan generation follow in RP.7.x and RP.8.6. Until one is
-/// added, <see cref="RunAiTaskV1"/> is a queue with nothing legal to put on it, and the AI service refuses every
-/// kind it is sent — which is what a task vocabulary that nobody has written into yet honestly looks like.
+/// RP.3.3 built the gateway, the metering and the guardrails every capability uses, and no capability. Moderation
+/// pre-scoring (AI-07, RP.3.4) is the first member, added beside its handler, its prompt template and its per-call
+/// estimate; the assistant, adaptation, review summaries, receipt extraction and plan generation follow in RP.7.x
+/// and RP.8.6. A kind absent from here is refused before a hold is taken and before a template is looked for.
 /// </remarks>
 public static class AiTaskKinds
 {
+    /// <summary>
+    /// Reads one thing waiting in the moderation queue and scores it for spam and toxicity (AI-07, RP.3.4).
+    /// </summary>
+    /// <remarks>
+    /// Advisory, always: the score orders and flags the queue and <b>publishes and removes nothing</b>. A person
+    /// takes every moderation decision (<c>.claude/rules/community.md</c>, "Moderation").
+    /// </remarks>
+    public const string ModerationScore = "moderation.score";
+
     /// <summary>Every kind this version of the platform knows. A kind absent from here is refused.</summary>
-    public static IReadOnlyList<string> All { get; } = [];
+    public static IReadOnlyList<string> All { get; } = [ModerationScore];
 }
 
 /// <summary>

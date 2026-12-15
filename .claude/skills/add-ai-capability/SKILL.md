@@ -11,10 +11,13 @@ an interactive feature, calls the AI API) and receives `Ai.AiTaskCompleted` or `
 owns the result. A capability is one more entry on the shared lifecycle, not a feature with storage and plumbing of
 its own.
 
-> **There is no capability yet.** RP.3.3 shipped the foundation and nothing on it, so you may be the first. The
-> pattern to copy is `PantryCooks.Ai.Tests/Support/TestTaskHandler.cs`, which is written exactly as a real handler is
-> and exercises the whole pipeline. If a doc or a comment names `AiOperation`, `AiProposal`,
-> `AiProposalAssembler`, `AiTaskType` or `AiOperationScope`, it is describing CreatorPantry, not this repository.
+> **The pattern to copy is `Managers/Moderation/`** — moderation pre-scoring, the first capability (AI-07, RP.3.4):
+> `ModerationScoreHandler.cs`, `ModerationScoreDocument.cs`, `moderation.score-1.0.0.prompt.md`, its gateway in
+> `Gateways/ModerationQueueGateway.cs`, its entry in `AiDomain.Capabilities`, its figures in **both** hosts'
+> `appsettings.json`, its tests in `Tasks/ModerationScoreTests.cs` and its fixtures in
+> `Evaluation/Fixtures/Moderation/`. Read those nine things together before you write anything; they are the whole
+> shape. If a doc or a comment names `AiOperation`, `AiProposal`, `AiProposalAssembler`, `AiTaskType` or
+> `AiOperationScope`, it is describing CreatorPantry, not this repository.
 
 ## What a capability is
 
@@ -22,11 +25,24 @@ Three things, registered together or not at all (PC-273) — a kind a deployment
 it is work a cook waits for for ever:
 
 1. **A kind** in `AiTaskKinds` (`PantryCooks.Ai.Contracts`), which is the published vocabulary an asking service names.
-2. **An `AiTaskDescriptor`** added to `AiTaskCatalog` through `AddAiDomain(capabilities: …)` in the Api's and the
-   Worker's `Program.cs`: the kind, its prompt template's id, the words its label uses (`AiGeneratedKind`), and the
-   `PromptSafetyClass` its template declares. Startup checks the descriptor and the template agree.
-3. **An `IAiTaskHandler`** registered for that kind, plus its per-call estimate in `Ai:Quota:TaskEstimates` and, where
-   the default does not fit, its ceiling in `Ai:Gateway:MaxOutputTokensByKind`.
+2. **An `AiTaskDescriptor`** added to `AiTaskCatalog` in `AiDomain.Capabilities`, which the Api and the Worker both
+   pass to `AddAiDomain`: the kind, its prompt template's id, the words its label uses (`AiGeneratedKind`), and the
+   `PromptSafetyClass` its template declares. One list for both hosts, because a catalogue they filled separately
+   could disagree about what this deployment offers and only the Worker's answer is the one a cook waits on. Startup
+   checks the descriptor and the template agree.
+3. **An `IAiTaskHandler`** registered for that kind — scoped, like the gateway it calls — through its own
+   `Add<Capability>` extension beside `AddAiDomain`, plus its per-call estimate in `Ai:Quota:TaskEstimates` and its
+   ceiling in `Ai:Gateway:MaxOutputTokensByKind`. **Both are required and both go in both hosts' `appsettings.json`**:
+   `ShippedSettingsTests` fails a capability that falls back to the platform default, because a score metered as
+   though it cost what an adaptation costs is a figure nobody chose, and fails the two files if they disagree.
+
+**And how its result travels.** `Ai.AiTaskCompleted` says the work finished and not what it found, because the shape
+of a result is the capability's (PC-270). Declare your own event in `PantryCooks.Ai.Contracts` and return it from
+`AiTaskHandlerOutcome.Answered(provenance, attempts, result)`: the **pipeline** writes it to the outbox inside the
+transaction that writes the task's final state and settles the hold, so a result is published only for a run that
+committed. Never publish from a handler. Add the asking service's subscription to that event in the same change — a
+topic with no subscriber is not a path (PC-18) — and a `prompt`-named provenance field needs its own line in that
+service's `reviewedReferenceFields`, with the reason (RP.3.4).
 
 ## The lifecycle you plug into
 
@@ -224,16 +240,24 @@ collection time, fail-fast.
 
 `kind` picks the case runner the fixture's shapes are written for. Two today:
 
-- **`OutputValidation`** — runs a validator over a payload and asserts the reason code a rejection carries, or that a
-  sound answer validates. **A capability that defines its own document and validator needs a new kind and a new case
-  runner**, modeled on the existing one. This is the most commonly missed step: adding fixtures under an existing kind
-  validates nothing, because that kind's runner calls a different capability's validator.
+- **`OutputValidation`** — runs the *test* capability's validator over a payload and asserts the reason code a
+  rejection carries, or that a sound answer validates.
 - **`PromptEnvelope`** — runs the builder and asserts where the fixture's text lands, or that it is refused.
   Structural containment only.
+- **`ModerationScoreValidation`** — the same for moderation pre-scoring's own validator (RP.3.4), and the worked
+  example of the rule below.
+
+**A capability that defines its own document and validator needs a new kind and a new case runner.** This is the most
+commonly missed step: adding fixtures under an existing kind validates nothing, because that kind's runner calls a
+different capability's validator. `ModerationScoreValidation` and
+`AiEvaluationCases.A_moderation_score_is_validated_as_the_fixture_expects` are twenty lines between them; copy both.
 
 Cover, at a minimum: a sound answer, a malformed one, an unknown field, a guessed schema version, an assurance in a
 value, an assurance in a warning, a legitimate limitation that must pass, adaptation language that must pass, an
-injection in each untrusted segment, and a neighbour's row refused.
+injection in each untrusted segment, and a neighbour's row refused. And one more, which moderation pre-scoring's set
+makes the case for: **a field your schema does not declare, carrying the answer you never asked for** — a verdict, a
+recommendation, an opinion about an allergen. A model offering one is answering a different question, and the fixture
+is what says you refuse the whole answer rather than ignoring the field.
 
 **"Expected quality" has no kind.** Every case is structural and deterministic, against fakes, and none judges whether
 generated prose is good, on topic or non-hallucinated. That is a real open gap, not an oversight: judge quality some

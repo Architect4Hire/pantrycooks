@@ -30,7 +30,24 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 - A decision carries no reason on the wire: a consumer needs to know what was decided, not why
   (`Community.ModerationDecided.v1`, PC-257). The words stay in Community, where a moderator and the author read
   them.
-- AI pre-scoring (spam, toxicity, duplicates) orders and flags the queue; it never publishes or removes anything.
+- AI pre-scoring orders and flags the queue; it never publishes or removes anything. RP.3.4 built it (AI-07,
+  `rp-3-4-moderation-assist.md`): queueing an item writes `Ai.RunAiTask` to Community's outbox in the item's own
+  transaction, the AI service reads the item back from `/internal/v1/moderation/items/{id}` — the title and the kind,
+  which is all Community holds — and answers `Ai.ModerationScored` with a spam and a toxicity figure from 0 to 100,
+  up to four reasons from a closed list, and one sentence for the moderator. Community stores it beside the item as a
+  `ModerationScores` row with the provenance the generated label draws its line from (PC-295, PC-296). **A score
+  decides nothing**: the item is `pending` before and after, and the moderators' read orders by it only when asked —
+  `sort=risk`, never by default, because a shipped list that reorders itself buries the oldest submissions (PC-298).
+  A model that could not be asked, or whose answer the platform does not publish, leaves the score `unavailable`,
+  said rather than left blank: an absence must not read as a clean score (PC-297).
+- **Duplicates are Community's own comparison, never a model's** (PC-299): the title reduced to case-folded letters
+  and digits, matched against what an earlier item from *another* author was reduced to. Deterministic domain code
+  (`.claude/rules/ai.md`), kept apart from the score so a moderator can tell what the platform matched from what a
+  model thought. A duplicate against the whole recipe library needs candidates from Search or Recipes and waits for
+  the prompt that has them.
+- Scoring is metered against a configured **platform** account, never the author's: a cook's own allowance does not
+  pay for the platform to moderate them, and an author who had spent their month adapting recipes would otherwise
+  stop being scored with nothing on any screen to say why (PC-294).
 - Hidden content returns 404 publicly and stays visible to its author with the reason. **Not yet true:** the author's
   own view of a refused or returned submission arrives with the submission form (CM-01, RP.3.5); the reason is
   recorded and readable by moderators now.

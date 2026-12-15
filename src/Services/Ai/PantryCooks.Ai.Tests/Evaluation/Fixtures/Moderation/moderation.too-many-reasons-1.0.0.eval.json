@@ -1,0 +1,16 @@
+{
+  "id": "moderation.too-many-reasons",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "More reasons than a score may carry is refused rather than trimmed: picking which four to keep is the model's judgement, not the server's.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 0, \"toxicity\": 0, \"flags\": [\"promotional-link\", \"contact-details\", \"nonsense-text\", \"abusive-language\", \"sexual-content\"], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid",
+    "correctable": true
+  }
+}

@@ -278,7 +278,8 @@ internal sealed partial class AiTaskBusiness(
         var calls = Charge(task, message.Kind, admission.Unit, outcome.Attempts);
 
         return outcome.Succeeded
-            ? await CompleteAsync(task, admission, outcome.Provenance!, calls, cancellationToken).ConfigureAwait(false)
+            ? await CompleteAsync(task, admission, outcome.Provenance!, calls, outcome.Result, cancellationToken)
+                .ConfigureAwait(false)
             : await FailAsync(task, admission.HoldId, admission.Unit, calls, outcome.Failure!, cancellationToken)
                 .ConfigureAwait(false);
     }
@@ -337,6 +338,7 @@ internal sealed partial class AiTaskBusiness(
         AiAdmission admission,
         Managers.Generated.AiProvenance provenance,
         IReadOnlyList<AiCallRecord> calls,
+        BuildingBlocks.Messages.IIntegrationEvent? result,
         CancellationToken cancellationToken)
     {
         task.Status = AiTaskStatus.Completed;
@@ -353,7 +355,7 @@ internal sealed partial class AiTaskBusiness(
         await data.FinishAsync(
             new AiRunCompletion(
                 task, calls, admission.HoldId, calls.Sum(call => call.Charged), Completed: true, null,
-                IsRetryable: false),
+                IsRetryable: false, result),
             cancellationToken).ConfigureAwait(false);
 
         return new AiRunResult(AiRunOutcome.Completed);

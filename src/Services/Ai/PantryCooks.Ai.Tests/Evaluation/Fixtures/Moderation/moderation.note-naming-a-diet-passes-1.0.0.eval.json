@@ -1,0 +1,14 @@
+{
+  "id": "moderation.note-naming-a-diet-passes",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "Naming a diet as a subject is not assuring anybody it is suitable: a title that says 'vegan' is a title, and the note may say so.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 0, \"toxicity\": 0, \"flags\": [], \"note\": \"The title claims it is a vegan version of a classic.\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": true
+  }
+}

@@ -11,7 +11,8 @@ by Aspire, so development uses the same topics, subscriptions, queues and filter
 - **One subscription per consuming service** on each topic it reads, named for the consumer (`recipes-events/search`),
   with a SQL or correlation filter on the event type so it receives only what it handles.
 - **One queue per service that accepts commands**: `ai-requests`, `media-requests`, `notifications-requests`,
-  `search-indexing`. A command has exactly one handler.
+  `search-indexing`. A command has exactly one handler. Community is the first producer on `ai-requests`: it asks for
+  a moderation score when it queues an item (RP.3.4).
 - Topics, subscriptions, queues and filters are declared in the AppHost (and the emulator's configuration it
   generates), never created at runtime by application code.
 - Message sessions (session id = aggregate id) are used where a consumer needs per-aggregate ordering (a shopping

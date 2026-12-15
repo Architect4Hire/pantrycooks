@@ -1,0 +1,16 @@
+{
+  "id": "moderation.malformed-json",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A reply that is not one JSON document is refused, and the reason never quotes it.",
+  "input": {
+    "payload": "I had a look and it seems fine to me, maybe a 10 for spam?",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json",
+    "correctable": true
+  }
+}

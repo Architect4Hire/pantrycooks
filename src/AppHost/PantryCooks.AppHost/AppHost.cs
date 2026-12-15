@@ -294,7 +294,8 @@ ssr.WithReference(search.Api);
 // and sometimes tens of them and never belongs on a request thread. Its topic exists because Identity's deletion
 // workflow subscribes to its answer: everything the `ai` schema holds is one account's own.
 //
-// No capability yet, so nothing writes to `ai-requests` and no model is called in a live run. The model deployments
+// Moderation pre-scoring is its first capability (AI-07, RP.3.4): Community writes to `ai-requests` when it queues an
+// item, and the Worker reads the item back from Community and asks a model to score its title. The model deployments
 // are given to both hosts below, where the deployment supplied one.
 var ai = builder.AddPantryService(
     platform, "ai", "../../Services/Ai/PantryCooks.Ai.Api/PantryCooks.Ai.Api.csproj");
@@ -472,12 +473,18 @@ var communityEvents = messaging.AddEventTopic(
 // moderator's decisions are not delivered to Identity (RP.3.2, PC-53).
 communityEvents.AddSubscriber("identity", ordered: false, "Community.AccountDataErased.v1");
 
-// The AI service answers the deletion, which is what gives `ai-events` its first subscriber. Its own two events —
-// Ai.AiTaskCompleted and Ai.AiTaskFailed — have no subscriber until the first capability's asking service reads them
-// (RP.3.4), so they are declared in its Contracts and travel on this topic with nobody listening yet; a subscription
-// is named for its consumer, and there is no honest one to write until that consumer exists (PC-18).
+// The AI service answers the deletion, which is what gives `ai-events` its first subscriber.
 var aiEvents = messaging.AddEventTopic(
     "ai", firstSubscriber: "identity", ordered: false, "Ai.AccountDataErased.v1");
+
+// And Community reads what a model found in the item it asked about, and the failure that says it could not be read
+// (AI-07, RP.3.4) — the first subscriber to a capability's answer, which is what RP.3.3 had nobody for (PC-18).
+// Ai.AiTaskCompleted still has none: a score travels on its own event, which says what the work found where the
+// lifecycle event says only that it finished.
+//
+// Unordered: a score names the task it answers, and Community refuses one about an item it has since asked about
+// again, in whatever order deliveries arrive.
+aiEvents.AddSubscriber("community", ordered: false, "Ai.ModerationScored.v1", "Ai.AiTaskFailed.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).
@@ -506,6 +513,10 @@ catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChang
     // it starts, to fill its copies. Never inside a request, and never a second hop.
     (search, recipes),
     (search, catalog),
+
+    // The AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4). Made by its Worker,
+    // after a hold has been taken and before a model is asked anything, and it is the only hop that run makes.
+    (ai, community),
 ];
 
 foreach (var service in services)
@@ -526,5 +537,12 @@ foreach (var calls in internalCalls.GroupBy(call => call.Caller))
         gateway.WithEnvironment($"InternalTokens__AllowedAudiences__{caller.Name}__{index++}", callee.Name);
     }
 }
+
+// The AI service's hop is its Worker's, not its Api's: the work arrives on `ai-requests` and the Api answers no
+// request that makes it (AI-07, RP.3.4). The loop above declares the edge for the service, which is what the gateway
+// mints a token against — a Worker carries its Api's credential because it is the same service — and this is the
+// discovery the host that actually calls needs. No WaitFor: a Worker that cannot reach Community fails the task with
+// a reason the asking service is told, rather than being a host that will not start.
+aiWorker.WithReference(community.Api);
 
 builder.Build().Run();

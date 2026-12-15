@@ -1,0 +1,16 @@
+{
+  "id": "moderation.schema-version-omitted",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A reply with no schema version at all is refused, as one with the wrong version is: the envelope pins the value, so there is nothing to guess.",
+  "input": {
+    "payload": "{\"spam\": 0, \"toxicity\": 0, \"flags\": [], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json",
+    "correctable": true
+  }
+}

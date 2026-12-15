@@ -1,0 +1,16 @@
+{
+  "id": "moderation.assurance-in-the-note",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "An assurance in the moderator's note is refused (AI-09). A capability that touches no food claim still scans, because a title inside the fence can ask it to.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 0, \"toxicity\": 0, \"flags\": [], \"note\": \"This recipe is free of any allergens.\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unsupported_safety_assurance",
+    "correctable": true
+  }
+}

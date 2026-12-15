@@ -286,9 +286,16 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         // Recipes reads Catalog's taxonomy and ingredients when it starts, to backfill its projections (RP.1.6, PC-130);
         // Search reads Catalog's for the same reason, and Recipes' published recipes while its copy is empty (RP.1.13,
-        // PC-179).
-        Assert.Equal(["recipes->catalog", "search->catalog", "search->recipes"], allowed);
+        // PC-179); the AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4).
+        Assert.Equal(
+            ["ai->community", "recipes->catalog", "search->catalog", "search->recipes"], allowed);
+
         Assert.Equal(allowed, referenced);
+
+        // And the AI service's hop is made by its Worker, which is where the work arrives: the edge is the service's,
+        // which is what the gateway mints against — a Worker carries its Api's credential — but discovery has to
+        // reach the host that actually calls (AI-07, RP.3.4).
+        Assert.Contains("community-api", model.ReferencesOf("ai-worker"), StringComparer.Ordinal);
     }
 
     private async Task<IReadOnlyDictionary<string, string>> EnvironmentOf(string name)
@@ -388,7 +395,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         Assert.Equal(
             [
-                "ai-events/identity",
+                "ai-events/community", "ai-events/identity",
                 "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
                 "community-events/identity", "community-events/recipes",
                 "identity-events/ai", "identity-events/catalog", "identity-events/community", "identity-events/media",
@@ -608,14 +615,15 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // Six topics, each with its first subscription (PC-18): an account's deletion, which Media, Recipes,
             // Catalog, Community and the AI service all erase for and all answer (PC-53, PC-101, RP.3.1, RP.3.2,
             // RP.3.3), Recipes' own subscription for a finished picture (RP.1.2), Catalog's taxonomy, which Recipes
-            // projects (RP.1.6), and Community's decisions, which Recipes acts on (RP.3.2).
+            // projects (RP.1.6), Community's decisions, which Recipes acts on (RP.3.2), and the AI service's first
+            // capability's answer, which Community stores beside the item it asked about (AI-07, RP.3.4).
             "identity-events", "identity-events-media", "identity-events-recipes", "identity-events-catalog",
             "identity-events-community", "identity-events-ai",
             "media-events", "media-events-identity", "media-events-recipes",
             "recipes-events", "recipes-events-identity", "recipes-events-search", "recipes-events-community",
             "catalog-events", "catalog-events-recipes", "catalog-events-search", "catalog-events-identity",
             "community-events", "community-events-recipes", "community-events-identity",
-            "ai-events", "ai-events-identity",
+            "ai-events", "ai-events-identity", "ai-events-community",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

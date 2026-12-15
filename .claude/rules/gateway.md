@@ -27,7 +27,9 @@ directly.
   `/api/v1/media` → Media (RP.1.1: `/api/v1/media/uploads` on the account limit and with its own raised
   `MaxRequestBodyBytes`, the rest on the public-read limit, because a page fetches many renditions);
   `/api/v1/me/ai` → AI (RP.3.3, the account's own AI allowance — the service's only route, because AI work arrives on
-  `ai-requests` and never as a request), with `/api/v1/ai/**` to come with the kitchen assistant (AI-01);
+  `ai-requests` and never as a request), with `/api/v1/ai/**` to come with the kitchen assistant (AI-01). RP.3.4 adds
+  no browser route: the moderators' queue gains a `sort` on the route it already had, and the AI service reads one
+  queued item at Community's `/internal/v1/moderation/items/{id}`, which is never routed from a browser;
   `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
   A route that belongs to a service names it in its `Metadata.Service`, which is the audience of the user token the
   gateway attaches; a route without one (the SSR and web hosts) is given no token and no session.

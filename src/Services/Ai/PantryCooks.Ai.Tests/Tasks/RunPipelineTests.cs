@@ -305,12 +305,24 @@ public class RunPipelineTests
     }
 
     [Fact]
-    public void The_shipped_catalogue_offers_nothing()
+    public void The_shipped_catalogue_offers_what_the_platform_declares_and_nothing_else()
     {
-        // RP.3.3's own statement about itself: the allow-list exists and is empty, so a kind an asking service names
-        // is refused before anything is spent. RP.3.4 registers the first entry.
-        Assert.Empty(Contracts.AiTaskKinds.All);
-        Assert.False(new AiTaskCatalog().Offers("moderation.score"));
+        // The allow-list is still an allow-list: an empty catalogue offers nothing, so a kind an asking service names
+        // on a deployment that registered no capability is refused before anything is spent.
+        Assert.False(new AiTaskCatalog().Offers(Contracts.AiTaskKinds.ModerationScore));
+        Assert.False(new AiTaskCatalog().Offers("recipe.adaptation"));
+
+        // And what this build offers is exactly the published vocabulary: moderation pre-scoring, and nothing the
+        // later prompts have not brought yet (AI-07, RP.3.4).
+        var catalog = new AiTaskCatalog();
+        AiDomain.Capabilities(catalog);
+
+        Assert.Equal(
+            [.. Contracts.AiTaskKinds.All],
+            [.. catalog.All.Select(descriptor => descriptor.Kind).Order(StringComparer.Ordinal)]);
+
+        Assert.True(catalog.Offers(Contracts.AiTaskKinds.ModerationScore));
+        Assert.False(catalog.Offers("recipe.adaptation"));
     }
 
     private static string Document(string answer, params (AiWarningKind Kind, string Text)[] warnings) =>

@@ -36,6 +36,17 @@ internal sealed class ModerationItemConfiguration : IEntityTypeConfiguration<Mod
         builder.HasMany(item => item.Decisions).WithOne()
             .HasForeignKey(decision => decision.ItemId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(item => item.NormalizedTitle).IsRequired().HasMaxLength(ModerationLengths.NormalizedTitle);
+
+        // What the duplicate match seeks on. Not unique: two authors submitting one title is exactly what it finds,
+        // and the row that finds it is kept.
+        builder.HasIndex(item => item.NormalizedTitle).HasDatabaseName("IX_ModerationItems_NormalizedTitle");
+
+        // One reading per item, and it goes when the item does.
+        builder.HasOne(item => item.Score).WithOne()
+            .HasForeignKey<ModerationScore>(score => score.ItemId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

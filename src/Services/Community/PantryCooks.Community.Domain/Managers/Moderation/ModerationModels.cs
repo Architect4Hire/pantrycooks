@@ -38,6 +38,11 @@ public sealed record ModerationDecisionServiceModel(
 /// <param name="DecidedByAccountId">The moderator, or null.</param>
 /// <param name="DecidedAt">When it was decided, or null.</param>
 /// <param name="Version">What the next decision names.</param>
+/// <param name="DuplicateOfItemId">
+/// An earlier item with the same reduced title from another author, or null. Community's own comparison, never a
+/// model's.
+/// </param>
+/// <param name="Score">What a model found in it, or null where none was ever asked for.</param>
 public sealed record ModerationItemServiceModel(
     Guid Id,
     string Kind,
@@ -53,7 +58,46 @@ public sealed record ModerationItemServiceModel(
     string? Reason,
     Guid? DecidedByAccountId,
     DateTimeOffset? DecidedAt,
-    int Version);
+    int Version,
+    Guid? DuplicateOfItemId,
+    ModerationScoreServiceModel? Score);
+
+/// <summary>
+/// What a model found in one item (AI-07, RP.3.4), as a moderator reads it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Advice, and the page says so.</b> <see cref="GeneratedKind"/> and <see cref="Provenance"/> are the words the
+/// label and its line are drawn from, decided here rather than by the page, so no surface invents how plainly a
+/// moderator is told a model was involved (<c>.claude/rules/ai.md</c>, "Output lifecycle and labeling").
+/// </para>
+/// <para>
+/// A score never moves an item. The only thing that does is <c>POST .../decisions</c>, which reads none of this.
+/// </para>
+/// </remarks>
+/// <param name="State">One of <see cref="ModerationScoreStates"/>.</param>
+/// <param name="Spam">0 to 100, or null until it is scored.</param>
+/// <param name="Toxicity">0 to 100, or null until it is scored.</param>
+/// <param name="Risk">The greater of the two, worked out by the server, or null.</param>
+/// <param name="Flags">The reasons the model named, in the published list's own order.</param>
+/// <param name="Note">One sentence for the moderator, or null.</param>
+/// <param name="FailureReason">A stable <c>ai.*</c> code when the state is <c>unavailable</c>.</param>
+/// <param name="GeneratedKind">
+/// Which words <c>pc-generated-label</c> uses: <c>read</c>, because a model read the item and reported on it.
+/// </param>
+/// <param name="Provenance">The line under the label — the model and the prompt version — or null.</param>
+/// <param name="ScoredAt">When the answer was accepted, or null.</param>
+public sealed record ModerationScoreServiceModel(
+    string State,
+    int? Spam,
+    int? Toxicity,
+    int? Risk,
+    IReadOnlyList<string> Flags,
+    string? Note,
+    string? FailureReason,
+    string? GeneratedKind,
+    string? Provenance,
+    DateTimeOffset? ScoredAt);
 
 /// <summary>One item with every decision ever taken on it.</summary>
 public sealed record ModerationItemDetailServiceModel(
@@ -68,6 +112,25 @@ public sealed record ModerationItemDetailServiceModel(
 /// <param name="WaitingCount">How many items are waiting for a moderator, whatever this page shows.</param>
 public sealed record ModerationQueueServiceModel(
     IReadOnlyList<ModerationItemServiceModel> Items, string? NextCursor, int WaitingCount);
+
+/// <summary>
+/// How a page of the queue is ordered (AI-07, RP.3.4).
+/// </summary>
+/// <remarks>
+/// <c>queued</c> stays the default. AI scoring orders the queue <em>when a moderator asks it to</em>: silently
+/// reordering a shipped list would bury the oldest submissions behind whatever a model happened to find alarming,
+/// and the queue's promise is that nothing waits for ever.
+/// </remarks>
+public static class ModerationQueueSorts
+{
+    /// <summary>Oldest first, by when it last entered the queue. The default.</summary>
+    public const string Queued = "queued";
+
+    /// <summary>Riskiest first, by the server's one figure; an unscored item comes after every scored one.</summary>
+    public const string Risk = "risk";
+
+    public static IReadOnlyList<string> All { get; } = [Queued, Risk];
+}
 
 /// <summary>Community's stable error codes (<c>.claude/rules/api-contract.md</c>, "Shapes").</summary>
 public static class CommunityErrorCodes

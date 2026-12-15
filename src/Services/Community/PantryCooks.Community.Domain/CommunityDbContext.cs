@@ -28,12 +28,17 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     /// <summary>Every decision ever taken on an item, oldest first.</summary>
     internal DbSet<ModerationDecisionRow> ModerationDecisions => Set<ModerationDecisionRow>();
 
+    /// <summary>What a model found in an item (AI-07, RP.3.4). A reading of it; it decides nothing.</summary>
+    internal DbSet<ModerationScore> ModerationScores => Set<ModerationScore>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfiguration(new ModerationItemConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationDecisionConfiguration());
+        modelBuilder.ApplyConfiguration(new ModerationScoreConfiguration());
+        modelBuilder.ApplyConfiguration(new ModerationScoreFlagConfiguration());
     }
 }
 

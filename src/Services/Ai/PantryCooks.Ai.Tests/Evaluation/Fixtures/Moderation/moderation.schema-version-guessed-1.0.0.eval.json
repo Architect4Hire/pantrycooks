@@ -1,0 +1,16 @@
+{
+  "id": "moderation.schema-version-guessed",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A guessed schema version is refused before the values are read; the envelope pins the constant so a sound first answer is never spent on this.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"1.0\", \"spam\": 10, \"toxicity\": 0, \"flags\": [], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.schema_version_mismatch",
+    "correctable": true
+  }
+}

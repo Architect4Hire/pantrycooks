@@ -36,6 +36,15 @@ public static class CommunityAccountData
         {
             NotExportedBecause = ExportPending,
         },
+        new("ModerationScores", AccountErasure.NotAccountData,
+            "What a model found in one queued item's title (AI-07, RP.3.4): a spam and a toxicity figure, the one "
+            + "figure the queue may be ordered by, a sentence for the moderator, and the model and prompt version "
+            + "the label's provenance line names. Nothing about a person: the note is a model's words about a title, "
+            + "and the run that produced it was metered against a platform account rather than the author's, so an "
+            + "account's deletion leaves it alone."),
+        new("ModerationScoreFlags", AccountErasure.NotAccountData,
+            "The reasons one score named, from the published closed list. Rows rather than a joined string so a "
+            + "moderator can filter by one. Nothing about a person."),
         .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,

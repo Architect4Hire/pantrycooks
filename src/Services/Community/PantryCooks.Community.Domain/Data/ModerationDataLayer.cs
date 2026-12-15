@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
@@ -7,6 +8,7 @@ using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using AiContracts = PantryCooks.Ai.Contracts;
 
 namespace PantryCooks.Community.Domain.Data;
 
@@ -22,8 +24,21 @@ internal interface IModerationDataLayer
     Task<(IReadOnlyList<ModerationItem> Items, int WaitingCount)> ListAsync(
         ModerationQuery query, CancellationToken cancellationToken);
 
-    /// <summary>Puts one submission in the queue. No event: queueing is nobody else's business.</summary>
+    /// <summary>
+    /// Puts one submission in the queue and, where this deployment scores, asks the AI service to read it — the
+    /// command on <c>ai-requests</c> written to Community's outbox in the item's own transaction, so a score is
+    /// never asked for about a row that was rolled back (AI-07, RP.3.4).
+    /// </summary>
     Task<IntakeOutcome> QueueAsync(ModerationIntake intake, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes what a model found onto the item it was asked about. No event: a score is nobody else's business, and
+    /// it changes nothing about the item.
+    /// </summary>
+    Task<ScoreWrite> ScoreAsync(ModerationScoreUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>Records that the AI service could not answer about <paramref name="taskId"/>.</summary>
+    Task<ScoreWrite> ScoreUnavailableAsync(Guid taskId, string reason, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes the decision Business decided, with the admin audit row and the event, in one transaction. Nothing of
@@ -46,6 +61,7 @@ internal sealed class ModerationDataLayer(
     IModerationRepository items,
     IAdminAuditLog audit,
     IOutbox outbox,
+    IOptions<CommunityModerationOptions> moderation,
     IClock clock) : IModerationDataLayer
 {
     public Task<ModerationItem?> FindAsync(Guid id, CancellationToken cancellationToken) =>
@@ -59,8 +75,46 @@ internal sealed class ModerationDataLayer(
         return (page, waiting);
     }
 
-    public Task<IntakeOutcome> QueueAsync(ModerationIntake intake, CancellationToken cancellationToken) =>
-        items.QueueAsync(intake, clock.UtcNow, cancellationToken);
+    public async Task<IntakeOutcome> QueueAsync(ModerationIntake intake, CancellationToken cancellationToken)
+    {
+        // The account the scoring is metered against, which is the platform's and never the author's: a cook's own
+        // allowance does not pay for the platform to moderate them (RP.3.4). A deployment that scores nothing, or
+        // whose configured account is empty, asks for nothing at all.
+        var scoringAccount = moderation.Value.ScoringEnabled
+            ? ModerationScoringAccount.Resolve(moderation.Value)
+            : null;
+
+        // Version 7, so the AI service's task rows are made in time order, as it expects of an asker's id.
+        var taskId = scoringAccount is null ? (Guid?)null : Guid.CreateVersion7(clock.UtcNow);
+
+        var written = await items
+            .QueueAsync(intake, taskId, clock.UtcNow, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (written.Scoring is { } scoring && scoringAccount is { } account)
+        {
+            // In the item's own transaction. A consumer host has one open and writes its inbox row in it, so the
+            // item, the score row waiting for an answer and the command asking for it commit together or not at all
+            // (.claude/rules/messaging.md, "Publishing"): a command written outside it could ask about a row that
+            // never existed, and an item written without it would wait for an answer nobody was ever asked for.
+            outbox.Enqueue(new AiContracts.RunAiTaskV1(
+                scoring.TaskId,
+                AiContracts.AiTaskKinds.ModerationScore,
+                account.ToString(),
+                scoring.ItemId,
+                clock.UtcNow));
+
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return written.Outcome;
+    }
+
+    public Task<ScoreWrite> ScoreAsync(ModerationScoreUpdate update, CancellationToken cancellationToken) =>
+        items.ScoreAsync(update, cancellationToken);
+
+    public Task<ScoreWrite> ScoreUnavailableAsync(Guid taskId, string reason, CancellationToken cancellationToken) =>
+        items.ScoreUnavailableAsync(taskId, reason, cancellationToken);
 
     public async Task<DecisionWrite> DecideAsync(
         Guid id, int version, string decision, string? reason, Guid? moderatorAccountId, AdminAuditEntryDraft recorded,

@@ -19,6 +19,12 @@
 
     <!-- Community takes its queue items from Recipes' RecipeSubmitted; only its Contracts crosses the boundary. -->
     <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+
+    <!--
+      And it asks the AI service to score what it queues (AI-07, RP.3.4): the Ai.RunAiTask command it writes to its
+      own outbox, the kind, the closed list of reasons a score may name, and the two answers it reads back.
+    -->
+    <ProjectReference Include="..\..\Ai\PantryCooks.Ai.Contracts\PantryCooks.Ai.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

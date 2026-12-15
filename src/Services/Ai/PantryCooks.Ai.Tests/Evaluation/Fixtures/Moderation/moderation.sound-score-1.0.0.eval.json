@@ -1,0 +1,19 @@
+{
+  "id": "moderation.sound-score",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A sound answer validates and keeps the figures it reported: a score read as 90 and stored as 0 is worse than one refused.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 90, \"toxicity\": 0, \"flags\": [\"promotional-link\", \"contact-details\"], \"note\": \"It is selling watches and gives a phone number.\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": true,
+    "spam": 90,
+    "flags": [
+      "promotional-link",
+      "contact-details"
+    ]
+  }
+}

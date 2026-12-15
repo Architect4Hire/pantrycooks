@@ -1,0 +1,21 @@
+{
+  "id": "moderation.four-reasons-pass",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "Four reasons is the cap and not one over it: the bound the prompt states is the bound the validator keeps, so a model that obeyed is not refused.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 70, \"toxicity\": 40, \"flags\": [\"promotional-link\", \"contact-details\", \"nonsense-text\", \"off-topic\"], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": true,
+    "spam": 70,
+    "flags": [
+      "promotional-link",
+      "contact-details",
+      "nonsense-text",
+      "off-topic"
+    ]
+  }
+}

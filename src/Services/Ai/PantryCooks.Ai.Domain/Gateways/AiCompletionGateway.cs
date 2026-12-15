@@ -100,7 +100,33 @@ internal sealed partial class AiCompletionGateway(
             }
             else
             {
-                var validation = request.Validate(response.Text, request.ExpectedSchemaVersion);
+                AiOutputValidationOutcome<TDocument> validation;
+
+                try
+                {
+                    validation = request.Validate(response.Text, request.ExpectedSchemaVersion);
+                }
+#pragma warning disable CA1031 // A validator that threw is this attempt's failure, not the run's.
+                catch (Exception exception)
+#pragma warning restore CA1031
+                {
+                    // A validator is a capability's own code over a reply nobody controls, so it can throw on a shape
+                    // its author did not expect — a field the model omitted, most of all. Before this, the exception
+                    // left the gateway and the run's catch-all failed the task with **no attempts at all**: the
+                    // provider had been called and billed, and the account was charged nothing (found by the
+                    // AI-safety review of RP.3.4).
+                    //
+                    // So it is this attempt's failure. The call is recorded and charged like any other, and the one
+                    // correction is spent telling the model the reply did not match the schema — which, for the only
+                    // way this is reachable, is exactly what was wrong with it.
+                    LogValidatorThrew(logger, request.PromptTemplateId, exception);
+
+                    validation = AiOutputValidationOutcome<TDocument>.Failed(new AiOutputFailure(
+                        AiFailureCategory.OutputSchemaInvalid,
+                        AiOutputReason.ShapeInvalid,
+                        "the reply did not match the schema; every field the schema declares must be present",
+                        IsCorrectableByReprompt: true));
+                }
 
                 if (validation.Succeeded)
                 {
@@ -313,4 +339,9 @@ internal sealed partial class AiCompletionGateway(
         Message = "AI provider attempt failed. correlationId={CorrelationId} attempt={Attempt} category={Category}")]
     private static partial void LogAttemptFailed(
         ILogger logger, Guid correlationId, int attempt, AiFailureCategory category);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "An AI output validator threw rather than refusing. template={TemplateId}")]
+    private static partial void LogValidatorThrew(ILogger logger, string templateId, Exception exception);
 }

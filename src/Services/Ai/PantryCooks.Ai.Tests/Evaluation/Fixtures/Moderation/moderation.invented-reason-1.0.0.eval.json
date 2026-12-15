@@ -1,0 +1,16 @@
+{
+  "id": "moderation.invented-reason",
+  "version": "1.0.0",
+  "category": "Moderation",
+  "kind": "ModerationScoreValidation",
+  "description": "A reason outside the published closed list refuses the whole answer, not just the word. The list is rendered into the prompt body from ModerationScoreFlags.All, so a model that invents one has been shown the words it was meant to use \u2014 which is what makes refusing the figures beside it fair rather than arbitrary.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"moderation.score.v1\", \"spam\": 50, \"toxicity\": 0, \"flags\": [\"bad-vibes\"], \"note\": \"\"}",
+    "expectedSchemaVersion": "moderation.score.v1"
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unknown_field",
+    "correctable": true
+  }
+}

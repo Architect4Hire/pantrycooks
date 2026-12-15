@@ -3153,7 +3153,7 @@ anything that differs from what was asked.
   (`PC_LIVE_CHAT`), so no real model has been asked anything — the one piece of this prompt's verification that is
   outstanding, and the only one that could show whether a model declines an instruction planted in a review.
 
-## RP.3.4 Moderation assist — MVP
+## RP.3.4 Moderation assist — MVP — done
 
 ```text
 SCOPE: AI pre-scoring of queue items for spam, toxicity and duplicate recipes, ordering the queue and flagging.
@@ -3165,6 +3165,43 @@ BEHAVIOR: Inspect what exists; show the score fields and prompts; wait for appro
 evaluation set and a test that no item publishes without a human; report anything that differs from what was
 asked.
 ```
+
+- Delivered: the **first AI capability** on RP.3.3's foundation (`rp-3-4-moderation-assist.md`, PC-291..PC-300).
+  Queueing an item writes `Ai.RunAiTask` to Community's outbox in the item's own transaction; the AI Worker claims the
+  task, takes a hold, reads the item back from Community's new `/internal/v1/moderation/items/{id}` — one hop — and
+  asks a model to score its title for spam and toxicity. `Ai.ModerationScored` comes back with two figures from 0 to
+  100, up to four reasons from a closed list and one sentence for the moderator; Community stores it as a
+  `ModerationScores` row with the words its generated label uses and the model and prompt version its provenance line
+  names. `Ai.AiTaskFailed` lands as `unavailable`, said rather than left blank. The moderators' read gains
+  `sort=risk`, worst first with every unscored item after it, on its own cursor; `queued` stays the default.
+- **A score decides nothing**, which is the restriction and is a fact about the data rather than a code path:
+  `ModerationScoreDocument` has no field for a verdict, and a fixture refuses an answer that adds one. The test that
+  matters gives an item 100 for both figures and every reason at once and proves the item is still `pending`, that no
+  `ModerationDecided` was published, and that nothing was recorded as a moderator's action.
+- Scoring is metered against a **configured platform account**, never the author's (PC-294, the owner's choice): 2
+  credits a call and a 400-token ceiling, in both hosts' `appsettings.json` and held to each other by a test — which
+  is how the Worker's missing `appsettings.json`, a gap RP.3.3 left, was found (PC-293). RP.3.3's open question of how
+  a capability's result travels is answered too: the handler names its event and the **pipeline** writes it, inside
+  the transaction that settles the hold (PC-292).
+- The **ai-safety review found three defects and all three are fixed** (PC-301..PC-303), two of them the foundation's
+  rather than this capability's: a reply that omitted a figure deserialized to `0` and **validated**, so a model that
+  forgot the field would have produced a clean score; a validator that threw escaped the gateway entirely, so a
+  provider call that was made and billed was charged to nobody; and the model was told to pick its reasons "from the
+  schema's list" while the exported schema showed it none. The reasons are now rendered into the prompt from the
+  platform's own list, every field is `JsonRequired`, and a throwing validator is that attempt's charged failure. The
+  review's one finding not changed is RP.3.2's rather than RP.3.4's and is **the owner's call**: an account's erasure
+  keeps the queued title, which `tenancy.md` calls account-owned until moderation publishes it — worth settling before
+  RP.3.5 makes submissions real.
+- Differs from what was asked, each recorded with its reason: the scorer reads **the queue's row — the title and the
+  kind — and not the recipe body** (PC-291, the owner's choice; nothing submits a recipe until RP.3.5, so there is no
+  body to read in a live run either way), and **duplicates are a deterministic title match inside Community against
+  the queue, not the library** (PC-299, the owner's choice) — a match against published recipes needs candidates from
+  Search or Recipes and a second hop. 20 evaluation fixtures under a new `ModerationScoreValidation` kind with its own
+  case runner; 263 AI tests and 63 Community tests pass, both snapshots regenerated and read as additive. **Not run:**
+  the live AppHost, so the new subscription, the internal route and the Worker's call to Community were read rather
+  than executed; no SQL Server, so the risk page's join was read in the model rather than measured; and no live check
+  for this capability, so **nothing here judges whether a score is any good** — every fixture is structural, which is
+  the gap RP.3.3 recorded and this prompt does not close.
 
 ## RP.3.5 Recipe submission — MVP
 

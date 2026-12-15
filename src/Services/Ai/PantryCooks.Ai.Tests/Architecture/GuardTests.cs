@@ -5,6 +5,8 @@ using PantryCooks.Ai.Domain;
 using PantryCooks.Ai.Domain.Gateways;
 using PantryCooks.Ai.Domain.Managers;
 using PantryCooks.Ai.Domain.Managers.DataRights;
+using PantryCooks.Ai.Domain.Managers.Tasks;
+using PantryCooks.Ai.Tests.Support;
 using PantryCooks.BuildingBlocks.Testing;
 
 namespace PantryCooks.Ai.Tests.Architecture;
@@ -48,7 +50,20 @@ public class EventContractTests
 {
     [Fact]
     public void The_messages_match_the_reviewed_snapshot() =>
-        Assert.Empty(EventContract.Differences(typeof(AiService).Assembly, AiDomain.ServiceName));
+        Assert.Empty(EventContract.Differences(
+            typeof(AiService).Assembly,
+            AiDomain.ServiceName,
+
+            // Which template answered, and which version of it — the identity of a prompt, never a word of its body.
+            // That is the whole point of a template carrying a checksum: an answer stays explainable after the
+            // template moves on, without a prompt ever being stored or sent anywhere (PC-271). The guard's "prompt"
+            // fragment is there to stop a body travelling, and these two are what travels instead of one: Community
+            // draws the provenance line under a score's generated label from them (AI-07, RP.3.4).
+            reviewedReferenceFields:
+            [
+                "Ai.ModerationScored.v1.PromptTemplateId",
+                "Ai.ModerationScored.v1.PromptTemplateVersion",
+            ]));
 
     [Fact]
     public void Its_subscriptions_are_declared_in_the_app_host()
@@ -56,10 +71,17 @@ public class EventContractTests
         var compact = string.Concat(Repository.AppHostWithoutComments().Where(character => !char.IsWhiteSpace(character)));
 
         // Its own topic, declared with Identity as its first subscriber: everything the `ai` schema holds is one
-        // account's own, so the deletion's answer is the first thing anybody reads from this topic. Its two task
-        // events have no subscriber until the first capability's asking service reads them (PC-18).
+        // account's own, so the deletion's answer is the first thing anybody reads from this topic.
         Assert.Contains(
             "AddEventTopic(\"ai\",firstSubscriber:\"identity\",ordered:false,\"Ai.AccountDataErased.v1\")",
+            compact,
+            StringComparison.Ordinal);
+
+        // And Community reads its first capability's answer, and the failure that says there isn't one (AI-07,
+        // RP.3.4). Ai.AiTaskCompleted still has no subscriber: a score travels on its own event, which says what the
+        // work found where the lifecycle event says only that it finished (PC-18).
+        Assert.Contains(
+            "AddSubscriber(\"community\",ordered:false,\"Ai.ModerationScored.v1\",\"Ai.AiTaskFailed.v1\")",
             compact,
             StringComparison.Ordinal);
 
@@ -186,6 +208,43 @@ public class AiBoundaryTests
     /// <summary>Whether this type is one the context maps, rather than a model or an options class.</summary>
     private static bool IsEntity(Type type) =>
         type.Name is "AiTask" or "AiCallRecord" or "AiHold" or "AiAllowance" or "AiAllowancePeriod";
+}
+
+/// <summary>
+/// What this build's hosts actually ship in their <c>appsettings.json</c> (RP.3.4).
+/// </summary>
+/// <remarks>
+/// A capability's per-call estimate and output ceiling live in configuration and nowhere else
+/// (<c>.claude/rules/ai.md</c>, "Metering"). Two hosts read that configuration and only one of them runs tasks, so a
+/// figure changed in the Api's file and forgotten in the Worker's would read as the policy on a dashboard and be a
+/// different policy in fact.
+/// </remarks>
+public class ShippedSettingsTests
+{
+    [Fact]
+    public void The_api_and_the_worker_ship_the_same_ai_settings() =>
+        Assert.Equal(
+            ShippedAiSettings.Api.ToJsonString(),
+            ShippedAiSettings.Worker.ToJsonString());
+
+    [Fact]
+    public void Every_capability_this_build_offers_has_its_own_estimate_and_its_own_ceiling()
+    {
+        var catalog = new AiTaskCatalog();
+        AiDomain.Capabilities(catalog);
+
+        foreach (var kind in catalog.All.Select(descriptor => descriptor.Kind))
+        {
+            // Declared for the kind, not inherited from the platform default: a default estimate is what an unpriced
+            // capability falls back to, and a capability that fell back to it would be metered as though it cost what
+            // an adaptation costs.
+            Assert.NotNull(ShippedAiSettings.Worker["Quota"]?["TaskEstimates"]?[kind]);
+            Assert.NotNull(ShippedAiSettings.Worker["Gateway"]?["MaxOutputTokensByKind"]?[kind]);
+
+            Assert.True(ShippedAiSettings.EstimateFor(kind) > 0m);
+            Assert.True(ShippedAiSettings.CeilingFor(kind) > 0);
+        }
+    }
 }
 
 internal static class Repository

@@ -64,6 +64,13 @@ public class EventContractTests
         // A subscription on each topic it reads, filtered to exactly the events its Program subscribes to.
         Assert.Contains(
             "AddSubscriber(\"community\",ordered:false,\"Recipes.RecipeSubmitted.v1\")", compact, StringComparison.Ordinal);
+
+        // And on the AI service's topic, for what a model found in the item it asked about and for the failure that
+        // says it could not be read (AI-07, RP.3.4).
+        Assert.Contains(
+            "AddSubscriber(\"community\",ordered:false,\"Ai.ModerationScored.v1\",\"Ai.AiTaskFailed.v1\")",
+            compact,
+            StringComparison.Ordinal);
         Assert.Contains(
             "AddSubscriber(\"community\",ordered:false,\"Identity.AccountDeletionRequested.v1\")", compact, StringComparison.Ordinal);
 

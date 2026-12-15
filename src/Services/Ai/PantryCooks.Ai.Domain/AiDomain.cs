@@ -11,6 +11,7 @@ using PantryCooks.Ai.Domain.Managers;
 using PantryCooks.Ai.Domain.Managers.Metering;
 using PantryCooks.Ai.Domain.Managers.Prompts;
 using PantryCooks.Ai.Domain.Managers.Tasks;
+using PantryCooks.Community.Contracts;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Problems;
 using Polly;
@@ -27,8 +28,9 @@ public static class AiDomain
     /// <summary>The context in the <c>ai</c> schema, the gateway, the allowance and the guardrails.</summary>
     /// <param name="builder">The host.</param>
     /// <param name="capabilities">
-    /// Where a capability declares itself. Empty in RP.3.3, because there is no capability yet: moderation
-    /// pre-scoring (RP.3.4) registers the first descriptor here, beside its handler.
+    /// Where a capability declares itself, beside its handler. Moderation pre-scoring (AI-07, RP.3.4) is the first,
+    /// and <c>AddModerationScoring</c> registers the pair; a host that declared one without the other is refused by
+    /// <c>AiCapabilityCheck</c> before it serves anything (PC-273, PC-289).
     /// </param>
     public static TBuilder AddAiDomain<TBuilder>(
         this TBuilder builder, Action<AiTaskCatalog>? capabilities = null)
@@ -98,6 +100,47 @@ public static class AiDomain
 
         ProblemResults.RegisterCodes(typeof(AiErrorCodes).Assembly);
         return services;
+    }
+
+    /// <summary>
+    /// Moderation pre-scoring (AI-07, RP.3.4): the handler, its catalogue entry and the gateway it reads the queued
+    /// item through — registered together, because a kind a deployment accepts with nothing registered to do it is
+    /// work a cook waits for for ever (PC-273).
+    /// </summary>
+    /// <remarks>
+    /// The internal client itself is the host's to register (<c>AddInternalServiceClient</c>), because only a host
+    /// knows about service discovery and tokens. Where none is registered the gateway reports no such item and the
+    /// capability fails the task with a reason, rather than the host failing to start.
+    /// </remarks>
+    public static TBuilder AddModerationScoring<TBuilder>(this TBuilder builder)
+        where TBuilder : IHostApplicationBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Services.AddScoped<IAiTaskHandler, Managers.Moderation.ModerationScoreHandler>();
+
+        // The real gateway where the host registered Community's typed client, and the one that reports no such item
+        // where it did not — the Api, which runs no task, and a test host. A factory rather than two registrations,
+        // because "is there a client?" is a question about the host and not about this capability, and a host that
+        // declared the capability without the client must still start.
+        builder.Services.TryAddScoped<IModerationQueueGateway>(provider =>
+            provider.GetService<CommunityInternalClient>() is { } community
+                ? new ModerationQueueGateway(community)
+                : new UnreachableModerationQueueGateway());
+
+        return builder;
+    }
+
+    /// <summary>The capabilities this build of the platform offers, declared for every host that runs them.</summary>
+    /// <remarks>
+    /// One list, read by the Api and the Worker alike: a catalogue the two hosts filled separately could disagree
+    /// about what this deployment offers, and the Worker's answer is the one a cook waits on.
+    /// </remarks>
+    public static void Capabilities(AiTaskCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        catalog.Add(Managers.Moderation.ModerationScoreHandler.Descriptor);
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using PantryCooks.Ai.Domain.Gateways;
 using PantryCooks.Ai.Domain.Managers.Metering;
 using PantryCooks.Ai.Domain.Managers.Output;
 using PantryCooks.Ai.Domain.Managers.Tasks;
+using PantryCooks.BuildingBlocks.Messages;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Persistence.Audit;
@@ -78,6 +79,10 @@ internal interface IAiDataLayer
 /// <param name="Completed">Whether the asking service is told it finished or that it failed.</param>
 /// <param name="FailureReason">The stable code a failure carries.</param>
 /// <param name="IsRetryable">Whether the asking service may ask again.</param>
+/// <param name="Result">
+/// The capability's own result event, enqueued beside the lifecycle's own so a result is published only for a run
+/// that committed (RP.3.4). Null where the capability reported none, and ignored on a failure.
+/// </param>
 internal sealed record AiRunCompletion(
     AiTask Task,
     IReadOnlyList<AiCallRecord> Calls,
@@ -85,7 +90,8 @@ internal sealed record AiRunCompletion(
     decimal Charge,
     bool Completed,
     string? FailureReason,
-    bool IsRetryable);
+    bool IsRetryable,
+    IIntegrationEvent? Result = null);
 
 internal sealed class AiDataLayer(
     AiDbContext context,
@@ -323,6 +329,14 @@ internal sealed class AiDataLayer(
                     completion.Task.Kind,
                     completion.Task.AccountId.ToString(),
                     clock.UtcNow));
+
+                // And the capability's own result, which says what the work found where the lifecycle event says only
+                // that it finished (RP.3.4, answering what PC-270 left open). In this transaction, so an asking
+                // service never reads a result for a run the database rolled back.
+                if (completion.Result is { } result)
+                {
+                    outbox.Enqueue(result);
+                }
             }
             else
             {

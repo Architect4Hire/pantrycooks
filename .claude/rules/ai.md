@@ -22,14 +22,36 @@ tested or community-verified content.
   forgets it (RP.3.3, PC-274).
 - A capability is a handler, a prompt template and a per-call estimate, declared together in `AiTaskCatalog` or not at
   all: a kind a deployment accepts with nothing registered to do it is work a cook waits for for ever (PC-273), and
-  `AiCapabilityCheck` stops a host whose declarations disagree (PC-289).
+  `AiCapabilityCheck` stops a host whose declarations disagree (PC-289). Every host that runs tasks reads one list,
+  `AiDomain.Capabilities`, and the per-call estimate and the output ceiling are in **both** hosts' `appsettings.json`,
+  held to each other by a test: the Worker's figures are the ones every run is metered and bounded by, so a figure
+  changed in the Api's file alone would read as the policy and be a different policy in fact (RP.3.4, PC-293).
+- A capability's own result travels as its own event, which the **pipeline** writes to the outbox beside
+  `AiTaskCompleted`, in the transaction that writes the task's final state and settles the hold
+  (`AiTaskHandlerOutcome.Answered(provenance, attempts, result)`, RP.3.4, PC-292). A handler that published for itself
+  could announce a result the run then rolled back. `AiTaskCompleted` says the work finished; the result event says
+  what it found.
 - A prompt template's inputs are values the server chose — an id, a count, a term from a closed list. **Never a
   person's words.** The rendered body is the instruction half of the prompt, so text substituted into it reaches the
   model as instruction, past the fence and past the cross-owner check (PC-284). A title, a review or an imported page
   goes in a data segment.
 - Nothing a model was sent or wrote is stored in the `ai` schema. An answer is explained by its template's id, its
-  version and the `sha256:` of the exact body that produced it — never by keeping the prompt (PC-271).
-- Structured outputs use schemas and server validation, with one correction on a schema failure.
+  version and the `sha256:` of the exact body that produced it — never by keeping the prompt (PC-271). **No entity the
+  context maps has a column one fits in**, which is what makes it structural;
+  `AiBoundaryTests.Nothing_in_the_schema_can_hold_a_prompt_or_an_answer` fails a column added later whose name says
+  otherwise. The one exception, stated so it is not discovered: a capability's **result** event carries its own output
+  through `ai.OutboxMessages` on its way to the service that owns it, which is transport rather than storage — nothing
+  reads that body but the dispatcher, and the row is deleted seven days after the broker takes it (RP.3.4, PC-301).
+  Nothing a model was *sent* travels at all.
+- Structured outputs use schemas and server validation, with one correction on a schema failure. **Every field a
+  document declares is required** (`[JsonRequired]`): an optional `int` a model omits deserializes to 0 and validates,
+  which is how a moderation score for a title nobody scored read as a clean one (RP.3.4, PC-302). A validator is a
+  capability's own code over a reply nobody controls, so one that throws is the attempt's own schema failure, recorded
+  and charged like any other — never an exception that loses a provider call the account was billed for.
+- A closed-list field is a list **the model is shown**. The schema exporter emits a plain string array for one, so the
+  values go in the prompt body as a server-chosen template input rendered from the same constant the validator reads
+  (RP.3.4, PC-303). Refusing an answer for a word nobody told the model about is the server's silence, not the model's
+  fault. State every bound the validator enforces — a count, a length, which fields are required — in the body too.
 - The model never emits executable SQL, file paths or arbitrary provider commands.
 
 ## Metering
@@ -75,7 +97,9 @@ does the operation.
   words and its provenance line are the server's, on `AiProvenance`, so no feature invents either (PC-271).
 - AI-adapted recipes are private to their account, never `TestKitchen`, never indexed and never in public search
   unless a decision record says otherwise. Plans and swaps use **existing** recipes only.
-- Moderation assist scores and orders; a person makes every moderation decision.
+- Moderation assist scores and orders; a person makes every moderation decision (AI-07, RP.3.4,
+  `.claude/rules/community.md`). Its output schema has no field for a decision, which is what makes that structural
+  rather than a rule to remember.
 - Record model, template version, input references, timestamps, token usage, latency, status, safety flags and the
   accept/reject outcome. Do not log prompt bodies, receipts, allergens or generated content by default.
 - Retrying a request must not create duplicate accepted artifacts.

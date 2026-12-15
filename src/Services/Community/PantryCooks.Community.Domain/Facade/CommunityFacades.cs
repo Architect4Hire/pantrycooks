@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PantryCooks.Ai.Contracts;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Business;
@@ -19,8 +20,16 @@ public interface IModerationFacade
     /// One page of the queue, oldest first. <c>state</c> is <c>pending</c> (the default), one decided state, or
     /// <c>all</c>; <c>kind</c> narrows it to one kind of thing.
     /// </summary>
+    /// <param name="state">The state to answer; <c>pending</c> by default.</param>
+    /// <param name="kind">One kind of thing, or every kind.</param>
+    /// <param name="sort">
+    /// <c>queued</c> (the default, oldest first) or <c>risk</c>, which puts what a model scored highest first.
+    /// </param>
+    /// <param name="cursor">Where the last page ended, written in the same order.</param>
+    /// <param name="limit">How many rows.</param>
+    /// <param name="cancellationToken">The token.</param>
     Task<OperationResult<ModerationQueueServiceModel>> ListAsync(
-        string? state, string? kind, string? cursor, int? limit, CancellationToken cancellationToken);
+        string? state, string? kind, string? sort, string? cursor, int? limit, CancellationToken cancellationToken);
 
     /// <summary>One item with every decision ever taken on it.</summary>
     Task<OperationResult<ModerationItemDetailServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken);
@@ -48,6 +57,41 @@ public interface IModerationIntakeFacade
     Task<bool?> QueueRecipeSubmissionAsync(RecipeSubmittedV1 message, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Where a model's reading of a queued item arrives (AI-07, RP.3.4): the AI service's answer, by event, never a
+/// route. The AI service does the work because Community asked it to on <c>ai-requests</c>, and only an answer
+/// naming a task Community is still waiting on is written.
+/// </summary>
+/// <remarks>
+/// <b>Nothing here decides anything.</b> Writing a score changes no item's state, and a moderator's decision reads
+/// none of it (<c>.claude/rules/community.md</c>, "Moderation").
+/// </remarks>
+public interface IModerationScoringFacade
+{
+    /// <summary>
+    /// Records what a model found. True when the item now carries it; false when nothing was written — the item is
+    /// gone, has been asked about again since, or the answer was not one the platform publishes — which a consumer
+    /// completes rather than retries.
+    /// </summary>
+    Task<bool> ScoreAsync(ModerationScoredV1 message, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records that the AI service could not do the work, so the moderator is told rather than shown an absence that
+    /// reads like a clean score.
+    /// </summary>
+    Task<bool> ScoreUnavailableAsync(AiTaskFailedV1 message, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// What a service the AI service's run reads back about one queued item (AI-07, RP.3.4): the <c>/internal/v1</c>
+/// boundary. Service tokens only, and only what Community itself holds.
+/// </summary>
+public interface IModerationQueueReadFacade
+{
+    /// <summary>One queued item, or null when Community holds none with that id.</summary>
+    Task<ModerationQueueItemV1?> FindForServiceAsync(Guid itemId, CancellationToken cancellationToken);
+}
+
 /// <summary>Community's part of an account's deletion (PC-53).</summary>
 public interface ICommunityErasureFacade
 {
@@ -61,8 +105,8 @@ public interface ICommunityErasureFacade
 internal sealed class ModerationFacade(IModerationBusiness business) : IModerationFacade
 {
     public Task<OperationResult<ModerationQueueServiceModel>> ListAsync(
-        string? state, string? kind, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        business.ListAsync(state, kind, cursor, limit, cancellationToken);
+        string? state, string? kind, string? sort, string? cursor, int? limit, CancellationToken cancellationToken) =>
+        business.ListAsync(state, kind, sort, cursor, limit, cancellationToken);
 
     public Task<OperationResult<ModerationItemDetailServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         business.GetAsync(id, cancellationToken);
@@ -102,6 +146,72 @@ internal sealed partial class ModerationIntakeFacade(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A submitted item was {Outcome} in the moderation queue ({Kind}).")]
     private static partial void LogIntake(ILogger logger, IntakeOutcome outcome, string kind);
+}
+
+internal sealed partial class ModerationScoringFacade(
+    IModerationBusiness business, ILogger<ModerationScoringFacade> logger) : IModerationScoringFacade
+{
+    public async Task<bool> ScoreAsync(ModerationScoredV1 message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        var written = await business.ScoreAsync(
+            new ModerationScoredIntake(
+                message.TaskId,
+                message.ItemId,
+                message.Spam,
+                message.Toxicity,
+                message.Flags ?? [],
+                message.Note,
+                message.ModelName ?? string.Empty,
+                message.PromptTemplateId ?? string.Empty,
+                message.PromptTemplateVersion ?? string.Empty,
+                message.ScoredAt),
+            cancellationToken).ConfigureAwait(false);
+
+        // The figures and whether they landed, never the note: a sentence a model wrote about a cook's title is not
+        // a log line (.claude/rules/ai.md, "Output lifecycle and labeling").
+        LogScored(logger, message.ItemId, message.Spam, message.Toxicity, written);
+
+        return written;
+    }
+
+    public async Task<bool> ScoreUnavailableAsync(AiTaskFailedV1 message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        // Only this capability's failures. The AI service's subscription is filtered to the event, not to the kind,
+        // so another capability's failure may be delivered here once one exists — and a task id this service never
+        // chose would find no row anyway.
+        if (!string.Equals(message.Kind, AiTaskKinds.ModerationScore, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var written = await business
+            .ScoreUnavailableAsync(message.TaskId, message.Reason ?? string.Empty, cancellationToken)
+            .ConfigureAwait(false);
+
+        LogScoreUnavailable(logger, message.TaskId, message.Reason, written);
+
+        return written;
+    }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "A moderation item was scored. itemId={ItemId} spam={Spam} toxicity={Toxicity} stored={Stored}")]
+    private static partial void LogScored(ILogger logger, Guid itemId, int spam, int toxicity, bool stored);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "A moderation score could not be made. taskId={TaskId} reason={Reason} stored={Stored}")]
+    private static partial void LogScoreUnavailable(ILogger logger, Guid taskId, string? reason, bool stored);
+}
+
+internal sealed class ModerationQueueReadFacade(IModerationBusiness business) : IModerationQueueReadFacade
+{
+    public Task<ModerationQueueItemV1?> FindForServiceAsync(Guid itemId, CancellationToken cancellationToken) =>
+        business.FindForServiceAsync(itemId, cancellationToken);
 }
 
 internal sealed class CommunityErasureFacade(IModerationBusiness moderation) : ICommunityErasureFacade
