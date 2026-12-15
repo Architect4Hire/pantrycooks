@@ -52,6 +52,12 @@ tested or community-verified content.
   values go in the prompt body as a server-chosen template input rendered from the same constant the validator reads
   (RP.3.4, PC-303). Refusing an answer for a word nobody told the model about is the server's silence, not the model's
   fault. State every bound the validator enforces — a count, a length, which fields are required — in the body too.
+- A capability that reads a cook's own material reads it through a **data** segment and never a template input:
+  submission assist's three capabilities (AI-04, RP.3.6, `rp-3-6-submission-assist.md`) put the recipe in `SOURCE`
+  and render only server-chosen values — the offered taxonomy keys, a count — into the body. Where a closed list is
+  per item rather than per prompt, it travels beside that item in the data segment and the validator holds the answer
+  to **that item's** list: a key offered beside another ingredient line is refused with the whole answer, which on the
+  line-reading capability is an answer about the wrong ingredient (PC-303, PC-313).
 - The model never emits executable SQL, file paths or arbitrary provider commands.
 
 ## Metering
@@ -97,6 +103,9 @@ does the operation.
   words and its provenance line are the server's, on `AiProvenance`, so no feature invents either (PC-271).
 - AI-adapted recipes are private to their account, never `TestKitchen`, never indexed and never in public search
   unless a decision record says otherwise. Plans and swaps use **existing** recipes only.
+- Submission assist proposes and writes nothing (AI-04, RP.3.6): a tag reaches a recipe's taxonomy, and a reading
+  reaches a line's parse, only through the author's own accept. A nutrition estimate is asked for one ingredient line
+  at a time, because a total is arithmetic and arithmetic is the server's (PC-314); its schema has no field for one.
 - Moderation assist scores and orders; a person makes every moderation decision (AI-07, RP.3.4,
   `.claude/rules/community.md`). Its output schema has no field for a decision, which is what makes that structural
   rather than a rule to remember.

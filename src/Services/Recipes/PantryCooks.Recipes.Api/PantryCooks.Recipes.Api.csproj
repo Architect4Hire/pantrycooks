@@ -16,6 +16,12 @@
 
     <!-- And projects Catalog's taxonomy, backfilled through Catalog's typed internal client (RP.1.6). -->
     <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
+
+    <!--
+      The submission-assist help a member asks for arrives on the AI service's queue as Ai.RunAiTask and comes back as
+      its three answers (AI-04, RP.3.6). Only its Contracts crosses the boundary.
+    -->
+    <ProjectReference Include="..\..\Ai\PantryCooks.Ai.Contracts\PantryCooks.Ai.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

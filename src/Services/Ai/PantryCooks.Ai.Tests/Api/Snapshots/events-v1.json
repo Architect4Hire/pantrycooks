@@ -146,6 +146,224 @@
     ]
   },
   {
+    "eventType": "Ai.RecipeLineParsesProposed.v1",
+    "kind": "event",
+    "destination": "ai-events",
+    "type": "PantryCooks.Ai.Contracts.RecipeLineParsesProposedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "taskId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "IReadOnlyList\u003CProposedLineIngredientV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "ingredientLineId",
+            "type": "Guid",
+            "nullable": false
+          },
+          {
+            "name": "ingredientId",
+            "type": "Guid",
+            "nullable": false
+          },
+          {
+            "name": "ingredientKey",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "textFingerprint",
+            "type": "String",
+            "nullable": false
+          }
+        ]
+      },
+      {
+        "name": "modelName",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "promptTemplateId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "promptTemplateVersion",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "proposedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Ai.RecipeNutritionEstimated.v1",
+    "kind": "event",
+    "destination": "ai-events",
+    "type": "PantryCooks.Ai.Contracts.RecipeNutritionEstimatedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "taskId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "IReadOnlyList\u003CEstimatedLineNutritionV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "ingredientLineId",
+            "type": "Guid",
+            "nullable": false
+          },
+          {
+            "name": "known",
+            "type": "Boolean",
+            "nullable": false
+          },
+          {
+            "name": "kcal",
+            "type": "Int32",
+            "nullable": false
+          },
+          {
+            "name": "proteinGrams",
+            "type": "Int32",
+            "nullable": false
+          },
+          {
+            "name": "fatGrams",
+            "type": "Int32",
+            "nullable": false
+          },
+          {
+            "name": "carbohydrateGrams",
+            "type": "Int32",
+            "nullable": false
+          }
+        ]
+      },
+      {
+        "name": "modelName",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "promptTemplateId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "promptTemplateVersion",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "estimatedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "eventType": "Ai.RecipeTagsProposed.v1",
+    "kind": "event",
+    "destination": "ai-events",
+    "type": "PantryCooks.Ai.Contracts.RecipeTagsProposedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "taskId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "terms",
+        "type": "IReadOnlyList\u003CProposedTaxonomyTermV1\u003E",
+        "nullable": false,
+        "fields": [
+          {
+            "name": "facet",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "key",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "position",
+            "type": "Int32",
+            "nullable": false
+          }
+        ]
+      },
+      {
+        "name": "modelName",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "promptTemplateId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "promptTemplateVersion",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "proposedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "eventType": "Ai.RunAiTask.v1",
     "kind": "command",
     "destination": "ai-requests",

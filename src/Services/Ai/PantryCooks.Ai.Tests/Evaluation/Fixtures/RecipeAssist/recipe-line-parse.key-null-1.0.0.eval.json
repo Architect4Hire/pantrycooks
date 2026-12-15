@@ -1,0 +1,31 @@
+{
+  "id": "recipe-line-parse.key-null",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "A null key is refused rather than read as 'none of these': every field the schema declares must be present, and an omitted one that read as a deliberate answer is the bug PC-302 names.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v1\", \"lines\": [{\"line\": 1, \"key\": null}]}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json"
+  }
+}

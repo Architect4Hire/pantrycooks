@@ -3,13 +3,16 @@ import { Injectable, inject } from '@angular/core';
 
 import { Outcome } from '../models/account.models';
 import {
+  AssistKind,
   AuthorModerationPage,
   LinePreview,
   Submission,
+  SubmissionAssist,
   SubmissionPage,
   decodeAuthorModerationPage,
   decodeLinePreviews,
   decodeSubmission,
+  decodeSubmissionAssist,
   decodeSubmissionPage,
 } from '../models/submission.models';
 import { call } from './gateway-call';
@@ -146,6 +149,50 @@ export class SubmissionsApiService {
   previewLines(lines: readonly string[]): Promise<Outcome<readonly LinePreview[]>> {
     if (lines.length === 0) return Promise.resolve({ ok: true, value: [] });
     return call(this.http.post<unknown>(`${SUBMISSIONS}/ingredient-lines/preview`, { lines }), decodeLinePreviews);
+  }
+
+  /**
+   * What a model has proposed about this draft (AI-04, RP.3.6): the tags, the readings of the lines the parser was
+   * unsure of, and the nutrition estimate. Always three, whether any was asked for or not.
+   */
+  assist(recipeId: string): Promise<Outcome<SubmissionAssist>> {
+    return call(
+      this.http.get<unknown>(`${SUBMISSIONS}/${encodeURIComponent(recipeId)}/ai-help`),
+      decodeSubmissionAssist,
+    );
+  }
+
+  /**
+   * Asks for the draft to be read over, from the version its author read. The work goes to the AI service's queue
+   * and the answers arrive by event, so this comes back at once with the proposals waiting.
+   */
+  askForAssist(recipeId: string, version: number): Promise<Outcome<SubmissionAssist>> {
+    return call(
+      this.http.post<unknown>(`${SUBMISSIONS}/${encodeURIComponent(recipeId)}/ai-help`, { version }),
+      decodeSubmissionAssist,
+    );
+  }
+
+  /**
+   * Takes one proposal onto the recipe, from the version its author read. The only call that writes anything a
+   * model proposed, and it is the author's own.
+   */
+  acceptAssist(recipeId: string, kind: AssistKind, version: number): Promise<Outcome<SubmissionAssist>> {
+    return call(
+      this.http.post<unknown>(
+        `${SUBMISSIONS}/${encodeURIComponent(recipeId)}/ai-help/${encodeURIComponent(kind)}/accept`,
+        { version },
+      ),
+      decodeSubmissionAssist,
+    );
+  }
+
+  /** Puts one proposal aside. It writes nothing about the recipe, so it names no version. */
+  dismissAssist(recipeId: string, kind: AssistKind): Promise<Outcome<SubmissionAssist>> {
+    return call(
+      this.http.delete<unknown>(`${SUBMISSIONS}/${encodeURIComponent(recipeId)}/ai-help/${encodeURIComponent(kind)}`),
+      decodeSubmissionAssist,
+    );
   }
 
   /**

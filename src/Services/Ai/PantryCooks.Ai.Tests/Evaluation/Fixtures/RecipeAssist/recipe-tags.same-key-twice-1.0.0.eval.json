@@ -1,0 +1,37 @@
+{
+  "id": "recipe-tags.same-key-twice",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeTagsValidation",
+  "description": "The same tag named twice is refused: name each once.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.tags.v1\", \"terms\": [{\"facet\": \"cuisine\", \"key\": \"italian\"}, {\"facet\": \"cuisine\", \"key\": \"italian\"}]}",
+    "expectedSchemaVersion": "recipe.tags.v1",
+    "offered": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "cuisine",
+        "key": "greek"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      },
+      {
+        "facet": "course",
+        "key": "dessert"
+      },
+      {
+        "facet": "meal-type",
+        "key": "dinner"
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid"
+  }
+}

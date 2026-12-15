@@ -77,6 +77,8 @@ public static class AnalyticsEventNames
     public const string CookStarted = "cook_started";
     public const string CookCompleted = "cook_completed";
     public const string RecipeSubmitted = "recipe_submitted";
+    public const string RecipeAssistRequested = "recipe_assist_requested";
+    public const string RecipeAssistAccepted = "recipe_assist_accepted";
     public const string ReviewSubmitted = "review_submitted";
     public const string ExperimentExposed = "experiment_exposed";
 }
@@ -127,6 +129,16 @@ public static class AnalyticsChoices
     public static readonly IReadOnlyList<string> ListOrigins = ["recipe", "plan", "manual", "pantry-low"];
 
     public static readonly IReadOnlyList<string> SearchSorts = ["relevance", "newest", "rating", "time", "pantry"];
+
+    /// <summary>
+    /// Which kind of AI help about a draft was taken (RP.3.6).
+    /// </summary>
+    /// <remarks>
+    /// The AI service's three kinds without their <c>recipe.</c> prefix, because a choice value is a token and a
+    /// token carries no dot. Spelled out here rather than derived, as every other choice is: the catalogue names no
+    /// other assembly's constants.
+    /// </remarks>
+    public static readonly IReadOnlyList<string> AssistKinds = ["tags", "line-parse", "nutrition"];
 }
 
 /// <summary>
@@ -218,6 +230,20 @@ public static class AnalyticsCatalogue
         [
             RecipeId,
             Surface,
+        ]),
+        new(AnalyticsEventNames.RecipeAssistRequested, 1,
+            "A member asks for one of their own drafts to be read over by a model (RP.3.6). Which recipe and how "
+            + "many kinds of help were asked for; never a word of the recipe and never a word a model answered.",
+        [
+            RecipeId,
+            new("kindCount", AnalyticsFieldKind.Count) { Max = AnalyticsPolicy.MaxAssistKinds },
+        ]),
+        new(AnalyticsEventNames.RecipeAssistAccepted, 1,
+            "A member takes one of those proposals onto their recipe (RP.3.6). Which recipe and which kind; never "
+            + "what was proposed.",
+        [
+            RecipeId,
+            new("kind", AnalyticsFieldKind.Choice) { Required = true, Values = AnalyticsChoices.AssistKinds },
         ]),
         new(AnalyticsEventNames.ReviewSubmitted, 1, "A rating or a review is submitted, before moderation sees it.",
         [

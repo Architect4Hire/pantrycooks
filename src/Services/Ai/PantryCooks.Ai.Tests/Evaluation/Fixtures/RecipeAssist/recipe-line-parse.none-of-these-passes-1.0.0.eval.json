@@ -1,0 +1,34 @@
+{
+  "id": "recipe-line-parse.none-of-these-passes",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "An empty key is a sound answer and is often the right one: 'butter or margarine' names two things and neither is the answer.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v1\", \"lines\": [{\"line\": 1, \"key\": \"\"}, {\"line\": 2, \"key\": \"\"}]}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "keys": [
+      "",
+      ""
+    ]
+  }
+}

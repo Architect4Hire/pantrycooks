@@ -152,3 +152,60 @@
   flex-wrap: wrap;
   gap: var(--pc-space-2);
 }
+
+/* AI help with the draft (AI-04, RP.3.6). The label, the edge and the actions row are `pc-generated`'s; these
+   are the shapes of what sits inside it. */
+
+.assist-offer {
+  margin-block-end: var(--pc-space-4);
+  max-inline-size: var(--pc-measure-prose);
+}
+
+.assist-offer h4 {
+  font-size: var(--pc-font-size-lg);
+  margin: 0 0 var(--pc-space-2);
+}
+
+.assist-offer p {
+  color: var(--pc-text-muted);
+  margin: 0 0 var(--pc-space-3);
+}
+
+.assist-found {
+  margin-block-start: var(--pc-space-2);
+}
+
+.assist-term {
+  display: inline-block;
+  margin-inline-end: var(--pc-space-2);
+}
+
+.assist-term em,
+.assist-lines em,
+.assist-found em {
+  color: var(--pc-text-muted);
+  font-style: normal;
+}
+
+.assist-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.assist-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+}
+
+.assist-line-text {
+  color: var(--pc-text-muted);
+}
+
+.assist-line-read {
+  font-weight: 600;
+}

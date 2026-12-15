@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.Recipes.Domain.Managers.Assist;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.RecipeBox;
@@ -141,6 +142,22 @@ public sealed class RecipesDbContext : ServiceDbContext
     /// <summary>Every time an account sent a recipe for moderation (RP.3.5, CM-01). Filtered likewise.</summary>
     internal DbSet<RecipeSubmission> RecipeSubmissions => Set<RecipeSubmission>();
 
+    /// <summary>
+    /// What a model proposed about a draft, waiting for its author (RP.3.6). The recipe's, not an account's: it
+    /// carries no owner key and is written by a consumer acting as the service, which an owned row's write guard
+    /// would refuse (PC-45).
+    /// </summary>
+    internal DbSet<RecipeAssistProposal> RecipeAssistProposals => Set<RecipeAssistProposal>();
+
+    internal DbSet<RecipeAssistTagProposal> RecipeAssistTagProposals => Set<RecipeAssistTagProposal>();
+
+    internal DbSet<RecipeAssistLineProposal> RecipeAssistLineProposals => Set<RecipeAssistLineProposal>();
+
+    internal DbSet<RecipeAssistNutritionLine> RecipeAssistNutritionLines => Set<RecipeAssistNutritionLine>();
+
+    /// <summary>Every time an account asked for help with a draft (RP.3.6). Account-owned, and filtered.</summary>
+    internal DbSet<RecipeAssistRequest> RecipeAssistRequests => Set<RecipeAssistRequest>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -169,6 +186,11 @@ public sealed class RecipesDbContext : ServiceDbContext
         modelBuilder.ApplyConfiguration(new RecipeBoxFolderConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeBoxSaveConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeSubmissionConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeAssistProposalConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeAssistTagProposalConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeAssistLineProposalConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeAssistNutritionLineConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeAssistRequestConfiguration());
 
         // The recipe box is one account's own (RP.1.19): no session, no rows.
         modelBuilder.Entity<RecipeBoxFolder>()
@@ -179,6 +201,11 @@ public sealed class RecipesDbContext : ServiceDbContext
         // And a submission is the account's own record of having sent its recipe (RP.3.5): no session, no rows.
         modelBuilder.Entity<RecipeSubmission>()
             .HasQueryFilter(submission => OwnerAccountId != null && submission.AccountId == OwnerAccountId);
+
+        // And an ask for AI help is the account's own record of having asked (RP.3.6), which is what its own limit
+        // is counted from. The proposal the ask produces is the recipe's and carries no owner key.
+        modelBuilder.Entity<RecipeAssistRequest>()
+            .HasQueryFilter(request => OwnerAccountId != null && request.AccountId == OwnerAccountId);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

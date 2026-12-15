@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.a-figure-outside-the-scale",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "A figure above the per-line ceiling is refused and never clamped: a clamped number on a cook's screen is one nobody can account for.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": true, \"kcal\": 9000000, \"proteinGrams\": 10, \"fatGrams\": 10, \"carbohydrateGrams\": 10}, {\"line\": 2, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}]}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid"
+  }
+}

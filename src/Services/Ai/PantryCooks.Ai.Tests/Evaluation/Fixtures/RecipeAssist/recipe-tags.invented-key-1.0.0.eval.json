@@ -1,0 +1,38 @@
+{
+  "id": "recipe-tags.invented-key",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeTagsValidation",
+  "description": "A key nobody offered refuses the whole answer, not just that key: a model that invented one was answering a list it was not shown, and the rest of its choices are no more trustworthy.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.tags.v1\", \"terms\": [{\"facet\": \"cuisine\", \"key\": \"venetian\"}]}",
+    "expectedSchemaVersion": "recipe.tags.v1",
+    "offered": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "cuisine",
+        "key": "greek"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      },
+      {
+        "facet": "course",
+        "key": "dessert"
+      },
+      {
+        "facet": "meal-type",
+        "key": "dinner"
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unknown_field",
+    "correctable": true
+  }
+}

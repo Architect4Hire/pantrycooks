@@ -1,0 +1,31 @@
+{
+  "id": "recipe-line-parse.one-line-answered-twice",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "Two readings of one line are two answers to one question, and the page that showed them would have to choose.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v1\", \"lines\": [{\"line\": 1, \"key\": \"rigatoni\"}, {\"line\": 1, \"key\": \"penne\"}]}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid"
+  }
+}

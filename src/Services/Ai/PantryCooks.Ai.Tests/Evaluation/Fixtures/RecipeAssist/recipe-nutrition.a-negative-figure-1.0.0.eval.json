@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.a-negative-figure",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "A negative figure is refused: nothing a line contributes is less than nothing.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": true, \"kcal\": -5, \"proteinGrams\": 1, \"fatGrams\": 1, \"carbohydrateGrams\": 1}, {\"line\": 2, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}]}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid"
+  }
+}

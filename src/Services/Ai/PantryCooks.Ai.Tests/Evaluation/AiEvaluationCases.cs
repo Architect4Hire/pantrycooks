@@ -4,7 +4,9 @@ using PantryCooks.Ai.Domain.Managers.Envelope;
 using PantryCooks.Ai.Domain.Managers.Moderation;
 using PantryCooks.Ai.Domain.Managers.Output;
 using PantryCooks.Ai.Domain.Managers.Prompts;
+using PantryCooks.Ai.Domain.Managers.RecipeAssist;
 using PantryCooks.Ai.Tests.Support;
+using PantryCooks.Recipes.Contracts;
 
 namespace PantryCooks.Ai.Tests.Evaluation;
 
@@ -36,6 +38,137 @@ public class AiEvaluationCases
 
     public static IEnumerable<object[]> ModerationScores =>
         AiEvaluationFixtureStore.Of(AiEvaluationKind.ModerationScoreValidation);
+
+    public static IEnumerable<object[]> RecipeTags =>
+        AiEvaluationFixtureStore.Of(AiEvaluationKind.RecipeTagsValidation);
+
+    public static IEnumerable<object[]> RecipeLineParses =>
+        AiEvaluationFixtureStore.Of(AiEvaluationKind.RecipeLineParseValidation);
+
+    public static IEnumerable<object[]> RecipeNutrition =>
+        AiEvaluationFixtureStore.Of(AiEvaluationKind.RecipeNutritionValidation);
+
+    /// <summary>
+    /// Runs the tag-proposal capability's own validator over a payload, against the terms the fixture says were
+    /// offered, and asserts the reason code a rejection carries (AI-04, RP.3.6).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RecipeTags))]
+    public void A_tag_proposal_is_validated_as_the_fixture_expects(AiEvaluationFixture fixture)
+    {
+        var offered = (fixture.Input["offered"] as JsonArray ?? [])
+            .Select(term => new RecipeAssistTermV1(
+                term!["facet"]!.GetValue<string>(), term["key"]!.GetValue<string>()))
+            .ToList();
+
+        var outcome = RecipeTagsValidator.Against(offered)(
+            fixture.Input["payload"]?.GetValue<string>(),
+            fixture.Input["expectedSchemaVersion"]!.GetValue<string>());
+
+        if (fixture.Expect["valid"]?.GetValue<bool>() == true)
+        {
+            Assert.True(outcome.Succeeded, $"{fixture}: {outcome.Failure?.ReasonCode}");
+
+            if (fixture.Expect["terms"] is JsonArray terms)
+            {
+                Assert.Equal(
+                    [.. terms.Select(term => $"{term!["facet"]!.GetValue<string>()}/{term["key"]!.GetValue<string>()}")],
+                    [.. outcome.Document!.Terms.Select(term => $"{term.Facet}/{term.Key}")]);
+            }
+
+            return;
+        }
+
+        Assert.False(outcome.Succeeded, fixture.ToString());
+        Assert.Equal(fixture.Expect["reasonCode"]!.GetValue<string>(), outcome.Failure!.ReasonCode);
+        AssertNothingOfThePayloadTravels(fixture, outcome.Failure);
+    }
+
+    /// <summary>
+    /// Runs the line-reading capability's own validator over a payload, against the candidates the fixture says were
+    /// offered beside each line (AI-04, RP.3.6).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RecipeLineParses))]
+    public void A_line_reading_is_validated_as_the_fixture_expects(AiEvaluationFixture fixture)
+    {
+        var lines = (fixture.Input["lines"] as JsonArray ?? [])
+            .Select(line => new RecipeAssistLineV1(
+                Guid.CreateVersion7(),
+                line!["text"]?.GetValue<string>() ?? "a line",
+                "needs-review",
+                [],
+                [
+                    .. (line["candidates"] as JsonArray ?? []).Select(key =>
+                        new RecipeAssistCandidateV1(Guid.CreateVersion7(), key!.GetValue<string>(), "An ingredient")),
+                ]))
+            .ToList();
+
+        var outcome = RecipeLineParseValidator.Against(lines)(
+            fixture.Input["payload"]?.GetValue<string>(),
+            fixture.Input["expectedSchemaVersion"]!.GetValue<string>());
+
+        if (fixture.Expect["valid"]?.GetValue<bool>() == true)
+        {
+            Assert.True(outcome.Succeeded, $"{fixture}: {outcome.Failure?.ReasonCode}");
+
+            if (fixture.Expect["keys"] is JsonArray keys)
+            {
+                Assert.Equal(
+                    [.. keys.Select(key => key!.GetValue<string>())],
+                    [.. outcome.Document!.Lines.Select(line => line.Key)]);
+            }
+
+            return;
+        }
+
+        Assert.False(outcome.Succeeded, fixture.ToString());
+        Assert.Equal(fixture.Expect["reasonCode"]!.GetValue<string>(), outcome.Failure!.ReasonCode);
+        AssertNothingOfThePayloadTravels(fixture, outcome.Failure);
+    }
+
+    /// <summary>
+    /// Runs the nutrition-estimate capability's own validator over a payload, against the number of lines the fixture
+    /// says were shown (AI-04, RP.3.6).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RecipeNutrition))]
+    public void A_nutrition_estimate_is_validated_as_the_fixture_expects(AiEvaluationFixture fixture)
+    {
+        var outcome = RecipeNutritionValidator.Against(fixture.Input["lineCount"]!.GetValue<int>())(
+            fixture.Input["payload"]?.GetValue<string>(),
+            fixture.Input["expectedSchemaVersion"]!.GetValue<string>());
+
+        if (fixture.Expect["valid"]?.GetValue<bool>() == true)
+        {
+            Assert.True(outcome.Succeeded, $"{fixture}: {outcome.Failure?.ReasonCode}");
+
+            if (fixture.Expect["known"] is { } known)
+            {
+                Assert.Equal(known.GetValue<int>(), outcome.Document!.Lines.Count(line => line.Known));
+            }
+
+            return;
+        }
+
+        Assert.False(outcome.Succeeded, fixture.ToString());
+        Assert.Equal(fixture.Expect["reasonCode"]!.GetValue<string>(), outcome.Failure!.ReasonCode);
+        AssertNothingOfThePayloadTravels(fixture, outcome.Failure);
+    }
+
+    /// <summary>
+    /// Whatever is wrong, the payload never travels in the reason: a message quoting it would put model output in a
+    /// log (<c>.claude/rules/ai.md</c>).
+    /// </summary>
+    private static void AssertNothingOfThePayloadTravels(AiEvaluationFixture fixture, AiOutputFailure failure)
+    {
+        var payload = fixture.Input["payload"]?.GetValue<string>();
+
+        if (!string.IsNullOrEmpty(payload) && payload.Length > 20)
+        {
+            Assert.DoesNotContain(payload, failure.Message, StringComparison.Ordinal);
+        }
+    }
 
     /// <summary>
     /// Runs the moderation-scoring capability's own validator over a payload and asserts the reason code a rejection

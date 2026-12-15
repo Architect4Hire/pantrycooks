@@ -312,6 +312,176 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("OutboxMessages", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistLineProposal", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("IngredientLineId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IngredientKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("TextFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("RecipeId", "Kind", "IngredientLineId");
+
+                    b.HasIndex("IngredientLineId");
+
+                    b.ToTable("RecipeAiLineProposals", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistNutritionLine", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("IngredientLineId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CarbohydrateGrams")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FatGrams")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Kcal")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Known")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProteinGrams")
+                        .HasColumnType("int");
+
+                    b.HasKey("RecipeId", "Kind", "IngredientLineId");
+
+                    b.HasIndex("IngredientLineId");
+
+                    b.ToTable("RecipeAiNutritionLines", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistProposal", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("ModelName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("PromptTemplateId")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("PromptTemplateVersion")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("RecipeVersionRead")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("RecipeId", "Kind");
+
+                    b.HasIndex("TaskId")
+                        .HasDatabaseName("IX_RecipeAiProposals_Task");
+
+                    b.ToTable("RecipeAiProposals", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "RequestedAt");
+
+                    b.ToTable("RecipeAiRequests", "recipes");
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistTagProposal", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("TermId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("RecipeId", "Kind", "TermId");
+
+                    b.ToTable("RecipeAiTagProposals", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1180,6 +1350,54 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("TaxonomyTermNames", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistLineProposal", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeIngredientLine", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistProposal", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("RecipeId", "Kind")
+                        .OnDelete(DeleteBehavior.ClientCascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistNutritionLine", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeIngredientLine", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistProposal", null)
+                        .WithMany("Nutrition")
+                        .HasForeignKey("RecipeId", "Kind")
+                        .OnDelete(DeleteBehavior.ClientCascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistProposal", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Recipes.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistTagProposal", b =>
+                {
+                    b.HasOne("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistProposal", null)
+                        .WithMany("Tags")
+                        .HasForeignKey("RecipeId", "Kind")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredientAllergen", b =>
                 {
                     b.HasOne("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", null)
@@ -1333,6 +1551,15 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasForeignKey("TermId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Assist.RecipeAssistProposal", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("Nutrition");
+
+                    b.Navigation("Tags");
                 });
 
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Ingredients.CatalogIngredient", b =>

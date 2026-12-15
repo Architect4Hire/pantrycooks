@@ -286,16 +286,18 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         // Recipes reads Catalog's taxonomy and ingredients when it starts, to backfill its projections (RP.1.6, PC-130);
         // Search reads Catalog's for the same reason, and Recipes' published recipes while its copy is empty (RP.1.13,
-        // PC-179); the AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4).
+        // PC-179); the AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4) and the
+        // member's own draft it was asked to read over from Recipes (AI-04, RP.3.6).
         Assert.Equal(
-            ["ai->community", "recipes->catalog", "search->catalog", "search->recipes"], allowed);
+            ["ai->community", "ai->recipes", "recipes->catalog", "search->catalog", "search->recipes"], allowed);
 
         Assert.Equal(allowed, referenced);
 
-        // And the AI service's hop is made by its Worker, which is where the work arrives: the edge is the service's,
-        // which is what the gateway mints against — a Worker carries its Api's credential — but discovery has to
-        // reach the host that actually calls (AI-07, RP.3.4).
+        // And the AI service's hops are made by its Worker, which is where the work arrives: the edge is the
+        // service's, which is what the gateway mints against — a Worker carries its Api's credential — but discovery
+        // has to reach the host that actually calls (AI-07, RP.3.4; AI-04, RP.3.6).
         Assert.Contains("community-api", model.ReferencesOf("ai-worker"), StringComparer.Ordinal);
+        Assert.Contains("recipes-api", model.ReferencesOf("ai-worker"), StringComparer.Ordinal);
     }
 
     private async Task<IReadOnlyDictionary<string, string>> EnvironmentOf(string name)
@@ -395,7 +397,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         Assert.Equal(
             [
-                "ai-events/community", "ai-events/identity",
+                "ai-events/community", "ai-events/identity", "ai-events/recipes",
                 "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
                 "community-events/identity", "community-events/recipes",
                 "identity-events/ai", "identity-events/catalog", "identity-events/community", "identity-events/media",
@@ -453,6 +455,17 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("recipes-events", "search",
                 ["Recipes.RecipeHidden.v1", "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeViewsRanked.v1"]),
             ("catalog-events", "search", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
+
+            // The AI service's capabilities answer their own asking service, each on its own subscription, so a
+            // moderation score is not delivered to Recipes and a cook's proposals are not delivered to Community.
+            // Ai.AiTaskFailed is on both: each consumer ignores a kind that is not its own (AI-07, RP.3.4; AI-04,
+            // RP.3.6).
+            ("ai-events", "community", ["Ai.AiTaskFailed.v1", "Ai.ModerationScored.v1"]),
+            ("ai-events", "recipes",
+                [
+                    "Ai.AiTaskFailed.v1", "Ai.RecipeLineParsesProposed.v1", "Ai.RecipeNutritionEstimated.v1",
+                    "Ai.RecipeTagsProposed.v1",
+                ]),
         })
         {
             var subscription = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
@@ -624,6 +637,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             "catalog-events", "catalog-events-recipes", "catalog-events-search", "catalog-events-identity",
             "community-events", "community-events-recipes", "community-events-identity",
             "ai-events", "ai-events-identity", "ai-events-community",
+
+            // And Recipes reads the three submission-assist answers, which is the second capability's asking service
+            // (AI-04, RP.3.6).
+            "ai-events-recipes",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

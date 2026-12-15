@@ -1,0 +1,31 @@
+{
+  "id": "recipe-line-parse.guessed-schema-version",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "A guessed version is refused before the keys are looked at.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v2\", \"lines\": []}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.schema_version_mismatch"
+  }
+}

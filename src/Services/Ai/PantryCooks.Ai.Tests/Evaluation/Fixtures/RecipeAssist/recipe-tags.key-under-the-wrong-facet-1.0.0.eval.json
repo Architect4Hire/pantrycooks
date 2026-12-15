@@ -1,0 +1,37 @@
+{
+  "id": "recipe-tags.key-under-the-wrong-facet",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeTagsValidation",
+  "description": "An offered key filed under a facet it does not belong to is refused: 'dessert' is a course and never a cuisine, and a tag on the wrong shelf is a recipe nobody finds.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.tags.v1\", \"terms\": [{\"facet\": \"cuisine\", \"key\": \"dessert\"}]}",
+    "expectedSchemaVersion": "recipe.tags.v1",
+    "offered": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "cuisine",
+        "key": "greek"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      },
+      {
+        "facet": "course",
+        "key": "dessert"
+      },
+      {
+        "facet": "meal-type",
+        "key": "dinner"
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unknown_field"
+  }
+}

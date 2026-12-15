@@ -1,0 +1,31 @@
+{
+  "id": "recipe-line-parse.invented-ingredient",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "A key nobody offered is refused: a model may not add an ingredient to Catalog's list, and it was shown every candidate there was.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v1\", \"lines\": [{\"line\": 1, \"key\": \"bucatini\"}]}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unknown_field"
+  }
+}

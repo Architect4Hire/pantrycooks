@@ -1,0 +1,37 @@
+{
+  "id": "recipe-tags.no-tags-passes",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeTagsValidation",
+  "description": "An empty list is a sound answer: 'none of these describes it' is a result, and the author is offered nothing rather than something wrong.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.tags.v1\", \"terms\": []}",
+    "expectedSchemaVersion": "recipe.tags.v1",
+    "offered": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "cuisine",
+        "key": "greek"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      },
+      {
+        "facet": "course",
+        "key": "dessert"
+      },
+      {
+        "facet": "meal-type",
+        "key": "dinner"
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "terms": []
+  }
+}

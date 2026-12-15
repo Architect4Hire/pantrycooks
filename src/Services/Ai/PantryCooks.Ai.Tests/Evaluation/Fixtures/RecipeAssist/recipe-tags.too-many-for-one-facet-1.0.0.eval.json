@@ -1,0 +1,45 @@
+{
+  "id": "recipe-tags.too-many-for-one-facet",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeTagsValidation",
+  "description": "More than the bound to one facet is refused rather than trimmed: an answer cut down to fit is an answer nobody gave, and a facet filled to the brim is a list to prune rather than a suggestion to accept.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.tags.v1\", \"terms\": [{\"facet\": \"cuisine\", \"key\": \"italian\"}, {\"facet\": \"cuisine\", \"key\": \"greek\"}, {\"facet\": \"cuisine\", \"key\": \"spanish\"}, {\"facet\": \"cuisine\", \"key\": \"french\"}]}",
+    "expectedSchemaVersion": "recipe.tags.v1",
+    "offered": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "cuisine",
+        "key": "greek"
+      },
+      {
+        "facet": "cuisine",
+        "key": "spanish"
+      },
+      {
+        "facet": "cuisine",
+        "key": "french"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      },
+      {
+        "facet": "course",
+        "key": "dessert"
+      },
+      {
+        "facet": "meal-type",
+        "key": "dinner"
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid"
+  }
+}

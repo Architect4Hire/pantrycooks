@@ -22,7 +22,8 @@ import {
   PcFieldComponent,
   PcFieldRowComponent,
   PcFormSectionComponent,
-  PcGeneratedLabelComponent,
+  PcGeneratedComponent,
+  PcGeneratedKind,
   PcNoticeComponent,
   PcPageHeadComponent,
   PcProgressComponent,
@@ -41,10 +42,13 @@ import {
 import { Problem } from '../../../models/account.models';
 import { MediaAsset } from '../../../models/media.models';
 import {
+  AssistKind,
+  AssistProposal,
   AuthorDecision,
   LinePreview,
   ParsedRational,
   Submission,
+  SubmissionAssist,
   SubmissionLine,
 } from '../../../models/submission.models';
 import { CatalogApiService } from '../../../services/catalog-api.service';
@@ -57,10 +61,14 @@ import {
   SubmissionsApiService,
 } from '../../../services/submissions-api.service';
 import {
+  ASSIST_ACCEPTS,
+  ASSIST_HEADINGS,
+  ASSIST_LEDES,
   DECISION_WORDS,
   PARSE_WORDS,
   STATUS_SENTENCES,
   STATUS_WORDS,
+  assistReason,
   parseTone,
   statusTone,
   submissionRefusal,
@@ -187,6 +195,13 @@ const PICTURE_POLL_MS = 1500;
 const PICTURE_POLLS = 40;
 
 /**
+ * How often the review step asks whether a model has answered, and how many times. A model call takes tens of
+ * seconds, so this waits longer than the photos step does and gives up after a few minutes rather than for ever.
+ */
+const ASSIST_POLL_MS = 2500;
+const ASSIST_POLLS = 60;
+
+/**
  * Writing one recipe (CM-01, RP.3.5), a flow: the head, the progress and stepper beside the step, and the step as
  * one wide topic card with its own sections and a footer of Back, Continue and Save and exit
  * (`DESIGN-SYSTEM.md`, "The third shape: a flow").
@@ -213,7 +228,7 @@ const PICTURE_POLLS = 40;
     PcFieldComponent,
     PcFieldRowComponent,
     PcFormSectionComponent,
-    PcGeneratedLabelComponent,
+    PcGeneratedComponent,
     PcNoticeComponent,
     PcPageHeadComponent,
     PcProgressComponent,
@@ -251,6 +266,10 @@ export class SubmissionFlowComponent {
   protected readonly difficulties = DIFFICULTIES;
   protected readonly facets = FACETS;
   protected readonly maxTerms = MAX_TERMS;
+  protected readonly assistHeadings = ASSIST_HEADINGS;
+  protected readonly assistLedes = ASSIST_LEDES;
+  protected readonly assistAccepts = ASSIST_ACCEPTS;
+  protected readonly assistReason = assistReason;
 
   /** The recipe the server holds, or null while it is being read or before it exists. */
   protected readonly submission = signal<Submission | null>(null);
@@ -298,6 +317,20 @@ export class SubmissionFlowComponent {
 
   /** What moderation decided about this recipe, newest first; read from Community (PC-305). */
   protected readonly decisions = signal<readonly AuthorDecision[]>([]);
+
+  // ---- AI help with the draft (AI-04, RP.3.6) ------------------------------------------------------------
+
+  /**
+   * What a model has proposed about this recipe, or null before it has been read. Always three proposals when it
+   * is there, so the panel draws the same three parts and reasons about no absences.
+   */
+  protected readonly assist = signal<SubmissionAssist | null>(null);
+
+  /** Which kind is being asked for, accepted or put aside, so only that part's buttons go busy. */
+  protected readonly assistBusy = signal<AssistKind | 'all' | null>(null);
+
+  /** What a refusal of an ask or an accept said, in the server's own words. */
+  protected readonly assistProblem = signal<Problem | null>(null);
 
   protected readonly step = computed(() => STEPS[this.stepIndex()]);
   protected readonly onLastStep = computed(() => this.stepIndex() === STEPS.length - 1);
@@ -404,12 +437,14 @@ export class SubmissionFlowComponent {
 
   private pictureWatch: ReturnType<typeof setTimeout> | null = null;
   private previewWatch: ReturnType<typeof setTimeout> | null = null;
+  private assistWatch: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       if (this.pictureWatch !== null) clearTimeout(this.pictureWatch);
       if (this.previewWatch !== null) clearTimeout(this.previewWatch);
+      if (this.assistWatch !== null) clearTimeout(this.assistWatch);
     });
 
     const id = this.route.snapshot.paramMap.get('id');
@@ -473,6 +508,7 @@ export class SubmissionFlowComponent {
 
     this.take(found.value);
     void this.loadDecisions(id);
+    void this.loadAssist(id);
   }
 
   /** Fills the form from what the server holds. The server's answer is the truth about the recipe. */
@@ -870,6 +906,176 @@ export class SubmissionFlowComponent {
 
     // A catalogue with no terms at all is a first use, not a failure: a deployment whose editors have added none.
     this.tagsState.set(Object.values(byKey).some((options) => options.length > 0) ? 'ready' : 'empty');
+  }
+
+  // ---- AI help with the draft (AI-04, RP.3.6) -----------------------------------------------------------
+
+  /**
+   * Whether this recipe is still being read over, so the panel draws the shape of what is coming rather than a
+   * spinner (`DESIGN-SYSTEM.md`): the server's own state, never a timer of the page's.
+   */
+  protected readonly assistWaiting = computed(() =>
+    (this.assist()?.proposals ?? []).some((proposal) => proposal.state === 'requested'),
+  );
+
+  /** Whether anything came back that the cook can act on. */
+  protected readonly assistAnswered = computed(() =>
+    (this.assist()?.proposals ?? []).some((proposal) => proposal.state !== 'not-requested'),
+  );
+
+  /**
+   * Which words the label uses, as the server answered them. Never the page's choice: how plainly a cook is told a
+   * model was involved is one answer for the whole product (`.claude/rules/ai.md`).
+   */
+  protected readonly assistKind = computed<PcGeneratedKind>(() => {
+    const answered = (this.assist()?.proposals ?? []).find((proposal) => proposal.generatedKind !== null);
+    return answered?.generatedKind === 'words' || answered?.generatedKind === 'picture'
+      ? answered.generatedKind
+      : 'reading';
+  });
+
+  /**
+   * The provenance line under the label: the server's own, from whichever proposal answered. One line for the
+   * panel, because every proposal in it came from the same run of the same build.
+   */
+  protected readonly assistProvenance = computed(
+    () => (this.assist()?.proposals ?? []).find((proposal) => proposal.provenance !== null)?.provenance ?? '',
+  );
+
+  /** What a refused ask or accept said, in the server's own words. */
+  protected readonly assistRefusal = computed(() =>
+    submissionRefusal(this.assistProblem(), 'That could not be done just now.'),
+  );
+
+  /** What one proposal has in it to take, which is what decides whether its button is offered. */
+  protected hasSomethingToTake(proposal: AssistProposal): boolean {
+    if (proposal.state !== 'ready') return false;
+
+    switch (proposal.kind) {
+      case 'recipe.tags':
+        return proposal.tags.some((tag) => tag.offered);
+      case 'recipe.line-parse':
+        return proposal.lines.some((line) => line.stillNeedsReading);
+      default:
+        return proposal.nutrition !== null;
+    }
+  }
+
+  /** Reads what a model has proposed, without waiting for it: the panel fills in when it arrives. */
+  private async loadAssist(recipeId: string): Promise<void> {
+    const found = await this.api.assist(recipeId);
+    if (!found.ok || this.destroyed) return;
+
+    this.assist.set(found.value);
+
+    // While an answer is still coming, read again in a moment — the AI service answers by event, so there is
+    // nothing for the browser to wait on. Bounded by the same count the photos step polls Media with.
+    if (found.value.proposals.some((proposal) => proposal.state === 'requested')) {
+      this.watchAssist(recipeId, ASSIST_POLLS);
+    }
+  }
+
+  private watchAssist(recipeId: string, left: number): void {
+    if (this.assistWatch !== null) clearTimeout(this.assistWatch);
+    if (left <= 0 || this.destroyed) return;
+
+    this.assistWatch = setTimeout(() => {
+      void (async () => {
+        const found = await this.api.assist(recipeId);
+        if (!found.ok || this.destroyed) return;
+
+        this.assist.set(found.value);
+
+        if (found.value.proposals.some((proposal) => proposal.state === 'requested')) {
+          this.watchAssist(recipeId, left - 1);
+        }
+      })();
+    }, ASSIST_POLL_MS);
+  }
+
+  /** Saves what is on screen, then asks for the recipe to be read over. */
+  protected async askForAssist(): Promise<void> {
+    const recipeId = this.submission()?.id;
+    if (!recipeId || this.assistBusy() !== null) return;
+
+    this.assistBusy.set('all');
+    this.assistProblem.set(null);
+
+    // A model must read what the cook actually wrote, not the reading the server happened to be holding.
+    if (this.editable() && !(await this.save())) {
+      this.assistBusy.set(null);
+      return;
+    }
+
+    const version = this.submission()?.version;
+
+    if (version === undefined || this.destroyed) {
+      this.assistBusy.set(null);
+      return;
+    }
+
+    const asked = await this.api.askForAssist(recipeId, version);
+    if (this.destroyed) return;
+
+    this.assistBusy.set(null);
+
+    if (!asked.ok) {
+      this.assistProblem.set(asked.problem);
+      return;
+    }
+
+    this.assist.set(asked.value);
+    this.said.set('Reading your recipe over.');
+    this.watchAssist(recipeId, ASSIST_POLLS);
+  }
+
+  /** Takes one proposal onto the recipe, then reads the recipe back: the server's answer is the truth about it. */
+  protected async acceptAssist(kind: AssistKind): Promise<void> {
+    const recipeId = this.submission()?.id;
+    const version = this.submission()?.version;
+    if (!recipeId || version === undefined || this.assistBusy() !== null) return;
+
+    this.assistBusy.set(kind);
+    this.assistProblem.set(null);
+
+    const accepted = await this.api.acceptAssist(recipeId, kind, version);
+    if (this.destroyed) return;
+
+    this.assistBusy.set(null);
+
+    if (!accepted.ok) {
+      this.assistProblem.set(accepted.problem);
+      return;
+    }
+
+    this.assist.set(accepted.value);
+    this.said.set(`${ASSIST_HEADINGS[kind]} added to your recipe.`);
+
+    // The accept wrote the recipe, so what the form holds is a reading behind: read it again rather than guessing
+    // what changed.
+    await this.read(recipeId);
+  }
+
+  /** Puts one proposal aside. It writes nothing about the recipe, so nothing is read back. */
+  protected async dismissAssist(kind: AssistKind): Promise<void> {
+    const recipeId = this.submission()?.id;
+    if (!recipeId || this.assistBusy() !== null) return;
+
+    this.assistBusy.set(kind);
+    this.assistProblem.set(null);
+
+    const put = await this.api.dismissAssist(recipeId, kind);
+    if (this.destroyed) return;
+
+    this.assistBusy.set(null);
+
+    if (!put.ok) {
+      this.assistProblem.set(put.problem);
+      return;
+    }
+
+    this.assist.set(put.value);
+    this.said.set(`${ASSIST_HEADINGS[kind]} put aside.`);
   }
 
   // ---- What moderation said -----------------------------------------------------------------------------

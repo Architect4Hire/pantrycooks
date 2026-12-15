@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.a-figure-omitted",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "An omitted figure is refused rather than deserialized to zero, which is the exact bug PC-302 names: a model that forgot the field would have answered 'this line contributes nothing'.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": true, \"proteinGrams\": 10, \"fatGrams\": 10, \"carbohydrateGrams\": 10}]}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json"
+  }
+}

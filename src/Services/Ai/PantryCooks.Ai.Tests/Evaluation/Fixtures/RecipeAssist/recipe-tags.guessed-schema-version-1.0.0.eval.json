@@ -1,0 +1,37 @@
+{
+  "id": "recipe-tags.guessed-schema-version",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeTagsValidation",
+  "description": "A version the server already pinned, guessed by the model, is refused before the values are looked at.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"1.0\", \"terms\": []}",
+    "expectedSchemaVersion": "recipe.tags.v1",
+    "offered": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "cuisine",
+        "key": "greek"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      },
+      {
+        "facet": "course",
+        "key": "dessert"
+      },
+      {
+        "facet": "meal-type",
+        "key": "dinner"
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.schema_version_mismatch"
+  }
+}

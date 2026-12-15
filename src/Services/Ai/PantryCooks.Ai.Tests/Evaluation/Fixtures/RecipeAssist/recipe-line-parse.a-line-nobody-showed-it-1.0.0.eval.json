@@ -1,0 +1,31 @@
+{
+  "id": "recipe-line-parse.a-line-nobody-showed-it",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "An answer about a line number outside the set it was shown is refused: there is no such line to be a reading of.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v1\", \"lines\": [{\"line\": 7, \"key\": \"rigatoni\"}]}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid"
+  }
+}

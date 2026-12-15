@@ -6,9 +6,12 @@ import { Outcome, Problem } from '../../models/account.models';
 import { Taxonomy } from '../../models/catalog.models';
 import { MediaAsset } from '../../models/media.models';
 import {
+  AssistKind,
+  AssistProposal,
   AuthorModerationPage,
   LinePreview,
   Submission,
+  SubmissionAssist,
   SubmissionPage,
   SubmissionSummary,
 } from '../../models/submission.models';
@@ -179,6 +182,65 @@ const READY_PICTURE: MediaAsset = {
   rejectionReason: null,
 };
 
+/** Three proposals nobody has asked for, which is what a draft reads as until its author asks (RP.3.6). */
+const NO_HELP_ASKED: SubmissionAssist = {
+  recipeId: 'd1',
+  version: 3,
+  askable: true,
+  asksToday: 0,
+  askLimit: 30,
+  proposals: [untouched('recipe.tags'), untouched('recipe.line-parse'), untouched('recipe.nutrition')],
+};
+
+/** The tags read over and answered; the other two had nothing to ask about. */
+const HELP_ASKED: SubmissionAssist = {
+  ...NO_HELP_ASKED,
+  asksToday: 3,
+  proposals: [
+    {
+      ...untouched('recipe.tags'),
+      state: 'ready',
+      generatedKind: 'reading',
+      provenance: 'fake-model, prompt recipe.tags 1.0.0',
+      answeredAt: '2026-12-15T10:00:00Z',
+      tags: [{ facet: 'cuisine', key: 'italian', name: 'Italian', offered: true }],
+    },
+    {
+      ...untouched('recipe.line-parse'),
+      state: 'unavailable',
+      reason: 'recipes.assist.no_lines_need_reading',
+    },
+    {
+      ...untouched('recipe.nutrition'),
+      state: 'unavailable',
+      reason: 'recipes.assist.servings_missing',
+    },
+  ],
+};
+
+/** The tags taken onto the recipe. */
+const HELP_TAKEN: SubmissionAssist = {
+  ...HELP_ASKED,
+  proposals: HELP_ASKED.proposals.map((proposal) =>
+    proposal.kind === 'recipe.tags' ? { ...proposal, state: 'accepted' as const } : proposal,
+  ),
+};
+
+function untouched(kind: AssistKind): AssistProposal {
+  return {
+    kind,
+    state: 'not-requested',
+    generatedKind: null,
+    provenance: null,
+    ofCurrentVersion: true,
+    reason: null,
+    answeredAt: null,
+    tags: [],
+    lines: [],
+    nutrition: null,
+  };
+}
+
 const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
 
 function refused(
@@ -231,6 +293,10 @@ describe('writing a recipe (RP.3.5)', () => {
       'submit',
       'previewLines',
       'decisions',
+      'assist',
+      'askForAssist',
+      'acceptAssist',
+      'dismissAssist',
     ]);
     api.list.and.resolveTo(ok(PAGE));
     api.get.and.resolveTo(ok(DRAFT));
@@ -239,6 +305,10 @@ describe('writing a recipe (RP.3.5)', () => {
     api.submit.and.resolveTo(ok(SENT));
     api.previewLines.and.resolveTo(ok(PREVIEW));
     api.decisions.and.resolveTo(ok(NOTHING_DECIDED));
+    api.assist.and.resolveTo(ok(NO_HELP_ASKED));
+    api.askForAssist.and.resolveTo(ok(HELP_ASKED));
+    api.acceptAssist.and.resolveTo(ok(HELP_TAKEN));
+    api.dismissAssist.and.resolveTo(ok(NO_HELP_ASKED));
 
     media = jasmine.createSpyObj<MediaApiService>('MediaApiService', ['uploadRecipePhoto', 'get']);
     media.uploadRecipePhoto.and.resolveTo(ok(READY_PICTURE));
@@ -418,6 +488,83 @@ describe('writing a recipe (RP.3.5)', () => {
 
     // With the moderators, so no longer the author's to change: the server said so, and the page obeys it.
     expect(button('Send it to be read')).toBeUndefined();
+  });
+
+  // ---- AI help with the draft (AI-04, RP.3.6) ------------------------------------------------------------
+
+  it('offers to read the recipe over, and saves what was typed before asking', async () => {
+    await open('/submit/r1');
+    for (let step = 0; step < 5; step++) await press('Continue');
+
+    expect(text()).toContain('Want a hand?');
+    await press('Read my recipe over');
+
+    // Saved first: a model must read what the cook actually wrote, not the reading the server was holding.
+    expect(api.save).toHaveBeenCalled();
+    expect(api.askForAssist).toHaveBeenCalledWith('r1', DRAFT.version);
+  });
+
+  it('draws what came back under the label and the provenance the server gave', async () => {
+    api.assist.and.resolveTo(ok(HELP_ASKED));
+    await open('/submit/r1');
+    for (let step = 0; step < 5; step++) await press('Continue');
+
+    // The label's words and its line are the server's; no page invents either.
+    expect(text()).toContain('Read by AI');
+    expect(text()).toContain('fake-model, prompt recipe.tags 1.0.0');
+    expect(text()).toContain('Italian');
+
+    // A kind there was nothing to ask about says what to do instead, rather than showing a blank.
+    expect(text()).toContain('Say how many it serves');
+    expect(text()).toContain('We understood every ingredient line');
+  });
+
+  it('takes a proposal only when the cook says so, and reads the recipe back after', async () => {
+    api.assist.and.resolveTo(ok(HELP_ASKED));
+    await open('/submit/r1');
+    for (let step = 0; step < 5; step++) await press('Continue');
+
+    // Nothing has been written: a proposal is beside the recipe until it is taken.
+    expect(api.acceptAssist).not.toHaveBeenCalled();
+
+    await press('Add these tags');
+
+    expect(api.acceptAssist).toHaveBeenCalledWith('r1', 'recipe.tags', DRAFT.version);
+
+    // The accept wrote the recipe, so the form reads it again rather than guessing what changed.
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers nothing to take for a kind that came back empty-handed', async () => {
+    api.assist.and.resolveTo(ok(HELP_ASKED));
+    await open('/submit/r1');
+    for (let step = 0; step < 5; step++) await press('Continue');
+
+    // The two that had nothing to ask about have nothing to accept or put aside either.
+    expect(button('Use these readings')).toBeUndefined();
+    expect(button('Keep this estimate')).toBeUndefined();
+  });
+
+  it('says what a refused ask said, in the server’s own words', async () => {
+    api.askForAssist.and.resolveTo(
+      refused(429, 'recipes.assist.allowance.exhausted', 'You have asked as much as PantryCooks does in a day.'),
+    );
+
+    await open('/submit/r1');
+    for (let step = 0; step < 5; step++) await press('Continue');
+    await press('Read my recipe over');
+
+    expect(text()).toContain('You have asked as much as PantryCooks does in a day.');
+  });
+
+  it('offers no help at all for a recipe the author can no longer change', async () => {
+    api.get.and.resolveTo(ok(SENT));
+    api.assist.and.resolveTo(ok({ ...NO_HELP_ASKED, askable: false }));
+    await open('/submit/r1');
+    for (let step = 0; step < 5; step++) await press('Continue');
+
+    expect(text()).not.toContain('Want a hand?');
+    expect(button('Read my recipe over')).toBeUndefined();
   });
 
   it('shows a refused recipe as read-only, with what the moderators asked for', async () => {

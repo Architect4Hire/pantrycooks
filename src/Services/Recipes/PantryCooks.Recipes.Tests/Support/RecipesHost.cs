@@ -79,6 +79,10 @@ public sealed class RecipesHost : IAsyncDisposable
                     services.AddScoped<TaxonomyTermChangedConsumer>();
                     services.AddScoped<IngredientChangedConsumer>();
                     services.AddScoped<ModerationDecidedConsumer>();
+                    services.AddScoped<RecipeTagsProposedConsumer>();
+                    services.AddScoped<RecipeLineParsesProposedConsumer>();
+                    services.AddScoped<RecipeNutritionEstimatedConsumer>();
+                    services.AddScoped<RecipeAssistFailedConsumer>();
 
                     configure?.Invoke(services);
                 },
@@ -86,7 +90,11 @@ public sealed class RecipesHost : IAsyncDisposable
                     .Subscribe<MediaReadyV1, MediaReadyConsumer>()
                     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
                     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
-                    .Subscribe<ModerationDecidedV1, ModerationDecidedConsumer>()),
+                    .Subscribe<ModerationDecidedV1, ModerationDecidedConsumer>()
+                    .Subscribe<Ai.Contracts.RecipeTagsProposedV1, RecipeTagsProposedConsumer>()
+                    .Subscribe<Ai.Contracts.RecipeLineParsesProposedV1, RecipeLineParsesProposedConsumer>()
+                    .Subscribe<Ai.Contracts.RecipeNutritionEstimatedV1, RecipeNutritionEstimatedConsumer>()
+                    .Subscribe<Ai.Contracts.AiTaskFailedV1, RecipeAssistFailedConsumer>()),
             catalog,
             ingredients,
             caller);
@@ -285,6 +293,58 @@ public sealed class RecipesHost : IAsyncDisposable
         Assert.True(created.Succeeded, created.Error?.Code);
         return created.Value!;
     }
+
+    /// <summary>One call to a member's AI-help routes, as the account <see cref="Caller"/> currently names.</summary>
+    public Task<T> Assist<T>(Func<IRecipeAssistFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeAssistFacade>()));
+
+    /// <summary>Signs in as <paramref name="accountId"/> and runs one call to that account's AI help (RP.3.6).</summary>
+    public Task<T> AssistAs<T>(Guid accountId, Func<IRecipeAssistFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+        return Assist(call);
+    }
+
+    /// <summary>
+    /// One draft as the AI service reads it over Recipes' internal API (RP.3.6), acting as the service rather than as
+    /// a person — which is how the Worker calls it.
+    /// </summary>
+    public Task<Contracts.RecipeAssistDraftV1?> DraftReadAsync(Guid recipeId, Guid accountId)
+    {
+        Caller.Service("ai");
+
+        return Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeDraftFacade>()
+            .DescribeAsync(recipeId, accountId, CancellationToken.None));
+    }
+
+    /// <summary>Delivers one of the AI service's answers through the consumer host, as the broker would.</summary>
+    public Task<DeliveryResult> DeliverAssistAsync<TMessage>(TMessage answer, int deliveryCount = 1)
+        where TMessage : class, BuildingBlocks.Messages.IIntegrationEvent =>
+        Host.DeliverAsync(answer, deliveryCount: deliveryCount);
+
+    /// <summary>Every AI proposal row about one recipe, whichever account its recipe belongs to.</summary>
+    public Task<List<(string Kind, string State, Guid? TaskId, string? Reason, int Tags, int Lines, int Nutrition)>>
+        AssistRowsAsync(Guid recipeId) =>
+        Host.QueryAsync(async context => (await context.RecipeAssistProposals.AsNoTracking()
+                .Where(row => row.RecipeId == recipeId)
+                .Select(row => new
+                {
+                    row.Kind,
+                    row.State,
+                    row.TaskId,
+                    row.FailureReason,
+                    Tags = row.Tags.Count,
+                    Lines = row.Lines.Count,
+                    Nutrition = row.Nutrition.Count,
+                })
+                .ToListAsync().ConfigureAwait(false))
+            .Select(row => (row.Kind, row.State, row.TaskId, row.FailureReason, row.Tags, row.Lines, row.Nutrition))
+            .OrderBy(row => row.Kind, StringComparer.Ordinal)
+            .ToList());
+
+    /// <summary>How many ask rows the schema holds in all, whichever account they belong to.</summary>
+    public Task<int> AssistRequestCountAsync() =>
+        Host.QueryAsync(context => context.RecipeAssistRequests.IgnoreQueryFilters().CountAsync());
 
     /// <summary>How many submission rows the schema holds in all, whichever account they belong to.</summary>
     public Task<int> SubmissionRowCountAsync() =>

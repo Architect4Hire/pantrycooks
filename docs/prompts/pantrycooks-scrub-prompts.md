@@ -3259,7 +3259,7 @@ for each step and a resumed draft; report anything that differs from what was as
   compiles and has never executed, and the pages were never opened in a browser — the flow's layout, its focus
   between steps and the photo upload against real Media are read rather than seen.
 
-## RP.3.6 AI help for submissions: tags, parsing and nutrition estimate — MVP
+## RP.3.6 AI help for submissions: tags, parsing and nutrition estimate — MVP — done
 
 ```text
 SCOPE: On submission, AI proposes tags, parses lines the parser could not, and estimates nutrition, all shown to
@@ -3271,6 +3271,59 @@ UTILIZATION: ai-safety-reviewer after implementation.
 BEHAVIOR: Inspect what exists; show the prompts and the review UI; wait for approval; implement; verify with an
 evaluation set; report anything that differs from what was asked.
 ```
+
+- Decisions: `docs/architecture-decisions/rp-3-6-submission-assist.md` (PC-311…PC-319). The owner settled four
+  questions before implementation. **"On submission" means during the submission flow** (PC-311): a submitted recipe
+  is not its author's to change, so help asked for at submit time could not be accepted by the person the prompt says
+  accepts it — the author asks from the review step, before sending, and the ask saves the draft first so a model
+  reads what the cook actually wrote. **The author's own AI allowance pays** (PC-312), unlike RP.3.4's platform
+  account: the help is theirs, and it keeps the envelope's cross-owner check live, which a shared platform key makes
+  inert. **The nutrition estimate is per ingredient line** (PC-314), with Recipes summing and dividing by the serving
+  count, because every prompt's policy forbids a model to total or scale anything. **A line reading proposes the
+  canonical ingredient and nothing else** (PC-315), from candidates Recipes' own matcher found.
+- **Three capabilities, not one, and that is structural** (PC-313): `CautionFor` gives one prompt one safety class,
+  and these need `None`, `DietaryOrAllergen` and `NutritionEstimate` — one capability would have to send a weaker
+  caution than two of its parts call for. `NutritionEstimate` is the class RP.3.3 wrote and nothing had used.
+- **Nothing a model proposed touches a recipe except through the author's accept.** Proposals hang off the recipe in
+  four new tables with no owner key (PC-317), because the answers arrive as events with no caller's account; the
+  fifth table is the ask, which is `IAccountOwned` and is what the per-account daily limit counts, for the reason
+  `RecipeSubmissions` is a table (PC-307). Accepting a reading writes `confirmed` — a person's reading (PC-145) — and
+  only onto a line whose text has not changed since.
+- **A question with no content in it is never asked** (PC-318): no taxonomy, no `needs-review` line, or no serving
+  count, and Recipes records the reason itself rather than spending a cook's allowance on silence. The AI service
+  refuses the same three for the race, before any provider call, so the hold settles at nought.
+- Candidates widen the parser deliberately (PC-316): the grammar never splits a phrase, so `no-ingredient` — the
+  commonest failure — would have nothing to offer; this asks each word of the item too. Its limit is recorded: the
+  projection indexes whole names, so "chicken thighs" offers nothing against a catalogue entry of "chicken breast".
+- Review: `@ai-safety-reviewer` and `@household-isolation-auditor` both ran, and between them found **one defect that
+  would have put the wrong ingredient on a cook's recipe**: a reading accepted onto a line its author had since
+  rewritten (PC-320). A rewritten line is often still `needs-review`, so every other guard passed — "2 cups flour or
+  oat flour", read as flour, rewritten to "1 cup almond milk", accepted, and RP.1.9 then answers that the recipe
+  contains no nuts. The reading is now held to the words it was made of by a fingerprint, which is what
+  `RecipeTagOverride.LinesFingerprint` already does for a moderator's permissive override. And **one that left data
+  behind after a deletion** (PC-321): `RecipeAiRequests` was declared `AccountErasure.Delete` and nothing deleted it,
+  which the coverage guard cannot see because it checks how a table is listed and not that the deletion runs.
+  Seven more are fixed, each shown to fail without its fix: an ingredient id believed rather than checked to exist;
+  a late answer reopening a proposal its author had already decided; a line-proposal read joined on the line id
+  alone; an estimate that read nothing giving a total of zero; `linesUnknown` undercounting a recipe longer than the
+  read cap; a prompt not stating the bounds its own validator enforces; and a tags ceiling a sound answer could
+  overrun. Five findings were **checked and recorded rather than changed**, with the reason — including that
+  Community still receives a draft's failure event, which RP.3.4's own documentation predicted and which it throws
+  away. One claim was **checked and refuted**: the submission's create has no erased-account tombstone check either,
+  so adding one to the ask alone would have been the inconsistency.
+- One tension is recorded for the owner: the per-line shape keeps the model out of the totalling and the scaling, but
+  estimating what "2 tbsp of olive oil" contributes still means going from a volume to a mass, which the policy
+  segment tells it not to do. The owner chose this over the per-100 g alternative knowing its cost — most of a cook's
+  first recipe coming back missing — and the words are in the decision record for whoever reads the two together.
+- Verification: Recipes **909** (up from 876), AI **308** (up from 262, with 30 new evaluation fixtures under three
+  new kinds and three new case runners), Community 70, Identity 163, Catalog 312, Media 141, Search 141 (33 skipped),
+  BuildingBlocks 217, Platform 211, and the web's **389 app specs** (up from 383) and 624 library specs, page
+  contract clean, no new exemption, Prettier clean. Recipes' OpenAPI snapshot and the AI service's events snapshot
+  regenerated and diffed field by field — nothing removed, nothing changed. One migration creates five
+  `recipes.RecipeAi*` tables. **Not run:** the live AppHost, so the loop from a browser through the emulator to a real
+  model and back has never executed; the pages were never opened in a browser; and **no real model has answered any of
+  these three prompts** — every test is structural against fakes and the live check has no case for them, so whether a
+  model declines a headnote asking it to tag a recipe vegan is a question nobody has asked yet.
 
 ## RP.3.7 Ratings and reviews — MVP
 

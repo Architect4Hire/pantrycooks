@@ -34,8 +34,41 @@ public static class AiTaskKinds
     /// </remarks>
     public const string ModerationScore = "moderation.score";
 
+    /// <summary>
+    /// Reads a member's own draft recipe and proposes the taxonomy terms it would be browsed by (AI-04, RP.3.6).
+    /// </summary>
+    /// <remarks>
+    /// Proposals, always: the terms are shown to the author, who accepts them or does not, and nothing is on the
+    /// recipe until they do. They are shelves to browse by and never a statement about the food — a main ingredient
+    /// term decides nothing about an allergen or a pantry (<c>.claude/rules/recipes.md</c>).
+    /// </remarks>
+    public const string RecipeTags = "recipe.tags";
+
+    /// <summary>
+    /// Reads the ingredient lines the deterministic parser was not sure of and proposes, for each, which canonical
+    /// ingredient it names — from candidates Recipes' own matcher found (AI-04, RP.3.6).
+    /// </summary>
+    /// <remarks>
+    /// The model ranks what domain code already filtered (<c>.claude/rules/ai.md</c>). A proposal becomes a trusted
+    /// parse only when its author confirms it, which is a person's reading and is what <c>confirmed</c> means
+    /// (PC-145).
+    /// </remarks>
+    public const string RecipeLineParse = "recipe.line-parse";
+
+    /// <summary>
+    /// Estimates what each ingredient line of a member's own draft contributes, so Recipes can total it per serving
+    /// (AI-04, RP.3.6).
+    /// </summary>
+    /// <remarks>
+    /// <b>Per line, never per serving.</b> The model estimates one line at a time and totals nothing: the sum and the
+    /// division by the author's serving count are Recipes' deterministic arithmetic, as every other figure a cook is
+    /// shown is (<c>.claude/rules/ai.md</c>, "Deterministic work stays deterministic").
+    /// </remarks>
+    public const string RecipeNutrition = "recipe.nutrition";
+
     /// <summary>Every kind this version of the platform knows. A kind absent from here is refused.</summary>
-    public static IReadOnlyList<string> All { get; } = [ModerationScore];
+    public static IReadOnlyList<string> All { get; } =
+        [ModerationScore, RecipeTags, RecipeLineParse, RecipeNutrition];
 }
 
 /// <summary>

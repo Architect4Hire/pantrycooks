@@ -120,6 +120,22 @@ public static class RecipesInternalRoutes
 
     /// <summary>How many recipes one page of <see cref="PublishedRecipes"/> holds.</summary>
     public const int MaxPublishedPage = 100;
+
+    /// <summary>
+    /// One member's own draft, as the AI service reads it before proposing tags, line readings or a nutrition
+    /// estimate (AI-04, RP.3.6). <c>?account=</c> names the account the work is being done for, and the recipe is
+    /// resolved inside it: a recipe that account did not write answers exactly as one that does not exist.
+    /// </summary>
+    /// <remarks>
+    /// One synchronous read, made by a worker rather than inside anybody's request, and the only hop that run makes.
+    /// It answers for a draft and for nothing else: a recipe with the moderators, a published one and a private copy
+    /// are all 404 here, because the help is help with writing and there is nothing to write once a recipe has gone.
+    /// </remarks>
+    public const string AssistDraft = "internal/v1/recipes/assist";
+
+    /// <summary>That route for one recipe, read for one account.</summary>
+    public static string AssistDraftFor(Guid recipeId, Guid accountId) =>
+        $"{AssistDraft}/{recipeId:D}?account={accountId:D}";
 }
 
 /// <summary>
@@ -143,5 +159,33 @@ public sealed class RecipesInternalClient(HttpClient http)
         var page = await http.GetFromJsonAsync<PublishedRecipesPageV1>(route, cancellationToken).ConfigureAwait(false);
 
         return page ?? throw new HttpRequestException("Recipes answered the published-recipe read with no body.");
+    }
+
+    /// <summary>
+    /// One member's own draft, or null when Recipes holds no draft with that id for that account — which a recipe
+    /// since sent, published or deleted all look like, and none of which is worth retrying.
+    /// </summary>
+    /// <exception cref="HttpRequestException">Recipes could not be reached, or refused.</exception>
+    public async Task<RecipeAssistDraftV1?> GetAssistDraftAsync(
+        Guid recipeId, Guid accountId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+
+        using var answer = await http
+            .GetAsync(
+                new Uri(RecipesInternalRoutes.AssistDraftFor(recipeId, accountId), UriKind.Relative),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (answer.StatusCode is System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        answer.EnsureSuccessStatusCode();
+
+        return await answer.Content
+            .ReadFromJsonAsync<RecipeAssistDraftV1>(cancellationToken)
+            .ConfigureAwait(false);
     }
 }

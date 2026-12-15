@@ -7,6 +7,7 @@ using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Data;
 using PantryCooks.Recipes.Domain.Facade;
 using PantryCooks.Recipes.Domain.Gateways.Catalog;
+using PantryCooks.Recipes.Domain.Managers.Assist;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Samples;
 using PantryCooks.Recipes.Domain.Managers.Views;
@@ -35,6 +36,10 @@ public static class RecipesDomain
         builder.Services.AddOptions<SubmissionOptions>()
             .Bind(builder.Configuration.GetSection(SubmissionOptions.Section));
 
+        // Whether a member may ask for a draft to be read over, and how often (RP.3.6, AI-04).
+        builder.Services.AddOptions<RecipeAssistOptions>()
+            .Bind(builder.Configuration.GetSection(RecipeAssistOptions.Section));
+
         // Whether a developer's empty library fills itself with sample recipes (RP.1.17). Off unless a host says so.
         builder.Services.AddOptions<SampleRecipeOptions>()
             .Bind(builder.Configuration.GetSection(SampleRecipeOptions.SectionName));
@@ -55,6 +60,9 @@ public static class RecipesDomain
         services.AddScoped<IRecipeTagFacade, RecipeTagFacade>();
         services.AddScoped<IRecipeBoxFacade, RecipeBoxFacade>();
         services.AddScoped<IRecipeSubmissionFacade, RecipeSubmissionFacade>();
+        services.AddScoped<IRecipeAssistFacade, RecipeAssistFacade>();
+        services.AddScoped<IRecipeDraftFacade, RecipeDraftFacade>();
+        services.AddScoped<IRecipeAssistAnswerFacade, RecipeAssistAnswerFacade>();
 
         services.AddScoped<IRecipeSitemapFacade, RecipeSitemapFacade>();
         services.AddScoped<IRecipePublicationFacade, RecipePublicationFacade>();
@@ -65,6 +73,7 @@ public static class RecipesDomain
         services.AddScoped<IRecipeContentBusiness, RecipeContentBusiness>();
         services.AddScoped<IRecipeAdminBusiness, RecipeAdminBusiness>();
         services.AddScoped<IRecipeSubmissionBusiness, RecipeSubmissionBusiness>();
+        services.AddScoped<IRecipeAssistBusiness, RecipeAssistBusiness>();
         services.AddScoped<IRecipeModerationBusiness, RecipeModerationBusiness>();
         services.AddScoped<IRecipePictureProjectionBusiness, RecipePictureProjectionBusiness>();
         services.AddScoped<ITaxonomyProjectionBusiness, TaxonomyProjectionBusiness>();
@@ -91,6 +100,12 @@ public static class RecipesDomain
             .Validate(options => options.MaxSubmissionsADay > 0, $"{SubmissionOptions.Section}:MaxSubmissionsADay must be positive.")
             .ValidateOnStart();
 
+        // How much AI help one account may ask for (RP.3.6). Defaults without configuration, so a test host that
+        // calls only this still resolves them.
+        services.AddOptions<RecipeAssistOptions>()
+            .Validate(options => options.MaxAsksADay > 0, $"{RecipeAssistOptions.Section}:MaxAsksADay must be positive.")
+            .ValidateOnStart();
+
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();
         services.AddScoped<ITaxonomyProjectionDataLayer, TaxonomyProjectionDataLayer>();
@@ -99,6 +114,8 @@ public static class RecipesDomain
         services.AddScoped<IIngredientProjectionRepository, IngredientProjectionRepository>();
         services.AddScoped<IRecipeBoxDataLayer, RecipeBoxDataLayer>();
         services.AddScoped<IRecipeBoxRepository, RecipeBoxRepository>();
+        services.AddScoped<IRecipeAssistDataLayer, RecipeAssistDataLayer>();
+        services.AddScoped<IRecipeAssistRepository, RecipeAssistRepository>();
 
         // Over Catalog's typed internal client, which the Api registers with its service token and discovery
         // (AddInternalServiceClient); a test host gives the gateway a stand-in instead.

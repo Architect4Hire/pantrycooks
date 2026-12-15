@@ -217,6 +217,13 @@ internal interface IRecipeRepository
     /// <returns>How many rows went.</returns>
     Task<int> StageSubmissionErasureAsync(Guid accountId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Stages the deletion of every record of this account having asked for a draft to be read over (RP.3.6): the
+    /// account's own, so it goes with the account. Not saved.
+    /// </summary>
+    /// <returns>How many rows went.</returns>
+    Task<int> StageAssistErasureAsync(Guid accountId, CancellationToken cancellationToken);
+
     /// <summary>Stages clearing the account from every tag override and tag audit entry it made (RP.1.9). Not saved.</summary>
     Task StageModeratorErasureAsync(Guid accountId, CancellationToken cancellationToken);
 
@@ -502,6 +509,25 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         context.RecipeSubmissions.RemoveRange(sent);
         return sent.Count;
+    }
+
+    /// <summary>
+    /// Deletes every record of this account having asked for one of its drafts to be read over (AI-04, RP.3.6). The
+    /// account's own, so it goes with the account; the proposals themselves are the recipe's and name nobody. Not
+    /// saved: the erasure saves it with its answer.
+    /// </summary>
+    /// <returns>How many rows went.</returns>
+    public async Task<int> StageAssistErasureAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        // `IgnoreQueryFilters` for the same reason as the submissions above, and under the same listed exemption:
+        // the deletion's handler acts as the service and has no account, so the filter would answer nothing and
+        // these rows would outlive the person — which they did until the isolation audit found it.
+        var asked = await context.RecipeAssistRequests.IgnoreQueryFilters()
+            .Where(request => request.AccountId == accountId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        context.RecipeAssistRequests.RemoveRange(asked);
+        return asked.Count;
     }
 
     /// <summary>

@@ -25,6 +25,9 @@ public static partial class AnalyticsPolicy
     public const int MaxLines = 10_000;
     public const int MaxSteps = 500;
     public const int MaxServings = 1_000;
+
+    /// <summary>How many kinds of AI help one ask may cover (RP.3.6): tags, line readings and a nutrition estimate.</summary>
+    public const int MaxAssistKinds = 3;
     public const int MaxRating = 5;
 
     /// <summary>Thirty days: longer than any cooking session, and a bound a wrong clock cannot pass.</summary>

@@ -312,16 +312,19 @@ public class RunPipelineTests
         Assert.False(new AiTaskCatalog().Offers(Contracts.AiTaskKinds.ModerationScore));
         Assert.False(new AiTaskCatalog().Offers("recipe.adaptation"));
 
-        // And what this build offers is exactly the published vocabulary: moderation pre-scoring, and nothing the
-        // later prompts have not brought yet (AI-07, RP.3.4).
+        // And what this build offers is exactly the published vocabulary: moderation pre-scoring (AI-07, RP.3.4) and
+        // the three pieces of submission assist (AI-04, RP.3.6), and nothing the later prompts have not brought yet.
         var catalog = new AiTaskCatalog();
         AiDomain.Capabilities(catalog);
 
         Assert.Equal(
-            [.. Contracts.AiTaskKinds.All],
+            [.. Contracts.AiTaskKinds.All.Order(StringComparer.Ordinal)],
             [.. catalog.All.Select(descriptor => descriptor.Kind).Order(StringComparer.Ordinal)]);
 
         Assert.True(catalog.Offers(Contracts.AiTaskKinds.ModerationScore));
+        Assert.True(catalog.Offers(Contracts.AiTaskKinds.RecipeTags));
+        Assert.True(catalog.Offers(Contracts.AiTaskKinds.RecipeLineParse));
+        Assert.True(catalog.Offers(Contracts.AiTaskKinds.RecipeNutrition));
         Assert.False(catalog.Offers("recipe.adaptation"));
     }
 

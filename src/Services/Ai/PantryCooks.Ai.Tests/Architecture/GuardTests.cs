@@ -63,6 +63,16 @@ public class EventContractTests
             [
                 "Ai.ModerationScored.v1.PromptTemplateId",
                 "Ai.ModerationScored.v1.PromptTemplateVersion",
+
+                // And the same two on each of the three submission-assist answers (AI-04, RP.3.6), for the same
+                // reason: Recipes draws each proposal's provenance line under its generated label from them, and the
+                // identity of a prompt is not a word of its body.
+                "Ai.RecipeTagsProposed.v1.PromptTemplateId",
+                "Ai.RecipeTagsProposed.v1.PromptTemplateVersion",
+                "Ai.RecipeLineParsesProposed.v1.PromptTemplateId",
+                "Ai.RecipeLineParsesProposed.v1.PromptTemplateVersion",
+                "Ai.RecipeNutritionEstimated.v1.PromptTemplateId",
+                "Ai.RecipeNutritionEstimated.v1.PromptTemplateVersion",
             ]));
 
     [Fact]
@@ -82,6 +92,14 @@ public class EventContractTests
         // work found where the lifecycle event says only that it finished (PC-18).
         Assert.Contains(
             "AddSubscriber(\"community\",ordered:false,\"Ai.ModerationScored.v1\",\"Ai.AiTaskFailed.v1\")",
+            compact,
+            StringComparison.Ordinal);
+
+        // And Recipes reads the three submission-assist answers and the failure that says there is none (AI-04,
+        // RP.3.6). Its own subscription, filtered to its own three, so a moderation score is not delivered to it.
+        Assert.Contains(
+            "AddSubscriber(\"recipes\",ordered:false,\"Ai.RecipeTagsProposed.v1\",\"Ai.RecipeLineParsesProposed.v1\","
+            + "\"Ai.RecipeNutritionEstimated.v1\",\"Ai.AiTaskFailed.v1\")",
             compact,
             StringComparison.Ordinal);
 

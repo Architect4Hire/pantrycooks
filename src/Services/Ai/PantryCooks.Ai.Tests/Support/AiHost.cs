@@ -12,6 +12,7 @@ using PantryCooks.Ai.Domain.Gateways;
 using PantryCooks.Ai.Domain.Managers.Metering;
 using PantryCooks.Ai.Domain.Managers.Moderation;
 using PantryCooks.Ai.Domain.Managers.Prompts;
+using PantryCooks.Ai.Domain.Managers.RecipeAssist;
 using PantryCooks.Ai.Domain.Managers.Tasks;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Messaging;
@@ -60,6 +61,16 @@ public sealed class AiHost : IAsyncDisposable
     /// that does not run it.
     /// </summary>
     public FakeModerationQueue? Queue { get; private set; }
+
+    /// <summary>
+    /// Recipes' draft read, where the three submission-assist capabilities read the recipe they were asked to read
+    /// over; null on a host that does not run them.
+    /// </summary>
+    public FakeRecipeDrafts? Drafts { get; private set; }
+
+    /// <summary>The three kinds the submission assist offers (AI-04, RP.3.6).</summary>
+    private static string[] AssistKinds =>
+        [AiTaskKinds.RecipeTags, AiTaskKinds.RecipeLineParse, AiTaskKinds.RecipeNutrition];
 
     /// <summary>
     /// Builds a host.
@@ -176,6 +187,77 @@ public sealed class AiHost : IAsyncDisposable
             withCapability: false);
 
         host.Queue = queue;
+        return host;
+    }
+
+    /// <summary>
+    /// A host running the three real submission-assist capabilities (AI-04, RP.3.6): their descriptors, their
+    /// handlers, the service's own prompt templates, and a draft read a test fills.
+    /// </summary>
+    /// <remarks>
+    /// The templates are the <b>Domain's</b> and the figures are the <b>Worker's</b>, for the same reasons
+    /// <see cref="WithModerationScoringAsync"/> uses them: a prompt loaded only in a test would fail
+    /// <c>AiCapabilityCheck</c> in a deployment, and an estimate a test invented would say nothing about what a
+    /// deployment meters.
+    /// </remarks>
+    public static async Task<AiHost> WithRecipeAssistAsync(Action<AiQuotaOptions>? settings = null)
+    {
+        var caller = new TestCaller();
+        caller.AsService(AiService.Name);
+
+        var provider = new FakeChatClient();
+        var drafts = new FakeRecipeDrafts();
+
+        var host = new AiHost(
+            await ServiceTestHost<AiDbContext>.CreateAsync(
+                AiDomain.ServiceName,
+                services =>
+                {
+                    AiDomain.AddAi(services, AiDomain.Capabilities);
+
+                    services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
+                    services.Replace(ServiceDescriptor.Singleton<IChatClient>(provider));
+
+                    services.Configure<AiQuotaOptions>(options =>
+                    {
+                        foreach (var kind in AssistKinds)
+                        {
+                            options.TaskEstimates[kind] = ShippedAiSettings.EstimateFor(kind);
+                        }
+
+                        settings?.Invoke(options);
+                    });
+
+                    services.Configure<AiGatewayOptions>(options =>
+                    {
+                        foreach (var kind in AssistKinds)
+                        {
+                            options.MaxOutputTokensByKind[kind] = ShippedAiSettings.CeilingFor(kind);
+                        }
+                    });
+
+                    services.AddScoped<IAiTaskHandler, RecipeTagsHandler>();
+                    services.AddScoped<IAiTaskHandler, RecipeLineParseHandler>();
+                    services.AddScoped<IAiTaskHandler, RecipeNutritionHandler>();
+                    services.AddSingleton<IRecipeDraftGateway>(drafts);
+
+                    // Moderation pre-scoring is declared by AiDomain.Capabilities, so its handler is registered too:
+                    // a host whose catalogue names a kind nothing can do is refused before it serves anything
+                    // (PC-289), and this host declares all four.
+                    services.AddScoped<IAiTaskHandler, ModerationScoreHandler>();
+                    services.AddSingleton<IModerationQueueGateway>(new FakeModerationQueue());
+
+                    services.AddScoped<AiWorker::PantryCooks.Ai.Worker.Consumers.RunAiTaskConsumer>();
+                    services.AddScoped<AccountDeletionRequestedConsumer>();
+                },
+                messaging => messaging
+                    .Receive<RunAiTaskV1, AiWorker::PantryCooks.Ai.Worker.Consumers.RunAiTaskConsumer>()
+                    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
+            caller,
+            provider,
+            withCapability: false);
+
+        host.Drafts = drafts;
         return host;
     }
 

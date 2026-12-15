@@ -39,6 +39,93 @@ public sealed class SubmissionsApiTests(RecipesApiFactory api) : IClassFixture<R
     }
 
     [Fact]
+    public async Task Every_ai_help_route_needs_a_signed_in_person_and_refuses_a_service()
+    {
+        var recipeId = Guid.CreateVersion7();
+        var help = $"{Submissions}/{recipeId}/ai-help";
+
+        using var anonymous = api.Anonymous();
+        using var read = await anonymous.GetAsync(help, Cancel);
+        using var ask = await anonymous.PostAsJsonAsync(help, new { version = 1 }, Cancel);
+        using var accept = await anonymous.PostAsJsonAsync($"{help}/recipe.tags/accept", new { version = 1 }, Cancel);
+        using var dismiss = await anonymous.DeleteAsync($"{help}/recipe.tags", Cancel);
+
+        foreach (var response in new[] { read, ask, accept, dismiss })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        // No service asks for help with a person's recipe on their behalf, and the allowance it would spend is
+        // theirs (RP.3.6).
+        using var service = api.AsService("ai");
+        using var asService = await service.PostAsJsonAsync(help, new { version = 1 }, Cancel);
+        Assert.Equal(HttpStatusCode.Forbidden, asService.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_internal_draft_read_is_never_reachable_with_a_person_s_token()
+    {
+        var route = $"/internal/v1/recipes/assist/{Guid.CreateVersion7()}?account={Guid.CreateVersion7()}";
+
+        using var cook = api.AsUser();
+        using var asUser = await cook.GetAsync(route, Cancel);
+
+        using var anonymous = api.Anonymous();
+        using var withNothing = await anonymous.GetAsync(route, Cancel);
+
+        // An internal route takes a service token only (`.claude/rules/auth.md`), so a person's token authenticates
+        // and the route still refuses it. A service's reaches the route, and finds no such draft.
+        Assert.Equal(HttpStatusCode.Forbidden, asUser.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, withNothing.StatusCode);
+
+        using var service = api.AsService("ai");
+        using var asService = await service.GetAsync(route, Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, asService.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ai_help_is_asked_for_and_read_back_under_the_names_the_form_binds_to()
+    {
+        using var cook = api.AsUser();
+
+        using var created = await cook.PostAsJsonAsync(Submissions, new
+        {
+            title = "Read this over",
+            ingredientGroups = new[] { new { lines = new[] { new { text = "2 cups flour" } } } },
+            stepGroups = new[] { new { steps = new[] { new { text = "Mix it." } } } },
+        }, Cancel);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = (await created.Content.ReadFromJsonAsync<JsonNode>(Json, Cancel))!;
+        var recipeId = draft["id"]!.GetValue<Guid>();
+        var help = $"{Submissions}/{recipeId}/ai-help";
+
+        using var read = await cook.GetAsync(help, Cancel);
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+
+        var answer = (await read.Content.ReadFromJsonAsync<JsonNode>(Json, Cancel))!;
+        Assert.Equal(recipeId, answer["recipeId"]!.GetValue<Guid>());
+        Assert.True(answer["askable"]!.GetValue<bool>());
+        Assert.Equal(0, answer["asksToday"]!.GetValue<int>());
+
+        // Three proposals, whether or not any was asked for, so the form draws the same three panels and reasons
+        // about no absences.
+        var proposals = answer["proposals"]!.AsArray();
+        Assert.Equal(3, proposals.Count);
+        Assert.Equal(
+            ["recipe.line-parse", "recipe.nutrition", "recipe.tags"],
+            [.. proposals.Select(proposal => proposal!["kind"]!.GetValue<string>()).Order(StringComparer.Ordinal)]);
+        Assert.All(proposals, proposal =>
+            Assert.Equal("not-requested", proposal!["state"]!.GetValue<string>()));
+
+        // A kind this service does not offer is answered as a recipe that does not exist, so no route says which
+        // kinds there are.
+        using var unknown = await cook.PostAsJsonAsync(
+            $"{help}/recipe.adaptation/accept", new { version = draft["version"]!.GetValue<int>() }, Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task A_service_token_writes_no_one_s_recipe()
     {
         // Internal callers act as themselves (`.claude/rules/auth.md`): a product route takes a user token only, so

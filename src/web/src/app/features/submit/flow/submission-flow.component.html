@@ -453,6 +453,171 @@
         }
 
         @case ('review') {
+          <!--
+            What a model proposed about this draft (AI-04, RP.3.6). `pc-generated` owns the label, its words and the
+            provenance line, all of which are the server's: a feature invents none of them, and the page contract
+            fails one that draws its own (`.claude/rules/design-system.md`, the `generated` rule).
+          -->
+          @if (assist(); as help) {
+            @if (help.askable && !assistAnswered()) {
+              <section class="assist-offer" aria-labelledby="assist-offer-heading">
+                <h4 id="assist-offer-heading">Want a hand?</h4>
+                <p>
+                  PantryCooks can read your recipe over and suggest tags, check the ingredient lines it was unsure of,
+                  and work out a rough idea of the nutrition. Everything it suggests is yours to take or leave — nothing
+                  goes on your recipe unless you say so.
+                </p>
+                <button
+                  pcButton
+                  variant="secondary"
+                  type="button"
+                  [busy]="assistBusy() === 'all'"
+                  (click)="askForAssist()"
+                >
+                  Read my recipe over
+                </button>
+              </section>
+            }
+
+            @if (assistProblem()) {
+              <pc-notice tone="error" role="alert">{{ assistRefusal() }}</pc-notice>
+            }
+
+            @if (assistAnswered()) {
+              <pc-generated [kind]="assistKind()" [provenance]="assistProvenance()">
+                <!--
+                  The one hidden status for everything on its way here; each part that is still coming draws the
+                  shape of its own answer below (`DESIGN-SYSTEM.md`, the page contract's `loading` rule).
+                -->
+                <p class="pc-sr-only" role="status">
+                  {{ assistWaiting() ? 'Reading your recipe over.' : '' }}
+                </p>
+
+                <dl pcFacts layout="stacked" class="assist-found" [attr.aria-busy]="assistWaiting() ? 'true' : null">
+                  @for (proposal of help.proposals; track proposal.kind) {
+                    <div pcFact [label]="assistHeadings[proposal.kind]">
+                      @switch (proposal.state) {
+                        @case ('requested') {
+                          <pc-skeleton shape="line" />
+                        }
+                        @case ('unavailable') {
+                          <span>{{ assistReason(proposal.reason) }}</span>
+                        }
+                        @case ('dismissed') {
+                          <span>Put aside.</span>
+                        }
+                        @default {
+                          @if (proposal.kind === 'recipe.tags') {
+                            @if (proposal.tags.length === 0) {
+                              <span>Nothing to suggest.</span>
+                            } @else {
+                              <span>
+                                @for (tag of proposal.tags; track tag.key) {
+                                  <span class="assist-term">
+                                    {{ tag.name }}
+                                    @if (!tag.offered) {
+                                      <em>(no longer offered)</em>
+                                    }
+                                  </span>
+                                }
+                              </span>
+                            }
+                          }
+
+                          @if (proposal.kind === 'recipe.line-parse') {
+                            @if (proposal.lines.length === 0) {
+                              <span>Nothing to suggest.</span>
+                            } @else {
+                              <ul class="assist-lines">
+                                @for (line of proposal.lines; track line.ingredientLineId) {
+                                  <li>
+                                    <span class="assist-line-text">{{ line.text }}</span>
+                                    <span aria-hidden="true">→</span>
+                                    <span class="assist-line-read">{{ line.ingredientName }}</span>
+                                    @if (!line.stillNeedsReading) {
+                                      <em>(this line has changed since)</em>
+                                    }
+                                  </li>
+                                }
+                              </ul>
+                            }
+                          }
+
+                          @if (proposal.kind === 'recipe.nutrition') {
+                            @if (proposal.nutrition; as estimate) {
+                              <span>
+                                About {{ estimate.kcalPerServing }} kcal a serving —
+                                {{ estimate.proteinGramsPerServing }} g protein, {{ estimate.fatGramsPerServing }} g
+                                fat, {{ estimate.carbohydrateGramsPerServing }} g carbohydrate. An estimate, from
+                                {{ estimate.linesEstimated }} of your ingredient lines.
+                                @if (estimate.linesUnknown > 0) {
+                                  <strong
+                                    >{{ estimate.linesUnknown }} could not be read, so
+                                    {{ estimate.linesUnknown === 1 ? 'it is' : 'they are' }} in none of these
+                                    figures.</strong
+                                  >
+                                }
+                              </span>
+                            } @else {
+                              <span>Nothing to suggest.</span>
+                            }
+                          }
+
+                          @if (proposal.state === 'accepted') {
+                            <em>Added to your recipe.</em>
+                          } @else if (!proposal.ofCurrentVersion) {
+                            <em>Read before your last change.</em>
+                          }
+                        }
+                      }
+                    </div>
+                  }
+                </dl>
+
+                <div pcGeneratedActions>
+                  @for (proposal of help.proposals; track proposal.kind) {
+                    @if (hasSomethingToTake(proposal)) {
+                      <button
+                        pcButton
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        [busy]="assistBusy() === proposal.kind"
+                        (click)="acceptAssist(proposal.kind)"
+                      >
+                        {{ assistAccepts[proposal.kind] }}
+                      </button>
+                      <button
+                        pcButton
+                        variant="text"
+                        size="sm"
+                        type="button"
+                        [attr.aria-label]="'Put aside, ' + assistHeadings[proposal.kind]"
+                        [busy]="assistBusy() === proposal.kind"
+                        (click)="dismissAssist(proposal.kind)"
+                      >
+                        No thanks
+                      </button>
+                    }
+                  }
+
+                  @if (help.askable) {
+                    <button
+                      pcButton
+                      variant="text"
+                      size="sm"
+                      type="button"
+                      [busy]="assistBusy() === 'all'"
+                      (click)="askForAssist()"
+                    >
+                      Read it over again
+                    </button>
+                  }
+                </div>
+              </pc-generated>
+            }
+          }
+
           <pc-form-section [headingLevel]="3" heading="Read it over" intro="This is what a moderator will read.">
             @if (submission(); as recipe) {
               <h4 class="review-title">{{ recipe.title }}</h4>

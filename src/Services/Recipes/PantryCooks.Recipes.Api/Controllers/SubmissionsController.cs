@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Recipes.Domain.Facade;
+using PantryCooks.Recipes.Domain.Managers.Assist;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 
 namespace PantryCooks.Recipes.Api.Controllers;
@@ -36,7 +37,8 @@ namespace PantryCooks.Recipes.Api.Controllers;
 /// </remarks>
 [ApiController]
 [Route("api/v1/me/submissions")]
-public sealed class SubmissionsController(IRecipeSubmissionFacade submissions) : ControllerBase
+public sealed class SubmissionsController(
+    IRecipeSubmissionFacade submissions, IRecipeAssistFacade assist) : ControllerBase
 {
     /// <summary>
     /// The account's own submissions, the most recently changed first, a page at a time, with what it has left to
@@ -167,6 +169,87 @@ public sealed class SubmissionsController(IRecipeSubmissionFacade submissions) :
     public async Task<IActionResult> PreviewLines(
         PreviewIngredientLinesViewModel input, CancellationToken cancellationToken) =>
         Respond(await submissions.PreviewLinesAsync(input, cancellationToken));
+
+    /// <summary>
+    /// What a model has proposed about this draft: the tags, the readings of the lines the parser was unsure of, and
+    /// the nutrition estimate — each with where it stands and the words its generated label uses (AI-04, RP.3.6).
+    /// </summary>
+    /// <remarks>
+    /// Always three, whether any was asked for or not, so the form draws the same three panels and reasons about no
+    /// absences. Nothing here is on the recipe: a proposal reaches it only through <c>accept</c>.
+    /// </remarks>
+    [HttpGet("{recipeId:guid}/ai-help")]
+    [ProducesResponseType<RecipeAssistServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> Assist(Guid recipeId, CancellationToken cancellationToken) =>
+        Respond(await assist.ReadAsync(recipeId, cancellationToken));
+
+    /// <summary>
+    /// Asks for the draft to be read over, from the version its author read: the work is written to the AI service's
+    /// queue and the answers arrive by event, so this answers at once with the proposals as <c>requested</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Only a draft is read over. One with the moderators and one that is public each answer
+    /// <c>recipes.assist.not_editable.conflict</c>: there is nothing to propose changes to that its author could
+    /// take. Asking while an answer is still coming answers <c>recipes.assist.already_asked.conflict</c>, because a
+    /// second ask would spend the account's AI allowance twice for one answer.
+    /// </para>
+    /// <para>
+    /// A kind there is nothing to ask about comes back <c>unavailable</c> with Recipes' own reason rather than being
+    /// asked for — no line waiting to be read, no serving count to divide by — so no allowance is spent on a question
+    /// with no content in it. An account that has asked as many times in the last day as PantryCooks allows is
+    /// refused with <c>recipes.assist.allowance.exhausted</c>, whose answer carries its own figures and nobody
+    /// else's.
+    /// </para>
+    /// <para>
+    /// The run is metered against this account's own AI allowance, because the help is theirs (RP.3.6).
+    /// </para>
+    /// </remarks>
+    [HttpPost("{recipeId:guid}/ai-help")]
+    [ProducesResponseType<RecipeAssistServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+    public async Task<IActionResult> AskForAssist(
+        Guid recipeId, AskRecipeAssistViewModel input, CancellationToken cancellationToken) =>
+        Respond(await assist.AskAsync(recipeId, input, cancellationToken));
+
+    /// <summary>
+    /// Takes one proposal onto the recipe, from the version its author read: the tags are appended to its taxonomy,
+    /// the readings are confirmed onto their lines, and the estimate becomes the recipe's own.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>This is the only route that writes anything a model proposed</b>, and it is the author's own. A term that
+    /// Catalog has retired since, one the recipe already has, and one that would take a facet past its limit are each
+    /// left out rather than refusing the whole accept; so is a reading of a line that has changed or that a person
+    /// has settled since.
+    /// </para>
+    /// <para>
+    /// A confirmed reading is <em>the author's</em> reading, which is what <c>confirmed</c> has always meant
+    /// (PC-145): the recipe's diet and allergen labels are then computed from the ingredient they confirmed, as they
+    /// are from any other confirmed line.
+    /// </para>
+    /// </remarks>
+    [HttpPost("{recipeId:guid}/ai-help/{kind}/accept")]
+    [ProducesResponseType<RecipeAssistServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> AcceptAssist(
+        Guid recipeId, string kind, AcceptRecipeAssistViewModel input, CancellationToken cancellationToken) =>
+        Respond(await assist.AcceptAsync(recipeId, kind, input, cancellationToken));
+
+    /// <summary>Puts one proposal aside. It writes nothing about the recipe, so it names no version.</summary>
+    [HttpDelete("{recipeId:guid}/ai-help/{kind}")]
+    [ProducesResponseType<RecipeAssistServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> DismissAssist(
+        Guid recipeId, string kind, CancellationToken cancellationToken) =>
+        Respond(await assist.DismissAsync(recipeId, kind, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);

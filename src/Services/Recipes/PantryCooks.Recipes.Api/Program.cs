@@ -1,3 +1,4 @@
+using PantryCooks.Ai.Contracts;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Hosting;
 using PantryCooks.BuildingBlocks.Messaging;
@@ -22,7 +23,13 @@ using PantryCooks.Recipes.Domain;
 // submission form (CM-01, PC-255). Its internal read of every published recipe is what Search fills an empty index
 // from (PC-179).
 //
-// It consumes five: Media.MediaReady, into the projection a recipe page draws its photographs from;
+// RP.3.6 adds the submission assist (AI-04): a member asks for one of their own drafts to be read over, Recipes
+// writes Ai.RunAiTask to its outbox for each kind worth asking about, and the answers arrive as
+// Ai.RecipeTagsProposed, Ai.RecipeLineParsesProposed and Ai.RecipeNutritionEstimated. Each is stored beside the
+// recipe as a proposal and nothing is on the recipe until its author accepts it. Its own internal read answers one
+// member's draft to the AI service, with the candidates Recipes' own matcher found for every unread line.
+//
+// It consumes nine: Media.MediaReady, into the projection a recipe page draws its photographs from;
 // Catalog.TaxonomyTermChanged, into the projection a recipe's terms are checked against and drawn from;
 // Catalog.IngredientChanged, into the projection its ingredient line parser matches against (RP.1.8);
 // Community.ModerationDecided, which publishes a submitted recipe, hides it or sends it back (RP.3.2); and
@@ -40,7 +47,11 @@ builder.AddServiceMessaging(messaging => messaging
     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
     .Subscribe<ModerationDecidedV1, ModerationDecidedConsumer>()
-    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>());
+    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()
+    .Subscribe<RecipeTagsProposedV1, RecipeTagsProposedConsumer>()
+    .Subscribe<RecipeLineParsesProposedV1, RecipeLineParsesProposedConsumer>()
+    .Subscribe<RecipeNutritionEstimatedV1, RecipeNutritionEstimatedConsumer>()
+    .Subscribe<AiTaskFailedV1, RecipeAssistFailedConsumer>());
 builder.AddServiceApi(RecipesService.Name);
 
 // Its identity at the gateway's token endpoint, and Catalog's typed internal client: service discovery, a service

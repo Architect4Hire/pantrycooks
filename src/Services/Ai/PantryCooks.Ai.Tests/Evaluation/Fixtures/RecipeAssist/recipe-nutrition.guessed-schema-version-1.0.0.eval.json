@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.guessed-schema-version",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "A guessed version is refused before the figures are looked at.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"1.0\", \"lines\": []}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.schema_version_mismatch"
+  }
+}

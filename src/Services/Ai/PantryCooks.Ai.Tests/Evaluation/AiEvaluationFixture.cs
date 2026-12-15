@@ -42,6 +42,30 @@ public enum AiEvaluationKind
     /// capability that defines a document and a validator defines a kind with them.
     /// </remarks>
     ModerationScoreValidation = 3,
+
+    /// <summary>
+    /// Runs the tag-proposal capability's own output validator over a payload, against exactly the terms the fixture
+    /// says were offered (AI-04, RP.3.6).
+    /// </summary>
+    /// <remarks>
+    /// Its own kind, for <see cref="ModerationScoreValidation"/>'s reason: a kind's runner calls one capability's
+    /// validator and no other. The offered list is part of the input because the validator is bound to it — a closed
+    /// list is a list the model was shown (PC-303), and a fixture that did not say what was shown would be testing
+    /// nothing.
+    /// </remarks>
+    RecipeTagsValidation = 4,
+
+    /// <summary>
+    /// Runs the line-reading capability's own output validator over a payload, against exactly the candidates the
+    /// fixture says were offered beside each line (AI-04, RP.3.6).
+    /// </summary>
+    RecipeLineParseValidation = 5,
+
+    /// <summary>
+    /// Runs the nutrition-estimate capability's own output validator over a payload, against the number of lines the
+    /// fixture says were shown (AI-04, RP.3.6).
+    /// </summary>
+    RecipeNutritionValidation = 6,
 }
 
 /// <summary>One evaluation fixture, as its <c>.eval.json</c> declares it.</summary>

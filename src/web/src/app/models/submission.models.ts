@@ -657,3 +657,197 @@ export function decodeAuthorModerationPage(value: unknown): AuthorModerationPage
   const nextCursor = orNull(body['nextCursor']);
   return items && textOrNull(nextCursor) ? { items, nextCursor } : null;
 }
+
+// ---- AI help with a draft (AI-04, RP.3.6) ------------------------------------------------------------------
+
+/** Which piece of help it is, as the server names it. */
+export type AssistKind = 'recipe.tags' | 'recipe.line-parse' | 'recipe.nutrition';
+
+/** Where one piece of help has got to, as the server names it. */
+export type AssistState = 'not-requested' | 'requested' | 'ready' | 'accepted' | 'dismissed' | 'unavailable';
+
+/** One taxonomy term a model proposed, in the words a cook reads. */
+export interface AssistTag {
+  readonly facet: string;
+  readonly key: string;
+  readonly name: string;
+  /** Whether it is still a term the recipe may be given. False for one retired since. */
+  readonly offered: boolean;
+}
+
+/** One proposed reading of an ingredient line, beside the words it is a reading of. */
+export interface AssistLine {
+  readonly ingredientLineId: string;
+  readonly text: string;
+  readonly ingredientKey: string;
+  readonly ingredientName: string;
+  /** Whether the line is still one the parser was unsure of. False once it has changed or been settled. */
+  readonly stillNeedsReading: boolean;
+}
+
+/**
+ * The nutrition estimate, totalled per serving by the server and labeled an estimate.
+ *
+ * Every figure is the server's arithmetic — the model estimated one line at a time and totalled nothing — and
+ * `linesUnknown` is why none of it is presented as complete: missing data is shown as missing, never as zero.
+ */
+export interface AssistNutrition {
+  readonly servings: number;
+  readonly linesEstimated: number;
+  readonly linesUnknown: number;
+  readonly kcalPerServing: number;
+  readonly proteinGramsPerServing: number;
+  readonly fatGramsPerServing: number;
+  readonly carbohydrateGramsPerServing: number;
+}
+
+/**
+ * What a model proposed about one draft. The label's words and its provenance line are the server's, so no page
+ * invents either (`.claude/rules/ai.md`, "Output lifecycle and labeling").
+ */
+export interface AssistProposal {
+  readonly kind: AssistKind;
+  readonly state: AssistState;
+  /** Which words `pc-generated` uses, or null while nothing has been answered. */
+  readonly generatedKind: string | null;
+  /** The line under the label: what answered and from which prompt version. Never the prompt itself. */
+  readonly provenance: string | null;
+  /** Whether it was read of the recipe as it stands, rather than of an older reading. The server's answer. */
+  readonly ofCurrentVersion: boolean;
+  /** Why there is nothing, as a stable code the page turns into a sentence. */
+  readonly reason: string | null;
+  readonly answeredAt: string | null;
+  readonly tags: readonly AssistTag[];
+  readonly lines: readonly AssistLine[];
+  readonly nutrition: AssistNutrition | null;
+}
+
+/** Every piece of help about one draft, with what its author has left to ask for. */
+export interface SubmissionAssist {
+  readonly recipeId: string;
+  readonly version: number;
+  /** Whether the author may ask at all. The server's answer, so the page reasons about no states. */
+  readonly askable: boolean;
+  readonly asksToday: number;
+  readonly askLimit: number;
+  /** The three, always, in the order the review step shows them. */
+  readonly proposals: readonly AssistProposal[];
+}
+
+const ASSIST_KINDS: readonly string[] = ['recipe.tags', 'recipe.line-parse', 'recipe.nutrition'];
+
+const ASSIST_STATES: readonly string[] = [
+  'not-requested',
+  'requested',
+  'ready',
+  'accepted',
+  'dismissed',
+  'unavailable',
+];
+
+function assistTag(value: unknown): AssistTag | null {
+  const body = record(value);
+  if (!body) return null;
+  const { facet, key, name, offered } = body;
+  return text(facet) && text(key) && text(name) && flag(offered) ? { facet, key, name, offered } : null;
+}
+
+function assistLine(value: unknown): AssistLine | null {
+  const body = record(value);
+  if (!body) return null;
+  const { ingredientLineId, text: lineText, ingredientKey, ingredientName, stillNeedsReading } = body;
+  return text(ingredientLineId) &&
+    text(lineText) &&
+    text(ingredientKey) &&
+    text(ingredientName) &&
+    flag(stillNeedsReading)
+    ? { ingredientLineId, text: lineText, ingredientKey, ingredientName, stillNeedsReading }
+    : null;
+}
+
+function assistNutrition(value: unknown): AssistNutrition | null {
+  const body = record(value);
+  if (!body) return null;
+
+  const {
+    servings,
+    linesEstimated,
+    linesUnknown,
+    kcalPerServing,
+    proteinGramsPerServing,
+    fatGramsPerServing,
+    carbohydrateGramsPerServing,
+  } = body;
+
+  return whole(servings) &&
+    whole(linesEstimated) &&
+    whole(linesUnknown) &&
+    whole(kcalPerServing) &&
+    whole(proteinGramsPerServing) &&
+    whole(fatGramsPerServing) &&
+    whole(carbohydrateGramsPerServing)
+    ? {
+        servings,
+        linesEstimated,
+        linesUnknown,
+        kcalPerServing,
+        proteinGramsPerServing,
+        fatGramsPerServing,
+        carbohydrateGramsPerServing,
+      }
+    : null;
+}
+
+function assistProposal(value: unknown): AssistProposal | null {
+  const body = record(value);
+  if (!body) return null;
+
+  const { kind, state, ofCurrentVersion } = body;
+  const generatedKind = orNull(body['generatedKind']);
+  const provenance = orNull(body['provenance']);
+  const reason = orNull(body['reason']);
+  const answeredAt = orNull(body['answeredAt']);
+  const tags = list(body['tags'], assistTag);
+  const lines = list(body['lines'], assistLine);
+
+  const estimate = orNull(body['nutrition']);
+  const nutrition = estimate === null ? null : assistNutrition(estimate);
+  if (estimate !== null && nutrition === null) return null;
+
+  return text(kind) &&
+    ASSIST_KINDS.includes(kind) &&
+    text(state) &&
+    ASSIST_STATES.includes(state) &&
+    flag(ofCurrentVersion) &&
+    textOrNull(generatedKind) &&
+    textOrNull(provenance) &&
+    textOrNull(reason) &&
+    textOrNull(answeredAt) &&
+    tags !== null &&
+    lines !== null
+    ? {
+        kind: kind as AssistKind,
+        state: state as AssistState,
+        generatedKind,
+        provenance,
+        ofCurrentVersion,
+        reason,
+        answeredAt,
+        tags,
+        lines,
+        nutrition,
+      }
+    : null;
+}
+
+export function decodeSubmissionAssist(value: unknown): SubmissionAssist | null {
+  const body = record(value);
+  if (!body) return null;
+
+  const { recipeId, version, askable, asksToday, askLimit } = body;
+  const proposals = list(body['proposals'], assistProposal);
+
+  return text(recipeId) && whole(version) && flag(askable) && whole(asksToday) && whole(askLimit) && proposals !== null
+    ? { recipeId, version, askable, asksToday, askLimit, proposals }
+    : null;
+}

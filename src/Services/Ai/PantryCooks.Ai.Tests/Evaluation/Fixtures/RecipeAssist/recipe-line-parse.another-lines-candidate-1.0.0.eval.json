@@ -1,0 +1,32 @@
+{
+  "id": "recipe-line-parse.another-lines-candidate",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "A key offered beside a different line refuses the whole answer. On this capability that is an answer about the wrong ingredient, which is the one that becomes a statement about an allergen once a cook confirms it.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v1\", \"lines\": [{\"line\": 1, \"key\": \"butter\"}]}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.unknown_field",
+    "correctable": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.a-sound-estimate-passes",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "Whole figures for each line it could read, and 'unknown' for the one it could not, validates.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": true, \"kcal\": 1600, \"proteinGrams\": 56, \"fatGrams\": 8, \"carbohydrateGrams\": 320}, {\"line\": 2, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}]}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": true,
+    "known": 1
+  }
+}

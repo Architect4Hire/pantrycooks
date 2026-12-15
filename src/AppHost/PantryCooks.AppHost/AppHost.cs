@@ -486,6 +486,18 @@ var aiEvents = messaging.AddEventTopic(
 // again, in whatever order deliveries arrive.
 aiEvents.AddSubscriber("community", ordered: false, "Ai.ModerationScored.v1", "Ai.AiTaskFailed.v1");
 
+// And Recipes reads what a model proposed about a member's own draft — the tags, the readings of the lines its parser
+// was unsure of, and the per-line nutrition estimate — and the failure that says there is none (AI-04, RP.3.6). Its
+// own subscription, filtered to its own three answers, so a moderation score is not delivered to Recipes and these
+// are not delivered to Community. Ai.AiTaskFailed is on both: each consumer ignores a kind that is not its own.
+//
+// Unordered: an answer names the task it was asked for, and Recipes refuses one about a recipe it has since read
+// again, in whatever order deliveries arrive.
+aiEvents.AddSubscriber(
+    "recipes", ordered: false,
+    "Ai.RecipeTagsProposed.v1", "Ai.RecipeLineParsesProposed.v1", "Ai.RecipeNutritionEstimated.v1",
+    "Ai.AiTaskFailed.v1");
+
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).
 // Unordered: each message is the whole term or ingredient with its version, so the projection's guard orders them.
@@ -517,6 +529,10 @@ catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChang
     // The AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4). Made by its Worker,
     // after a hold has been taken and before a model is asked anything, and it is the only hop that run makes.
     (ai, community),
+
+    // And the member's own draft it was asked to read over, from Recipes (AI-04, RP.3.6). Its Worker's too, by the
+    // same rule: one hop, after the hold, before the model. All three assist capabilities share it.
+    (ai, recipes),
 ];
 
 foreach (var service in services)
@@ -544,5 +560,6 @@ foreach (var calls in internalCalls.GroupBy(call => call.Caller))
 // discovery the host that actually calls needs. No WaitFor: a Worker that cannot reach Community fails the task with
 // a reason the asking service is told, rather than being a host that will not start.
 aiWorker.WithReference(community.Api);
+aiWorker.WithReference(recipes.Api);
 
 builder.Build().Run();

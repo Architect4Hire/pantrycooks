@@ -632,6 +632,10 @@ internal sealed class RecipeDataLayer(
         // what was decided about each (PC-308).
         await recipes.StageSubmissionErasureAsync(accountId, cancellationToken).ConfigureAwait(false);
 
+        // And every record of its having asked for a draft to be read over (RP.3.6, PC-317). The proposals those
+        // asks produced are the recipe's and name nobody, so they go only where the recipe does.
+        await recipes.StageAssistErasureAsync(accountId, cancellationToken).ConfigureAwait(false);
+
         // The recipe box goes outright (RP.1.19): the saves, the shelves and the private notes are the account's
         // own, so there is nothing of them worth keeping without the person whose box it was.
         await box.StageAccountErasureAsync(accountId, cancellationToken).ConfigureAwait(false);

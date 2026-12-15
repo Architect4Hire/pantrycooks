@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.a-total-added",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "A field the document does not declare is refused, and this is the one that matters: a per-serving total is the arithmetic the policy forbids a model and Recipes does itself, so the schema has nowhere to put one.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": true, \"kcal\": 400, \"proteinGrams\": 10, \"fatGrams\": 10, \"carbohydrateGrams\": 10}, {\"line\": 2, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}], \"kcalPerServing\": 200, \"servings\": 2}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json"
+  }
+}

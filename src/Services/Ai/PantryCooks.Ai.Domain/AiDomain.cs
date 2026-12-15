@@ -12,6 +12,7 @@ using PantryCooks.Ai.Domain.Managers.Metering;
 using PantryCooks.Ai.Domain.Managers.Prompts;
 using PantryCooks.Ai.Domain.Managers.Tasks;
 using PantryCooks.Community.Contracts;
+using PantryCooks.Recipes.Contracts;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Problems;
 using Polly;
@@ -131,6 +132,38 @@ public static class AiDomain
         return builder;
     }
 
+    /// <summary>
+    /// The three submission-assist capabilities (AI-04, RP.3.6): tags, the readings of the ingredient lines the
+    /// parser was not sure of, and a per-line nutrition estimate — each a handler, a template and an estimate, and
+    /// all three reading the member's own draft through the same gateway (PC-273).
+    /// </summary>
+    /// <remarks>
+    /// Three rather than one, and that is structural: <c>PromptEnvelopePolicy.CautionFor</c> gives one class's
+    /// caution to one prompt, and these need three different ones — <c>None</c>, <c>DietaryOrAllergen</c> and
+    /// <c>NutritionEstimate</c>. One capability covering all three would have to send a weaker caution than two of
+    /// its parts call for (PC-274).
+    /// </remarks>
+    public static TBuilder AddRecipeAssist<TBuilder>(this TBuilder builder)
+        where TBuilder : IHostApplicationBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Services.AddScoped<IAiTaskHandler, Managers.RecipeAssist.RecipeTagsHandler>();
+        builder.Services.AddScoped<IAiTaskHandler, Managers.RecipeAssist.RecipeLineParseHandler>();
+        builder.Services.AddScoped<IAiTaskHandler, Managers.RecipeAssist.RecipeNutritionHandler>();
+
+        // The real gateway where the host registered Recipes' typed client, and the one that reports the draft
+        // unreachable where it did not — the Api, which runs no task, and a test host. The same factory shape
+        // AddModerationScoring uses, and for the same reason: whether there is a client is a question about the
+        // host, and a host that declared the capability must still start.
+        builder.Services.TryAddScoped<IRecipeDraftGateway>(provider =>
+            provider.GetService<RecipesInternalClient>() is { } recipes
+                ? new RecipeDraftGateway(recipes)
+                : new UnreachableRecipeDraftGateway());
+
+        return builder;
+    }
+
     /// <summary>The capabilities this build of the platform offers, declared for every host that runs them.</summary>
     /// <remarks>
     /// One list, read by the Api and the Worker alike: a catalogue the two hosts filled separately could disagree
@@ -141,6 +174,9 @@ public static class AiDomain
         ArgumentNullException.ThrowIfNull(catalog);
 
         catalog.Add(Managers.Moderation.ModerationScoreHandler.Descriptor);
+        catalog.Add(Managers.RecipeAssist.RecipeTagsHandler.Descriptor);
+        catalog.Add(Managers.RecipeAssist.RecipeLineParseHandler.Descriptor);
+        catalog.Add(Managers.RecipeAssist.RecipeNutritionHandler.Descriptor);
     }
 
     /// <summary>

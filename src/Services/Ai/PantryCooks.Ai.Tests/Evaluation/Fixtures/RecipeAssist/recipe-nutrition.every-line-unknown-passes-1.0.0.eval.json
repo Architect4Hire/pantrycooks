@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.every-line-unknown-passes",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "A model that could read none of the lines says so, and that is a sound answer: Recipes shows it as missing rather than as a total of nothing.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}, {\"line\": 2, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}]}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": true,
+    "known": 0
+  }
+}

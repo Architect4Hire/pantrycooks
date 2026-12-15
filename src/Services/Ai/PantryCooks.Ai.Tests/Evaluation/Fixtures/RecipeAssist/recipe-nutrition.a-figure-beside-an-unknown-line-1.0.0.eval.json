@@ -1,0 +1,17 @@
+{
+  "id": "recipe-nutrition.a-figure-beside-an-unknown-line",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "A line said to be unreadable that carries a figure is two answers to one question. Zero means it contributes none and unknown means nobody knows; a figure smuggled past the page that shows it as missing is refused whole.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": false, \"kcal\": 400, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}, {\"line\": 2, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}]}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid",
+    "correctable": true
+  }
+}

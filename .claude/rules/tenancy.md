@@ -34,7 +34,8 @@ moderation, not a copy into a public table.
   that list (built in RP.1.1 with Media, `rp-1-1-photo-pipeline.md`, PC-92; joined by Recipes in RP.1.2 for its
   projection of an account's photographs, `rp-1-2-recipe-core.md`, PC-101, widened in RP.1.19 to erase that
   account's recipe box with it, `rp-1-19-recipe-box.md`, and again in RP.3.5 to take the account's unpublished
-  community drafts and every record of its having sent one, `rp-3-5-recipe-submission.md`, PC-308; joined by Catalog in RP.3.1, whose admin audit log is
+  community drafts and every record of its having sent one, `rp-3-5-recipe-submission.md`, PC-308, and in RP.3.6 to
+  take every record of its having asked for one to be read over, `rp-3-6-submission-assist.md`, PC-317; joined by Catalog in RP.3.1, whose admin audit log is
   the first thing Catalog has ever held about anyone, `rp-3-1-admin-audit-log.md`, PC-251, and by Community in
   RP.3.2, whose moderation queue names who submitted each item and who decided about it,
   `rp-3-2-moderation-queue.md`, PC-260, and by the AI service in RP.3.3, the first service all of whose data is one

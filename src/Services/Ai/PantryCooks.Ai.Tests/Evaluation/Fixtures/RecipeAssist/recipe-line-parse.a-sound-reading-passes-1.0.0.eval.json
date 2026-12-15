@@ -1,0 +1,34 @@
+{
+  "id": "recipe-line-parse.a-sound-reading-passes",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeLineParseValidation",
+  "description": "One candidate chosen for each line, each from the list beside that same line, validates.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.line-parse.v1\", \"lines\": [{\"line\": 1, \"key\": \"rigatoni\"}, {\"line\": 2, \"key\": \"butter\"}]}",
+    "expectedSchemaVersion": "recipe.line-parse.v1",
+    "lines": [
+      {
+        "text": "1 lb rigatoni",
+        "candidates": [
+          "rigatoni",
+          "penne"
+        ]
+      },
+      {
+        "text": "a knob of butter",
+        "candidates": [
+          "butter",
+          "margarine"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "keys": [
+      "rigatoni",
+      "butter"
+    ]
+  }
+}

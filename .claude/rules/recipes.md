@@ -186,6 +186,19 @@ before moderation" a property of the route rather than a rule to remember — th
 - **Why** a submission was refused is Community's, not Recipes': the decision event carries no reason (PC-257), and
   the author reads the words at `GET /api/v1/me/moderation/decisions` (PC-305, `.claude/rules/community.md`).
   Neither service calls the other; the author's page reads both.
+- **AI reads a draft over when its author asks, and proposes** (AI-04, RP.3.6,
+  `rp-3-6-submission-assist.md`): taxonomy terms, which canonical ingredient each `needs-review` line names, and
+  what each line contributes. `POST /api/v1/me/submissions/{id}/ai-help` saves the draft and writes one
+  `Ai.RunAiTask` per kind worth asking about, metered against **that author's own** allowance (PC-312), and the
+  answers land in `recipes.RecipeAiProposals` beside the recipe. **Nothing is on the recipe**: the one write is the
+  author's own accept, which appends the terms and confirms the readings — a person's reading, which is what
+  `confirmed` means (PC-145, PC-315) — and only onto a line that still says the words the reading was made of, which
+  a fingerprint on the proposal holds it to, as a moderator's permissive tag override is held to the lines it was made
+  against (PC-320). A kind with no question in it is not asked at all and says why instead of
+  showing a blank (PC-318), and a proposal records the version it was read at rather than being withdrawn when the
+  draft moves (PC-319). The nutrition estimate is **per line**, summed and divided by the serving count by Recipes,
+  with the lines it could not read counted beside the figures and never as zero (PC-314); it has no public surface,
+  which is RP.10.12's.
 
 ## The recipe box
 

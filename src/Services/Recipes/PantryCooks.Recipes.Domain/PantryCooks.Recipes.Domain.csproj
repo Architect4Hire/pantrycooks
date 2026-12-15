@@ -32,6 +32,12 @@
       `hidden` from moderation and nowhere else. Only Community's Contracts crosses the boundary.
     -->
     <ProjectReference Include="..\..\Community\PantryCooks.Community.Contracts\PantryCooks.Community.Contracts.csproj" />
+
+    <!--
+      The submission-assist help a member asks for arrives on the AI service's queue as Ai.RunAiTask and comes back as
+      its three answers (AI-04, RP.3.6). Only its Contracts crosses the boundary.
+    -->
+    <ProjectReference Include="..\..\Ai\PantryCooks.Ai.Contracts\PantryCooks.Ai.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

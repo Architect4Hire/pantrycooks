@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.a-line-nobody-showed-it",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "An estimate of a line number outside the set it was shown is refused.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 9, \"known\": true, \"kcal\": 100, \"proteinGrams\": 1, \"fatGrams\": 1, \"carbohydrateGrams\": 1}]}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.shape_invalid"
+  }
+}

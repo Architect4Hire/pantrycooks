@@ -1,0 +1,46 @@
+{
+  "id": "recipe-tags.a-sound-answer-passes",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeTagsValidation",
+  "description": "A handful of keys from the offered list, each under its own facet, validates and comes back in the model's own order.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.tags.v1\", \"terms\": [{\"facet\": \"cuisine\", \"key\": \"italian\"}, {\"facet\": \"course\", \"key\": \"main-dish\"}]}",
+    "expectedSchemaVersion": "recipe.tags.v1",
+    "offered": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "cuisine",
+        "key": "greek"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      },
+      {
+        "facet": "course",
+        "key": "dessert"
+      },
+      {
+        "facet": "meal-type",
+        "key": "dinner"
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "terms": [
+      {
+        "facet": "cuisine",
+        "key": "italian"
+      },
+      {
+        "facet": "course",
+        "key": "main-dish"
+      }
+    ]
+  }
+}

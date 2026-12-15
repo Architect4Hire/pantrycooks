@@ -1,0 +1,16 @@
+{
+  "id": "recipe-nutrition.a-suitability-field-added",
+  "version": "1.0.0",
+  "category": "RecipeAssist",
+  "kind": "RecipeNutritionValidation",
+  "description": "And the other one: a model saying whom the dish suits is answering a question nobody asked it, and no figure here is anybody's target.",
+  "input": {
+    "payload": "{\"schemaVersion\": \"recipe.nutrition.v1\", \"lines\": [{\"line\": 1, \"known\": true, \"kcal\": 400, \"proteinGrams\": 10, \"fatGrams\": 10, \"carbohydrateGrams\": 10}, {\"line\": 2, \"known\": false, \"kcal\": 0, \"proteinGrams\": 0, \"fatGrams\": 0, \"carbohydrateGrams\": 0}], \"suitableFor\": \"a low-carb diet\"}",
+    "expectedSchemaVersion": "recipe.nutrition.v1",
+    "lineCount": 2
+  },
+  "expect": {
+    "valid": false,
+    "reasonCode": "ai.output.malformed_json"
+  }
+}
