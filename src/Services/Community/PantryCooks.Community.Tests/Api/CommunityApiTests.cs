@@ -5,6 +5,7 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.Community.Contracts;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Community.Tests.Support;
 
 namespace PantryCooks.Community.Tests.Api;
@@ -18,6 +19,10 @@ public sealed class CommunityApiTests(CommunityApiFactory api) : IClassFixture<C
     private const string Queue = "/api/v1/admin/moderation/items";
 
     private const string Audit = "/api/v1/admin/community/audit";
+
+    private const string Reviews = "/api/v1/reviews";
+
+    private const string MyReviews = "/api/v1/me/reviews";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -71,6 +76,74 @@ public sealed class CommunityApiTests(CommunityApiFactory api) : IClassFixture<C
 
         // The AI service may ask, and gets 404 for an item this host does not hold.
         Assert.Equal(HttpStatusCode.NotFound, (await service.GetAsync(route, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_recipe_ratings_are_public_and_answer_nothing_for_a_recipe_nobody_has_rated()
+    {
+        using var visitor = api.Anonymous();
+
+        var answer = await visitor.GetFromJsonAsync<RecipeReviewsServiceModel>(
+            $"{Reviews}?recipe={Guid.CreateVersion7():D}", Json, Cancel);
+
+        // Anonymous, because a recipe page is: the SSR host reads this with no token at all.
+        Assert.Null(answer!.Rating.Average);
+        Assert.Equal(0, answer.Rating.RatingCount);
+        Assert.Empty(answer.Reviews);
+    }
+
+    [Fact]
+    public async Task Rating_a_recipe_is_the_signed_in_account_own_and_nobody_else_can_ask()
+    {
+        using var visitor = api.Anonymous();
+        using var service = api.AsService("recipes");
+        using var cook = api.AsUser();
+
+        var route = $"{MyReviews}/{Guid.CreateVersion7():D}";
+        var rating = new WriteReviewViewModel(5, null);
+
+        // The account is the session's, never a field or a header, and no service rates a recipe for a person
+        // (.claude/rules/tenancy.md, "Resolution").
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PutAsJsonAsync(route, rating, Json, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.PutAsJsonAsync(route, rating, Json, Cancel)).StatusCode);
+
+        // A signed-in cook may ask, and a recipe Community does not hold as public is the same answer as one that
+        // does not exist.
+        using var refused = await cook.PutAsJsonAsync(route, rating, Json, Cancel);
+        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        Assert.Equal(CommunityErrorCodes.ReviewRecipeNotFound, problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task A_rating_outside_one_to_five_is_a_problem_on_its_field()
+    {
+        using var cook = api.AsUser();
+
+        using var response = await cook.PutAsJsonAsync(
+            $"{MyReviews}/{Guid.CreateVersion7():D}", new WriteReviewViewModel(9, null), Json, Cancel);
+
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(CommunityErrorCodes.ReviewInvalid, problem.GetProperty("code").GetString());
+        Assert.Equal("none", problem.GetProperty("retry").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("stars", out _));
+    }
+
+    [Fact]
+    public async Task An_account_reads_its_own_rating_of_a_recipe_it_has_not_rated()
+    {
+        using var cook = api.AsUser();
+        var recipeId = Guid.CreateVersion7();
+
+        var mine = await cook.GetFromJsonAsync<MyReviewServiceModel>($"{MyReviews}/{recipeId:D}", Json, Cancel);
+
+        // A question with an answer either way: the panel draws "not rated yet" from it.
+        Assert.Null(mine!.Stars);
+        Assert.Equal(ReviewBodyStates.None, mine.BodyState);
+        Assert.Equal(recipeId, mine.RecipeId);
     }
 
     [Fact]

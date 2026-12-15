@@ -19,6 +19,13 @@ internal interface ISearchProjectionBusiness
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRecipeRemovalAsync(
         RecipeRemoval removal, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Copies one recipe's rating figures as Community says them (CM-03, RP.3.7). Figures no newer than the copy's
+    /// change nothing.
+    /// </summary>
+    Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRatingAsync(
+        RatingUpdate update, CancellationToken cancellationToken);
+
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyIngredientAsync(IngredientUpdate update, CancellationToken cancellationToken);
 
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(TermUpdate update, CancellationToken cancellationToken);
@@ -66,6 +73,21 @@ internal sealed class SearchProjectionBusiness(ISearchDataLayer search) : ISearc
         }
 
         return await search.RemoveRecipeAsync(removal, cancellationToken).ConfigureAwait(false)
+            ? (ProjectionOutcome.Applied, null)
+            : (ProjectionOutcome.AlreadyCurrent, null);
+    }
+
+    public async Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRatingAsync(
+        RatingUpdate update, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        if (update.Problem() is { } problem)
+        {
+            return (ProjectionOutcome.Unprojectable, problem);
+        }
+
+        return await search.ApplyRatingAsync(update, cancellationToken).ConfigureAwait(false)
             ? (ProjectionOutcome.Applied, null)
             : (ProjectionOutcome.AlreadyCurrent, null);
     }

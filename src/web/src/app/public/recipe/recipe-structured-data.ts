@@ -1,6 +1,7 @@
 import { canonicalUrl } from '../../core/seo/canonical';
 import { SITE_NAME, StructuredData, absoluteUrl } from '../../core/seo/structured-data';
 import { Recipe, RecipePicture, RecipeStep } from '../../models/recipe.models';
+import { RecipeRating } from '../../models/review.models';
 
 /** The path a recipe's page is at; its canonical URL is this on the canonical origin (`canonicalUrl`). */
 export const recipePath = (slug: string) => `/recipes/${encodeURIComponent(slug)}`;
@@ -28,7 +29,11 @@ export function crawlableRenditions(picture: RecipePicture): readonly { url: str
  *   `suitableForDiet` by the owner's decision for RP.1.10 (PC-160): a diet label leaves the page without the caveat
  *   it is shown beside.
  */
-export function recipeStructuredData(recipe: Recipe, origin: string): StructuredData {
+export function recipeStructuredData(
+  recipe: Recipe,
+  origin: string,
+  rating: RecipeRating | null = null,
+): StructuredData {
   const canonical = canonicalUrl(recipePath(recipe.slug), origin);
   const data: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -87,6 +92,18 @@ export function recipeStructuredData(recipe: Recipe, origin: string): Structured
 
   const instructions = recipeInstructions(recipe, canonical, origin);
   if (instructions.length > 0) data['recipeInstructions'] = instructions;
+
+  // Only a recipe somebody has rated. The count is what makes a rating meaningful, and a `ratingValue` with no
+  // `ratingCount` is a claim about nothing.
+  if (rating !== null && rating.average !== null && rating.ratingCount > 0) {
+    data['aggregateRating'] = {
+      '@type': 'AggregateRating',
+      ratingValue: rating.average,
+      ratingCount: rating.ratingCount,
+      bestRating: 5,
+      worstRating: 1,
+    };
+  }
 
   return data;
 }

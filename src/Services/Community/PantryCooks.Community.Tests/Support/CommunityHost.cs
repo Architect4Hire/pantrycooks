@@ -8,7 +8,11 @@ using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Community.Api.Consumers;
 using PantryCooks.Community.Domain;
 using PantryCooks.Community.Domain.Facade;
+using Microsoft.EntityFrameworkCore;
+using PantryCooks.Community.Domain.Business;
+using PantryCooks.Community.Domain.Gateways;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Recipes.Contracts;
 
@@ -21,10 +25,12 @@ namespace PantryCooks.Community.Tests.Support;
 /// </summary>
 public sealed class CommunityHost : IAsyncDisposable
 {
-    private CommunityHost(ServiceTestHost<CommunityDbContext> host, TestCaller caller)
+    private CommunityHost(
+        ServiceTestHost<CommunityDbContext> host, TestCaller caller, FakeRecipesPublication recipes)
     {
         Host = host;
         Caller = caller;
+        Recipes = recipes;
 
         // The queue's routes are the Moderator role's, and the audit log records who decided (RP.3.1).
         caller.SignedIn(ModeratorAccountId, PlatformRoleNames.Moderator);
@@ -42,9 +48,14 @@ public sealed class CommunityHost : IAsyncDisposable
     /// What this deployment decides about the queue, chiefly whether what it queues is sent to be scored. Left alone
     /// it is what the service ships: scoring on, metered against the platform account.
     /// </param>
-    public static async Task<CommunityHost> CreateAsync(Action<CommunityModerationOptions>? moderation = null)
+    /// <param name="reviews">
+    /// What this deployment decides about ratings and reviews (RP.3.7). Left alone it is what the service ships.
+    /// </param>
+    public static async Task<CommunityHost> CreateAsync(
+        Action<CommunityModerationOptions>? moderation = null, Action<CommunityReviewOptions>? reviews = null)
     {
         var caller = new TestCaller();
+        var recipes = new FakeRecipesPublication();
 
         return new(
             await ServiceTestHost<CommunityDbContext>.CreateAsync(
@@ -54,17 +65,24 @@ public sealed class CommunityHost : IAsyncDisposable
                     CommunityDomain.AddCommunity(services);
                     services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
                     services.Configure<CommunityModerationOptions>(options => moderation?.Invoke(options));
+                    services.Configure<CommunityReviewOptions>(options => reviews?.Invoke(options));
+                    services.Replace(ServiceDescriptor.Scoped<IRecipesPublicationGateway>(_ => recipes));
                     services.AddScoped<RecipeSubmittedConsumer>();
+                    services.AddScoped<RecipePublishedConsumer>();
+                    services.AddScoped<RecipeHiddenFromReviewsConsumer>();
                     services.AddScoped<ModerationScoredConsumer>();
                     services.AddScoped<AiTaskFailedConsumer>();
                     services.AddScoped<AccountDeletionRequestedConsumer>();
                 },
                 messaging => messaging
                     .Subscribe<RecipeSubmittedV1, RecipeSubmittedConsumer>()
+                    .Subscribe<RecipeVersionPublishedV1, RecipePublishedConsumer>()
+                    .Subscribe<RecipeHiddenV1, RecipeHiddenFromReviewsConsumer>()
                     .Subscribe<ModerationScoredV1, ModerationScoredConsumer>()
                     .Subscribe<AiTaskFailedV1, AiTaskFailedConsumer>()
                     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
-            caller);
+            caller,
+            recipes);
     }
 
     /// <summary>The task id Community asked a score under for one item, or null when it asked for none.</summary>
@@ -161,6 +179,104 @@ public sealed class CommunityHost : IAsyncDisposable
     /// <summary>Delivers one <c>Identity.AccountDeletionRequested.v1</c> through the consumer host.</summary>
     public Task<DeliveryResult> DeliverDeletionAsync(string accountId, Action<Envelope>? envelope = null) =>
         Host.DeliverAsync(new AccountDeletionRequestedV1(accountId, Host.Clock.UtcNow), envelope);
+
+    /// <summary>
+    /// Recipes' internal read of the published recipes, as the fill of Community's copy sees it (RP.3.7). Empty
+    /// unless a test fills it: the copy is kept by the events, and the fill is the other way in.
+    /// </summary>
+    public FakeRecipesPublication Recipes { get; }
+
+    /// <summary>One call to the public read of a recipe's ratings and reviews.</summary>
+    public Task<T> Reviews<T>(Func<IRecipeReviewFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeReviewFacade>()));
+
+    /// <summary>
+    /// Signs in as <paramref name="accountId"/>, runs one call to that account's own rating, and signs back in as the
+    /// moderator — so a test can rate as a cook and then decide as a moderator without saying so each time.
+    /// </summary>
+    public async Task<T> MyReviewAs<T>(Guid accountId, Func<IMyReviewFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+
+        try
+        {
+            return await Host.InScopeAsync(provider => call(provider.GetRequiredService<IMyReviewFacade>()));
+        }
+        finally
+        {
+            Caller.SignedIn(ModeratorAccountId, PlatformRoleNames.Moderator);
+        }
+    }
+
+    /// <summary>One call to the copy of the published recipes, as a consumer or the fill makes it.</summary>
+    public Task<T> Projection<T>(Func<IReviewProjectionFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IReviewProjectionFacade>()));
+
+    /// <summary>One pass of the nightly reconciliation.</summary>
+    public Task<ReconcilePass> ReconcileAsync() =>
+        Host.InScopeAsync(provider =>
+            provider.GetRequiredService<IReviewReconcileFacade>().ReconcileAsync(CancellationToken.None));
+
+    /// <summary>
+    /// Delivers one <c>Recipes.RecipeVersionPublished.v1</c> through the consumer host, so Community's copy holds the
+    /// recipe as public — which is what a rating is allowed against.
+    /// </summary>
+    public Task<DeliveryResult> PublishRecipeAsync(
+        Guid recipeId,
+        long revision = 1,
+        string title = "A cook's soup",
+        string? slug = null,
+        Action<Envelope>? envelope = null) =>
+        Host.DeliverAsync(
+            new RecipeVersionPublishedV1(
+                recipeId, revision, slug ?? "a-cooks-soup", title, null, "community", [], [], null, null, false, null,
+                Host.Clock.UtcNow, Host.Clock.UtcNow),
+            envelope);
+
+    /// <summary>Delivers one <c>Recipes.RecipeHidden.v1</c>, so the copy knows the recipe has left the public.</summary>
+    public Task<DeliveryResult> HideRecipeAsync(Guid recipeId, long revision = 2) =>
+        Host.DeliverAsync(new RecipeHiddenV1(recipeId, revision, "a-cooks-soup", "hidden", Host.Clock.UtcNow));
+
+    /// <summary>Publishes a recipe and rates it as <paramref name="accountId"/>, which must succeed.</summary>
+    public async Task<MyReviewServiceModel> RatedAsync(
+        Guid recipeId, Guid accountId, int stars, string? body = null, bool publishRecipe = true)
+    {
+        if (publishRecipe)
+        {
+            var published = await PublishRecipeAsync(recipeId);
+            Assert.Equal(DeliveryKind.Completed, published.Kind);
+        }
+
+        var written = await MyReviewAs(accountId, reviews => reviews.WriteAsync(
+            recipeId, new WriteReviewViewModel(stars, body), CancellationToken.None));
+
+        Assert.True(written.Succeeded, written.Error?.Code);
+        return written.Value!;
+    }
+
+    /// <summary>The item in the queue for one review's words, or null when there is none.</summary>
+    public async Task<ModerationItemServiceModel?> QueuedReviewAsync(Guid recipeId, Guid accountId)
+    {
+        var mine = await MyReviewAs(accountId, reviews => reviews.ReadAsync(recipeId, CancellationToken.None));
+        Assert.True(mine.Succeeded, mine.Error?.Code);
+
+        var queue = await Moderation(moderation =>
+            moderation.ListAsync(ModerationBusiness.AnyState, null, null, null, null, CancellationToken.None));
+
+        Assert.True(queue.Succeeded, queue.Error?.Code);
+
+        // The newest reading of this account's words: the queue orders by when an item was queued, and two readings
+        // written at the same instant of a test's clock tie there, so the version is what says which is newer.
+        return queue.Value!.Items
+            .Where(item => item.Kind == Contracts.ModerationKinds.Review && item.AuthorAccountId == accountId)
+            .OrderByDescending(item => item.SubjectVersion)
+            .FirstOrDefault();
+    }
+
+    /// <summary>Community's own id for one account's review of one recipe.</summary>
+    public Task<Guid> ReviewIdAsync(Guid recipeId, Guid accountId) =>
+        Host.QueryAsync(async context => (await context.Set<RecipeReview>().AsNoTracking()
+            .SingleAsync(review => review.RecipeId == recipeId && review.AuthorAccountId == accountId)).Id);
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
 }

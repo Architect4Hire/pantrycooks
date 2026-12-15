@@ -1,0 +1,52 @@
+<pc-topic-card heading="Reviews" wide>
+  @if (read() === null) {
+    <pc-notice tone="warning">
+      PantryCooks couldn’t load the reviews for this recipe just now. Everything else on this page is as it should be.
+    </pc-notice>
+  } @else if (rating(); as figures) {
+    <p class="summary">
+      @if (figures.ratingCount > 0) {
+        <pc-rating [value]="figures.average ?? 0" />
+        <span class="figure">{{ ratingWords() }}</span>
+      } @else {
+        <span class="figure">No ratings yet. Rate it from your kitchen panel once you have cooked it.</span>
+      }
+    </p>
+  }
+
+  @if (reviews().length > 0) {
+    <ul pcRuledList class="reviews">
+      @for (review of reviews(); track review.id) {
+        <li>
+          <p class="given">
+            <pc-rating [value]="review.stars" />
+            <span class="when">{{ review.publishedAt | date: 'longDate' : 'UTC' : 'en-US' }}</span>
+          </p>
+          <p class="words">{{ review.body }}</p>
+        </li>
+      }
+    </ul>
+  } @else if (read() !== null && (rating()?.reviewCount ?? 0) === 0) {
+    <p class="none">Nobody has written about this recipe yet.</p>
+  }
+
+  @if (failed()) {
+    <pc-notice tone="error" role="alert">
+      PantryCooks couldn’t load more reviews just now. Try again in a moment.
+    </pc-notice>
+  }
+
+  @if (nextCursor()) {
+    <button
+      pcTopicCardActions
+      pcButton
+      variant="secondary"
+      type="button"
+      [busy]="loading()"
+      [disabled]="loading()"
+      (click)="showMore()"
+    >
+      {{ loading() ? 'Loading more…' : 'Show more reviews' }}
+    </button>
+  }
+</pc-topic-card>

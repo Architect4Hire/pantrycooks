@@ -510,6 +510,155 @@ namespace PantryCooks.Community.Domain.Migrations
                     b.ToTable("ModerationScoreFlags", "community");
                 });
 
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reviews.CommunityBackfill", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ResumeAfter")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("Backfills", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reviews.CommunityRecipe", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("RecipeId");
+
+                    b.ToTable("Recipes", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reviews.RecipeRatingSummary", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RatingCount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("RatingSum")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("ReconciledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("ReviewCount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("RecipeId");
+
+                    b.HasIndex("ReconciledAt")
+                        .HasDatabaseName("IX_RecipeRatingSummaries_Reconciled");
+
+                    b.ToTable("RecipeRatingSummaries", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reviews.RecipeReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("BodyReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("BodyState")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("BodyVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PublishedBody")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int?>("PublishedBodyVersion")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorAccountId", "UpdatedAt")
+                        .HasDatabaseName("IX_RecipeReviews_Author");
+
+                    b.HasIndex("RecipeId", "AuthorAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RecipeReviews_RecipeAccount")
+                        .HasFilter("[AuthorAccountId] IS NOT NULL");
+
+                    b.HasIndex("RecipeId", "UpdatedAt", "Id")
+                        .HasDatabaseName("IX_RecipeReviews_Recipe");
+
+                    b.ToTable("RecipeReviews", "community");
+                });
+
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationDecisionRow", b =>
                 {
                     b.HasOne("PantryCooks.Community.Domain.Managers.Moderation.ModerationItem", null)

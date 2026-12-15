@@ -9,7 +9,7 @@ do with a household's private data; published content is public and owned by its
 | Zone | Key | Examples | Who reads it |
 |---|---|---|---|
 | **Platform reference** | none | `Ingredient`, `IngredientAlias`, `MeasurementUnit`, `MeasurementConversion`, `Cuisine`, `DietaryTag`, `Allergen`, `CookingTechnique`, `EquipmentType`, `FoodCategory`, `Aisle`, taxonomy terms | everyone |
-| **Published content** | `AuthorAccountId` (+ editorial ownership) | published `Recipe`, `RecipeVersion`, `Article`, `Review`, `MadeIt`, public `Collection`, public `PlanTemplate`, `Profile` | everyone, once published and not hidden by moderation |
+| **Published content** | `AuthorAccountId` (+ editorial ownership) | published `Recipe`, `RecipeVersion`, `Article`, `RecipeReview` (its stars at once, its words once moderation has passed them, RP.3.7), `MadeIt`, public `Collection`, public `PlanTemplate`, `Profile` | everyone, once published and not hidden by moderation |
 | **Household-owned** | `HouseholdId` | `PantryItem`, `ShoppingList`, `ShoppingListLine`, `MealPlan`, `MealPlanSlot`, `HouseholdProfile`, `HouseholdMember` preferences, `GroceryConnection`, product choices | members of that household only |
 | **Account-owned** | `AccountId` | `RecipeBoxSave`, `RecipeBoxFolder`, `RecipeSubmission`, private notes and personal edits, imported recipes, AI-adapted variants, drafts and submissions before publication, preferences, consent, notification settings, saved searches | that account only |
 
@@ -38,7 +38,8 @@ moderation, not a copy into a public table.
   take every record of its having asked for one to be read over, `rp-3-6-submission-assist.md`, PC-317; joined by Catalog in RP.3.1, whose admin audit log is
   the first thing Catalog has ever held about anyone, `rp-3-1-admin-audit-log.md`, PC-251, and by Community in
   RP.3.2, whose moderation queue names who submitted each item and who decided about it,
-  `rp-3-2-moderation-queue.md`, PC-260, and by the AI service in RP.3.3, the first service all of whose data is one
+  `rp-3-2-moderation-queue.md`, PC-260, widened in RP.3.7 to clear the author from every rating it wrote while
+  keeping the row and the recipe's average, `rp-3-7-ratings-reviews.md`, and by the AI service in RP.3.3, the first service all of whose data is one
   account's own and is therefore all deleted, `rp-3-3-ai-gateway.md`, PC-282). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its

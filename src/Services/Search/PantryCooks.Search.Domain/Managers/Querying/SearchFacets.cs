@@ -9,9 +9,10 @@ namespace PantryCooks.Search.Domain.Managers.Querying;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Rating and calories are not here. A rating arrives with Community's reviews (RP.3.7) and a calorie figure with
-/// nutrition per serving (RP.10.11); neither is a fact Search holds, and a facet with nothing behind it would be a
-/// filter that quietly matches nothing (PC-195). Each slots in beside these without a breaking change.
+/// Calories are not here: a calorie figure arrives with nutrition per serving (RP.10.11), and a facet with nothing
+/// behind it would be a filter that quietly matches nothing (PC-195). <see cref="Rating"/> is here since RP.3.7,
+/// which gave Search the figure — added, as PC-195 said it would be, with a new parameter and a new entry in the
+/// answer's facets and nothing taken away.
 /// </para>
 /// <para>
 /// Every facet filters <b>positively</b> — a recipe must carry the value — which is what makes the restriction safe:
@@ -50,9 +51,15 @@ public static class SearchFacets
 
     public const string Difficulty = "difficulty";
 
+    /// <summary>
+    /// A rating at least this good, in bands (CM-03, RP.3.7): "4 stars and up". A recipe nobody has rated is in no
+    /// band — it is not good and not bad, it is unrated, and a cook asking for four stars and up is not shown it.
+    /// </summary>
+    public const string Rating = "rating";
+
     /// <summary>Every facet, in the order the filters panel shows them.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [Time, Diet, Without, Cuisine, Course, MainIngredient, Occasion, Equipment, Difficulty];
+        [Time, Rating, Diet, Without, Cuisine, Course, MainIngredient, Occasion, Equipment, Difficulty];
 
     /// <summary>The facets whose values are Catalog's taxonomy terms, and the taxonomy facet each reads.</summary>
     public static IReadOnlyDictionary<string, string> TaxonomyFacetOf { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -79,6 +86,7 @@ public static class SearchFacets
     internal static string FieldOf(string facet) => facet switch
     {
         Time => "timeBands",
+        Rating => "ratingBands",
         Diet => "diets",
         Without => "freeOf",
         Difficulty => "difficulty",
@@ -93,6 +101,31 @@ public static class SearchFacets
     /// </summary>
     internal static string IndexValue(string facet, string value) =>
         TaxonomyFacetOf.TryGetValue(facet, out var taxonomy) ? $"{taxonomy}:{value}" : value;
+}
+
+/// <summary>
+/// The rating bands a search offers (CM-03, RP.3.7): four stars and up, three and up, two and up, as "4 stars and
+/// up" reads. A recipe is in every band its average reaches, so one count tells a cook what each band would give.
+/// </summary>
+/// <remarks>
+/// The average is Community's, rounded there once (two decimals), and a band is a floor: 3.95 is in "3 and up" and
+/// not in "4 and up", because it is not four stars. A recipe nobody has rated is in <b>no</b> band: its average is
+/// null, which is not nought and not good.
+/// </remarks>
+public static class SearchRatingFacet
+{
+    /// <summary>The floors, best first, as the panel shows them.</summary>
+    public static IReadOnlyList<int> Bands { get; } = [4, 3, 2];
+
+    /// <summary>Every band an average reaches, as the index holds them; none for a recipe with no rating.</summary>
+    public static IEnumerable<string> BandsOf(decimal? average) => average is { } rating
+        ? Bands.Where(band => rating >= band)
+            .Select(band => band.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        : [];
+
+    /// <summary>Its words: "4 stars and up". A band is a floor, so it is read as "and up".</summary>
+    public static string Label(int band) =>
+        $"{band.ToString(System.Globalization.CultureInfo.InvariantCulture)} stars and up";
 }
 
 /// <summary>
@@ -197,6 +230,7 @@ public static class FacetLabels
     public static string Of(string facet) => facet switch
     {
         SearchFacets.Time => "Total time",
+        SearchFacets.Rating => "Rating",
         SearchFacets.Diet => "Diet",
         SearchFacets.Without => "Leave out allergens",
         SearchFacets.Cuisine => "Cuisine",

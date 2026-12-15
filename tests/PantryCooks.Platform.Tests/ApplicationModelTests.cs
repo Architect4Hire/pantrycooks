@@ -153,10 +153,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // credential, so the host never mints or holds a token, and no wait, because a page whose service is down
         // is a 503 rather than a host that will not start (.claude/rules/services.md, "Operation"). A page that
         // renders another service's read adds that service here in its own prompt: the search page (RP.1.13) reads
-        // Search's.
+        // Search's, and the recipe page reads Community's ratings and published reviews (CM-03, RP.3.7).
         var parameters = model.NamesOf<ParameterResource>();
         Assert.Equal(
-            ["recipes-api", "search-api"],
+            ["community-api", "recipes-api", "search-api"],
             model.ReferencesOf("ssr").Except(parameters, StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(
             model.ReferencesOf("ssr"),
@@ -164,6 +164,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         var waits = model.Resource("ssr").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ToList();
         Assert.DoesNotContain("recipes-api", waits);
         Assert.DoesNotContain("search-api", waits);
+        Assert.DoesNotContain("community-api", waits);
     }
 
     [Fact]
@@ -287,9 +288,14 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // Recipes reads Catalog's taxonomy and ingredients when it starts, to backfill its projections (RP.1.6, PC-130);
         // Search reads Catalog's for the same reason, and Recipes' published recipes while its copy is empty (RP.1.13,
         // PC-179); the AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4) and the
-        // member's own draft it was asked to read over from Recipes (AI-04, RP.3.6).
+        // member's own draft it was asked to read over from Recipes (AI-04, RP.3.6); and Community reads Recipes'
+        // published recipes to fill the copy a rating is allowed against (CM-03, RP.3.7).
         Assert.Equal(
-            ["ai->community", "ai->recipes", "recipes->catalog", "search->catalog", "search->recipes"], allowed);
+            [
+                "ai->community", "ai->recipes", "community->recipes", "recipes->catalog", "search->catalog",
+                "search->recipes",
+            ],
+            allowed);
 
         Assert.Equal(allowed, referenced);
 
@@ -399,7 +405,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             [
                 "ai-events/community", "ai-events/identity", "ai-events/recipes",
                 "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
-                "community-events/identity", "community-events/recipes",
+                "community-events/identity", "community-events/recipes", "community-events/search",
                 "identity-events/ai", "identity-events/catalog", "identity-events/community", "identity-events/media",
                 "identity-events/recipes",
                 "media-events/identity", "media-events/recipes",
@@ -435,9 +441,13 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // service that owns the recipe changes its state (RP.3.2, AD-02).
             ("community-events", "recipes", ["Community.ModerationDecided.v1"]),
 
-            // And the moderation queue's own way in: a recipe its author submitted (RP.3.2). Nothing publishes it
-            // until the submission form (CM-01, PC-255).
-            ("recipes-events", "community", ["Recipes.RecipeSubmitted.v1"]),
+            // And the moderation queue's own way in: a recipe its author submitted (RP.3.2), with the publications
+            // and removals Community's copy of the public recipes is kept by (CM-03, RP.3.7).
+            ("recipes-events", "community",
+                ["Recipes.RecipeHidden.v1", "Recipes.RecipeSubmitted.v1", "Recipes.RecipeVersionPublished.v1"]),
+
+            // And every card's stars: Community's rating figures, which Search copies and indexes (CM-03, RP.3.7).
+            ("community-events", "search", ["Community.RecipeRatingChanged.v1"]),
 
             // Recipes' own subscription on Media's topic, so Media's pictures are not delivered to Identity and
             // Media's erasure answers are not delivered to Recipes.
@@ -635,7 +645,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             "media-events", "media-events-identity", "media-events-recipes",
             "recipes-events", "recipes-events-identity", "recipes-events-search", "recipes-events-community",
             "catalog-events", "catalog-events-recipes", "catalog-events-search", "catalog-events-identity",
-            "community-events", "community-events-recipes", "community-events-identity",
+            "community-events", "community-events-recipes", "community-events-identity", "community-events-search",
             "ai-events", "ai-events-identity", "ai-events-community",
 
             // And Recipes reads the three submission-assist answers, which is the second capability's asking service

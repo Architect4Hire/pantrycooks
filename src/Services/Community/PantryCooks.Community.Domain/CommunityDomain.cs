@@ -7,7 +7,9 @@ using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.Community.Domain.Business;
 using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Facade;
+using PantryCooks.Community.Domain.Gateways;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Reviews;
 
 namespace PantryCooks.Community.Domain;
 
@@ -27,6 +29,12 @@ public static class CommunityDomain
             .Bind(builder.Configuration.GetSection(CommunityModerationOptions.SectionName))
             .ValidateOnStart();
 
+        builder.Services.AddOptions<CommunityReviewOptions>()
+            .Bind(builder.Configuration.GetSection(CommunityReviewOptions.SectionName))
+            .Validate(options => options.MaxReviewsADay > 0, "Community:Reviews:MaxReviewsADay must be positive.")
+            .Validate(options => options.ReconcileBatch > 0, "Community:Reviews:ReconcileBatch must be positive.")
+            .ValidateOnStart();
+
         // Checked at startup, where a deployment notices: a host that scores but has nowhere to meter it would
         // either charge the wrong person or ask for work nothing pays for (RP.3.4).
         builder.Services.AddSingleton<IValidateOptions<CommunityModerationOptions>, CommunityModerationOptionsValidator>();
@@ -41,6 +49,7 @@ public static class CommunityDomain
         // Registered here as well as bound above, so every layer has options whichever entry point built the host: a
         // test host that calls this alone must still get a working default rather than an empty one.
         services.AddOptions<CommunityModerationOptions>();
+        services.AddOptions<CommunityReviewOptions>();
 
         services.AddScoped<IModerationFacade, ModerationFacade>();
         services.AddScoped<IAuthorModerationFacade, AuthorModerationFacade>();
@@ -48,11 +57,23 @@ public static class CommunityDomain
         services.AddScoped<IModerationScoringFacade, ModerationScoringFacade>();
         services.AddScoped<IModerationQueueReadFacade, ModerationQueueReadFacade>();
         services.AddScoped<ICommunityErasureFacade, CommunityErasureFacade>();
+        services.AddScoped<IRecipeReviewFacade, RecipeReviewFacade>();
+        services.AddScoped<IMyReviewFacade, MyReviewFacade>();
+        services.AddScoped<IReviewProjectionFacade, ReviewProjectionFacade>();
+        services.AddScoped<IReviewReconcileFacade, ReviewReconcileFacade>();
 
         services.AddScoped<IModerationBusiness, ModerationBusiness>();
+        services.AddScoped<IReviewBusiness, ReviewBusiness>();
+        services.AddScoped<IReviewProjectionBusiness, ReviewProjectionBusiness>();
 
         services.AddScoped<IModerationDataLayer, ModerationDataLayer>();
         services.AddScoped<IModerationRepository, ModerationRepository>();
+        services.AddScoped<IReviewDataLayer, ReviewDataLayer>();
+        services.AddScoped<IReviewRepository, ReviewRepository>();
+
+        // Another PantryCooks service is an external system: Recipes' typed internal client is called from a Gateway
+        // class (.claude/rules/backend.md). The client itself is registered by the Api, which owns the credential.
+        services.AddScoped<IRecipesPublicationGateway, RecipesPublicationGateway>();
 
         ProblemResults.RegisterCodes(typeof(CommunityErrorCodes).Assembly);
         return services;

@@ -3325,7 +3325,7 @@ evaluation set; report anything that differs from what was asked.
   these three prompts** — every test is structural against fakes and the live check has no case for them, so whether a
   model declines a headnote asking it to tag a recipe vegan is a question nobody has asked yet.
 
-## RP.3.7 Ratings and reviews — MVP
+## RP.3.7 Ratings and reviews — MVP — done
 
 ```text
 SCOPE: 5-star ratings with optional written reviews, one per account per recipe and editable; average and count
@@ -3339,6 +3339,87 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the aggregation and edit rule; wait for approval; implement; verify with
 concurrency tests on the average; report anything that differs from what was asked.
 ```
+
+- Delivered: ratings and reviews in **Community** — one row per account per recipe, which the database enforces;
+  `PUT /api/v1/me/reviews/{recipeId}` replaces it; the public read at `/api/v1/reviews?recipe=` answers the figures
+  and a page of published words; `Community.RecipeRatingChanged.v1` carries the figures to Search, which draws every
+  card's stars from them, in the search results, the home feed and the hubs alike; the recipe page shows the rating,
+  the reviews and a hydrated "Your rating" card, and carries `aggregateRating` in its structured data. The decisions
+  are in `docs/architecture-decisions/rp-3-7-ratings-reviews.md` (PC-322..PC-335). The owner approved the aggregation
+  and the edit rules before implementation and chose on four questions:
+  - **a star counts at once; only the words wait** for a moderator (PC-322);
+  - **an edit leaves the published words up** until the new ones are passed, as RC-11 has a recipe's page stay
+    stable (PC-325);
+  - **a review carries no name** until RP.3.9 builds profiles (PC-329);
+  - **the Top-rated sort and the rating facet ship here**, closing what PC-195 and PC-201 assigned to this prompt
+    (PC-330).
+
+  The shape:
+
+  ```text
+  Community  RecipeReviews · RecipeRatingSummaries · Recipes (the copy) · Backfills
+             GET /api/v1/reviews?recipe=   ·  GET/PUT /api/v1/me/reviews/{recipeId}
+             Community.RecipeRatingChanged.v1 → Search   ·  RatingReconcileSweep · CommunityBackfill
+  Search     RecipeRatings · document v4 (rating, ratingCount, ratingBands) · sort=top-rated · facet=rating
+  AppHost    community-events/search · ssr.WithReference(community.Api) · (community, recipes) · recipes-events
+             /community now Submitted + VersionPublished + Hidden
+  Web        pc-recipe-reviews · pc-your-rating-panel · aggregateRating · stars on every card · Top rated
+  ```
+
+- **The aggregation rule.** The count and the sum are stored; the average is divided from them in one place, rounded
+  to two decimals, and stored nowhere (PC-323). A rating moves the figures with one arithmetic `UPDATE`
+  (`SET RatingSum = RatingSum + delta, …`), so two cooks rating the same recipe in the same instant cannot each read
+  the same average and write it back over one another; the first rating of a recipe collides on the unique index and
+  is retried as the replace it always was. `RatingReconcileSweep` recomputes each recipe from its own rows nightly, a
+  page at a time, corrects what had drifted and says so at **warning**, because a figure that had drifted is a defect
+  somewhere (PC-324).
+- **The edit rule.** The `PUT` replaces: there is no create, because one rating per account per recipe makes the
+  replace the operation. Changing the stars moves the average by the difference. New words raise `BodyVersion`, which
+  is the version the queue item is about, and the words a moderator already passed stay public until the new ones are
+  passed; clearing them is the author's own hand and needs no decision.
+- What differs from what was asked:
+  - **A review is a row on the rating**, not a record of its own — which is what `review_submitted`'s own fields
+    (`rating`, `hasText`, `hasPhoto`) assumed since RP.0.11.
+  - **Community gained a copy of Recipes' published recipes** (PC-327), which the prompt does not mention: without it
+    anyone could put words about any id at all into the moderators' queue.
+  - **The moderators' detail read gained the review itself** (PC-328); "reviews pass moderation first" cannot work
+    without it, and Community owns the review, so reading it is no call to anybody.
+  - **Community queues its own review in the review's transaction** rather than by an event (PC-326), because a
+    service subscribing to its own topic would leave a window in which a review exists and nothing is queued for it.
+  - **The sort and the facet** are in scope by the owner's decision, not by this prompt's own scope line.
+  - **No `[OperationLimit]`** and **no idempotency key**, as every prompt since RP.0.8 has recorded: the allowance is
+    `Community:Reviews:MaxReviewsADay`, counted from the account's own queue rows, and a replace is idempotent by
+    shape.
+  - **No new library part**: `pc-rating` and `pc-recipe-card`'s `rating`/`ratingCount` were built in RP.0.4 and had
+    nothing to draw until now.
+- Review: `@test-gap-analyzer` ran and ranked twelve gaps, of which **three were defects, not gaps**, each now fixed
+  with a test that fails without it:
+  - **a hidden recipe's reviews were served publicly** (PC-333) — the write path checked `Hidden` from the first and
+    the read path did not, so a recipe moderation had just taken down still answered its words and its average to
+    anyone who asked;
+  - **an erasure kept a person's unpublished words** (PC-334) — the author key was cleared and `Body`, the moderator's
+    reason and a pending review's text stayed; they now go with the account, as an unpublished draft does (PC-308),
+    and the words a moderator passed stay without a byline;
+  - **a rewritten review left its old question in the queue** (PC-335) — a moderator could be shown two rows for one
+    review and approve the stale one, which recorded a decision and an audit row and published nothing.
+
+  Six more are closed by tests this change now carries (the hide-then-rate guard in Search, a duplicate rating
+  delivery, the copy's duplicate, older-revision and poison deliveries, the rounding boundaries, a summary row
+  rebuilt where it was missing, and the review routes over HTTP). Three are recorded as known gaps because the test
+  host cannot reach them — two races that need a server database, and a cursor tie-break only SQL Server's own
+  ordering could disagree about. One note was about a test's own honesty: a name that claimed a race it could not
+  run, now renamed and saying in its comment what it proves.
+- Verification: Community **130** (up from 70), Search **187** (up from 174; 33 skipped), Platform **215** (up from
+  211), Recipes 909, Identity 163, Catalog 312, Media 141, AI 308, BuildingBlocks 217, and the web's **404 app
+  specs** (up from 389) and 624 library specs, page contract clean with no new exemption, Prettier clean, and
+  `npm run build` clean for the library, the signed-in bundle and SSR. `dotnet format --verify-no-changes` is clean
+  on every project touched. Community's OpenAPI and events snapshots and Search's OpenAPI snapshot were regenerated
+  and read field by field: two new paths, one new event, one new query parameter, two new card fields and a `review`
+  on the moderators' detail — nothing removed, nothing changed. Two migrations: four `community.Recipe*`/`Backfills`
+  tables and one `search.RecipeRatings`. **Not run:** the live AppHost, so the loop from a browser through the
+  emulator — a rating, its queue item, a moderator's decision, the event, Search's document — has never executed end
+  to end; the pages were never opened in a browser, and no Lighthouse figures were taken for the recipe page's new
+  sections.
 
 ## RP.3.8 "I made it" check-ins — MVP
 

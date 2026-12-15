@@ -43,6 +43,8 @@ import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService, unitsParam } from '../..
 import { SessionService } from '../../services/session.service';
 import { KitchenPanelComponent } from './kitchen-panel.component';
 import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
+import { RecipeReviewsComponent } from './recipe-reviews.component';
+import { YourRatingPanelComponent } from './your-rating-panel.component';
 import { RecipeHead } from './recipe-head';
 import { RecipePage } from './recipe-page.resolver';
 import { RecipePictureComponent } from './recipe-picture.component';
@@ -123,6 +125,8 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     TimersTrayComponent,
     KitchenPanelComponent,
     RecipeBoxPanelComponent,
+    RecipeReviewsComponent,
+    YourRatingPanelComponent,
     RecipePictureComponent,
   ],
   providers: [PageHead, RecipeHead],
@@ -248,6 +252,12 @@ export class RecipePageComponent {
     return recipe ? `${SITE_NAME} · ${canonicalUrl(recipePath(recipe.slug), this.origin)}` : '';
   });
   /** When the labels this copy prints were worked out: the moment the page read the recipe (PC-167). */
+  /** The recipe's ratings and published reviews as the page was rendered with them, or null (CM-03, RP.3.7). */
+  protected readonly reviews = computed(() => {
+    const page = this.page();
+    return page.kind === 'ready' ? page.reviews : null;
+  });
+
   protected readonly readAt = computed(() => {
     const page = this.page();
     return page.kind === 'ready' ? page.readAt : null;

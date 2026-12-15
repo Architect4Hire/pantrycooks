@@ -19,7 +19,9 @@ internal sealed record IndexHit(
     [property: JsonPropertyName("tested")] bool Tested,
     [property: JsonPropertyName("totalMinutes")] int? TotalMinutes,
     [property: JsonPropertyName("difficulty")] string? Difficulty,
-    [property: JsonPropertyName("picture")] IndexedPicture? Picture)
+    [property: JsonPropertyName("picture")] IndexedPicture? Picture,
+    [property: JsonPropertyName("rating")] double Rating,
+    [property: JsonPropertyName("ratingCount")] int RatingCount)
 {
     public IndexResult ToResult() => new(
         Id,
@@ -30,7 +32,9 @@ internal sealed record IndexHit(
         Tested,
         TotalMinutes,
         Difficulty,
-        SearchCards.Picture(Picture));
+        SearchCards.Picture(Picture),
+        RatingCount > 0 ? (decimal)Rating : null,
+        RatingCount);
 }
 
 /// <summary>
@@ -257,6 +261,10 @@ internal sealed partial class MeilisearchIndexGateway(MeilisearchClient client, 
     {
         SearchSorts.Quickest => ["totalMinutes:asc"],
         SearchSorts.Newest => ["publishedAt:desc"],
+
+        // Best rated first, then the most rated of equals, so one five-star rating does not outrank a hundred of
+        // them; an unrated recipe's 0 puts it last (RP.3.7).
+        SearchSorts.TopRated => ["rating:desc", "ratingCount:desc"],
         _ => null,
     };
 

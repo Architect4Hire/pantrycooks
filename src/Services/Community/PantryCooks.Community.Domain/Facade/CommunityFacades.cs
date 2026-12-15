@@ -1,11 +1,13 @@
 using Microsoft.Extensions.Logging;
 using PantryCooks.Ai.Contracts;
+using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Business;
 using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Recipes.Contracts;
 
 namespace PantryCooks.Community.Domain.Facade;
@@ -271,4 +273,180 @@ internal sealed class CommunityErasureFacade(IModerationBusiness moderation) : I
 
             // An account id the producer's outbox wrote is still checked to be one (.claude/rules/messaging.md).
             : throw new ArgumentException("Not an account id.", nameof(accountId));
+}
+
+/// <summary>
+/// A recipe's ratings and published reviews, for any visitor (<c>/api/v1/reviews</c>, CM-03, RP.3.7). Anonymous: the
+/// figures and the words on a public recipe page are public content.
+/// </summary>
+/// <remarks>
+/// The recipe page reads this when it renders, beside Recipes' own read, and a slow Community renders a placeholder
+/// rather than failing the page (<c>.claude/rules/seo-ssr.md</c>). Nothing personal is in the answer: a review
+/// carries no name and no account id, because Community holds no profile until RP.3.9.
+/// </remarks>
+public interface IRecipeReviewFacade
+{
+    /// <summary>A recipe's figures and one page of its published reviews, most recently published first.</summary>
+    Task<OperationResult<RecipeReviewsServiceModel>> ReadAsync(
+        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The signed-in account's own rating of a recipe (<c>/api/v1/me/reviews</c>, CM-03, RP.3.7): read it, and replace
+/// it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The account is the session's, read from the gateway's user token and never from a body, a query string or a
+/// header (<c>.claude/rules/tenancy.md</c>, "Resolution"); a service token is refused, because no service rates a
+/// recipe for a person.
+/// </para>
+/// <para>
+/// <b>Nothing here publishes words.</b> A rating's stars are in the average at once — a number has nothing in it for
+/// a moderator to judge — and its words reach the public only when a person has passed them
+/// (<c>.claude/rules/community.md</c>). There is no operation on this route that writes
+/// <c>published</c>, which is what makes the restriction a property of the API rather than a rule to remember.
+/// </para>
+/// </remarks>
+public interface IMyReviewFacade
+{
+    /// <summary>This account's rating of one recipe, or the empty answer when it has not rated it.</summary>
+    Task<OperationResult<MyReviewServiceModel>> ReadAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    /// <summary>Replaces this account's rating of one recipe, words and all.</summary>
+    Task<OperationResult<MyReviewServiceModel>> WriteAsync(
+        Guid recipeId, WriteReviewViewModel input, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Community's copy of the published recipes (CM-03, RP.3.7): the event consumers' boundary, and the fill that
+/// catches a copy up when the service starts (PC-179's rule, applied here).
+/// </summary>
+/// <remarks>
+/// It is what makes "you may rate a recipe that is public" a question Community answers without calling Recipes on
+/// every write. Without it, words about any id at all would reach the moderators' queue.
+/// </remarks>
+public interface IReviewProjectionFacade
+{
+    /// <summary>Copies one published recipe. Null when the message cannot be copied at all, which the consumer dead-letters.</summary>
+    Task<(bool Applied, string? Problem)> ApplyRecipeAsync(
+        RecipeVersionPublishedV1 message, CancellationToken cancellationToken);
+
+    /// <summary>Marks one recipe hidden, so it takes no new ratings.</summary>
+    Task<(bool Applied, string? Problem)> ApplyRecipeRemovalAsync(
+        RecipeHiddenV1 message, CancellationToken cancellationToken);
+
+    /// <summary>Fills the copy from Recipes until the fill has once completed; answers how many were written.</summary>
+    Task<int> BackfillRecipesAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The nightly reconciliation of every recipe's figures (CM-03, RP.3.7): what the restriction's "reconciled nightly"
+/// is.
+/// </summary>
+/// <remarks>
+/// Incremental arithmetic is exact inside a transaction and is no proof against a row repaired by hand, a bug or a
+/// restore. A pass recomputes each recipe's count and sum from its own rows, corrects what had drifted, and
+/// announces the recipe again — because every card has been drawing the figure that was wrong.
+/// </remarks>
+public interface IReviewReconcileFacade
+{
+    /// <summary>One pass: the recipes read least recently, each recomputed from its rows.</summary>
+    Task<ReconcilePass> ReconcileAsync(CancellationToken cancellationToken);
+}
+
+internal sealed class RecipeReviewFacade(IReviewBusiness reviews) : IRecipeReviewFacade
+{
+    public Task<OperationResult<RecipeReviewsServiceModel>> ReadAsync(
+        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken) =>
+        reviews.ReadAsync(recipeId, cursor, limit, cancellationToken);
+}
+
+internal sealed class MyReviewFacade(
+    IReviewBusiness reviews, ICurrentCaller caller, IAnalyticsLog analytics) : IMyReviewFacade
+{
+    public async Task<OperationResult<MyReviewServiceModel>> ReadAsync(
+        Guid recipeId, CancellationToken cancellationToken) =>
+        Account() is { } accountId
+            ? await reviews.ReadForAccountAsync(accountId, recipeId, cancellationToken).ConfigureAwait(false)
+            : NoAccount();
+
+    public async Task<OperationResult<MyReviewServiceModel>> WriteAsync(
+        Guid recipeId, WriteReviewViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        if (Account() is not { } accountId)
+        {
+            return NoAccount();
+        }
+
+        var result = await reviews.WriteAsync(accountId, recipeId, input, cancellationToken).ConfigureAwait(false);
+
+        // One rating written, and only when it was: a refused request did nothing worth measuring
+        // (.claude/rules/analytics.md). The stars as a count and whether there were words — never the words, which
+        // no field of any kind could hold. Anonymous, because Community has not declared that it erases its funnel
+        // rows (ErasesAnalyticsAccounts, PC-82), so the row names nobody whatever the caller consented to.
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.ReviewSubmitted, fields => fields
+                .Id("recipeId", recipeId)
+                .Count("rating", input.Stars ?? 0)
+                .Flag("hasText", !string.IsNullOrWhiteSpace(input.Body)));
+        }
+
+        return result;
+    }
+
+    /// <summary>The session's account, or null for an anonymous caller or a service token.</summary>
+    private Guid? Account() =>
+        caller.IsUser && Guid.TryParse(caller.AccountId, out var accountId) ? accountId : null;
+
+    /// <summary>
+    /// No session, or a service token — which the route's own policy has already refused, so this is the belt the
+    /// facade wears anyway. A 404, because a rating of nobody's is a record that does not exist.
+    /// </summary>
+    private static OperationError NoAccount() => OperationError.Of(
+        CommunityErrorCodes.ReviewRecipeNotFound, "There is no such recipe.");
+}
+
+internal sealed partial class ReviewProjectionFacade(
+    IReviewProjectionBusiness projection, ILogger<ReviewProjectionFacade> logger) : IReviewProjectionFacade
+{
+    public Task<(bool Applied, string? Problem)> ApplyRecipeAsync(
+        RecipeVersionPublishedV1 message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return projection.ApplyRecipeAsync(
+            new CommunityRecipeUpdate(
+                message.RecipeId, message.Revision, message.Title ?? string.Empty, message.Slug ?? string.Empty,
+                message.PublishedAt),
+            cancellationToken);
+    }
+
+    public Task<(bool Applied, string? Problem)> ApplyRecipeRemovalAsync(
+        RecipeHiddenV1 message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return projection.ApplyRecipeRemovalAsync(
+            new CommunityRecipeRemoval(message.RecipeId, message.Revision), cancellationToken);
+    }
+
+    public async Task<int> BackfillRecipesAsync(CancellationToken cancellationToken)
+    {
+        var written = await projection.BackfillRecipesAsync(cancellationToken).ConfigureAwait(false);
+        LogFilled(logger, written);
+        return written;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Community's copy of the published recipes is filled; {Written} were written.")]
+    private static partial void LogFilled(ILogger logger, int written);
+}
+
+internal sealed class ReviewReconcileFacade(IReviewProjectionBusiness projection) : IReviewReconcileFacade
+{
+    public Task<ReconcilePass> ReconcileAsync(CancellationToken cancellationToken) =>
+        projection.ReconcileAsync(cancellationToken);
 }

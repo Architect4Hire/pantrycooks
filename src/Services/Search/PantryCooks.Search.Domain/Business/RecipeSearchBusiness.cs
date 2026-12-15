@@ -129,6 +129,9 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
             [SearchFacets.Time] =
                 [.. SearchTimeFacet.Bands.Select(band => new FacetValue(
                     band.ToString(CultureInfo.InvariantCulture), SearchTimeFacet.Label(band)))],
+            [SearchFacets.Rating] =
+                [.. SearchRatingFacet.Bands.Select(band => new FacetValue(
+                    band.ToString(CultureInfo.InvariantCulture), SearchRatingFacet.Label(band)))],
             [SearchFacets.Diet] = [.. SearchDietFacet.Values.Select(value => new FacetValue(value.Key, value.Label))],
             [SearchFacets.Without] = [.. SearchAllergenFacet.Values.Select(value => new FacetValue(value.Key, value.Label))],
             [SearchFacets.Difficulty] =
@@ -196,7 +199,9 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
                 hit.Tested,
                 hit.TotalMinutes,
                 hit.Difficulty,
-                hit.Picture)
+                hit.Picture,
+                hit.Rating,
+                hit.RatingCount)
             : null;
 
     private static OperationError Invalid(string field, string advice) =>

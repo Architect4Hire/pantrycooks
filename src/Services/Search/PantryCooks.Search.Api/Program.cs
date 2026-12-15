@@ -2,6 +2,7 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Hosting;
 using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.Catalog.Contracts;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Search.Api.Consumers;
 using PantryCooks.Search.Api.Hosting;
@@ -16,11 +17,12 @@ using PantryCooks.Search.Domain;
 // its own `search-indexing` queue, from its outbox in the same transaction as its copy changed: Search.IndexRecipes and
 // Search.SyncSynonyms, which its Worker handles.
 //
-// It consumes five: Recipes.RecipeVersionPublished, into its copy of the published recipes; Recipes.RecipeHidden,
+// It consumes six: Recipes.RecipeVersionPublished, into its copy of the published recipes; Recipes.RecipeHidden,
 // which takes a recipe that has left the public out of that copy and out of the index (RP.3.2); Recipes.RecipeViewsRanked,
 // the week's most-viewed recipes as Recipes' own funnel counted them, which is the one signal the home page's trending
 // row is ranked on (RP.1.17, PC-202); Catalog.IngredientChanged, whose words are the index's synonyms
-// (courgette = zucchini, PC-180); and Catalog.TaxonomyTermChanged, whose names are a recipe's tags.
+// (courgette = zucchini, PC-180); Catalog.TaxonomyTermChanged, whose names are a recipe's tags; and
+// Community.RecipeRatingChanged, the stars and the count every card draws (CM-03, RP.3.7).
 //
 // And it makes three synchronous reads of other services, each when it starts and never inside a request: Recipes'
 // published recipes, only while its copy is empty (PC-179), and Catalog's ingredients and terms, as Recipes does.
@@ -35,7 +37,8 @@ builder.AddServiceMessaging(messaging => messaging
     .Subscribe<RecipeHiddenV1, RecipeHiddenConsumer>()
     .Subscribe<RecipeViewsRankedV1, RecipeViewsRankedConsumer>()
     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
-    .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>());
+    .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
+    .Subscribe<RecipeRatingChangedV1, RecipeRatingChangedConsumer>());
 builder.AddServiceApi(SearchService.Name);
 
 // Its identity at the gateway's token endpoint, and the typed internal clients its backfills read through: service

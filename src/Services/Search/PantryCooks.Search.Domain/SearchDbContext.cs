@@ -26,6 +26,9 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
     /// <summary>The recipes that have left the public, so a late publication cannot put one back (RP.3.2).</summary>
     internal DbSet<RemovedRecipe> RemovedRecipes => Set<RemovedRecipe>();
 
+    /// <summary>Each recipe's rating figures, as Community says them (CM-03, RP.3.7).</summary>
+    internal DbSet<RecipeRating> RecipeRatings => Set<RecipeRating>();
+
     internal DbSet<SearchIngredient> Ingredients => Set<SearchIngredient>();
 
     internal DbSet<SearchIngredientWord> IngredientWords => Set<SearchIngredientWord>();
@@ -47,6 +50,7 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
         modelBuilder.ApplyConfiguration(new RecipeDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeDocumentTermConfiguration());
         modelBuilder.ApplyConfiguration(new RemovedRecipeConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeRatingConfiguration());
         modelBuilder.ApplyConfiguration(new SearchIngredientConfiguration());
         modelBuilder.ApplyConfiguration(new SearchIngredientWordConfiguration());
         modelBuilder.ApplyConfiguration(new SearchTermConfiguration());

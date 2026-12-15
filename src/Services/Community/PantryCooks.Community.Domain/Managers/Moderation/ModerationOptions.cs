@@ -66,3 +66,28 @@ internal static class ModerationScoringAccount
         return options.ScoringAccountId == Guid.Empty ? null : options.ScoringAccountId;
     }
 }
+
+/// <summary>
+/// Whether a queued item is scored, and on whose allowance (AI-07, RP.3.4). One place, because two things now put
+/// items in the queue — a submitted recipe's intake (RP.3.2) and a review's own words (RP.3.7) — and a deployment
+/// that scores one must score the other.
+/// </summary>
+internal static class ModerationScoring
+{
+    /// <summary>
+    /// The account to meter a score against and the id to ask for it under, or null where this deployment scores
+    /// nothing.
+    /// </summary>
+    /// <remarks>
+    /// The task id is chosen by the asking service, as <c>Ai.RunAiTask</c> expects, and is version 7 so the AI
+    /// service's rows are made in time order.
+    /// </remarks>
+    public static (Guid Account, Guid TaskId)? RequestFor(CommunityModerationOptions options, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return options.ScoringEnabled && ModerationScoringAccount.Resolve(options) is { } account
+            ? (account, Guid.CreateVersion7(now))
+            : null;
+    }
+}

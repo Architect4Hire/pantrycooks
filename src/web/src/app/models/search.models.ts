@@ -6,9 +6,9 @@ import { RecipeDifficulty, RecipePicture, decodeRecipePicture } from './recipe.m
  * shows them and works nothing out (`.claude/rules/frontend.md`, "Data and errors").
  */
 
-export type SearchSort = 'relevance' | 'quickest' | 'newest';
+export type SearchSort = 'relevance' | 'quickest' | 'newest' | 'top-rated';
 
-export const SEARCH_SORTS: readonly SearchSort[] = ['relevance', 'quickest', 'newest'];
+export const SEARCH_SORTS: readonly SearchSort[] = ['relevance', 'quickest', 'newest', 'top-rated'];
 
 /** One recipe in the results: what its card draws. */
 export interface SearchResult {
@@ -23,6 +23,13 @@ export interface SearchResult {
   readonly difficulty: RecipeDifficulty | null;
   /** In the recipe page's own picture shape, so one component draws both (it carries no credit). */
   readonly picture: RecipePicture | null;
+  /**
+   * Its average rating as the server worked it out (CM-03, RP.3.7), or null for a recipe nobody has rated — never 0,
+   * because nobody rated it nought, so the card draws no stars rather than five empty ones.
+   */
+  readonly rating: number | null;
+  /** How many accounts have rated it; 0 when none has. */
+  readonly ratingCount: number;
 }
 
 /**
@@ -102,6 +109,12 @@ export function decodeSearchResult(value: unknown): SearchResult | null {
   if (minutes !== null && !(whole(minutes) && minutes >= 0)) return null;
   if (difficulty !== null && !(text(difficulty) && DIFFICULTIES.includes(difficulty))) return null;
 
+  // The figures are the server's: null and 0 from a server that predates them, which reads as unrated.
+  const rating = orNull(r['rating']);
+  const ratingCount = orNull(r['ratingCount']);
+  if (rating !== null && !(typeof rating === 'number' && rating >= 1 && rating <= 5)) return null;
+  if (ratingCount !== null && !(whole(ratingCount) && ratingCount >= 0)) return null;
+
   const raw = orNull(r['picture']);
   const shaped = record(raw);
   // A card's picture has no credit of its own: it is the recipe page's shape with the credit left empty.
@@ -119,6 +132,8 @@ export function decodeSearchResult(value: unknown): SearchResult | null {
     totalMinutes: minutes,
     difficulty: difficulty as RecipeDifficulty | null,
     picture,
+    rating: rating as number | null,
+    ratingCount: (ratingCount as number | null) ?? 0,
   };
 }
 

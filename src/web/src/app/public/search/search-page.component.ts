@@ -53,7 +53,7 @@ import { SearchFacet, SearchResult, decodeSearchSort } from '../../models/search
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { SEARCH_FACETS, SearchApiService, SearchRequest } from '../../services/search-api.service';
 import { RecipePictureComponent } from '../recipe/recipe-picture.component';
-import { DIFFICULTY_WORDS, minutesWords } from '../recipe/recipe-words';
+import { DIFFICULTY_WORDS, minutesWords, ratingCountWords } from '../recipe/recipe-words';
 import { SearchOutcome } from './search-page.resolver';
 import {
   ANY_LABELS,
@@ -232,6 +232,9 @@ export class SearchPageComponent {
 
   protected readonly sorts = SORT_OPTIONS;
   protected readonly minutesWords = minutesWords;
+
+  /** The count beside a card's stars, as the server counted it (CM-03, RP.3.7). */
+  protected readonly ratingCountWords = ratingCountWords;
   protected readonly difficultyWords = DIFFICULTY_WORDS;
 
   private readonly titles = viewChildren<ElementRef<HTMLAnchorElement>>('cardTitle');

@@ -7,6 +7,18 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 - Submissions, reviews, made-it photos, tweaks, Q&A, comments, collections and profiles are authored by an account.
   Nothing user-generated is public until moderation passes it, and anything public can be hidden by moderation.
 - One rating per account per recipe, editable; an edit replaces the rating. One helpful vote per account per review.
+  Ratings and reviews are **Community's** (CM-03, RP.3.7, `rp-3-7-ratings-reviews.md`): one row per account per
+  recipe, which the database enforces, carrying the stars and the words. A star is in the recipe's average from the
+  moment it is written — a number has nothing in it for a moderator to judge — and the words reach the public only
+  when a person has passed them (PC-322). A refusal takes down the words and leaves the stars. A rating is written
+  only for a recipe Community's own copy of Recipes' publications holds as public, so words about nothing never
+  reach the queue (PC-327). An edit leaves the words a moderator passed on the page until the new ones are passed
+  (PC-325, RC-11's rule); clearing them is the author's own hand and needs no decision.
+- A recipe's figures are a count and a sum, and the average is divided from them in one place, rounded once
+  (PC-323): a rating moves them with one arithmetic `UPDATE`, so two cooks rating at the same instant cannot lose
+  each other's star, and `RatingReconcileSweep` recounts each recipe from its rows nightly and says so when a figure
+  had drifted (PC-324). `Community.RecipeRatingChanged.v1` carries the figures to Search, which draws every card's
+  stars from them and re-derives nothing. A review carries no name until RP.3.9 builds profiles (PC-329).
 - Tweaks are structured (swap, add, change amount, change time) and reference canonical ingredients where possible.
 - A remix credits and links its original, always.
 - Submissions and reviews are rate-limited per account (`LimitedOperation`).
@@ -16,7 +28,10 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 - The queue lives in **Community** (RP.3.2, AD-02, `rp-3-2-moderation-queue.md`). Other services submit items by
   event (`RecipeSubmitted` from Recipes, media from Media) and act on `ModerationDecided`; only the owning service
   changes its own item's visibility. There is no route that puts something in the queue, so nothing can be queued in
-  another account's name.
+  another account's name. **Community's own reviews** are queued in the transaction that writes the review, and the
+  decision is applied there too (RP.3.7, PC-326): the owner of a thing writes its own item and has nobody to tell,
+  and a service subscribing to its own topic would leave a window in which a review exists and nothing is queued for
+  it.
 - One queue for submissions, reviews, photos, comments and reports, with approve, reject and request-changes actions.
   A refusal and a request for changes are refused without a reason, because the author is shown it; an approval needs
   none (PC-258). Every decision is a person's and is written to the append-only admin audit log in the transaction
@@ -26,7 +41,9 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   in the queue and keep every decision ever taken on it (PC-256).
 - The queue holds what a row shows — the kind, the title as its author wrote it, who wrote it, when, the state and the
   reason — and no part of the thing itself. Community makes no call to read another service's content; the page links
-  to the subject, whose own service answers for it (PC-259).
+  to the subject, whose own service answers for it (PC-259). A **review** is Community's own, so its row shows the
+  words' opening and the moderators' detail read carries the whole of them, which is a read of its own store and no
+  call at all (RP.3.7, PC-328); a long review is scored on that opening, which is recorded rather than hidden.
 - A decision carries no reason on the wire: a consumer needs to know what was decided, not why
   (`Community.ModerationDecided.v1`, PC-257). The words stay in Community, where a moderator and the author read
   them.
@@ -48,9 +65,9 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 - Scoring is metered against a configured **platform** account, never the author's: a cook's own allowance does not
   pay for the platform to moderate them, and an author who had spent their month adapting recipes would otherwise
   stop being scored with nothing on any screen to say why (PC-294).
-- Hidden content returns 404 publicly and stays visible to its author with the reason. **Not yet true:** the author's
-  own view of a refused or returned submission arrives with the submission form (CM-01, RP.3.5); the reason is
-  recorded and readable by moderators now.
+- Hidden content returns 404 publicly and stays visible to its author with the reason: a recipe's at
+  `/api/v1/me/moderation/decisions` (RP.3.5), a review's on the review's own read, because Community holds both the
+  review and the decision and that is one read rather than two (RP.3.7).
 - Blocking: a blocked account sees none of the blocker's content and cannot reply to or mention them.
 - A private profile shows nothing beyond the display name.
 

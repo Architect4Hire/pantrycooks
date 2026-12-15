@@ -53,6 +53,8 @@
             <pc-recipe-card
               [title]="recipe.title"
               [tested]="recipe.tested"
+              [rating]="recipe.rating ?? 0"
+              [ratingCount]="ratingCountWords(recipe.ratingCount)"
               [time]="recipe.totalMinutes === null ? '' : minutesWords(recipe.totalMinutes)"
               [level]="recipe.difficulty ? difficultyWords[recipe.difficulty] : ''"
               [saved]="box.saved(recipe.id)"

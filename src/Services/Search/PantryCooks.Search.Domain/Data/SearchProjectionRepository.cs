@@ -39,6 +39,15 @@ internal interface ISearchProjectionRepository
 
     Task<List<DocumentSource>> DocumentSourcesAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Writes one recipe's rating figures into Search's copy (CM-03, RP.3.7); false when the copy already held
+    /// figures at least as new. Staged in the caller's transaction, saved by it.
+    /// </summary>
+    Task<bool> UpsertRatingAsync(RatingUpdate update, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Whether Search's copy holds the recipe at all, which is whether there is a document to write again.</summary>
+    Task<bool> HoldsRecipeAsync(Guid recipeId, CancellationToken cancellationToken);
+
     Task<List<IngredientWords>> IngredientWordsAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -326,6 +335,39 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<bool> UpsertRatingAsync(
+        RatingUpdate update, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        var held = await context.RecipeRatings
+            .SingleOrDefaultAsync(rating => rating.RecipeId == update.RecipeId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (held is not null && held.Revision >= update.Revision)
+        {
+            return false;
+        }
+
+        if (held is null)
+        {
+            // Kept even for a recipe Search has never heard of: a rating written while a recipe was hidden, or
+            // before its publication arrived, is the recipe's rating and belongs in its document when it comes.
+            held = new RecipeRating { RecipeId = update.RecipeId };
+            context.RecipeRatings.Add(held);
+        }
+
+        held.Revision = update.Revision;
+        held.Average = update.Average;
+        held.RatingCount = update.RatingCount;
+        held.ReviewCount = update.ReviewCount;
+        held.ReceivedAt = now;
+        return true;
+    }
+
+    public Task<bool> HoldsRecipeAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        context.RecipeDocuments.AsNoTracking().AnyAsync(document => document.RecipeId == recipeId, cancellationToken);
+
     public async Task<List<DocumentSource>> DocumentSourcesAsync(
         IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken)
     {
@@ -333,6 +375,10 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
             .Include(document => document.Terms)
             .Where(document => recipeIds.Contains(document.RecipeId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var ratings = await context.RecipeRatings.AsNoTracking()
+            .Where(rating => recipeIds.Contains(rating.RecipeId))
+            .ToDictionaryAsync(rating => rating.RecipeId, cancellationToken).ConfigureAwait(false);
 
         var termIds = documents.SelectMany(document => document.Terms.Select(term => term.TermId)).Distinct().ToList();
         var terms = await context.TaxonomyTerms.AsNoTracking()
@@ -347,7 +393,8 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
                 .Where(term => terms.ContainsKey(term.TermId))
                 .Select(term => terms[term.TermId])],
             JsonSerializer.Deserialize<List<DocumentTag>>(document.DietTags, Json) ?? [],
-            JsonSerializer.Deserialize<List<DocumentTag>>(document.AllergenTags, Json) ?? []))];
+            JsonSerializer.Deserialize<List<DocumentTag>>(document.AllergenTags, Json) ?? [],
+            ratings.GetValueOrDefault(document.RecipeId)))];
     }
 
     public async Task<List<IngredientWords>> IngredientWordsAsync(CancellationToken cancellationToken) =>

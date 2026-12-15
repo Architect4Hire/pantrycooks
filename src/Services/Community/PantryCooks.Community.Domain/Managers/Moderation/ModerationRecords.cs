@@ -278,11 +278,18 @@ internal static class ModerationMapping
             .Select(decision => new AuthorModerationDecisionServiceModel(
                 decision.Decision, decision.Reason, decision.DecidedAt))]);
 
-    public static ModerationItemDetailServiceModel ToDetail(ModerationItem item) => new(
+    public static ModerationItemDetailServiceModel ToDetail(
+        ModerationItem item, Reviews.ReviewSubject? review = null) => new(
         ToModel(item),
         [.. item.Decisions
             .OrderBy(decision => decision.DecidedAt)
             .ThenBy(decision => decision.Id)
             .Select(decision => new ModerationDecisionServiceModel(
-                decision.Decision, decision.Reason, decision.DecidedByAccountId, decision.DecidedAt))]);
+                decision.Decision, decision.Reason, decision.DecidedByAccountId, decision.DecidedAt))],
+
+        // A review's own words, in full, for one of Community's own items; nothing for any other kind (RP.3.7).
+        review is null
+            ? null
+            : new ModerationReviewServiceModel(
+                review.Stars, review.Body, review.BodyState, review.RecipeId, review.RecipeTitle, review.RecipeSlug));
 }

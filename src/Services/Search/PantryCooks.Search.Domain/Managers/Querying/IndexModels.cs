@@ -42,7 +42,11 @@ internal sealed record IndexResult(
     bool Tested,
     int? TotalMinutes,
     string? Difficulty,
-    SearchPictureServiceModel? Picture);
+    SearchPictureServiceModel? Picture,
+
+    /// <summary>Its average rating, or null for a recipe nobody has rated (CM-03, RP.3.7).</summary>
+    decimal? Rating = null,
+    int RatingCount = 0);
 
 /// <summary>The index's answer: the slice asked for, its estimate of the whole, and the facets' counts.</summary>
 /// <param name="Hits">This page's recipes, in order.</param>

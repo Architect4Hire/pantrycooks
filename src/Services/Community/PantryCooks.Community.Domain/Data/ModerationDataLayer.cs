@@ -8,6 +8,7 @@ using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
 namespace PantryCooks.Community.Domain.Data;
@@ -51,7 +52,12 @@ internal interface IModerationDataLayer
     /// </summary>
     Task<DecisionWrite> DecideAsync(
         Guid id, int version, string decision, string? reason, Guid? moderatorAccountId, AdminAuditEntryDraft audit,
-        CancellationToken cancellationToken);
+        ReviewDecision? review, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One of Community's own reviews as a moderator reads it, or null when the id is not one (CM-03, RP.3.7).
+    /// </summary>
+    Task<ReviewSubject?> FindReviewSubjectAsync(Guid reviewId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Clears the account from the queue and from Community's transport rows, and publishes Community's answer in the
@@ -64,6 +70,7 @@ internal interface IModerationDataLayer
 internal sealed class ModerationDataLayer(
     CommunityDbContext context,
     IModerationRepository items,
+    IReviewRepository reviews,
     IAdminAuditLog audit,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -127,9 +134,12 @@ internal sealed class ModerationDataLayer(
     public Task<ScoreWrite> ScoreUnavailableAsync(Guid taskId, string reason, CancellationToken cancellationToken) =>
         items.ScoreUnavailableAsync(taskId, reason, cancellationToken);
 
+    public Task<ReviewSubject?> FindReviewSubjectAsync(Guid reviewId, CancellationToken cancellationToken) =>
+        reviews.ReviewSubjectAsync(reviewId, cancellationToken);
+
     public async Task<DecisionWrite> DecideAsync(
         Guid id, int version, string decision, string? reason, Guid? moderatorAccountId, AdminAuditEntryDraft recorded,
-        CancellationToken cancellationToken)
+        ReviewDecision? review, CancellationToken cancellationToken)
     {
         var outcome = DecisionWrite.Unknown;
 
@@ -161,10 +171,73 @@ internal sealed class ModerationDataLayer(
                 clock.UtcNow));
 
             await context.SaveChangesAsync(ct).ConfigureAwait(false);
+
+            // Community owns a review, so a decision about one is applied here, in the transaction that recorded it,
+            // rather than announced and consumed: only the service that owns a thing changes its visibility, and for
+            // its own things there is nobody to tell (.claude/rules/community.md, "Moderation"). A decision about a
+            // submitted recipe is Recipes' to act on, by the event above.
+            if (review is not null)
+            {
+                await ApplyReviewDecisionAsync(review, ct).ConfigureAwait(false);
+            }
+
             return true;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome;
+    }
+
+    /// <summary>
+    /// Writes what a decision does to a review's words and, where the public's reading of them changed, moves the
+    /// recipe's published-review count and announces its figures again (CM-03, RP.3.7).
+    /// </summary>
+    private async Task ApplyReviewDecisionAsync(ReviewDecision review, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        var applied = await reviews.ApplyDecisionAsync(review, now, cancellationToken).ConfigureAwait(false);
+
+        if (applied is not { } change)
+        {
+            // The author rewrote the words since the moderator read them. The decision stands in the queue's own
+            // record, and the new reading is already waiting for a decision of its own.
+            return;
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        if (change.ReviewDelta == 0)
+        {
+            return;
+        }
+
+        if (!await reviews
+                .MoveSummaryAsync(change.RecipeId, 0, 0, change.ReviewDelta, now, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            // A review whose recipe has no figures row at all: its rating wrote one, so this cannot happen without
+            // the row having been removed by hand. Rebuilt from the rows themselves rather than left for the nightly
+            // pass, which walks the figures it holds and would never visit a recipe with no row at all.
+            var (ratingCount, ratingSum, reviewCount) = await reviews
+                .CountFromRowsAsync(change.RecipeId, cancellationToken).ConfigureAwait(false);
+
+            reviews.AddSummary(new RecipeRatingSummary
+            {
+                RecipeId = change.RecipeId,
+                RatingCount = ratingCount,
+                RatingSum = ratingSum,
+                ReviewCount = reviewCount,
+                Revision = 1,
+                UpdatedAt = now,
+            });
+
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (await reviews.FindSummaryAsync(change.RecipeId, cancellationToken).ConfigureAwait(false) is { } summary)
+        {
+            outbox.Enqueue(RatingAnnouncements.For(summary, now));
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken)
@@ -174,6 +247,10 @@ internal sealed class ModerationDataLayer(
         await InTransactionAsync(async ct =>
         {
             cleared = await items.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
+
+            // And everything the account rated: the row stays and loses whom it names, so a recipe's average does
+            // not move because a person left (CM-03, RP.3.7).
+            cleared += await reviews.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
 
             await AdminAuditDataErasure.EraseAccountAsync(context, accountId, ct).ConfigureAwait(false);
             await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), ct).ConfigureAwait(false);

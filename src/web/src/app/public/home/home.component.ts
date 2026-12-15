@@ -34,7 +34,7 @@ import { HomeFeedRow } from '../../models/home.models';
 import { HomeApiService } from '../../services/home-api.service';
 import { SessionService } from '../../services/session.service';
 import { RecipePictureComponent } from '../recipe/recipe-picture.component';
-import { DIFFICULTY_WORDS, minutesWords } from '../recipe/recipe-words';
+import { DIFFICULTY_WORDS, minutesWords, ratingCountWords } from '../recipe/recipe-words';
 import { HomeOutcome } from './home-page.resolver';
 import { HOME_LEDE, HOME_TITLE, moreWords } from './home-words';
 
@@ -89,6 +89,9 @@ export class HomeComponent {
   protected readonly lede = HOME_LEDE;
   protected readonly difficultyWords = DIFFICULTY_WORDS;
   protected readonly minutesWords = minutesWords;
+
+  /** The count beside a card's stars, as the server counted it (CM-03, RP.3.7). */
+  protected readonly ratingCountWords = ratingCountWords;
   protected readonly moreWords = moreWords;
 
   private readonly outcome = toSignal(this.route.data.pipe(map((data) => data['home'] as HomeOutcome)), {

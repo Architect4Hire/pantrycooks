@@ -352,6 +352,25 @@ describe('recipeStructuredData', () => {
     ]);
   });
 
+  it('carries the rating the page itself shows, when a recipe has one (RP.3.7)', () => {
+    const data = recipeStructuredData(recipe(), ORIGIN, { average: 4.5, ratingCount: 12, reviewCount: 2 });
+
+    expect(data['aggregateRating']).toEqual({
+      '@type': 'AggregateRating',
+      ratingValue: 4.5,
+      ratingCount: 12,
+      bestRating: 5,
+      worstRating: 1,
+    });
+  });
+
+  it('claims no rating for a recipe nobody has rated', () => {
+    // A ratingValue with no ratingCount is a claim about nothing, and Google refuses it.
+    expect(
+      'aggregateRating' in recipeStructuredData(recipe(), ORIGIN, { average: null, ratingCount: 0, reviewCount: 0 }),
+    ).toBeFalse();
+  });
+
   it('claims no diet, rating, nutrition or author it does not have', () => {
     const data = recipeStructuredData(recipe({ source: 'community' }), ORIGIN);
 
@@ -769,7 +788,7 @@ describe('RecipePageComponent', () => {
   });
 
   describe('with a recipe', () => {
-    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' }));
+    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null }));
 
     it('opens with one page head: the title, the summary, the Tested badge alone and the picture', async () => {
       const el = await open();
@@ -1070,6 +1089,7 @@ describe('RecipePageComponent', () => {
           stepGroups: [{ id: 's', heading: null, steps: [] }],
         }),
         readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
       };
       const el = await open();
 
@@ -1140,7 +1160,7 @@ describe('RecipePageComponent', () => {
     };
     const facts = (el: HTMLElement) => Array.from(el.querySelectorAll('dl[layout="across"] [pcFact]')).map(fact);
 
-    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' }));
+    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null }));
 
     it('puts the stepper at the top of the ingredients at the count the recipe serves, and says nothing more', async () => {
       const el = await open();
@@ -1160,6 +1180,7 @@ describe('RecipePageComponent', () => {
         kind: 'ready',
         recipe: recipe({ yield: { text: 'About 24 cookies', servings: null, batch: null } }),
         readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
       };
       const el = await open();
 
@@ -1240,14 +1261,14 @@ describe('RecipePageComponent', () => {
 
       expect(count(el)).toBe('4');
       expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
-      const notice = el.querySelector('pc-topic-card pc-notice')!;
+      const notice = el.querySelector('.lists pc-notice')!;
       expect(notice.getAttribute('role')).toBe('alert');
       expect(text(notice)).toContain('They’re shown for 4 servings in US units');
       expect(TestBed.inject(Router).url).toBe('/recipes/weeknight-chicken-traybake');
 
       // The next press tries again, and the notice goes.
       press(el, 'More servings');
-      expect(el.querySelector('pc-topic-card pc-notice')).toBeNull();
+      expect(el.querySelector('.lists pc-notice')).toBeNull();
     });
 
     it('goes back to the author’s text, and drops the count from the address, at the recipe’s own count', async () => {
@@ -1273,7 +1294,7 @@ describe('RecipePageComponent', () => {
     });
 
     it('opens scaled when the server read it scaled, and keeps the head and the method as written', async () => {
-      page = { kind: 'ready', recipe: atFive, readAt: '2026-12-11T15:30:00Z' };
+      page = { kind: 'ready', recipe: atFive, readAt: '2026-12-11T15:30:00Z', reviews: null };
       const el = await open('/recipes/weeknight-chicken-traybake?servings=5');
 
       expect(count(el)).toBe('5');
@@ -1289,7 +1310,7 @@ describe('RecipePageComponent', () => {
   describe('cooking from the page (RP.2.3, RP.2.4, RP.2.5)', () => {
     beforeEach(() => {
       sessionStorage.clear();
-      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' };
+      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null };
     });
 
     afterEach(() => {
@@ -1332,7 +1353,12 @@ describe('RecipePageComponent', () => {
       await harness.fixture.whenStable();
 
       const before = harness.routeDebugElement!.componentInstance;
-      page = { kind: 'ready', recipe: recipe({ id: 'other', slug: 'other-recipe' }), readAt: '2026-12-11T15:30:00Z' };
+      page = {
+        kind: 'ready',
+        recipe: recipe({ id: 'other', slug: 'other-recipe' }),
+        readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
+      };
       await harness.navigateByUrl('/recipes/other-recipe');
       harness.fixture.detectChanges();
       // The same page, reused for the new recipe, as the router does: its first-render work does not run again.
@@ -1425,7 +1451,7 @@ describe('RecipePageComponent', () => {
       harness.fixture.detectChanges();
     };
 
-    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' }));
+    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null }));
 
     it('starts on the system the recipe is written in, beside the stepper, and asks for nothing', async () => {
       const el = await open();
@@ -1516,6 +1542,7 @@ describe('RecipePageComponent', () => {
         kind: 'ready',
         recipe: recipe({ yield: { text: 'About 24 cookies', servings: null, batch: null } }),
         readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
       };
       const el = await open();
 
@@ -1532,7 +1559,7 @@ describe('RecipePageComponent', () => {
       await settle();
 
       expect(pressed(el)).toEqual(['US']);
-      expect(text(el.querySelector('pc-topic-card pc-notice'))).toContain('in US units');
+      expect(text(el.querySelector('.lists pc-notice'))).toContain('in US units');
       expect(lines(el)).toEqual(['8 chicken thighs', '2 peppers', '2 tbsp olive oil']);
     });
 
@@ -1553,7 +1580,12 @@ describe('RecipePageComponent', () => {
     it('leaves a signed-in cook on the system the address chose, and a visitor on the written one', async () => {
       startSession = { status: 'signed-in', displayName: 'Ada' };
       preferredUnits = 'metric';
-      page = { kind: 'ready', recipe: shownIn('us', [null, null, null]), readAt: '2026-12-11T15:30:00Z' };
+      page = {
+        kind: 'ready',
+        recipe: shownIn('us', [null, null, null]),
+        readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
+      };
       await open('/recipes/weeknight-chicken-traybake?units=us');
       await settle();
       expect(reads).toEqual([]);
@@ -1561,7 +1593,7 @@ describe('RecipePageComponent', () => {
       harness.fixture.destroy();
       TestBed.resetTestingModule();
       startSession = { status: 'signed-out' };
-      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z' };
+      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null };
       await open();
       await settle();
       expect(reads).toEqual([]);

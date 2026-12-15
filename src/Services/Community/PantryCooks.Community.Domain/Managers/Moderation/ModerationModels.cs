@@ -100,8 +100,35 @@ public sealed record ModerationScoreServiceModel(
     DateTimeOffset? ScoredAt);
 
 /// <summary>One item with every decision ever taken on it.</summary>
+/// <param name="Item">The queue's row.</param>
+/// <param name="Decisions">Every decision ever taken on it, oldest first.</param>
+/// <param name="Review">
+/// The whole of a review's words, for an item that is one of Community's own reviews (CM-03, RP.3.7); null for
+/// anything else. Community owns a review, so it reads one without calling another service — what PC-259 forbids is
+/// Community reading another service's content, and approving words nobody could read would be a rubber stamp.
+/// </param>
 public sealed record ModerationItemDetailServiceModel(
-    ModerationItemServiceModel Item, IReadOnlyList<ModerationDecisionServiceModel> Decisions);
+    ModerationItemServiceModel Item,
+    IReadOnlyList<ModerationDecisionServiceModel> Decisions,
+    ModerationReviewServiceModel? Review = null);
+
+/// <summary>
+/// A queued review as a moderator reads it (CM-03, RP.3.7): the rating it was written with, the words in full, and
+/// the recipe it is about.
+/// </summary>
+/// <remarks>
+/// Untrusted text, wherever it is read — a review's words are a stranger's, on a moderator's screen and in a prompt
+/// alike (<c>.claude/rules/ai.md</c>, "Grounding").
+/// </remarks>
+/// <param name="Stars">One to five, as the author gave them. The stars are already in the recipe's average: a
+/// number has nothing in it for a moderator to judge, and this decision is about the words.</param>
+/// <param name="Body">The words, in full.</param>
+/// <param name="BodyState">Where they are: one of <c>ReviewBodyStates</c>.</param>
+/// <param name="RecipeId">The recipe rated.</param>
+/// <param name="RecipeTitle">Its title, from Community's copy, or null where the copy has not caught up.</param>
+/// <param name="RecipeSlug">Its slug, so the page links to it; null likewise.</param>
+public sealed record ModerationReviewServiceModel(
+    int Stars, string Body, string BodyState, Guid RecipeId, string? RecipeTitle, string? RecipeSlug);
 
 /// <summary>
 /// A page of the queue, oldest first, with how many are waiting altogether — the figure the page's heading reads, and
@@ -114,16 +141,24 @@ public sealed record ModerationQueueServiceModel(
     IReadOnlyList<ModerationItemServiceModel> Items, string? NextCursor, int WaitingCount);
 
 /// <summary>
-/// The services the queue holds things from, as each names itself. One today: Recipes, whose submitted recipes are
-/// the only kind with a producer (RP.3.2's intake). A service named here when its own prompt gives the queue a
-/// producer for it; an author's read is held to this list so a client's typo is said rather than answered with an
-/// empty page.
+/// The services the queue holds things from, as each names itself. A service named here when its own prompt gives the
+/// queue a producer for it; an author's read is held to this list so a client's typo is said rather than answered with
+/// an empty page.
 /// </summary>
+/// <remarks>
+/// Two: Recipes, whose submitted recipes RP.3.2's intake queues, and Community itself, whose reviews carry words a
+/// person passes before anyone reads them (CM-03, RP.3.7). Community's own are not queued by an event — a service
+/// that owns the thing writes the item in the same transaction as the thing, and the event is what another service
+/// has instead (<c>.claude/rules/community.md</c>, "Moderation").
+/// </remarks>
 public static class ModerationSubjectServices
 {
     public const string Recipes = "recipes";
 
-    public static IReadOnlyList<string> All { get; } = [Recipes];
+    /// <summary>Community's own: a review's words (RP.3.7).</summary>
+    public const string Community = Contracts.CommunityService.Name;
+
+    public static IReadOnlyList<string> All { get; } = [Recipes, Community];
 }
 
 /// <summary>
@@ -226,4 +261,23 @@ public static class CommunityErrorCodes
     /// decision in force is answered by reading it.
     /// </summary>
     public const string AlreadyDecided = "community.moderation-item.decided.conflict";
+
+    /// <summary>
+    /// The rating itself is not one that can be written: stars outside one to five, words too long or too short, or
+    /// a page asked for in a way the route cannot answer (CM-03, RP.3.7).
+    /// </summary>
+    public const string ReviewInvalid = "community.review.invalid";
+
+    /// <summary>
+    /// There is no public recipe with that id. The same answer for a recipe that does not exist, one that was never
+    /// published, a draft, a private copy and one that has been taken down: a rating must never tell a stranger which
+    /// (<c>.claude/rules/api-contract.md</c>, "Shapes").
+    /// </summary>
+    public const string ReviewRecipeNotFound = "community.review.recipe.not_found";
+
+    /// <summary>
+    /// The account has sent as many reviews today as PantryCooks takes from one account. The answer carries the
+    /// caller's own figures and nobody else's.
+    /// </summary>
+    public const string ReviewTooMany = "community.review.too_many.unprocessable";
 }

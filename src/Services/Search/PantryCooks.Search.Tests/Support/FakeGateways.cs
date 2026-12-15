@@ -81,12 +81,18 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
         {
             SearchSorts.Quickest => matching.OrderBy(document => document.TotalMinutes is null).ThenBy(document => document.TotalMinutes),
             SearchSorts.Newest => matching.OrderByDescending(document => document.PublishedAt),
+
+            // Best rated first, then the most rated of equals, as the engine is asked (RP.3.7).
+            SearchSorts.TopRated => matching
+                .OrderByDescending(document => document.Rating)
+                .ThenByDescending(document => document.RatingCount),
             _ => matching.OrderBy(document => document.Title, StringComparer.Ordinal),
         };
 
         var hits = ordered.Skip(query.Offset).Take(query.Limit)
             .Select(document => new IndexHit(document.Id, document.Slug, document.Title, document.Summary, document.Byline,
-                document.Tested, document.TotalMinutes, document.Difficulty, document.Picture).ToResult())
+                document.Tested, document.TotalMinutes, document.Difficulty, document.Picture, document.Rating,
+                document.RatingCount).ToResult())
             .ToList();
 
         // The facets' counts as the real gateway reads them (RP.1.16): a facet with a value chosen is counted with its
@@ -147,6 +153,7 @@ public sealed class FakeSearchIndex : ISearchIndexGateway
         IReadOnlyList<string> held = field switch
         {
             "timeBands" => document.TimeBands ?? [],
+            "ratingBands" => document.RatingBands ?? [],
             "diets" => document.Diets ?? [],
             "freeOf" => document.FreeOf ?? [],
             "difficulty" => document.Difficulty is { } difficulty ? [difficulty] : [],

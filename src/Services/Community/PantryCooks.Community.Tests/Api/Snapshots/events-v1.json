@@ -61,5 +61,44 @@
         "nullable": false
       }
     ]
+  },
+  {
+    "eventType": "Community.RecipeRatingChanged.v1",
+    "kind": "event",
+    "destination": "community-events",
+    "type": "PantryCooks.Community.Contracts.RecipeRatingChangedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "Int64",
+        "nullable": false
+      },
+      {
+        "name": "average",
+        "type": "Decimal",
+        "nullable": true
+      },
+      {
+        "name": "ratingCount",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "reviewCount",
+        "type": "Int32",
+        "nullable": false
+      },
+      {
+        "name": "changedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
   }
 ]

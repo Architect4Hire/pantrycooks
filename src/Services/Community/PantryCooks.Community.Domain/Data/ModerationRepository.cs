@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 
 namespace PantryCooks.Community.Domain.Data;
@@ -37,6 +38,23 @@ internal interface IModerationRepository
     /// <param name="cancellationToken">The token.</param>
     Task<ModerationIntakeWrite> QueueAsync(
         ModerationIntake intake, Guid? scoringTaskId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes out of the queue the item waiting on an earlier reading of one of Community's own reviews (CM-03,
+    /// RP.3.7), so one review is never two rows a moderator has to judge. Answers whether there was one.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Only an item still <c>pending</c>, and only for a review: a decided item is the record of a decision and is
+    /// never removed (PC-256). A pending item has no decisions by definition, so nothing of what moderation did is
+    /// lost — what goes is a question about words that no longer exist, which a moderator would otherwise answer to
+    /// no effect.
+    /// </para>
+    /// <para>
+    /// Its score row goes with it, which the database does.
+    /// </para>
+    /// </remarks>
+    Task<bool> WithdrawPendingReviewAsync(Guid reviewId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes what a model found onto the item it was asked about (AI-07, RP.3.4). It changes no item's state.
@@ -331,6 +349,26 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
             score.TaskId = null;
             score.RequestedAt = null;
         }
+    }
+
+    public async Task<bool> WithdrawPendingReviewAsync(Guid reviewId, CancellationToken cancellationToken)
+    {
+        var waiting = await context.ModerationItems
+            .Where(item => item.SubjectService == ModerationSubjectServices.Community
+                && item.Kind == ModerationKinds.Review
+                && item.SubjectId == reviewId
+                && item.State == ModerationStates.Pending)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (waiting.Count == 0)
+        {
+            return false;
+        }
+
+        context.ModerationItems.RemoveRange(waiting);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     public async Task<ScoreWrite> ScoreAsync(

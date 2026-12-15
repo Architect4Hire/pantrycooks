@@ -86,6 +86,7 @@ public sealed class SearchHost : IAsyncDisposable
                     services.AddScoped<TaxonomyTermChangedConsumer>();
                     services.AddScoped<RecipeHiddenConsumer>();
                     services.AddScoped<RecipeViewsRankedConsumer>();
+                    services.AddScoped<RecipeRatingChangedConsumer>();
                     services.AddScoped<IndexRecipesConsumer>();
                     services.AddScoped<SyncSynonymsConsumer>();
                 },
@@ -95,6 +96,7 @@ public sealed class SearchHost : IAsyncDisposable
                     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
                     .Subscribe<RecipeHiddenV1, RecipeHiddenConsumer>()
                     .Subscribe<RecipeViewsRankedV1, RecipeViewsRankedConsumer>()
+                    .Subscribe<PantryCooks.Community.Contracts.RecipeRatingChangedV1, RecipeRatingChangedConsumer>()
                     .Receive<IndexRecipesV1, IndexRecipesConsumer>()
                     .Receive<SyncSynonymsV1, SyncSynonymsConsumer>()),
             index,
@@ -159,7 +161,8 @@ public sealed class SearchHost : IAsyncDisposable
         string? mainIngredient = null,
         string? occasion = null,
         string? equipment = null,
-        string? difficulty = null) =>
+        string? difficulty = null,
+        string? rating = null) =>
         AskAsync(new RecipeSearchViewModel
         {
             Q = query,
@@ -177,6 +180,7 @@ public sealed class SearchHost : IAsyncDisposable
             Occasion = occasion,
             Equipment = equipment,
             Difficulty = difficulty,
+            Rating = rating,
         });
 
     /// <summary>

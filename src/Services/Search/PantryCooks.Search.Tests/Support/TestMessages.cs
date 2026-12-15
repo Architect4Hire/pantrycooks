@@ -60,6 +60,14 @@ public static class TestMessages
                 key, freeOf?.Contains(key, StringComparer.Ordinal) == true ? "does-not-contain" : notConfirmed))]);
     }
 
+    /// <summary>A recipe's rating figures, as Community says them (CM-03, RP.3.7).</summary>
+    public static PantryCooks.Community.Contracts.RecipeRatingChangedV1 Rating(
+        Guid recipeId,
+        decimal? average,
+        int ratingCount,
+        int reviewCount = 0,
+        long revision = 1) => new(recipeId, revision, average, ratingCount, reviewCount, Published);
+
     public static string Slug(string title) =>
         string.Join('-', title.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 

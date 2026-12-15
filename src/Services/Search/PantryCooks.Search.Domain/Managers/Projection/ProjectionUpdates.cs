@@ -226,3 +226,39 @@ internal sealed record TrendingCandidate(Guid RecipeId, int Views, DateTimeOffse
 
 /// <summary>One recipe's place in the trending row, as the pass worked it out.</summary>
 internal sealed record TrendingPlace(Guid RecipeId, int Rank, double Score);
+
+/// <summary>
+/// One recipe's rating figures, as Community's <c>RecipeRatingChanged</c> describes them (CM-03, RP.3.7).
+/// </summary>
+/// <param name="RecipeId">The recipe rated.</param>
+/// <param name="Revision">Its place in the recipe's sequence; higher is newer.</param>
+/// <param name="Average">The mean as Community worked it out, or null for a recipe nobody has rated.</param>
+/// <param name="RatingCount">How many accounts have rated it.</param>
+/// <param name="ReviewCount">How many of those carry words a moderator has published.</param>
+internal sealed record RatingUpdate(
+    Guid RecipeId, long Revision, decimal? Average, int RatingCount, int ReviewCount)
+{
+    public static RatingUpdate From(PantryCooks.Community.Contracts.RecipeRatingChangedV1 message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return new RatingUpdate(
+            message.RecipeId, message.Revision, message.Average, message.RatingCount, message.ReviewCount);
+    }
+
+    /// <summary>
+    /// Why these figures cannot be copied, or null when they can. The producer's outbox wrote them and they are
+    /// still checked (<c>.claude/rules/messaging.md</c>, "Consuming"): an average outside one to five, or one that
+    /// disagrees with its own count, is a defect no retry will cure, and a card drawing it would be worse than a
+    /// card drawing none.
+    /// </summary>
+    public string? Problem() =>
+        RecipeId == Guid.Empty ? "it names no recipe"
+        : Revision <= 0 ? "its revision is not one"
+        : RatingCount < 0 ? "its rating count is not one"
+        : ReviewCount < 0 || ReviewCount > RatingCount ? "it has more reviews than ratings"
+        : Average is { } average && (average < 1m || average > 5m) ? "its average is not a rating"
+        : Average is null && RatingCount > 0 ? "it counts ratings and has no average"
+        : Average is not null && RatingCount == 0 ? "it has an average and counts no ratings"
+        : null;
+}

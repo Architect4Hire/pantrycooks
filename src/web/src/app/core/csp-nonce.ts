@@ -15,6 +15,12 @@ export interface PageRequestContext {
   /** Where the SSR host reaches Search's public read (`services__search-api__http__0`), or null (RP.1.13). */
   readonly searchApiOrigin?: string | null;
   /**
+   * Where the SSR host reaches Community's public read of a recipe's ratings and published reviews
+   * (`services__community-api__http__0`), or null (CM-03, RP.3.7). A page whose Community did not answer renders the
+   * reviews as a placeholder and still renders the recipe.
+   */
+  readonly communityApiOrigin?: string | null;
+  /**
    * The one origin every canonical URL is written on (`SSR_CANONICAL_ORIGIN`, from the AppHost's
    * `Seo:CanonicalOrigin`), or null where none is configured and a page uses the address it was asked on (RP.1.12,
    * PC-171).

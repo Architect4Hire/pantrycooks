@@ -2,6 +2,7 @@ using PantryCooks.BuildingBlocks.Analytics;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Search.Domain.Business;
 using PantryCooks.Search.Domain.Managers.Analytics;
@@ -80,6 +81,13 @@ public interface ISearchProjectionFacade
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(TaxonomyTermChangedV1 message, CancellationToken cancellationToken);
 
     Task<(ProjectionOutcome Outcome, string? Problem)> ApplyViewRankingAsync(RecipeViewsRankedV1 message, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Community says a recipe's rating has moved (CM-03, RP.3.7): the figures go into Search's copy, and the
+    /// command to write that recipe's document again goes with them.
+    /// </summary>
+    Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRatingAsync(
+        RecipeRatingChangedV1 message, CancellationToken cancellationToken);
 
     Task<int> BackfillRecipesAsync(CancellationToken cancellationToken);
 
@@ -178,6 +186,10 @@ internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projectio
         projection.ApplyTermAsync(
             TermUpdate.From(message.TermId, message.Facet, message.Key, message.State, message.Version, message.Names),
             cancellationToken);
+
+    public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRatingAsync(
+        RecipeRatingChangedV1 message, CancellationToken cancellationToken) =>
+        projection.ApplyRatingAsync(RatingUpdate.From(message), cancellationToken);
 
     public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyViewRankingAsync(
         RecipeViewsRankedV1 message, CancellationToken cancellationToken) =>

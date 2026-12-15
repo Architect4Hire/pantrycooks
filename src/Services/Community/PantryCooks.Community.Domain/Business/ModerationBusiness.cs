@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
 namespace PantryCooks.Community.Domain.Business;
@@ -233,10 +234,21 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
             : null);
 
     public async Task<OperationResult<ModerationItemDetailServiceModel>> GetAsync(
-        Guid id, CancellationToken cancellationToken) =>
-        await moderation.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } item
-            ? ModerationMapping.ToDetail(item)
-            : NotFound();
+        Guid id, CancellationToken cancellationToken)
+    {
+        if (await moderation.FindAsync(id, cancellationToken).ConfigureAwait(false) is not { } item)
+        {
+            return NotFound();
+        }
+
+        // A review's own words, in full, for an item that is one of Community's (CM-03, RP.3.7). Nothing is read for
+        // any other kind: a submitted recipe is Recipes' content, and the page links to it (PC-259).
+        var review = ReviewModeration.IsOwnReview(item.Kind, item.SubjectService)
+            ? await moderation.FindReviewSubjectAsync(item.SubjectId, cancellationToken).ConfigureAwait(false)
+            : null;
+
+        return ModerationMapping.ToDetail(item, review);
+    }
 
     public async Task<OperationResult<ModerationItemDetailServiceModel>> DecideAsync(
         Guid id, DecideModerationItemViewModel input, CancellationToken cancellationToken)
@@ -313,8 +325,13 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
 
         var moderator = Guid.TryParse(caller.AccountId, out var account) ? account : (Guid?)null;
 
+        // What this decision does to one of Community's own reviews, worked out here and carried down, as the audit
+        // entry is: the rule is Business's and the write is the data layer's (CM-03, RP.3.7).
+        var review = ReviewModeration.DecisionFor(
+            existing.Kind, existing.SubjectService, existing.SubjectId, existing.SubjectVersion, decision, reason);
+
         var written = await moderation
-            .DecideAsync(id, version, decision, reason, moderator, recorded, cancellationToken)
+            .DecideAsync(id, version, decision, reason, moderator, recorded, review, cancellationToken)
             .ConfigureAwait(false);
 
         return written switch

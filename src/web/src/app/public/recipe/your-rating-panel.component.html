@@ -1,0 +1,64 @@
+<pc-topic-card heading="Your rating">
+  <!-- One block per slot, each the slot's only root: content projection looks through one control-flow block, not a
+       block inside another. -->
+  @if (!signedIn()) {
+    <p>Sign in to rate this recipe and say how it went.</p>
+  }
+  @if (!signedIn()) {
+    <a pcTopicCardActions pcButton variant="secondary" [href]="signInHref"
+      >Sign in<span class="pc-sr-only"> to rate this recipe</span></a
+    >
+  }
+
+  @if (signedIn()) {
+    <div class="rate">
+      <pc-rating mode="input" label="Your rating" [value]="stars()" (valueChange)="stars.set($event)" />
+
+      <pc-field
+        forId="your-review"
+        label="How did it go?"
+        hint="Optional. A moderator reads it before anyone else does."
+      >
+        <textarea
+          id="your-review"
+          rows="4"
+          [maxLength]="maxLength"
+          [value]="words()"
+          (input)="typed($event)"
+          placeholder="What you changed, how it turned out, who ate it."
+        ></textarea>
+      </pc-field>
+
+      @switch (bodyState()) {
+        @case ('pending') {
+          <pc-notice>Your words are with the moderators. Your stars are already counted.</pc-notice>
+        }
+        @case ('published') {
+          <pc-notice tone="success">Your review is on this page.</pc-notice>
+        }
+        @case ('rejected') {
+          <pc-notice tone="warning" role="alert">
+            A moderator did not publish your words{{ reason() ? ': ' + reason() : '.' }} Your stars still count.
+          </pc-notice>
+        }
+        @case ('changes-requested') {
+          <pc-notice tone="warning" role="alert">
+            A moderator asked for a change{{ reason() ? ': ' + reason() : '.' }} Edit your words and save again.
+          </pc-notice>
+        }
+      }
+
+      @if (problem(); as said) {
+        <pc-notice tone="error" role="alert">{{ said }}</pc-notice>
+      }
+      @if (saved() && !problem()) {
+        <pc-notice tone="success" role="status">Saved.</pc-notice>
+      }
+    </div>
+  }
+  @if (signedIn()) {
+    <button pcTopicCardActions pcButton type="button" [busy]="saving()" [disabled]="!canSave()" (click)="save()">
+      {{ saving() ? 'Saving…' : rated() ? 'Save changes' : 'Save your rating' }}
+    </button>
+  }
+</pc-topic-card>

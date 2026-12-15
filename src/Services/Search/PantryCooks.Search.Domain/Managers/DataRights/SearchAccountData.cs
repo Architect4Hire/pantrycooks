@@ -36,6 +36,11 @@ public static class SearchAccountData
         new("RemovedRecipes", AccountErasure.NotAccountData,
             "Which recipes have left the public and at which revision (RP.3.2), so a publication delivered after the "
             + "hiding cannot put one back in the index. A recipe id and an instant; nobody's own."),
+        new("RecipeRatings", AccountErasure.NotAccountData,
+            "Each recipe's average rating, how many accounts have rated it and how many of those wrote words a "
+            + "moderator published, as Community says them (CM-03, RP.3.7). A figure about a recipe and about "
+            + "nobody: Community sends no author with it, an average is nobody's, and an account's deletion leaves "
+            + "it alone because the rating it cleared stays in Community's own count."),
         new("BackfillProgress", AccountErasure.NotAccountData,
             "How far Search's fill of its copy from Recipes has read (PC-179), and the index's rebuild for a new document shape (RP.1.15)."),
         .. AdminAuditDataErasure.Tables,

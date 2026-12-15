@@ -35,7 +35,12 @@ internal static class SearchCards
             document.Tested,
             document.TotalMinutes,
             document.Difficulty,
-            Picture(document.Picture));
+            Picture(document.Picture),
+
+            // The figures the card draws, as the engine's own answer carries them (RP.3.7): null where nobody has
+            // rated it, so a page draws no stars rather than five empty ones.
+            document.RatingCount > 0 ? (decimal)document.Rating : null,
+            document.RatingCount);
     }
 
     /// <summary>A card's picture as an answer carries it: the index's own shape, mapped once for both readers.</summary>

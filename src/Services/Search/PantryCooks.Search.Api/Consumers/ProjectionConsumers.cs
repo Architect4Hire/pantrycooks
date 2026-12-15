@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Messaging.Consuming;
 using PantryCooks.Catalog.Contracts;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Search.Domain.Facade;
 using PantryCooks.Search.Domain.Managers.Projection;
@@ -92,6 +93,28 @@ internal sealed class RecipeViewsRankedConsumer(
         ArgumentNullException.ThrowIfNull(message);
         var (outcome, problem) = await projection.ApplyViewRankingAsync(message, cancellationToken).ConfigureAwait(false);
         ProjectionOutcomes.Report(outcome, problem, logger, "view ranking");
+    }
+}
+
+/// <summary>
+/// Community says a recipe's rating has moved (CM-03, RP.3.7): the figures go into Search's copy, and the command to
+/// write that recipe's document again goes with them in the same transaction — a card draws the stars, so a figure
+/// that moved and a document that did not would disagree.
+/// </summary>
+/// <remarks>
+/// Unordered: every message carries its own revision, so the copy applies one only when it is newer than what it
+/// holds, in whatever order deliveries arrive. A rating for a recipe the copy does not hold is kept all the same —
+/// its publication will build the document from it.
+/// </remarks>
+internal sealed class RecipeRatingChangedConsumer(
+    ISearchProjectionFacade projection, ILogger<RecipeRatingChangedConsumer> logger)
+    : IIntegrationMessageHandler<RecipeRatingChangedV1>
+{
+    public async Task HandleAsync(RecipeRatingChangedV1 message, MessageContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var (outcome, problem) = await projection.ApplyRatingAsync(message, cancellationToken).ConfigureAwait(false);
+        ProjectionOutcomes.Report(outcome, problem, logger, "recipe rating");
     }
 }
 

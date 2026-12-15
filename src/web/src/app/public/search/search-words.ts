@@ -1,10 +1,11 @@
 import { SearchPage, SearchSort } from '../../models/search.models';
 
-/** The orders a search page offers, in the words its select shows (RP.1.13). Top rated and Most made wait for RP.3.7/3.8. */
+/** The orders a search page offers, in the words its select shows (RP.1.13). Most made waits for RP.3.8. */
 export const SORT_OPTIONS: readonly { readonly value: SearchSort; readonly label: string }[] = [
   { value: 'relevance', label: 'Best match' },
   { value: 'quickest', label: 'Quickest' },
   { value: 'newest', label: 'Newest' },
+  { value: 'top-rated', label: 'Top rated' },
 ];
 
 const COUNT = new Intl.NumberFormat('en-US');
@@ -51,6 +52,7 @@ export const COUNT_LABEL: readonly [string, string] = ['recipe', 'recipes'];
  */
 export const ANY_LABELS: Readonly<Record<string, string>> = {
   time: 'Any time',
+  rating: 'Any rating',
   cuisine: 'Any cuisine',
   course: 'Any course',
   equipment: 'Any equipment',

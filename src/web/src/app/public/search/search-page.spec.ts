@@ -117,8 +117,20 @@ describe('decodeSearchPage', () => {
     expect(decoded.results[1].totalMinutes).toBeNull();
   });
 
+  it('reads a card’s rating as the server worked it out, and none from a server that sends none (RP.3.7)', () => {
+    const rated = decodeSearchPage(wire({ results: [result(1, { rating: 4.5, ratingCount: 12 })] }));
+    expect(rated!.results[0].rating).toBe(4.5);
+    expect(rated!.results[0].ratingCount).toBe(12);
+
+    // A recipe nobody has rated: null, never 0, so the card draws no stars rather than five empty ones.
+    expect(page().results[0].rating).toBeNull();
+    expect(page().results[0].ratingCount).toBe(0);
+  });
+
   it('refuses an answer it cannot trust, rather than drawing part of it', () => {
     expect(decodeSearchPage(wire({ sort: 'cheapest' }))).toBeNull();
+    expect(decodeSearchPage(wire({ results: [result(1, { rating: 9 })] }))).toBeNull();
+    expect(decodeSearchPage(wire({ results: [result(1, { ratingCount: -1 })] }))).toBeNull();
     expect(decodeSearchPage(wire({ results: [result(1, { difficulty: 'extreme' })] }))).toBeNull();
     expect(decodeSearchPage(wire({ results: [result(1, { picture: { assetId: 'x' } })] }))).toBeNull();
     expect(decodeSearchPage(wire({ total: '3' }))).toBeNull();
@@ -346,6 +358,8 @@ describe('SearchPageComponent', () => {
     ]);
     expect(text(cards[0])).toContain('Tested');
     expect(cards[0].querySelector('img')?.getAttribute('alt')).toBe('A tray of chicken and peppers');
+    // Nobody has rated these, so no card draws stars (RP.3.7).
+    expect(cards[0].querySelector('pc-rating')).toBeNull();
     expect(text(el.querySelector('pc-list-shell h2'))).toBe('3 recipes');
     expect(text(el.querySelector('.shown'))).toBe('Showing 2 of 3');
 
@@ -377,6 +391,25 @@ describe('SearchPageComponent', () => {
     expect(form.querySelector('input[type="search"]')?.getAttribute('name')).toBe('q');
     expect(form.querySelector('select')?.getAttribute('name')).toBe('sort');
     expect(el.querySelector('a[pcButton]')?.getAttribute('href')).toBe('/search?q=chicken&cursor=bzE6Mg');
+  });
+
+  it('draws a rated recipe’s stars and count, and offers Top rated as an order (RP.3.7)', async () => {
+    outcome = {
+      kind: 'ready',
+      request,
+      page: { ...page(), results: [{ ...page().results[0], rating: 4.5, ratingCount: 1240 }] },
+    };
+
+    const el = await open();
+    const card = el.querySelector('ul[pcCardGrid] > li pc-recipe-card')!;
+
+    // The stars are the library's part, and the figures are the server's, formatted and not worked out.
+    expect(card.querySelector('pc-rating')).not.toBeNull();
+    expect(text(card)).toContain('4.5');
+    expect(text(card)).toContain('(1,240)');
+
+    const orders = Array.from(el.querySelectorAll('form[role="search"] select option')).map((option) => text(option));
+    expect(orders).toContain('Top rated');
   });
 
   it('appends the next page on "Load more" and moves focus to its first card', async () => {

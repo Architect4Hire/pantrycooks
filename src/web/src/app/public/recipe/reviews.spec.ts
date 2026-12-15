@@ -1,0 +1,249 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { NO_ANSWER } from '../../models/account.models';
+import { MyReview, RecipeReviews } from '../../models/review.models';
+import { ReviewsApiService } from '../../services/reviews-api.service';
+import { SessionService, SessionState } from '../../services/session.service';
+import { RecipeReviewsComponent } from './recipe-reviews.component';
+import { YourRatingPanelComponent } from './your-rating-panel.component';
+
+function reviews(over: Partial<RecipeReviews> = {}): RecipeReviews {
+  return {
+    recipeId: 'r1',
+    rating: { average: 4.5, ratingCount: 12, reviewCount: 2 },
+    reviews: [
+      { id: 'v1', stars: 5, body: 'Made it twice this week.', publishedAt: '2026-12-02T12:00:00Z' },
+      { id: 'v2', stars: 4, body: 'Good with less sugar.', publishedAt: '2026-12-01T12:00:00Z' },
+    ],
+    nextCursor: null,
+    ...over,
+  };
+}
+
+function mine(over: Partial<MyReview> = {}): MyReview {
+  return {
+    recipeId: 'r1',
+    stars: 4,
+    body: null,
+    bodyState: 'none',
+    reason: null,
+    publishedBody: null,
+    updatedAt: '2026-12-02T12:00:00Z',
+    rating: { average: 4.5, ratingCount: 12, reviewCount: 2 },
+    ...over,
+  };
+}
+
+const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+describe('The recipe page’s reviews (RP.3.7)', () => {
+  let api: jasmine.SpyObj<ReviewsApiService>;
+  let harness: RouterTestingHarness;
+
+  beforeEach(() => {
+    api = jasmine.createSpyObj<ReviewsApiService>('ReviewsApiService', ['getReviews', 'getMyReview', 'writeMyReview']);
+  });
+
+  afterEach(() => harness?.fixture.destroy());
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 8; round++) {
+      await harness.fixture.whenStable();
+      await Promise.resolve();
+      harness.fixture.detectChanges();
+    }
+  }
+
+  describe('what other cooks said', () => {
+    @Component({
+      imports: [RecipeReviewsComponent],
+      template: '<pc-recipe-reviews recipeId="r1" [read]="read()" />',
+    })
+    class Host {
+      readonly read = signal<RecipeReviews | null>(reviews());
+    }
+
+    async function open(read: RecipeReviews | null = reviews()): Promise<HTMLElement> {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'recipes/soup', component: Host }]),
+          { provide: ReviewsApiService, useValue: api },
+        ],
+      });
+
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/recipes/soup');
+      harness.routeDebugElement!.componentInstance.read.set(read);
+      harness.fixture.detectChanges();
+      return harness.routeNativeElement!;
+    }
+
+    it('draws the server’s figures and the published words, and names nobody', async () => {
+      const el = await open();
+
+      // The figure is the server's, read as a sentence; the page works nothing out.
+      expect(text(el)).toContain('4.5 out of 5, from 12 ratings');
+      expect(text(el)).toContain('Made it twice this week.');
+      expect(el.querySelectorAll('li').length).toBe(2);
+
+      // No name on anyone's review: Community holds no profile until RP.3.9.
+      expect(text(el)).not.toContain('@');
+    });
+
+    it('says a recipe has no ratings rather than drawing nought stars', async () => {
+      const el = await open(reviews({ rating: { average: null, ratingCount: 0, reviewCount: 0 }, reviews: [] }));
+
+      expect(text(el)).toContain('No ratings yet');
+      expect(text(el)).toContain('Nobody has written about this recipe yet.');
+      expect(el.querySelector('pc-rating')).toBeNull();
+    });
+
+    it('says the reviews could not be loaded, and the rest of the page is still a page', async () => {
+      const el = await open(null);
+
+      expect(text(el)).toContain('couldn’t load the reviews');
+      expect(el.querySelectorAll('li').length).toBe(0);
+    });
+
+    it('reads the next page in the browser when a cook asks for more', async () => {
+      api.getReviews.and.resolveTo({
+        ok: true,
+        value: reviews({
+          reviews: [{ id: 'v3', stars: 3, body: 'A bit salty.', publishedAt: '2026-11-30T12:00:00Z' }],
+          nextCursor: null,
+        }),
+      });
+
+      const el = await open(reviews({ nextCursor: 'cursor-1' }));
+      const more = el.querySelector<HTMLButtonElement>('button[pcButton]')!;
+
+      expect(text(more)).toBe('Show more reviews');
+      more.click();
+      await settle();
+
+      expect(api.getReviews).toHaveBeenCalledOnceWith('r1', 'cursor-1');
+      expect(text(el)).toContain('A bit salty.');
+      expect(el.querySelectorAll('li').length).toBe(3);
+      expect(el.querySelector('button[pcButton]')).toBeNull();
+    });
+
+    it('says so when more reviews could not be read, and keeps the ones it has', async () => {
+      api.getReviews.and.resolveTo({ ok: false, problem: NO_ANSWER });
+
+      const el = await open(reviews({ nextCursor: 'cursor-1' }));
+      el.querySelector<HTMLButtonElement>('button[pcButton]')!.click();
+      await settle();
+
+      expect(text(el.querySelector('pc-notice[tone="error"]'))).toContain('couldn’t load more reviews');
+      expect(el.querySelectorAll('li').length).toBe(2);
+    });
+  });
+
+  describe('your rating', () => {
+    let session: ReturnType<typeof signal<SessionState>>;
+
+    @Component({
+      imports: [YourRatingPanelComponent],
+      template: '<pc-your-rating-panel recipeId="r1" />',
+    })
+    class Host {}
+
+    async function open(status: SessionState['status'] = 'signed-in'): Promise<HTMLElement> {
+      session = signal<SessionState>(status === 'signed-in' ? { status: 'signed-in', displayName: 'Rob' } : { status });
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'recipes/soup', component: Host }]),
+          { provide: ReviewsApiService, useValue: api },
+          { provide: SessionService, useValue: { session, ensureChecked: () => Promise.resolve() } },
+        ],
+      });
+
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/recipes/soup');
+      await settle();
+      return harness.routeNativeElement!;
+    }
+
+    it('asks a visitor to sign in, and asks the server nothing about anyone', async () => {
+      const el = await open('signed-out');
+
+      expect(text(el)).toContain('Sign in to rate this recipe');
+      expect(el.querySelector<HTMLAnchorElement>('a[pcButton]')!.getAttribute('href')).toBe('/app/account/sign-in');
+      expect(api.getMyReview).not.toHaveBeenCalled();
+    });
+
+    it('reads a signed-in cook’s own rating and offers it back to them', async () => {
+      api.getMyReview.and.resolveTo({ ok: true, value: mine({ stars: 4, body: 'Lovely.', bodyState: 'published' }) });
+
+      const el = await open();
+
+      expect(api.getMyReview).toHaveBeenCalledOnceWith('r1');
+      expect(el.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Lovely.');
+      expect(text(el)).toContain('Your review is on this page.');
+    });
+
+    it('saves the stars and says the words are with the moderators', async () => {
+      api.getMyReview.and.resolveTo({ ok: true, value: mine({ stars: null }) });
+      api.writeMyReview.and.resolveTo({ ok: true, value: mine({ stars: 5, body: 'Great.', bodyState: 'pending' }) });
+
+      const el = await open();
+      el.querySelectorAll<HTMLInputElement>('input[type="radio"]')[4].click();
+      el.querySelector<HTMLTextAreaElement>('textarea')!.value = 'Great.';
+      el.querySelector<HTMLTextAreaElement>('textarea')!.dispatchEvent(new Event('input'));
+      harness.fixture.detectChanges();
+
+      const save = Array.from(el.querySelectorAll<HTMLButtonElement>('button[pcButton]')).at(-1)!;
+      save.click();
+      await settle();
+
+      expect(api.writeMyReview).toHaveBeenCalledOnceWith('r1', 5, 'Great.');
+      expect(text(el)).toContain('Your words are with the moderators. Your stars are already counted.');
+    });
+
+    it('shows the moderator’s own words when a review was not published', async () => {
+      api.getMyReview.and.resolveTo({
+        ok: true,
+        value: mine({ bodyState: 'rejected', body: 'Buy my book', reason: 'Reviews are not for advertising.' }),
+      });
+
+      const el = await open();
+
+      expect(text(el)).toContain('Reviews are not for advertising.');
+      expect(text(el)).toContain('Your stars still count.');
+    });
+
+    it('says what went wrong when the save was refused, and keeps what was typed', async () => {
+      api.getMyReview.and.resolveTo({ ok: true, value: mine({ stars: null }) });
+      api.writeMyReview.and.resolveTo({
+        ok: false,
+        problem: {
+          ...NO_ANSWER,
+          code: 'community.review.too_many.unprocessable',
+          title: 'You have written 20 reviews today.',
+        },
+      });
+
+      const el = await open();
+      el.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click();
+      harness.fixture.detectChanges();
+
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button[pcButton]')).at(-1)!.click();
+      await settle();
+
+      expect(text(el.querySelector('pc-notice[tone="error"]'))).toContain('You have written 20 reviews today.');
+    });
+
+    it('offers no save until a cook has chosen stars', async () => {
+      api.getMyReview.and.resolveTo({ ok: true, value: mine({ stars: null }) });
+
+      const el = await open();
+      const save = Array.from(el.querySelectorAll<HTMLButtonElement>('button[pcButton]')).at(-1)!;
+
+      expect(save.disabled).toBeTrue();
+    });
+  });
+});

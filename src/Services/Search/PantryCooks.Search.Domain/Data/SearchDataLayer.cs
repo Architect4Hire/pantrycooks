@@ -36,6 +36,12 @@ internal interface ISearchDataLayer
     /// </summary>
     Task<bool> RemoveRecipeAsync(RecipeRemoval removal, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Writes one recipe's rating figures and, in the same transaction, the command to write its document again
+    /// (CM-03, RP.3.7) — a card draws the stars, so a rating that moved and a document that did not would disagree.
+    /// </summary>
+    Task<bool> ApplyRatingAsync(RatingUpdate update, CancellationToken cancellationToken);
+
     /// <summary>Writes each newer ingredient and, when any word changed, the command to replace the synonyms (PC-180).</summary>
     Task<int> ApplyIngredientsAsync(IReadOnlyList<IngredientUpdate> updates, CancellationToken cancellationToken);
 
@@ -258,6 +264,33 @@ internal sealed class SearchDataLayer(
 
     public Task RecordIndexRebuildAsync(int documentVersion, Guid? resumeAfter, bool completed, CancellationToken cancellationToken) =>
         projection.RecordBackfillAsync(BackfillProgress.IndexRebuild(documentVersion), resumeAfter, completed, clock.UtcNow, cancellationToken);
+
+    public async Task<bool> ApplyRatingAsync(RatingUpdate update, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        var written = await InTransactionAsync(async ct =>
+        {
+            if (!await projection.UpsertRatingAsync(update, clock.UtcNow, ct).ConfigureAwait(false))
+            {
+                return 0;
+            }
+
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+
+            // Only when there is a document to write: a rating for a recipe the copy does not hold is kept and
+            // indexed with the recipe when its publication arrives, rather than asking the Worker to write a
+            // document that cannot be built.
+            if (await projection.HoldsRecipeAsync(update.RecipeId, ct).ConfigureAwait(false))
+            {
+                await EnqueueIndexingAsync([update.RecipeId], ct).ConfigureAwait(false);
+            }
+
+            return 1;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return written > 0;
+    }
 
     public async Task<bool> ApplyViewRankingAsync(ViewRankingUpdate update, CancellationToken cancellationToken)
     {

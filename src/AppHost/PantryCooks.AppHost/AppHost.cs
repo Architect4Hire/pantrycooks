@@ -267,10 +267,18 @@ var recipes = builder.AddPantryService(
 ssr.WithReference(recipes.Api);
 
 // Community (RP.3.2, AD-02): the moderation queue. Nothing user-generated is public until a person has passed it
-// here. Things enter it by event — Recipes' RecipeSubmitted today — and it publishes Community.ModerationDecided,
-// which the service that owns the thing acts on. It uses nothing beyond what every service is given.
+// here. Another service's things enter it by event — Recipes' RecipeSubmitted today — and it publishes
+// Community.ModerationDecided, which the service that owns the thing acts on. It also owns the ratings and reviews
+// (CM-03, RP.3.7), whose words it queues itself and whose figures it publishes as Community.RecipeRatingChanged. It
+// uses nothing beyond what every service is given.
 var community = builder.AddPantryService(
     platform, "community", "../../Services/Community/PantryCooks.Community.Api/PantryCooks.Community.Api.csproj");
+
+// The recipe page reads a recipe's ratings and its published reviews from Community's anonymous read, beside
+// Recipes' own (RP.3.7), as the search page reads Search's. A reference and nothing else: no credential, and no
+// WaitFor, so a Community that is down renders a placeholder on the page rather than stopping the host
+// (.claude/rules/seo-ssr.md, "Rendering").
+ssr.WithReference(community.Api);
 
 // Search (RP.1.13, SR-01): full-text search over the published recipes. Its Api answers a search and keeps Search's
 // copy of the recipes and of Catalog's words; its Worker writes the engine from that copy, from the commands on
@@ -457,10 +465,12 @@ recipesEvents.AddSubscriber(
     "search", ordered: false,
     "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeHidden.v1", "Recipes.RecipeViewsRanked.v1");
 
-// And Community takes a submitted recipe into the moderation queue (RP.3.2, AD-02). Nothing publishes
-// Recipes.RecipeSubmitted yet — the guided submission form is RP.3.5's (CM-01, PC-255) — so this is a path with
-// nothing travelling on it until that prompt. Declared now because the consumer that reads it is.
-recipesEvents.AddSubscriber("community", ordered: false, "Recipes.RecipeSubmitted.v1");
+// And Community takes a submitted recipe into the moderation queue (RP.3.2, AD-02), and keeps a copy of the
+// published recipes so that a rating is only ever written for a recipe that is public (CM-03, RP.3.7). One
+// subscription of its own, filtered to the three events it handles.
+recipesEvents.AddSubscriber(
+    "community", ordered: false,
+    "Recipes.RecipeSubmitted.v1", "Recipes.RecipeVersionPublished.v1", "Recipes.RecipeHidden.v1");
 
 // Community tells the service that owns a thing what a moderator decided about it (RP.3.2, AD-02). Recipes is its
 // first subscriber: a submitted recipe reaches `published` or `hidden` on this message and nowhere else, which is
@@ -472,6 +482,14 @@ var communityEvents = messaging.AddEventTopic(
 // And Community answers the deletion, on its own subscription for Identity, filtered to that one event so a
 // moderator's decisions are not delivered to Identity (RP.3.2, PC-53).
 communityEvents.AddSubscriber("identity", ordered: false, "Community.AccountDataErased.v1");
+
+// And Search reads a recipe's rating figures (CM-03, RP.3.7): the stars and the count every card draws, in the
+// search results, the home feed and the hubs alike. Its own subscription, filtered to that one event, so a
+// moderator's decisions are not delivered to Search.
+//
+// Unordered: every message carries the recipe's revision, so Search's copy applies one only when it is newer than
+// what it holds, in whatever order deliveries arrive.
+communityEvents.AddSubscriber("search", ordered: false, "Community.RecipeRatingChanged.v1");
 
 // The AI service answers the deletion, which is what gives `ai-events` its first subscriber.
 var aiEvents = messaging.AddEventTopic(
@@ -533,6 +551,10 @@ catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChang
     // And the member's own draft it was asked to read over, from Recipes (AI-04, RP.3.6). Its Worker's too, by the
     // same rule: one hop, after the hold, before the model. All three assist capabilities share it.
     (ai, recipes),
+
+    // Community fills its copy of the published recipes from Recipes when it starts (CM-03, RP.3.7), as Search fills
+    // its own (PC-179): the copy is what says whether a recipe may be rated. Never inside a request.
+    (community, recipes),
 ];
 
 foreach (var service in services)

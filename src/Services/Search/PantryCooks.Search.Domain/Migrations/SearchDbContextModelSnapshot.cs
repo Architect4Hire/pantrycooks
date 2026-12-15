@@ -420,6 +420,32 @@ namespace PantryCooks.Search.Domain.Migrations
                     b.ToTable("RecipeDocumentTerms", "search");
                 });
 
+            modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.RecipeRating", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Average")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<int>("RatingCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("ReviewCount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("RecipeId");
+
+                    b.ToTable("RecipeRatings", "search");
+                });
+
             modelBuilder.Entity("PantryCooks.Search.Domain.Managers.Projection.RecipeViewCount", b =>
                 {
                     b.Property<Guid>("RecipeId")

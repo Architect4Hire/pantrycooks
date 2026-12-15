@@ -228,4 +228,8 @@ behind `/api/v1/me/recipe-box` and a global query filter on the session's accoun
 
 Ratings, reviews, tweaks, made-its, Q&A and photos reference the recipe and the version they were written against;
 see `.claude/rules/community.md`. Aggregates (average rating, made-it count) are maintained incrementally and
-reconciled by a job.
+reconciled by a job — a rating's are Community's own count and sum, divided into an average in one place and
+reconciled nightly (RP.3.7, PC-323, PC-324). Recipes holds none of them: the recipe page reads a recipe's figures
+from Community when it renders, and Search draws every card's stars from `Community.RecipeRatingChanged`. What
+Recipes owes Community is its publications — Community keeps a copy of them, so a rating is only ever written for a
+recipe that is public (PC-327).

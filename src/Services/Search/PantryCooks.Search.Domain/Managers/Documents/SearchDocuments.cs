@@ -12,7 +12,10 @@ internal sealed record DocumentSource(
     DocumentPicture? Picture,
     IReadOnlyList<SearchTerm> Terms,
     IReadOnlyList<DocumentTag> DietTags,
-    IReadOnlyList<DocumentTag> AllergenTags);
+    IReadOnlyList<DocumentTag> AllergenTags,
+
+    /// <summary>Its rating figures as Community says them, or null for a recipe nobody has rated (RP.3.7).</summary>
+    RecipeRating? Rating = null);
 
 /// <summary>
 /// Builds the engine's document for a recipe (RP.1.13, PC-177). Pure: the same copy always builds the same document,
@@ -65,7 +68,13 @@ internal static class SearchDocuments
             recipe.Difficulty,
             recipe.Tested,
             recipe.PublishedAt.ToUnixTimeSeconds(),
-            Picture(source.Picture));
+            Picture(source.Picture),
+
+            // The average as Community worked it out, never re-derived here; 0 for a recipe nobody has rated, which
+            // is the figure the engine sorts last and the one a card draws no stars for (RP.3.7).
+            (double)(source.Rating?.Average ?? 0m),
+            source.Rating?.RatingCount ?? 0,
+            [.. SearchRatingFacet.BandsOf(source.Rating?.Average)]);
     }
 
     private static IndexedPicture? Picture(DocumentPicture? picture) => picture is null

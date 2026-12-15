@@ -225,6 +225,8 @@
               <pc-recipe-card
                 [title]="result.title"
                 [tested]="result.tested"
+                [rating]="result.rating ?? 0"
+                [ratingCount]="ratingCountWords(result.ratingCount)"
                 [time]="result.totalMinutes === null ? '' : minutesWords(result.totalMinutes)"
                 [level]="result.difficulty ? difficultyWords[result.difficulty] : ''"
                 [saved]="box.saved(result.id)"

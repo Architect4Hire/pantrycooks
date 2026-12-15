@@ -61,9 +61,19 @@ public class EventContractTests
             compact,
             StringComparison.Ordinal);
 
-        // A subscription on each topic it reads, filtered to exactly the events its Program subscribes to.
+        // A subscription on each topic it reads, filtered to exactly the events its Program subscribes to: a
+        // submitted recipe, and the publications and removals its copy of the public recipes is kept by (RP.3.7).
         Assert.Contains(
-            "AddSubscriber(\"community\",ordered:false,\"Recipes.RecipeSubmitted.v1\")", compact, StringComparison.Ordinal);
+            "AddSubscriber(\"community\",ordered:false,\"Recipes.RecipeSubmitted.v1\",\"Recipes.RecipeVersionPublished.v1\","
+            + "\"Recipes.RecipeHidden.v1\")",
+            compact,
+            StringComparison.Ordinal);
+
+        // And Search's subscription to the rating figures every card draws (CM-03, RP.3.7).
+        Assert.Contains(
+            "AddSubscriber(\"search\",ordered:false,\"Community.RecipeRatingChanged.v1\")",
+            compact,
+            StringComparison.Ordinal);
 
         // And on the AI service's topic, for what a model found in the item it asked about and for the failure that
         // says it could not be read (AI-07, RP.3.4).

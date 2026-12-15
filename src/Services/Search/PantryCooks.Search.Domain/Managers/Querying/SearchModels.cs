@@ -74,6 +74,11 @@ public sealed record SearchFacetValueServiceModel(string Value, string Label, in
 /// <param name="TotalMinutes">Total time, or null when its author gave none.</param>
 /// <param name="Difficulty"><c>easy</c>, <c>medium</c>, <c>hard</c>, or null.</param>
 /// <param name="Picture">The card's picture, or null.</param>
+/// <param name="Rating">
+/// Its average rating as Community worked it out (CM-03, RP.3.7), or null for a recipe nobody has rated — never 0,
+/// because nobody rated it nought, and a card draws no stars rather than five empty ones.
+/// </param>
+/// <param name="RatingCount">How many accounts have rated it; 0 when none has.</param>
 public sealed record RecipeSearchResultServiceModel(
     Guid Id,
     string Slug,
@@ -83,7 +88,9 @@ public sealed record RecipeSearchResultServiceModel(
     bool Tested,
     int? TotalMinutes,
     string? Difficulty,
-    SearchPictureServiceModel? Picture);
+    SearchPictureServiceModel? Picture,
+    decimal? Rating = null,
+    int RatingCount = 0);
 
 /// <summary>A card's picture: its intrinsic size, its alt text and its renditions grouped by format.</summary>
 /// <param name="AssetId">Media's asset id.</param>
@@ -105,7 +112,7 @@ public sealed record SearchPictureSourceServiceModel(
 /// <summary>One rendition of a card's picture.</summary>
 public sealed record SearchRenditionServiceModel(string Url, int Width, int Height);
 
-/// <summary>The orders a search can be read in. Top rated and most made arrive with ratings (RP.3.7) and made-its (RP.3.8).</summary>
+/// <summary>The orders a search can be read in. Most made arrives with made-its (RP.3.8).</summary>
 public static class SearchSorts
 {
     /// <summary>Best match: the index's own ranking of the words.</summary>
@@ -117,7 +124,13 @@ public static class SearchSorts
     /// <summary>Most recently published first.</summary>
     public const string Newest = "newest";
 
-    public static IReadOnlyList<string> All { get; } = [Relevance, Quickest, Newest];
+    /// <summary>
+    /// Best rated first (CM-03, RP.3.7); a recipe nobody has rated goes last, because its average is no average at
+    /// all rather than a nought.
+    /// </summary>
+    public const string TopRated = "top-rated";
+
+    public static IReadOnlyList<string> All { get; } = [Relevance, Quickest, Newest, TopRated];
 }
 
 /// <summary>The bounds of a search request, which a request outside of is refused rather than quietly clamped.</summary>
@@ -154,7 +167,7 @@ public sealed record RecipeSearchViewModel
     [FromQuery(Name = "q")]
     public string? Q { get; init; }
 
-    /// <summary><c>relevance</c> (the default), <c>quickest</c> or <c>newest</c>.</summary>
+    /// <summary><c>relevance</c> (the default), <c>quickest</c>, <c>newest</c> or <c>top-rated</c>.</summary>
     [FromQuery(Name = "sort")]
     public string? Sort { get; init; }
 
@@ -177,6 +190,10 @@ public sealed record RecipeSearchViewModel
     /// <summary>Total time at most this many minutes: <c>15</c>, <c>30</c>, <c>45</c> or <c>60</c> (RP.1.16).</summary>
     [FromQuery(Name = "time")]
     public string? Time { get; init; }
+
+    /// <summary>A rating of at least this many stars: <c>4</c>, <c>3</c> or <c>2</c> (CM-03, RP.3.7).</summary>
+    [FromQuery(Name = "rating")]
+    public string? Rating { get; init; }
 
     /// <summary>A diet the recipe suits, repeated for each; every one must hold.</summary>
     [FromQuery(Name = "diet")]
@@ -235,6 +252,7 @@ public sealed record RecipeSearchViewModel
         }
 
         One(SearchFacets.Time, Time);
+        One(SearchFacets.Rating, Rating);
         Many(SearchFacets.Diet, Diet);
         Many(SearchFacets.Without, Without);
         One(SearchFacets.Cuisine, Cuisine);

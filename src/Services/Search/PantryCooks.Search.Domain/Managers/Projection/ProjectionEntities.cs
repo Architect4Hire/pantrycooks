@@ -283,3 +283,40 @@ public sealed class RemovedRecipe
     /// <summary>When Search was told.</summary>
     public DateTimeOffset RemovedAt { get; set; }
 }
+
+/// <summary>
+/// Search's copy of one recipe's rating figures, as Community's last <c>RecipeRatingChanged</c> described them
+/// (CM-03, RP.3.7): the stars and the count every card draws.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A row of its own rather than columns on <see cref="RecipeDocument"/>, because the two have different lives: a
+/// recipe hidden loses its document and a cook's rating of it did not go anywhere, so a recipe published again has
+/// its stars rather than having lost them. It is also why a rating may arrive before Search has heard of the recipe
+/// — the row is kept and the document is built from it when the recipe does arrive.
+/// </para>
+/// <para>
+/// Published content: an average is nobody's, and Community sends no author with it.
+/// </para>
+/// </remarks>
+public sealed class RecipeRating
+{
+    public Guid RecipeId { get; set; }
+
+    /// <summary>The revision of the message this row was written from; an older one is ignored.</summary>
+    public long Revision { get; set; }
+
+    /// <summary>
+    /// The mean of every rating as Community worked it out, or null for a recipe nobody has rated — which is never
+    /// 0, because nobody rated it nought.
+    /// </summary>
+    public decimal? Average { get; set; }
+
+    public int RatingCount { get; set; }
+
+    /// <summary>How many of those ratings carry words a moderator has published.</summary>
+    public int ReviewCount { get; set; }
+
+    /// <summary>When Search applied the message.</summary>
+    public DateTimeOffset ReceivedAt { get; set; }
+}

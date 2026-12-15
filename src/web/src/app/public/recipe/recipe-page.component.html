@@ -263,6 +263,10 @@
           </dl>
         </pc-topic-card>
 
+        <!-- What other cooks said (CM-03, RP.3.7). Read when the page rendered, so it is here with JavaScript off;
+             off paper, like everything that is not marked `on-paper` (PC-165). -->
+        <pc-recipe-reviews [recipeId]="recipe.id" [read]="reviews()" />
+
         @if (recipe.gallery.length > 0) {
           <pc-topic-card heading="More pictures" wide>
             <ul pcCardGrid>
@@ -282,6 +286,7 @@
       </div>
 
       <aside class="rail" aria-label="Your kitchen">
+        <pc-your-rating-panel [recipeId]="recipe.id" />
         <pc-recipe-box-panel [recipeId]="recipe.id" [title]="recipe.title" />
         <pc-kitchen-panel
           heading="This week’s plan"

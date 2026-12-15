@@ -69,3 +69,26 @@ internal static class ModerationTitles
             : normalized[..ModerationLengths.NormalizedTitle];
     }
 }
+
+/// <summary>
+/// What a queue row says a review is about (CM-03, RP.3.7).
+/// </summary>
+/// <remarks>
+/// A review has no title of its own, so its opening stands in for one: the queue's row needs something a moderator
+/// can recognise, and the queue's column is bounded (<see cref="ModerationLengths.Title"/>). The whole of the words
+/// is read from Community's own review store by the moderators' detail read — Community owns the review, so there is
+/// no other service to call and no copy of anybody's content in the queue (PC-259).
+/// </remarks>
+internal static partial class ModerationReviewTitles
+{
+    /// <summary>The opening of <paramref name="words"/>, on one line, bounded by the queue's own column.</summary>
+    public static string Opening(string words)
+    {
+        var folded = Whitespace().Replace(words ?? string.Empty, " ").Trim();
+
+        return folded.Length <= ModerationLengths.Title ? folded : folded[..ModerationLengths.Title];
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s+")]
+    private static partial System.Text.RegularExpressions.Regex Whitespace();
+}

@@ -1,0 +1,35 @@
+:host {
+  display: block;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  margin: 0 0 var(--pc-space-3);
+}
+
+.figure {
+  font-weight: 600;
+}
+
+.reviews .given {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  margin: 0 0 var(--pc-space-1);
+}
+
+.reviews .when {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+.reviews .words {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.none {
+  color: var(--pc-text-muted);
+}

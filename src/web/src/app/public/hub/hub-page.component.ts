@@ -22,7 +22,7 @@ import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME, collectionPageStructuredData } from '../../core/seo/structured-data';
 import { hubPath } from '../../models/hub.models';
 import { RecipePictureComponent } from '../recipe/recipe-picture.component';
-import { DIFFICULTY_WORDS, minutesWords } from '../recipe/recipe-words';
+import { DIFFICULTY_WORDS, minutesWords, ratingCountWords } from '../recipe/recipe-words';
 import { HubOutcome } from './hub-page.resolver';
 import {
   BROWSE_TITLE,
@@ -85,6 +85,9 @@ export class HubPageComponent {
   protected readonly shownWords = shownWords;
   protected readonly difficultyWords = DIFFICULTY_WORDS;
   protected readonly minutesWords = minutesWords;
+
+  /** The count beside a card's stars, as the server counted it (CM-03, RP.3.7). */
+  protected readonly ratingCountWords = ratingCountWords;
   protected readonly countWords = countWords;
   protected readonly hubLinkWords = hubLinkWords;
   protected readonly hubPath = hubPath;

@@ -54,7 +54,9 @@ export class RecipeHead {
               }
             : null,
         },
-        structuredData: recipeStructuredData(recipe, origin),
+        // The rating the page itself shows, from the same read (CM-03, RP.3.7), so the structured data can never
+        // claim a rating the page does not.
+        structuredData: recipeStructuredData(recipe, origin, page.reviews?.rating ?? null),
       },
       SITE_NAME,
     );

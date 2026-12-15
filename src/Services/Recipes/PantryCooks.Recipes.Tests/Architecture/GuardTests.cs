@@ -104,9 +104,13 @@ public class EventContractTests
             compact,
             StringComparison.Ordinal);
 
-        // And the moderation queue, which takes a submitted recipe in (RP.3.2, AD-02).
+        // And the moderation queue, which takes a submitted recipe in (RP.3.2, AD-02) and keeps a copy of the
+        // published recipes a rating is allowed against (CM-03, RP.3.7).
         Assert.Contains(
-            "AddSubscriber(\"community\",ordered:false,\"Recipes.RecipeSubmitted.v1\")", compact, StringComparison.Ordinal);
+            "AddSubscriber(\"community\",ordered:false,\"Recipes.RecipeSubmitted.v1\",\"Recipes.RecipeVersionPublished.v1\","
+            + "\"Recipes.RecipeHidden.v1\")",
+            compact,
+            StringComparison.Ordinal);
     }
 }
 

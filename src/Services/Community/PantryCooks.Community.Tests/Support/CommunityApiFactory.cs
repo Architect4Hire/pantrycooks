@@ -36,6 +36,10 @@ public sealed class CommunityApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("GatewayToken:PublicKeyPem", Tokens.PublicKeyPem);
         builder.UseSetting("Idempotency:FingerprintKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 
+        // Community reads Recipes' published recipes when it starts, to fill its copy (RP.3.7), so the host now has
+        // an identity at the gateway's token endpoint, as Recipes' and Search's do.
+        builder.UseSetting("ServiceIdentity:Secret", Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)));
+
         builder.ConfigureTestServices(services =>
         {
             foreach (var hosted in services

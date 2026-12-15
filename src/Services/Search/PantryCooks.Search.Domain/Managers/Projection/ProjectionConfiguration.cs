@@ -176,3 +176,18 @@ internal sealed class RemovedRecipeConfiguration : IEntityTypeConfiguration<Remo
         builder.Property(removed => removed.State).IsRequired().HasMaxLength(ProjectionLengths.Code);
     }
 }
+
+internal sealed class RecipeRatingConfiguration : IEntityTypeConfiguration<RecipeRating>
+{
+    public void Configure(EntityTypeBuilder<RecipeRating> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("RecipeRatings");
+        builder.HasKey(rating => rating.RecipeId);
+        builder.Property(rating => rating.RecipeId).ValueGeneratedNever();
+
+        // Two decimals, as Community rounds it: a figure a consumer re-rounds is a second answer to one question.
+        builder.Property(rating => rating.Average).HasPrecision(4, 2);
+    }
+}

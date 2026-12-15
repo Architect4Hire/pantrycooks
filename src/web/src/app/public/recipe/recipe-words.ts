@@ -176,3 +176,21 @@ export function creditWords(picture: RecipePicture): string | null {
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
+
+/**
+ * How many have rated a recipe, as the figure beside its stars (CM-03, RP.3.7): the server's count, grouped for
+ * reading, and empty when nobody has — a card then draws no stars at all rather than "(0)".
+ */
+export function ratingCountWords(count: number): string {
+  return count > 0 ? new Intl.NumberFormat('en-US').format(count) : '';
+}
+
+/**
+ * A recipe's rating read as a sentence: "4.8 out of 5, from 12 ratings", or how to be the first. The figure is the
+ * server's, rounded in its one place; this only puts words round it.
+ */
+export function ratingWords(average: number | null, count: number): string {
+  if (average === null || count === 0) return 'No ratings yet';
+  const stars = Number.isInteger(average) ? String(average) : average.toFixed(1);
+  return `${stars} out of 5, from ${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'rating' : 'ratings'}`;
+}
