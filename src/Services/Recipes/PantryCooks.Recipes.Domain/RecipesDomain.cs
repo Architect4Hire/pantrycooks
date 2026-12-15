@@ -31,6 +31,10 @@ public static class RecipesDomain
         builder.Services.AddOptions<RecipeViewRankingOptions>()
             .Bind(builder.Configuration.GetSection(RecipeViewRankingOptions.SectionName));
 
+        // How many recipes one account may have in hand and send in a day (RP.3.5, PC-307).
+        builder.Services.AddOptions<SubmissionOptions>()
+            .Bind(builder.Configuration.GetSection(SubmissionOptions.Section));
+
         // Whether a developer's empty library fills itself with sample recipes (RP.1.17). Off unless a host says so.
         builder.Services.AddOptions<SampleRecipeOptions>()
             .Bind(builder.Configuration.GetSection(SampleRecipeOptions.SectionName));
@@ -50,6 +54,7 @@ public static class RecipesDomain
         services.AddScoped<IRecipeIngredientFacade, RecipeIngredientFacade>();
         services.AddScoped<IRecipeTagFacade, RecipeTagFacade>();
         services.AddScoped<IRecipeBoxFacade, RecipeBoxFacade>();
+        services.AddScoped<IRecipeSubmissionFacade, RecipeSubmissionFacade>();
 
         services.AddScoped<IRecipeSitemapFacade, RecipeSitemapFacade>();
         services.AddScoped<IRecipePublicationFacade, RecipePublicationFacade>();
@@ -57,7 +62,9 @@ public static class RecipesDomain
         services.AddScoped<IRecipeReadBusiness, RecipeReadBusiness>();
         services.AddScoped<IRecipeSitemapBusiness, RecipeSitemapBusiness>();
         services.AddSingleton(RecipeSitemapPaging.Default);
+        services.AddScoped<IRecipeContentBusiness, RecipeContentBusiness>();
         services.AddScoped<IRecipeAdminBusiness, RecipeAdminBusiness>();
+        services.AddScoped<IRecipeSubmissionBusiness, RecipeSubmissionBusiness>();
         services.AddScoped<IRecipeModerationBusiness, RecipeModerationBusiness>();
         services.AddScoped<IRecipePictureProjectionBusiness, RecipePictureProjectionBusiness>();
         services.AddScoped<ITaxonomyProjectionBusiness, TaxonomyProjectionBusiness>();
@@ -76,6 +83,13 @@ public static class RecipesDomain
             .ValidateOnStart();
         services.AddScoped<IRecipeTagBusiness, RecipeTagBusiness>();
         services.AddScoped<IRecipeBoxBusiness, RecipeBoxBusiness>();
+
+        // How many recipes one account may have in hand and send in a day (RP.3.5). Defaults without configuration,
+        // so a test host that calls only this still resolves them.
+        services.AddOptions<SubmissionOptions>()
+            .Validate(options => options.MaxOpenDrafts > 0, $"{SubmissionOptions.Section}:MaxOpenDrafts must be positive.")
+            .Validate(options => options.MaxSubmissionsADay > 0, $"{SubmissionOptions.Section}:MaxSubmissionsADay must be positive.")
+            .ValidateOnStart();
 
         services.AddScoped<IRecipeDataLayer, RecipeDataLayer>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();

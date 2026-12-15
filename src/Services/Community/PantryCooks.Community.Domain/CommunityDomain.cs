@@ -43,6 +43,7 @@ public static class CommunityDomain
         services.AddOptions<CommunityModerationOptions>();
 
         services.AddScoped<IModerationFacade, ModerationFacade>();
+        services.AddScoped<IAuthorModerationFacade, AuthorModerationFacade>();
         services.AddScoped<IModerationIntakeFacade, ModerationIntakeFacade>();
         services.AddScoped<IModerationScoringFacade, ModerationScoringFacade>();
         services.AddScoped<IModerationQueueReadFacade, ModerationQueueReadFacade>();

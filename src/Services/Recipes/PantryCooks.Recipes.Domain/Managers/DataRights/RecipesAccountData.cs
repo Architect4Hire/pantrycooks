@@ -24,8 +24,11 @@ namespace PantryCooks.Recipes.Domain.Managers.DataRights;
 /// A recipe names its author (RP.1.7, RC-10), so <c>Recipes</c> is account data too, and a deletion
 /// <em>anonymizes</em> it: the recipe stays, published or not, and its author is cleared, so it shows no byline
 /// (PC-137). A recipe's words are the recipe's, and editorial recipes must not vanish when a staff editor leaves;
-/// whose they were is the person's. Community drafts, which are an account's own until moderation publishes them, are
-/// CM-01's to decide when they exist.
+/// whose they were is the person's. <b>With one exception, settled by RP.3.5 as CM-01's to settle (PC-308):</b> a
+/// community recipe that was <em>never</em> published goes with the account outright. A draft and a submission are
+/// account-owned until moderation publishes them (<c>.claude/rules/tenancy.md</c>, "Data zones"), and a draft whose
+/// author is gone is a recipe nobody can read, send or publish. One that was once public stays and loses its byline,
+/// as every published recipe does: the page and moderation's record of it outlive the person.
 /// </para>
 /// <para>
 /// Nothing is exported, and that is PC-53's open question rather than a decision taken here, exactly as Media
@@ -45,7 +48,9 @@ public static class RecipesAccountData
             "Published content with an author key (RP.1.7, RC-10): a title, a slug, a summary, its times, yield, "
             + "difficulty, source and test-kitchen date, the ids of the pictures it shows, and the account that "
             + "wrote it. The author's deletion clears AuthorAccountId and leaves the recipe, so it shows no byline "
-            + "(PC-137); a picture of the deleted account is taken off it as well (PC-101).")
+            + "(PC-137); a picture of the deleted account is taken off it as well (PC-101). A community recipe that "
+            + "was never published is the exception and is deleted outright: a draft and a submission are the "
+            + "account's own until moderation publishes them (RP.3.5, PC-308).")
         {
             NotExportedBecause = ExportPending,
         },
@@ -105,6 +110,14 @@ public static class RecipesAccountData
         },
         new("RecipeBoxFolders", AccountErasure.Delete,
             "One shelf of an account's recipe box: a name it chose, and when. Its own, so it goes with it.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("RecipeSubmissions", AccountErasure.Delete,
+            "Every time this account sent one of its recipes for moderation (RP.3.5, CM-01): the recipe's id, the "
+            + "version it was sent at, and when. The account's own record of its own sending, so it goes with the "
+            + "account; what remains of a submission is the queue's record in Community, which keeps the decision "
+            + "and clears the actor.")
         {
             NotExportedBecause = ExportPending,
         },

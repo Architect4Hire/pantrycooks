@@ -20,6 +20,9 @@ let pcFormSectionUid = 0;
  * caps only the fields projected directly into it: a nested component's own fields are that component's
  * business, which is why the measure rule below stops at a direct child.
  */
+/** The headings a form section may be. The same set a topic card offers, and for the same reason. */
+export type PcFormSectionHeadingLevel = 2 | 3 | 4;
+
 @Component({
   selector: 'pc-form-section',
   standalone: true,
@@ -29,7 +32,17 @@ let pcFormSectionUid = 0;
     [attr.aria-describedby]="problem() ? problemId : null"
     tabindex="-1"
   >
-    <h2 [id]="headingId" class="heading">{{ heading() }}</h2>
+    @switch (headingLevel()) {
+      @case (3) {
+        <h3 [id]="headingId" class="heading">{{ heading() }}</h3>
+      }
+      @case (4) {
+        <h4 [id]="headingId" class="heading">{{ heading() }}</h4>
+      }
+      @default {
+        <h2 [id]="headingId" class="heading">{{ heading() }}</h2>
+      }
+    }
     @if (problem()) {
       <p class="problem" [id]="problemId" role="alert">{{ problem() }}</p>
     }
@@ -134,6 +147,13 @@ let pcFormSectionUid = 0;
 })
 export class PcFormSectionComponent {
   readonly heading = input.required<string>();
+
+  /**
+   * Which heading the section's name is. 2 by default, for a form that sits straight under the page's title. A
+   * section inside a `pc-topic-card` is a level below that card's own heading, so a step of a flow passes 3: a
+   * document whose headings skip a level, or repeat one, reads as a flat list to anyone moving by heading.
+   */
+  readonly headingLevel = input<PcFormSectionHeadingLevel>(2);
 
   /** One sentence under the heading. Omitted when the heading already says everything. */
   readonly intro = input('');

@@ -257,6 +257,53 @@ public sealed class RecipesHost : IAsyncDisposable
         return Box(call);
     }
 
+    /// <summary>One call to the submission routes, as the account <see cref="Caller"/> currently names (RP.3.5).</summary>
+    public Task<T> Submissions<T>(Func<IRecipeSubmissionFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeSubmissionFacade>()));
+
+    /// <summary>Signs in as <paramref name="accountId"/> and runs one call to that account's submissions.</summary>
+    public Task<T> SubmissionsAs<T>(Guid accountId, Func<IRecipeSubmissionFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+        return Submissions(call);
+    }
+
+    /// <summary>
+    /// Starts a draft for <paramref name="accountId"/> with one ingredient line and one step, which is the least a
+    /// recipe may be sent with.
+    /// </summary>
+    public async Task<SubmissionServiceModel> DraftAsync(
+        Guid accountId, string title = "My banana bread", string line = "2 cups flour", string step = "Mix it.")
+    {
+        var created = await SubmissionsAs(accountId, submissions => submissions.CreateAsync(
+            new CreateSubmissionViewModel(
+                Title: title,
+                IngredientGroups: [new RecipeIngredientGroupViewModel(Lines: [new RecipeIngredientLineViewModel(Text: line)])],
+                StepGroups: [new RecipeStepGroupViewModel(Steps: [new RecipeStepViewModel(Text: step)])]),
+            CancellationToken.None));
+
+        Assert.True(created.Succeeded, created.Error?.Code);
+        return created.Value!;
+    }
+
+    /// <summary>How many submission rows the schema holds in all, whichever account they belong to.</summary>
+    public Task<int> SubmissionRowCountAsync() =>
+        Host.QueryAsync(context => context.RecipeSubmissions.IgnoreQueryFilters().CountAsync());
+
+    /// <summary>One recipe's state and version as the row holds them, whatever a facade would answer.</summary>
+    public Task<(string Status, int Version, string Source, Guid? AuthorAccountId)> RecipeRowAsync(Guid recipeId) =>
+        Host.QueryAsync(async context =>
+        {
+            var recipe = await context.Recipes.AsNoTracking().SingleAsync(row => row.Id == recipeId).ConfigureAwait(false);
+            return (recipe.Status, recipe.Version, recipe.Source, recipe.AuthorAccountId);
+        });
+
+    /// <summary>Every slug row in the schema, with whether it is current: what a draft's rename leaves behind.</summary>
+    public Task<List<(string Slug, Guid RecipeId, bool IsCurrent)>> SlugRowsAsync() =>
+        Host.QueryAsync(async context => (await context.RecipeSlugs.AsNoTracking()
+            .OrderBy(row => row.Slug).ToListAsync().ConfigureAwait(false))
+            .Select(row => (row.Slug, row.RecipeId, row.IsCurrent)).ToList());
+
     /// <summary>How many box rows the schema holds in all, whichever account they belong to.</summary>
     public Task<(int Saves, int Folders)> BoxRowCountsAsync() => Host.QueryAsync(async context => (
         await context.RecipeBoxSaves.IgnoreQueryFilters().CountAsync().ConfigureAwait(false),

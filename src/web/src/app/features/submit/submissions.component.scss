@@ -1,0 +1,25 @@
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}
+
+.entry-title {
+  font-size: var(--pc-font-size-lg);
+  margin: 0;
+}
+
+.entry-reason {
+  color: var(--pc-text-muted);
+  margin: 0;
+}
+
+.entry-actions {
+  margin-block-start: auto;
+}
+
+.pager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}

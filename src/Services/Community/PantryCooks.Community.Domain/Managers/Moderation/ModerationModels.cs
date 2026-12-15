@@ -114,6 +114,73 @@ public sealed record ModerationQueueServiceModel(
     IReadOnlyList<ModerationItemServiceModel> Items, string? NextCursor, int WaitingCount);
 
 /// <summary>
+/// The services the queue holds things from, as each names itself. One today: Recipes, whose submitted recipes are
+/// the only kind with a producer (RP.3.2's intake). A service named here when its own prompt gives the queue a
+/// producer for it; an author's read is held to this list so a client's typo is said rather than answered with an
+/// empty page.
+/// </summary>
+public static class ModerationSubjectServices
+{
+    public const string Recipes = "recipes";
+
+    public static IReadOnlyList<string> All { get; } = [Recipes];
+}
+
+/// <summary>
+/// One decision an author reads about their own submission (CM-01, RP.3.5): what was decided, why, and when.
+/// </summary>
+/// <remarks>
+/// <b>Not the moderators' model.</b> There is no moderator on it: an author is shown the decision and its reason,
+/// never who took it, because the platform decided and a person should not be answerable to the author of what they
+/// refused. There is no model's score on it either — what a model read in an item is advice to a moderator, not a
+/// report to the author (PC-305).
+/// </remarks>
+/// <param name="Decision">One of <c>ModerationDecisions</c>.</param>
+/// <param name="Reason">
+/// The moderator's own words. Always present for a refusal and for a request for changes, which are refused without
+/// one (PC-258); null for an approval, which needs none.
+/// </param>
+/// <param name="DecidedAt">When it was taken.</param>
+public sealed record AuthorModerationDecisionServiceModel(string Decision, string? Reason, DateTimeOffset DecidedAt);
+
+/// <summary>
+/// What moderation has decided about one thing this account submitted (CM-01, RP.3.5): the state it is in, the
+/// decision in force, and every decision ever taken on it, oldest first.
+/// </summary>
+/// <remarks>
+/// Community answers the words; the thing itself is its own service's — a recipe's state, its content and whether
+/// its author may still change it come from Recipes (<c>/api/v1/me/submissions</c>), and Community makes no call to
+/// read them (PC-259). The author's page reads both and shows one thing.
+/// </remarks>
+/// <param name="Kind">One of <c>ModerationKinds</c>: what sort of thing was judged.</param>
+/// <param name="SubjectService">The service that owns it, as that service names itself (<c>recipes</c>).</param>
+/// <param name="SubjectId">That service's id for it, which is what the author's page matches on.</param>
+/// <param name="SubjectVersion">The version that was judged.</param>
+/// <param name="State">One of <see cref="ModerationStates"/>.</param>
+/// <param name="Decision">The decision in force, or null while it is still waiting.</param>
+/// <param name="Reason">The words for that decision, or null.</param>
+/// <param name="QueuedAt">When it last entered the queue.</param>
+/// <param name="DecidedAt">When it was decided, or null while it waits.</param>
+/// <param name="Decisions">Every decision ever taken on it, oldest first; empty while it waits.</param>
+public sealed record AuthorModerationItemServiceModel(
+    string Kind,
+    string SubjectService,
+    Guid SubjectId,
+    int SubjectVersion,
+    string State,
+    string? Decision,
+    string? Reason,
+    DateTimeOffset QueuedAt,
+    DateTimeOffset? DecidedAt,
+    IReadOnlyList<AuthorModerationDecisionServiceModel> Decisions);
+
+/// <summary>A page of what moderation has decided about this account's own submissions, newest first.</summary>
+/// <param name="Items">The rows on this page.</param>
+/// <param name="NextCursor">What to ask for the next page, or null on the last.</param>
+public sealed record AuthorModerationPageServiceModel(
+    IReadOnlyList<AuthorModerationItemServiceModel> Items, string? NextCursor);
+
+/// <summary>
 /// How a page of the queue is ordered (AI-07, RP.3.4).
 /// </summary>
 /// <remarks>

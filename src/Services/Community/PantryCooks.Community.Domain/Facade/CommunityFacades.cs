@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PantryCooks.Ai.Contracts;
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Business;
@@ -40,6 +41,37 @@ public interface IModerationFacade
     /// </summary>
     Task<OperationResult<ModerationItemDetailServiceModel>> DecideAsync(
         Guid id, DecideModerationItemViewModel input, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// What moderation has decided about an account's own submissions (<c>/api/v1/me/moderation/decisions</c>, CM-01,
+/// RP.3.5): the words a moderator wrote, read by the person they were written for.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The account is the session's, read from the gateway's user token and never from a body, a query string or a
+/// header (<c>.claude/rules/tenancy.md</c>, "Resolution"); a service token is refused. The <c>subject</c> a request
+/// names narrows the rows this account submitted and can never widen them.
+/// </para>
+/// <para>
+/// This is the other half of RP.3.5's answer to "why was my recipe not published" (PC-305). The recipe's own state
+/// is Recipes' (<c>/api/v1/me/submissions</c>); the <b>reason</b> is Community's, because the decision event
+/// deliberately carries none (PC-257) and the words stay where a moderator wrote them. Community makes no call to
+/// read the recipe, and Recipes makes none to read the words: the author's page reads both and shows one thing.
+/// </para>
+/// </remarks>
+public interface IAuthorModerationFacade
+{
+    /// <summary>
+    /// One page of what has been decided about this account's own submissions, newest in the queue first.
+    /// </summary>
+    /// <param name="service">One service's subjects only, or null for every service's.</param>
+    /// <param name="subject">One subject only — a recipe id — or null for all of them.</param>
+    /// <param name="cursor">Where the last page ended.</param>
+    /// <param name="limit">How many rows.</param>
+    /// <param name="cancellationToken">The token.</param>
+    Task<OperationResult<AuthorModerationPageServiceModel>> ListAsync(
+        string? service, Guid? subject, string? cursor, int? limit, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -114,6 +146,23 @@ internal sealed class ModerationFacade(IModerationBusiness business) : IModerati
     public Task<OperationResult<ModerationItemDetailServiceModel>> DecideAsync(
         Guid id, DecideModerationItemViewModel input, CancellationToken cancellationToken) =>
         business.DecideAsync(id, input, cancellationToken);
+}
+
+internal sealed class AuthorModerationFacade(IModerationBusiness business, ICurrentCaller caller)
+    : IAuthorModerationFacade
+{
+    public async Task<OperationResult<AuthorModerationPageServiceModel>> ListAsync(
+        string? service, Guid? subject, string? cursor, int? limit, CancellationToken cancellationToken) =>
+        caller.IsUser && Guid.TryParse(caller.AccountId, out var accountId)
+            ? await business.ListForAuthorAsync(accountId, service, subject, cursor, limit, cancellationToken)
+                .ConfigureAwait(false)
+
+            // No session, or a service token — which the route's own policy has already refused, so this is the
+            // belt the facade wears anyway. An empty page, because "nothing was decided about anything of yours" is
+            // the true answer and says nothing about anyone else's; Recipes answers its own routes with a 404
+            // instead, and the two differ because what they are asked for differs — a submission either is this
+            // account's or is not, and a page of decisions is a list that may simply be empty.
+            : new AuthorModerationPageServiceModel([], null);
 }
 
 internal sealed partial class ModerationIntakeFacade(

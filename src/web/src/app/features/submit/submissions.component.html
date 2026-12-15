@@ -1,0 +1,93 @@
+<pc-page-head
+  heading="Your recipes"
+  lede="Every recipe you write is read by a moderator before it goes on PantryCooks. A draft is yours alone until you send it."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  @if (canStart()) {
+    <a pcPageHeadActions pcButton routerLink="/submit/new">Write a recipe</a>
+  }
+</pc-page-head>
+
+<!-- Present before it has words, so an answer that arrives later is announced (`quiet`). -->
+<pc-notice tone="warning" role="status" [quiet]="draftLimitSaid() === ''">{{ draftLimitSaid() }}</pc-notice>
+
+<pc-list-shell
+  heading="Drafts, reviews and published recipes"
+  loadingLayout="cards"
+  [state]="listState()"
+  [errorMessage]="errorMessage()"
+>
+  <!-- A refusal a second try cannot change offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <pc-empty-state
+    pcListShellEmpty
+    variant="first-use"
+    illustration="recipe"
+    title="You have not written a recipe yet"
+    description="Write one the way you cook it. We read every recipe before it goes on the site, and we will tell you what we thought."
+  >
+    <a pcEmptyStateActions pcButton routerLink="/submit/new">Write a recipe</a>
+  </pc-empty-state>
+
+  <ul pcCardGrid minColumn="20rem">
+    @for (recipe of items(); track recipe.id) {
+      <li>
+        <pc-card>
+          <article class="entry">
+            <pc-status-pill [tone]="statusTone(recipe.status)">{{ statusWords[recipe.status] }}</pc-status-pill>
+            <h3 class="entry-title">
+              @if (recipe.publishedSlug; as slug) {
+                <a [routerLink]="['/recipes', slug]">{{ recipe.title }}</a>
+              } @else {
+                {{ recipe.title }}
+              }
+            </h3>
+            <dl pcFacts layout="inline">
+              <div pcFact label="Last changed">{{ recipe.updatedAt | date: 'mediumDate' }}</div>
+              @if (decisionFor(recipe.id); as said) {
+                <div pcFact label="Moderation">{{ said }}</div>
+              }
+            </dl>
+            @if (reasonFor(recipe.id); as why) {
+              <p class="entry-reason">{{ why }}</p>
+            }
+            <div class="entry-actions">
+              @if (recipe.editable) {
+                <a
+                  pcButton
+                  variant="secondary"
+                  size="sm"
+                  [attr.aria-label]="'Carry on writing ' + recipe.title"
+                  [routerLink]="['/submit', recipe.id]"
+                  >Carry on writing</a
+                >
+              } @else {
+                <a
+                  pcButton
+                  variant="text"
+                  size="sm"
+                  [attr.aria-label]="'Read ' + recipe.title"
+                  [routerLink]="['/submit', recipe.id]"
+                  >Read it</a
+                >
+              }
+            </div>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  @if (nextCursor()) {
+    <div pcListShellPagination class="pager">
+      <button pcButton variant="secondary" type="button" [busy]="loadingMore()" (click)="loadMore()">
+        Show more
+      </button>
+    </div>
+  }
+</pc-list-shell>

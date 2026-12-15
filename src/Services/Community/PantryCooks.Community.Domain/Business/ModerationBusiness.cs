@@ -20,6 +20,13 @@ internal interface IModerationBusiness
 
     Task<OperationResult<ModerationItemDetailServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// What moderation has decided about this account's own submissions, newest in the queue first (CM-01, RP.3.5).
+    /// </summary>
+    Task<OperationResult<AuthorModerationPageServiceModel>> ListForAuthorAsync(
+        Guid accountId, string? subjectService, Guid? subjectId, string? cursor, int? limit,
+        CancellationToken cancellationToken);
+
     Task<OperationResult<ModerationItemDetailServiceModel>> DecideAsync(
         Guid id, DecideModerationItemViewModel input, CancellationToken cancellationToken);
 
@@ -62,6 +69,68 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
 
     /// <summary>What a moderator asks for to read every state at once.</summary>
     public const string AnyState = "all";
+
+    public async Task<OperationResult<AuthorModerationPageServiceModel>> ListForAuthorAsync(
+        Guid accountId, string? subjectService, Guid? subjectId, string? cursor, int? limit,
+        CancellationToken cancellationToken)
+    {
+        if (limit is { } size && (size < 1 || size > MaxPageSize))
+        {
+            return OperationError.ForField(
+                CommunityErrorCodes.QueueInvalid,
+                "That is not a page size.",
+                "limit",
+                $"Ask for between 1 and {MaxPageSize}.");
+        }
+
+        string? service = null;
+        if (!string.IsNullOrWhiteSpace(subjectService))
+        {
+            service = subjectService.Trim();
+
+            // A service nothing in the queue belongs to is a question about nothing, not an empty page: a filter
+            // that quietly matches nothing hides a typo in a client.
+            if (!ModerationSubjectServices.All.Contains(service, StringComparer.Ordinal))
+            {
+                return OperationError.ForField(
+                    CommunityErrorCodes.QueueInvalid,
+                    "That is not a service the queue holds anything from.",
+                    "service",
+                    $"Ask for one of {string.Join(", ", ModerationSubjectServices.All)}.");
+            }
+        }
+
+        (DateTimeOffset QueuedAt, Guid Id)? after = null;
+        if (!string.IsNullOrWhiteSpace(cursor))
+        {
+            // The author's page is always newest first, so its cursor is the queue-ordered pair and never a risk
+            // figure, which an author is not shown at all.
+            if (ModerationQueueCursor.Read(cursor) is not { Risk: null } read)
+            {
+                return OperationError.ForField(
+                    CommunityErrorCodes.CursorInvalid,
+                    "That is not a cursor this page wrote.",
+                    "cursor",
+                    "Leave it out to read from the start.");
+            }
+
+            after = (read.QueuedAt, read.Id);
+        }
+
+        var take = limit ?? DefaultPageSize;
+
+        var found = await moderation
+            .ListForAuthorAsync(accountId, service, subjectId, after, take + 1, cancellationToken)
+            .ConfigureAwait(false);
+
+        var page = found.Take(take).ToList();
+
+        return new AuthorModerationPageServiceModel(
+            [.. page.Select(ModerationMapping.ToAuthorModel)],
+            found.Count > take
+                ? ModerationQueueCursor.Write(new ModerationQueueCursorValue(page[^1].QueuedAt, page[^1].Id, null))
+                : null);
+    }
 
     public async Task<OperationResult<ModerationQueueServiceModel>> ListAsync(
         string? state, string? kind, string? sort, string? cursor, int? limit, CancellationToken cancellationToken)

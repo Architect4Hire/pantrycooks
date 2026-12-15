@@ -8,6 +8,7 @@ using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Recipes.Contracts;
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
@@ -48,6 +49,13 @@ internal interface IRecipeDataLayer
     /// <summary>What Media published each of <paramref name="assetIds"/> as; an unknown id is absent.</summary>
     Task<Dictionary<Guid, string>> PurposesOfAsync(IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken);
 
+    /// <summary>Which account uploaded each of <paramref name="assetIds"/> (RP.3.5, PC-310).</summary>
+    Task<Dictionary<Guid, Guid>> OwnersOfAsync(IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken);
+
+    /// <summary>How a page names each of <paramref name="ingredientIds"/> (RP.3.5's preview).</summary>
+    Task<Dictionary<Guid, IngredientRef>> DescribeIngredientsAsync(
+        IReadOnlyCollection<Guid> ingredientIds, CancellationToken cancellationToken);
+
     /// <summary>The projected taxonomy terms the (facet, key) pairs name, in any state; one with none is absent.</summary>
     Task<IReadOnlyList<ProjectedTermRecord>> FindTermsAsync(
         IReadOnlyCollection<(string Facet, string Key)> keys, CancellationToken cancellationToken);
@@ -86,7 +94,7 @@ internal interface IRecipeDataLayer
     /// taken between the check and the write — two editors choosing one slug at once.
     /// </summary>
     Task<bool> CreateAsync(
-        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, AdminAuditEntryDraft audit,
+        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, AdminAuditEntryDraft? audit,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -94,7 +102,32 @@ internal interface IRecipeDataLayer
     /// when the slug went to another recipe between the check and the write.
     /// </summary>
     Task<SaveOutcome> SaveAsync(
-        Guid recipeId, RecipeContent content, int version, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
+        Guid recipeId, RecipeContent content, int version, AdminAuditEntryDraft? audit, CancellationToken cancellationToken,
+        bool keepFormerSlug = true);
+
+    /// <summary>
+    /// One of an account's own community submissions, in any state (RP.3.5). Null for a recipe it did not write.
+    /// </summary>
+    Task<RecipeRecord?> FindForAuthorAsync(Guid recipeId, Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>An account's own submissions, newest started first; one more than asked for.</summary>
+    Task<List<RecipeSummaryRecord>> ListForAuthorAsync(
+        Guid accountId, (DateTimeOffset CreatedAt, Guid Id)? cursor, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What the account has left to submit (PC-307): its open drafts, what it has sent since
+    /// <paramref name="since"/>, and when the oldest of those sends happened — all counted from its own rows.
+    /// </summary>
+    Task<(int OpenDrafts, int SentSince, DateTimeOffset? OldestSend)> CountSubmissionsAsync(
+        Guid accountId, DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends the recipe for moderation from the version its author read: its state, the record of the send and
+    /// <c>Recipes.RecipeSubmitted.v1</c> in the outbox, all in one transaction (<c>.claude/rules/messaging.md</c>).
+    /// False, having written nothing, when the recipe has gone or has moved on.
+    /// </summary>
+    Task<bool> SubmitAsync(
+        Guid recipeId, int version, Guid accountId, string title, CancellationToken cancellationToken);
 
     /// <summary>Writes the publication Business decided, from the version the editor read.</summary>
     Task<bool> MarkPublishedAsync(
@@ -246,6 +279,14 @@ internal sealed class RecipeDataLayer(
     public Task<bool> IsSlugTakenAsync(string slug, Guid? exceptRecipeId, CancellationToken cancellationToken) =>
         recipes.IsSlugTakenAsync(slug, exceptRecipeId, cancellationToken);
 
+    public Task<Dictionary<Guid, Guid>> OwnersOfAsync(
+        IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken) =>
+        recipes.OwnersOfAsync(assetIds, cancellationToken);
+
+    public Task<Dictionary<Guid, IngredientRef>> DescribeIngredientsAsync(
+        IReadOnlyCollection<Guid> ingredientIds, CancellationToken cancellationToken) =>
+        recipes.DescribeIngredientsAsync(ingredientIds, cancellationToken);
+
     public Task<Dictionary<Guid, string>> PurposesOfAsync(
         IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken) =>
         recipes.PurposesOfAsync(assetIds, cancellationToken);
@@ -323,7 +364,7 @@ internal sealed class RecipeDataLayer(
         recipes.ListForReviewAsync(after, take, cancellationToken);
 
     public async Task<bool> CreateAsync(
-        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, AdminAuditEntryDraft recorded,
+        Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, AdminAuditEntryDraft? recorded,
         CancellationToken cancellationToken)
     {
         var written = await WithoutSlugCollisionAsync(
@@ -362,7 +403,8 @@ internal sealed class RecipeDataLayer(
     }
 
     public async Task<SaveOutcome> SaveAsync(
-        Guid recipeId, RecipeContent content, int version, AdminAuditEntryDraft recorded, CancellationToken cancellationToken)
+        Guid recipeId, RecipeContent content, int version, AdminAuditEntryDraft? recorded,
+        CancellationToken cancellationToken, bool keepFormerSlug = true)
     {
         var outcome = SaveOutcome.Saved;
 
@@ -379,7 +421,7 @@ internal sealed class RecipeDataLayer(
                 }
 
                 Record(recorded);
-                if (!await recipes.SaveAsync(recipeId, content, version, Now(), ct).ConfigureAwait(false))
+                if (!await recipes.SaveAsync(recipeId, content, version, Now(), ct, keepFormerSlug).ConfigureAwait(false))
                 {
                     // Gone or moved on. Which of the two is Business's to tell, from the read it already made.
                     outcome = SaveOutcome.Stale;
@@ -402,6 +444,45 @@ internal sealed class RecipeDataLayer(
             _ => outcome,
         };
     }
+
+    public Task<RecipeRecord?> FindForAuthorAsync(Guid recipeId, Guid accountId, CancellationToken cancellationToken) =>
+        recipes.FindForAuthorAsync(recipeId, accountId, cancellationToken);
+
+    public Task<List<RecipeSummaryRecord>> ListForAuthorAsync(
+        Guid accountId, (DateTimeOffset CreatedAt, Guid Id)? cursor, int take, CancellationToken cancellationToken) =>
+        recipes.ListForAuthorAsync(accountId, cursor, take, cancellationToken);
+
+    public async Task<(int OpenDrafts, int SentSince, DateTimeOffset? OldestSend)> CountSubmissionsAsync(
+        Guid accountId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        (await recipes.CountOpenDraftsAsync(accountId, cancellationToken).ConfigureAwait(false),
+            await recipes.CountSubmissionsSinceAsync(accountId, since, cancellationToken).ConfigureAwait(false),
+            await recipes.OldestSubmissionSinceAsync(accountId, since, cancellationToken).ConfigureAwait(false));
+
+    public Task<bool> SubmitAsync(
+        Guid recipeId, int version, Guid accountId, string title, CancellationToken cancellationToken) =>
+        InTransactionAsync(async ct =>
+        {
+            var submittedAt = Now();
+
+            if (!await recipes.SubmitAsync(recipeId, version, accountId, submittedAt, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            // In the same transaction as the state change, through the outbox and never from the request after it
+            // (`.claude/rules/messaging.md`): the queue learns of a submission only if the submission committed. The
+            // version the event names is the one the row now holds, which a decision will be made about.
+            outbox.Enqueue(new RecipeSubmittedV1(
+                recipeId, version + 1, title, accountId.ToString(), submittedAt));
+
+            // One save for all three: the recipe's new state, the account's record of having sent it, and the
+            // message to the queue. The queue learns of a submission only if the submission committed.
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+
+            // Nothing is staged for Search or Household: a submitted recipe is not public, and nothing about it is
+            // anyone's to index until a moderator says so (RP.3.2).
+            return true;
+        }, cancellationToken);
 
     public Task<bool> MarkPublishedAsync(
         Guid recipeId, int version, DateTimeOffset publishedAt, AdminAuditEntryDraft recorded,
@@ -546,6 +627,10 @@ internal sealed class RecipeDataLayer(
         // Every admin action this account took stays and loses its actor (RP.3.1): an audit outlives the person, and
         // clearing the actor is the one change the log's append-only trigger allows.
         await AdminAuditDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);
+
+        // And every record of this account having sent a recipe (RP.3.5): its own, and the queue in Community keeps
+        // what was decided about each (PC-308).
+        await recipes.StageSubmissionErasureAsync(accountId, cancellationToken).ConfigureAwait(false);
 
         // The recipe box goes outright (RP.1.19): the saves, the shelves and the private notes are the account's
         // own, so there is nothing of them worth keeping without the person whose box it was.
@@ -775,7 +860,19 @@ internal sealed class RecipeDataLayer(
     /// Here rather than in Business because <see cref="InTransactionAsync"/> clears the change tracker when it opens
     /// the transaction, and because a write that refuses rolls the row back with itself.
     /// </summary>
-    private void Record(AdminAuditEntryDraft recorded) => audit.Record(recorded);
+    /// <summary>
+    /// Records an admin or moderator action in the transaction that writes the change (RP.3.1, AD-09). Null records
+    /// nothing, which is what an author's own write of their own recipe is (RP.3.5): the admin audit log is for
+    /// what staff did, and every action it declares names the platform role it was taken in — a cook writing their
+    /// recipe holds none of them (PC-309).
+    /// </summary>
+    private void Record(AdminAuditEntryDraft? recorded)
+    {
+        if (recorded is not null)
+        {
+            audit.Record(recorded);
+        }
+    }
 
     private Task<bool> InTransactionAsync(Func<CancellationToken, Task<bool>> work, CancellationToken cancellationToken)
     {

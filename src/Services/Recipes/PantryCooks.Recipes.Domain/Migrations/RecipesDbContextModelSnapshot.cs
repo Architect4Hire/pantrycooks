@@ -1024,6 +1024,33 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.ToTable("RecipeStepIngredientLines", "recipes");
                 });
 
+            modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Recipes.RecipeSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RecipeVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "SubmittedAt");
+
+                    b.HasIndex("RecipeId", "SubmittedAt");
+
+                    b.ToTable("RecipeSubmissions", "recipes");
+                });
+
             modelBuilder.Entity("PantryCooks.Recipes.Domain.Managers.Tags.RecipeTagOverride", b =>
                 {
                     b.Property<Guid>("RecipeId")

@@ -143,6 +143,7 @@ public class GatewayRouteOwnershipTests
     [InlineData("/api/v1/recipes/{**catch-all}", "public-read")]
     [InlineData("/api/v1/admin/recipes/{**catch-all}", "account")]
     [InlineData("/api/v1/me/recipe-box/{**catch-all}", "account")]
+    [InlineData("/api/v1/me/submissions/{**catch-all}", "account")]
     public void Recipes_routes_go_to_recipes_on_the_limit_they_belong_on(string path, string limit)
     {
         var routes = JsonSerializer.Deserialize<JsonElement>(

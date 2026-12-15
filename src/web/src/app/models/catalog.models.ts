@@ -381,3 +381,51 @@ export function decodeAdminIngredient(value: unknown): AdminIngredient | null {
       }
     : null;
 }
+
+/** One term a recipe may be given, as Catalog offers it (`/api/v1/catalog/taxonomy`, RP.1.6, RC-06). */
+export interface TaxonomyTerm {
+  /** The key a recipe names it by. */
+  readonly key: string;
+  /** Its words in the locale Catalog answered in. The page shows these and writes none of its own. */
+  readonly name: string;
+}
+
+/** One facet's offered terms, in Catalog's own order. A retired term is not offered and is not here. */
+export interface TaxonomyFacet {
+  readonly facet: string;
+  readonly terms: readonly TaxonomyTerm[];
+}
+
+/** The managed taxonomy: every facet, each listed even when it has no terms. */
+export interface Taxonomy {
+  readonly locale: string;
+  readonly facets: readonly TaxonomyFacet[];
+}
+
+export function decodeTaxonomy(value: unknown): Taxonomy | null {
+  const body =
+    typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  if (!body) return null;
+
+  const { locale, facets } = body;
+  if (typeof locale !== 'string' || !Array.isArray(facets)) return null;
+
+  const decoded: TaxonomyFacet[] = [];
+  for (const row of facets) {
+    const facet =
+      typeof row === 'object' && row !== null && !Array.isArray(row) ? (row as Record<string, unknown>) : null;
+    if (!facet || typeof facet['facet'] !== 'string' || !Array.isArray(facet['terms'])) return null;
+
+    const terms: TaxonomyTerm[] = [];
+    for (const item of facet['terms'] as unknown[]) {
+      const term =
+        typeof item === 'object' && item !== null && !Array.isArray(item) ? (item as Record<string, unknown>) : null;
+      if (!term || typeof term['key'] !== 'string' || typeof term['name'] !== 'string') return null;
+      terms.push({ key: term['key'], name: term['name'] });
+    }
+
+    decoded.push({ facet: facet['facet'], terms });
+  }
+
+  return { locale, facets: decoded };
+}

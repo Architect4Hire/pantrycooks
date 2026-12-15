@@ -295,6 +295,15 @@ export class ShowcaseComponent {
   /** The noun a filter's figure is read with, so "1,204" is spoken as "1,204 recipes". */
   protected readonly recipeCount: readonly [string, string] = ['recipe', 'recipes'];
   protected readonly diet = signal<string[]>(['gluten-free']);
+
+  /** A group that shows its own name: one of several in a form, each needing a visible label (RP.3.5). */
+  protected readonly cuisine = signal<string[]>(['italian']);
+
+  protected readonly cuisineOptions: readonly PcChoiceOption[] = [
+    { value: 'italian', label: 'Italian' },
+    { value: 'thai', label: 'Thai' },
+    { value: 'mexican', label: 'Mexican' },
+  ];
   protected readonly dietOptions: readonly PcChoiceOption[] = [
     { value: 'gluten-free', label: 'Gluten-free', hint: 'A label from the ingredients, not advice.' },
     { value: 'dairy-free', label: 'Dairy-free' },

@@ -102,6 +102,17 @@ public sealed class CommunityHost : IAsyncDisposable
                 taskId, kind, ModerationScoringAccount.Default.ToString(), reason, IsRetryable: false,
                 Host.Clock.UtcNow));
 
+    /// <summary>One call to the author's own read of what was decided about their submissions (RP.3.5).</summary>
+    public Task<T> Author<T>(Func<IAuthorModerationFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IAuthorModerationFacade>()));
+
+    /// <summary>Signs in as <paramref name="accountId"/> and runs one call to that account's own read.</summary>
+    public Task<T> AuthorAs<T>(Guid accountId, Func<IAuthorModerationFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+        return Author(call);
+    }
+
     public Task<T> Moderation<T>(Func<IModerationFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<IModerationFacade>()));
 

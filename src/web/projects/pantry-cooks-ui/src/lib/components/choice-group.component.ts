@@ -48,57 +48,65 @@ let pcChoiceGroupUid = 0;
 @Component({
   selector: 'pc-choice-group',
   standalone: true,
-  template: `<div
-    [attr.role]="multiple() ? 'group' : 'radiogroup'"
-    [attr.aria-label]="label()"
-    [attr.aria-describedby]="describedBy() || null"
-    class="tiles"
-    [class.fit]="layout() === 'fit'"
-    [class.segmented]="layout() === 'segmented'"
-  >
-    @for (option of options(); track option.value) {
-      @let picked = isPicked(option.value);
-      @let blocked = isBlocked(option);
-      <label class="tile" [class.picked]="picked" [attr.for]="idFor(option.value)">
-        <input
-          [type]="multiple() ? 'checkbox' : 'radio'"
-          [id]="idFor(option.value)"
-          [name]="resolvedName()"
-          [value]="option.value"
-          [checked]="picked"
-          [disabled]="blocked"
-          (change)="onChange(option.value, $event)"
-        />
-        @if (layout() === 'segmented') {
-          <!-- A segment says it is picked by its fill, its edge and this tick, so never by colour alone. -->
-          @if (picked) {
-            <span class="check" aria-hidden="true">✓</span>
-          }
-        } @else {
-          <span class="mark" [class.round]="!multiple()" aria-hidden="true">
+  template: `@if (legend()) {
+      <p class="legend" aria-hidden="true">{{ label() }}</p>
+    }
+    <div
+      [attr.role]="multiple() ? 'group' : 'radiogroup'"
+      [attr.aria-label]="label()"
+      [attr.aria-describedby]="describedBy() || null"
+      class="tiles"
+      [class.fit]="layout() === 'fit'"
+      [class.segmented]="layout() === 'segmented'"
+    >
+      @for (option of options(); track option.value) {
+        @let picked = isPicked(option.value);
+        @let blocked = isBlocked(option);
+        <label class="tile" [class.picked]="picked" [attr.for]="idFor(option.value)">
+          <input
+            [type]="multiple() ? 'checkbox' : 'radio'"
+            [id]="idFor(option.value)"
+            [name]="resolvedName()"
+            [value]="option.value"
+            [checked]="picked"
+            [disabled]="blocked"
+            (change)="onChange(option.value, $event)"
+          />
+          @if (layout() === 'segmented') {
+            <!-- A segment says it is picked by its fill, its edge and this tick, so never by colour alone. -->
             @if (picked) {
-              <span class="glyph">{{ multiple() ? '✓' : '●' }}</span>
+              <span class="check" aria-hidden="true">✓</span>
+            }
+          } @else {
+            <span class="mark" [class.round]="!multiple()" aria-hidden="true">
+              @if (picked) {
+                <span class="glyph">{{ multiple() ? '✓' : '●' }}</span>
+              }
+            </span>
+          }
+          <span class="text">
+            <span class="label">{{ option.label }}</span>
+            @if (option.hint) {
+              <span class="hint">{{ option.hint }}</span>
+            }
+            @if (option.example) {
+              <span class="example">{{ option.example }}</span>
             }
           </span>
-        }
-        <span class="text">
-          <span class="label">{{ option.label }}</span>
-          @if (option.hint) {
-            <span class="hint">{{ option.hint }}</span>
-          }
-          @if (option.example) {
-            <span class="example">{{ option.example }}</span>
-          }
-        </span>
-      </label>
-    }
-  </div>`,
+        </label>
+      }
+    </div>`,
   styles: [
     `
       :host {
         display: block;
       }
       /* minmax(0,1fr) so one wide example sentence cannot hold the column wider than the card (DESIGN-SYSTEM). */
+      .legend {
+        font-weight: 600;
+        margin: 0 0 var(--pc-space-1);
+      }
+
       .tiles {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -291,6 +299,17 @@ export class PcChoiceGroupComponent {
 
   /** An element describing the whole group, when something outside it does. */
   readonly describedBy = input('');
+
+  /**
+   * Whether the group's {@link label} is also shown. Off by default, for a group whose surrounding field or section
+   * already names it. On where the group is one of several in a form and the answer needs a visible name of its own —
+   * a recipe's tags, a facet to a group.
+   *
+   * The shown copy is `aria-hidden`, because the group already carries the same words as its accessible name
+   * (`aria-label`): a screen reader hears the name once, and a sighted reader sees it. A feature that drew this
+   * paragraph itself would be redrawing part of the library (RP.3.5).
+   */
+  readonly legend = input(false);
 
   private readonly uid = `pc-choice-${(pcChoiceGroupUid += 1)}`;
 

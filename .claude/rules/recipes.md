@@ -17,15 +17,22 @@ structured, traceable and stable.
   Search, Household and Community consume. RP.3.2 built that consumer (`rp-3-2-moderation-queue.md`): an approval
   publishes a submitted recipe, a refusal hides it — publishing `RecipeHidden`, which takes it out of Search's index,
   the hubs and the home feed — and changes asked for send it back to its author as a draft (PC-261, PC-262). A
-  decision names the version it was made about, and a recipe that has moved on since is left alone (PC-263). **Not
-  yet true:** nothing submits a recipe, so the queue is empty until the submission form (CM-01, RP.3.5, PC-255);
-  `InReview` is still unreached, because RP.3.2's queue claims nothing; and no route retires a recipe.
+  decision names the version it was made about, and a recipe that has moved on since is left alone (PC-263). A
+  member sends their own recipe at `POST /api/v1/me/submissions/{id}/submit` (RP.3.5, CM-01,
+  `rp-3-5-recipe-submission.md`), which moves it to `Submitted` and writes `RecipeSubmitted` in the same
+  transaction; only a draft is sent, and sending one that is already with the moderators changes nothing and makes
+  no second queue row. **Not yet true:** `InReview` is still unreached, because RP.3.2's queue claims nothing, and
+  no route retires a recipe.
 - `TestKitchen` status is decided in Editorial's workflow; Recipes stores it on Editorial's `RecipeTested` event.
   **Not yet true:** until RP.4.2 builds that workflow, the `TestKitchen` platform role alone marks an **editorial**
   recipe tested on Recipes' interim route `PUT /api/v1/admin/recipes/{id}/test-kitchen`, which RP.4.2 retires
   (PC-138). Only editorial recipes are ever tested.
 - An author's account deletion keeps every recipe they wrote and clears its author, so it shows no byline
-  (`AccountErasure.Anonymize`, PC-137).
+  (`AccountErasure.Anonymize`, PC-137) — with one exception, settled by RP.3.5: a **community** recipe that was
+  never published goes with the account outright, and so does every record of its having been sent, because a draft
+  and a submission are account-owned until moderation publishes them and a draft whose author is gone is a recipe
+  nobody can read, send or publish (PC-308). The condition is that it was never public, not the state it is in, so
+  one published and later hidden is kept.
 - A published version is immutable. An edit creates a new version that is reviewed before it replaces the published
   one; the published page stays stable meanwhile (RC-11). **Not yet true:** RC-11's versioning is RP.10.13's, and
   until it lands the editors' route edits a published recipe in place and the page changes at once — the owner's
@@ -89,6 +96,11 @@ structured, traceable and stable.
 - Slugs are unique and stable; a rename keeps the old slug as a redirect. Every slug a recipe has ever had is a row
   (`RecipeSlugs`), uniqueness is over all of them, and a read by a retired slug answers the recipe with
   `redirectedFromSlug` set, which is what the page turns into a 301 (RP.1.2, `rp-1-2-recipe-core.md`, PC-98, PC-99).
+  An **editor** chooses a slug and is refused a taken one. A **member's submission** has no slug field at all: the
+  server takes the first free slug from the title — the root, then the root and a number — and while the recipe has
+  never been published the slug follows the title, the one it leaves behind being **deleted rather than retired**,
+  because nothing could ever have linked to a draft (RP.3.5, PC-306). The author is shown no slug until the recipe
+  has a public page.
 - A picture or a video on a recipe is a **Media asset id** and never a URL. A recipe may name only an asset Media has
   published as ready, which Recipes knows from `Media.MediaReady` into its own projection (PC-100); there is no byte
   of an image and no URL column in the `recipes` schema.
@@ -141,6 +153,39 @@ structured, traceable and stable.
   is never overridden: it follows milk.
 - Nutrition records its method and source and is labeled estimated; missing data is shown as missing, never as zero.
 - No health or medical claim in any label.
+
+## A member's own submissions
+
+A member writes a recipe behind `/api/v1/me/submissions` (CM-01, RP.3.5, `rp-3-5-recipe-submission.md`): a draft
+that saves as they go, sent for moderation, and a state its author can see. The author is the session's account and
+the source is `community`; neither is ever a request field (PC-134, PC-135), which is what makes "nothing public
+before moderation" a property of the route rather than a rule to remember — there is no operation on it that writes
+`published`.
+
+- What a recipe may **be** is `RecipeContentBusiness`, which the editors' save uses too: one answer to that
+  question, not one per route (PC-304, `.claude/rules/backend.md`). What is the submission's own is whose recipe it
+  is, which states its author may still change it in, and what sending it costs.
+- Only a **draft** is written. A recipe with the moderators, one that is public and one that was refused each
+  answer `recipes.submission.not_editable.conflict`; an edit to a published recipe is a new version for review and
+  waits for RP.10.13 (RC-11). The server answers `editable`, so no page reasons about states.
+- A recipe with **no ingredient lines, or no steps**, is not sent: there would be nothing for a moderator to judge
+  (`recipes.submission.incomplete.unprocessable`, said under the part that is short).
+- The **rate limit** is counted from the account's own rows (PC-307): how many drafts it has in hand, and how many
+  it has sent in a rolling day, both against `Submissions:*` in configuration and both answered on the author's own
+  list. `recipes.RecipeSubmissions` is one append-only row per send, because a recipe returned and sent again
+  reaches the queue twice and is one row in `Recipes`.
+- A member shows **their own photographs**: the uploader of every picture a submission names must be the caller,
+  refused with the same words as a picture that was never there (PC-310). The editorial desk's routes are not held
+  to this.
+- A **parse preview** (`POST /api/v1/me/submissions/ingredient-lines/preview`) reads lines as they are typed and
+  writes nothing: the same deterministic parser a save runs, against the same projection, so the preview is what the
+  save will store rather than a second opinion.
+- An author's own write records **nothing** in the admin audit log: that log is what staff did, and every action it
+  declares names the platform role it was taken in (PC-309). Moderation's own transition is recorded, as RP.3.2
+  records it.
+- **Why** a submission was refused is Community's, not Recipes': the decision event carries no reason (PC-257), and
+  the author reads the words at `GET /api/v1/me/moderation/decisions` (PC-305, `.claude/rules/community.md`).
+  Neither service calls the other; the author's page reads both.
 
 ## The recipe box
 

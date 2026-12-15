@@ -14,6 +14,8 @@ import {
   decodeCatalogReference,
   decodeIngredientPage,
   decodeIngredientSuggestions,
+  Taxonomy,
+  decodeTaxonomy,
 } from '../models/catalog.models';
 import { call } from './gateway-call';
 
@@ -30,6 +32,14 @@ export class CatalogApiService {
 
   getReference(): Promise<Outcome<CatalogReference>> {
     return call(this.http.get<unknown>(`${PUBLIC}/reference`), decodeCatalogReference);
+  }
+
+  /**
+   * The managed taxonomy a recipe may be given terms from (RP.1.6, RC-06), by facet. Public, as every read here is;
+   * the submission form's tags step offers exactly what this answers and invents nothing.
+   */
+  getTaxonomy(): Promise<Outcome<Taxonomy>> {
+    return call(this.http.get<unknown>(`${PUBLIC}/taxonomy`), decodeTaxonomy);
   }
 
   suggest(query: string, limit = 10): Promise<Outcome<IngredientSuggestions>> {

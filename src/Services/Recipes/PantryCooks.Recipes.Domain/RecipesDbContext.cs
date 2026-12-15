@@ -138,6 +138,9 @@ public sealed class RecipesDbContext : ServiceDbContext
     /// <summary>The recipes one account has saved, with the private note on each (RP.1.19). Filtered likewise.</summary>
     internal DbSet<RecipeBoxSave> RecipeBoxSaves => Set<RecipeBoxSave>();
 
+    /// <summary>Every time an account sent a recipe for moderation (RP.3.5, CM-01). Filtered likewise.</summary>
+    internal DbSet<RecipeSubmission> RecipeSubmissions => Set<RecipeSubmission>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -165,12 +168,17 @@ public sealed class RecipesDbContext : ServiceDbContext
         modelBuilder.ApplyConfiguration(new RecipeTagRefreshConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeBoxFolderConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeBoxSaveConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeSubmissionConfiguration());
 
         // The recipe box is one account's own (RP.1.19): no session, no rows.
         modelBuilder.Entity<RecipeBoxFolder>()
             .HasQueryFilter(folder => OwnerAccountId != null && folder.AccountId == OwnerAccountId);
         modelBuilder.Entity<RecipeBoxSave>()
             .HasQueryFilter(save => OwnerAccountId != null && save.AccountId == OwnerAccountId);
+
+        // And a submission is the account's own record of having sent its recipe (RP.3.5): no session, no rows.
+        modelBuilder.Entity<RecipeSubmission>()
+            .HasQueryFilter(submission => OwnerAccountId != null && submission.AccountId == OwnerAccountId);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

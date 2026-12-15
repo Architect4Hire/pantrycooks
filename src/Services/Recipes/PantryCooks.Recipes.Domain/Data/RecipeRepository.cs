@@ -66,6 +66,69 @@ internal interface IRecipeRepository
     /// </summary>
     Task<Dictionary<Guid, string>> PurposesOfAsync(IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Which account uploaded each of <paramref name="assetIds"/>, as Media published it (RP.3.5). An id the
+    /// projection does not hold is absent from the answer. What a member's own submission is held to: a recipe of
+    /// theirs shows photographs of theirs (PC-310).
+    /// </summary>
+    Task<Dictionary<Guid, Guid>> OwnersOfAsync(IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How a page names each of <paramref name="ingredientIds"/>, from the projection of Catalog's ingredients: the
+    /// key and the word a cook reads. An id the projection has not heard of is absent (RP.3.5's preview).
+    /// </summary>
+    Task<Dictionary<Guid, IngredientRef>> DescribeIngredientsAsync(
+        IReadOnlyCollection<Guid> ingredientIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One of an account's own community submissions, in any state (RP.3.5, CM-01). Null for a recipe another
+    /// account wrote, for an editorial or syndicated one, and for a recipe that does not exist: the same answer
+    /// either way, so no route tells an inaccessible recipe from a missing one.
+    /// </summary>
+    Task<RecipeRecord?> FindForAuthorAsync(Guid recipeId, Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// An account's own community submissions, newest <b>started</b> first and then by id, after
+    /// <paramref name="cursor"/>; one more than asked for. Every state, because waiting, refused and published are
+    /// all what the author is looking for.
+    /// </summary>
+    /// <remarks>
+    /// Ordered and paged by when each was created, which never changes. Paging by when it last changed would skip
+    /// rows: a draft the author edits while reading page two moves to the top, behind the cursor, and is never
+    /// answered (<c>.claude/rules/api-contract.md</c>: a changing dataset wants a stable cursor).
+    /// </remarks>
+    Task<List<RecipeSummaryRecord>> ListForAuthorAsync(
+        Guid accountId, (DateTimeOffset CreatedAt, Guid Id)? cursor, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How many community recipes this account has that it has never sent and that are not public: the drafts in
+    /// hand, which the open-draft limit is counted from (PC-307).
+    /// </summary>
+    Task<int> CountOpenDraftsAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How many times this account has sent a recipe for moderation since <paramref name="since"/>, counted from
+    /// its own <see cref="RecipeSubmission"/> rows: a recipe sent, returned and sent again counts twice, because it
+    /// reached the queue twice (PC-307).
+    /// </summary>
+    Task<int> CountSubmissionsSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// When this account's oldest send still inside the window happened, or null when it has sent nothing in it.
+    /// What the allowance's rollover is a day after: the window rolls, so the count falls when that send ages out
+    /// and not a day from now (PC-307).
+    /// </summary>
+    Task<DateTimeOffset?> OldestSubmissionSinceAsync(
+        Guid accountId, DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves the recipe to <c>submitted</c> from the version its author read and records that they sent it. False,
+    /// having written nothing, when the recipe has gone or has moved on. The caller owns the transaction, which also
+    /// writes <c>Recipes.RecipeSubmitted</c> to the outbox.
+    /// </summary>
+    Task<bool> SubmitAsync(
+        Guid recipeId, int version, Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>Writes the recipe, its first slug and its gallery as a draft. The caller owns the transaction.</summary>
     Task AddAsync(
         Guid recipeId, RecipeContent content, string slug, RecipeOrigin origin, DateTimeOffset now, CancellationToken cancellationToken);
@@ -74,8 +137,15 @@ internal interface IRecipeRepository
     /// Saves the recipe from the version the editor read. False, having written nothing, when the recipe has gone
     /// or has moved on; a slug different from the current one retires the old one and keeps it redirecting.
     /// </summary>
+    /// <param name="keepFormerSlug">
+    /// Whether a slug this save replaces keeps redirecting. True for every editor's rename: a link someone wrote
+    /// down must keep working. False only where the slug being replaced was never reachable — a community draft
+    /// whose slug follows its title until the recipe is first published (RP.3.5, PC-306) — and then the row is
+    /// deleted rather than retired, so an abandoned draft title does not consume a slug for good.
+    /// </param>
     Task<bool> SaveAsync(
-        Guid recipeId, RecipeContent content, int version, DateTimeOffset now, CancellationToken cancellationToken);
+        Guid recipeId, RecipeContent content, int version, DateTimeOffset now, CancellationToken cancellationToken,
+        bool keepFormerSlug = true);
 
     /// <summary>
     /// Writes the publication Business decided: the state, the instant it first became public and the instant it
@@ -139,6 +209,13 @@ internal interface IRecipeRepository
     /// </summary>
     /// <returns>How many recipes lost their author or went.</returns>
     Task<int> StageAuthorErasureAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stages the deletion of every record of this account having sent a recipe for moderation (RP.3.5): the
+    /// account's own, so it goes with the account. Not saved: the erasure saves it with its answer.
+    /// </summary>
+    /// <returns>How many rows went.</returns>
+    Task<int> StageSubmissionErasureAsync(Guid accountId, CancellationToken cancellationToken);
 
     /// <summary>Stages clearing the account from every tag override and tag audit entry it made (RP.1.9). Not saved.</summary>
     Task StageModeratorErasureAsync(Guid accountId, CancellationToken cancellationToken);
@@ -328,6 +405,114 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             .ToListAsync(cancellationToken);
     }
 
+    public Task<RecipeRecord?> FindForAuthorAsync(Guid recipeId, Guid accountId, CancellationToken cancellationToken) =>
+        RecipeAsync(AuthorsOwn(accountId).Where(recipe => recipe.Id == recipeId), cancellationToken);
+
+    public Task<List<RecipeSummaryRecord>> ListForAuthorAsync(
+        Guid accountId, (DateTimeOffset CreatedAt, Guid Id)? cursor, int take, CancellationToken cancellationToken)
+    {
+        var recipes = AuthorsOwn(accountId);
+
+        if (cursor is { } after)
+        {
+            // Newest started first, with the id breaking a tie, so two recipes created in the same instant are paged
+            // through rather than one of them skipped — and a row the author edits meanwhile does not move.
+            recipes = recipes.Where(recipe =>
+                recipe.CreatedAt < after.CreatedAt
+                || (recipe.CreatedAt == after.CreatedAt && recipe.Id.CompareTo(after.Id) > 0));
+        }
+
+        return recipes
+            .OrderByDescending(recipe => recipe.CreatedAt)
+            .ThenBy(recipe => recipe.Id)
+            .Take(take)
+            .Select(recipe => new RecipeSummaryRecord(
+                recipe.Id,
+                recipe.Slug,
+                recipe.Title,
+                recipe.Status,
+                recipe.HeroPictureAssetId != null,
+                recipe.UpdatedAt,
+                recipe.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<int> CountOpenDraftsAsync(Guid accountId, CancellationToken cancellationToken) =>
+        AuthorsOwn(accountId)
+            .CountAsync(recipe => recipe.Status == RecipeStatuses.Draft && recipe.PublishedAt == null, cancellationToken);
+
+    public Task<int> CountSubmissionsSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        context.RecipeSubmissions.AsNoTracking()
+            .CountAsync(submission => submission.AccountId == accountId && submission.SubmittedAt >= since, cancellationToken);
+
+    public async Task<DateTimeOffset?> OldestSubmissionSinceAsync(
+        Guid accountId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var oldest = await context.RecipeSubmissions.AsNoTracking()
+            .Where(submission => submission.AccountId == accountId && submission.SubmittedAt >= since)
+            .OrderBy(submission => submission.SubmittedAt)
+            .Select(submission => (DateTimeOffset?)submission.SubmittedAt)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+        return oldest;
+    }
+
+    public async Task<bool> SubmitAsync(
+        Guid recipeId, int version, Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var recipe = await context.Recipes
+            .SingleOrDefaultAsync(row => row.Id == recipeId, cancellationToken).ConfigureAwait(false);
+
+        if (recipe is null || recipe.Version != version)
+        {
+            return false;
+        }
+
+        recipe.Status = RecipeStatuses.Submitted;
+        Touch(recipe, now);
+
+        // Append-only: a recipe sent, returned and sent again is two rows, because it was judged twice (PC-307).
+        context.RecipeSubmissions.Add(new RecipeSubmission
+        {
+            Id = Guid.CreateVersion7(),
+            RecipeId = recipeId,
+            AccountId = accountId,
+            RecipeVersion = recipe.Version,
+            SubmittedAt = now,
+        });
+
+        return true;
+    }
+
+    /// <summary>
+    /// Deletes every record of this account having sent a recipe (RP.3.5). The account's own, so it goes with the
+    /// account; what is left of a submission is the queue's record in Community, which keeps the decision and clears
+    /// the actor. Not saved: the erasure saves it with its answer.
+    /// </summary>
+    /// <returns>How many rows went.</returns>
+    public async Task<int> StageSubmissionErasureAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        // `IgnoreQueryFilters` for an erasure, which `.claude/rules/tenancy.md` lists as a permitted path: the
+        // handler for Identity's deletion acts as the service and has no account of its own, so the filter would
+        // answer nothing and these rows would outlive the person. Every row read is named by the account being
+        // erased, and nothing is read for any other.
+        var sent = await context.RecipeSubmissions.IgnoreQueryFilters()
+            .Where(submission => submission.AccountId == accountId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        context.RecipeSubmissions.RemoveRange(sent);
+        return sent.Count;
+    }
+
+    /// <summary>
+    /// The recipes one account may read as their author (RP.3.5): the community recipes it wrote, in any state.
+    /// Never an editorial or syndicated recipe, whoever the row names, and never an imported or AI-adapted copy,
+    /// which is a different thing the account owns and not a submission.
+    /// </summary>
+    private IQueryable<Recipe> AuthorsOwn(Guid accountId) =>
+        context.Recipes.AsNoTracking()
+            .Where(recipe => recipe.AuthorAccountId == accountId && recipe.Source == RecipeSources.Community);
+
     public Task<bool> IsSlugTakenAsync(string slug, Guid? exceptRecipeId, CancellationToken cancellationToken) =>
         context.RecipeSlugs.AsNoTracking()
             .AnyAsync(row => row.Slug == slug && (exceptRecipeId == null || row.RecipeId != exceptRecipeId), cancellationToken);
@@ -346,6 +531,26 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return known.ToDictionary(picture => picture.AssetId, picture => picture.Purpose);
+    }
+
+    public Task<Dictionary<Guid, IngredientRef>> DescribeIngredientsAsync(
+        IReadOnlyCollection<Guid> ingredientIds, CancellationToken cancellationToken) =>
+        IngredientDescriptions.DescribeAsync(context, ingredientIds, IngredientLineGrammar.Locale, cancellationToken);
+
+    public async Task<Dictionary<Guid, Guid>> OwnersOfAsync(
+        IReadOnlyList<Guid> assetIds, CancellationToken cancellationToken)
+    {
+        if (assetIds.Count == 0)
+        {
+            return [];
+        }
+
+        var known = await context.RecipePictures.AsNoTracking()
+            .Where(picture => assetIds.Contains(picture.AssetId))
+            .Select(picture => new { picture.AssetId, picture.OwnerAccountId })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return known.ToDictionary(picture => picture.AssetId, picture => picture.OwnerAccountId);
     }
 
     public async Task AddAsync(
@@ -395,7 +600,8 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     }
 
     public async Task<bool> SaveAsync(
-        Guid recipeId, RecipeContent content, int version, DateTimeOffset now, CancellationToken cancellationToken)
+        Guid recipeId, RecipeContent content, int version, DateTimeOffset now, CancellationToken cancellationToken,
+        bool keepFormerSlug = true)
     {
         var recipe = await context.Recipes
             .SingleOrDefaultAsync(row => row.Id == recipeId, cancellationToken).ConfigureAwait(false);
@@ -414,7 +620,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         if (content.Slug is { } slug && !string.Equals(slug, recipe.Slug, StringComparison.Ordinal))
         {
-            await RenameAsync(recipe, slug, now, cancellationToken).ConfigureAwait(false);
+            await RenameAsync(recipe, slug, now, keepFormerSlug, cancellationToken).ConfigureAwait(false);
         }
 
         var gallery = await context.RecipeGalleryItems
@@ -641,10 +847,17 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
 
         foreach (var recipe in written)
         {
-            if (!RecipeSources.Publishable.Contains(recipe.Source, StringComparer.Ordinal))
+            // A private copy is the account's own, and so is a submission that was never published: a draft and a
+            // submission are account-owned until moderation publishes them (`.claude/rules/tenancy.md`, "Data
+            // zones"), and a draft nobody can read, submit or publish is not content the platform keeps (PC-308). A
+            // community recipe that was once public stays and loses its byline, as every published recipe does: the
+            // public page and moderation's record of it outlive the person.
+            var theAccountsOwn = !RecipeSources.Publishable.Contains(recipe.Source, StringComparer.Ordinal)
+                || (recipe.Source == RecipeSources.Community && recipe.PublishedAt is null);
+
+            if (theAccountsOwn)
             {
-                // A private copy is the account's own (.claude/rules/tenancy.md): it goes with the account. Its
-                // step references first, because the step side of that table does not cascade in the database
+                // Its step references first, because the step side of that table does not cascade in the database
                 // (PC-118); everything else under the recipe does.
                 await context.RecipeStepIngredientLines
                     .Where(reference => context.RecipeSteps.Any(step => step.Id == reference.StepId && step.RecipeId == recipe.Id))
@@ -1024,15 +1237,23 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
     /// (<c>IsSlugTakenAsync</c> with this recipe excepted): taken by another recipe, ever, it is refused; its own
     /// former slug, it comes back. All this does is move the rows to match.
     /// </remarks>
-    private async Task RenameAsync(Recipe recipe, string slug, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task RenameAsync(
+        Recipe recipe, string slug, DateTimeOffset now, bool keepFormerSlug, CancellationToken cancellationToken)
     {
         var current = await context.RecipeSlugs
             .SingleOrDefaultAsync(row => row.RecipeId == recipe.Id && row.IsCurrent, cancellationToken).ConfigureAwait(false);
 
-        if (current is not null)
+        if (current is not null && keepFormerSlug)
         {
             current.IsCurrent = false;
             current.RetiredAt = now;
+        }
+        else if (current is not null)
+        {
+            // The slug was never reachable — a community draft's, following its title before the recipe was ever
+            // published (PC-306) — so there is no link to keep working and the row goes. Uniqueness is over the rows
+            // that exist, so an abandoned draft title becomes available again rather than being spent for good.
+            context.RecipeSlugs.Remove(current);
         }
 
         // The recipe may be taking back a slug it had before, which is the one case a slug is reused: by the recipe

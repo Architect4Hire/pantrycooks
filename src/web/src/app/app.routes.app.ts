@@ -11,6 +11,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  *
  * `recipe-box` (RP.1.19) is the account's saved recipes, their folders and the private note on each.
  *
+ * `submit` (RP.3.5, CM-01) is the recipes this account has written: the library of them, and the guided form for
+ * one. A recipe written here reaches the public through moderation and through nothing else.
+ *
  * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each.
  *
  * `admin/moderation` (RP.3.2) is the moderators' queue: everything a member has written that is waiting to be judged,
@@ -99,6 +102,33 @@ const pages: Routes = [
         canActivate: [signedInGuard],
         loadComponent: () =>
           import('./features/account/preferences/preferences.component').then((m) => m.PreferencesComponent),
+      },
+    ],
+  },
+  {
+    // Writing a recipe (RP.3.5, CM-01): the account's own recipes as a library, and one of them as a flow. Both are
+    // the session's, so both take the signed-in guard; nothing either writes is public before moderation.
+    path: 'submit',
+    canActivate: [signedInGuard],
+    children: [
+      {
+        path: '',
+        title: 'Your recipes · PantryCooks',
+        loadComponent: () => import('./features/submit/submissions.component').then((m) => m.SubmissionsComponent),
+      },
+      {
+        // A recipe not written yet. The first Continue creates the draft and replaces this with its own path, so
+        // "new" is never a step to go back to.
+        path: 'new',
+        title: 'Write a recipe · PantryCooks',
+        loadComponent: () =>
+          import('./features/submit/flow/submission-flow.component').then((m) => m.SubmissionFlowComponent),
+      },
+      {
+        path: ':id',
+        title: 'Write a recipe · PantryCooks',
+        loadComponent: () =>
+          import('./features/submit/flow/submission-flow.component').then((m) => m.SubmissionFlowComponent),
       },
     ],
   },

@@ -615,6 +615,14 @@
     <pc-checkbox label="Gluten-free" name="diet" value="gluten-free" count="1,204" [countLabel]="recipeCount" />
     <pc-checkbox label="Low-carb" name="diet" value="low-carb" count="0" [countLabel]="recipeCount" />
     <pc-choice-group label="Diets" [options]="dietOptions" [multiple]="true" [(value)]="diet" />
+    <pc-choice-group
+      label="Cuisine"
+      [legend]="true"
+      layout="fit"
+      [options]="cuisineOptions"
+      [multiple]="true"
+      [(value)]="cuisine"
+    />
     <pc-uploader
       label="Recipe photos"
       hint="JPG or PNG, up to 10 MB each"

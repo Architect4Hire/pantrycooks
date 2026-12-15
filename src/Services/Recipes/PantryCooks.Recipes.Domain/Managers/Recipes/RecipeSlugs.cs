@@ -16,8 +16,12 @@ namespace PantryCooks.Recipes.Domain.Managers.Recipes;
 /// leaves nothing behind is refused rather than silently given a slug of its own id.
 /// </para>
 /// <para>
-/// Slugs are never generated with a numeric suffix to dodge a collision: a taken slug is refused, with the error
-/// an editor can act on. A URL is part of the content, so a machine is not the one to decide it.
+/// An <b>editor's</b> slug is never generated with a numeric suffix to dodge a collision: a taken slug is refused,
+/// with the error an editor can act on. A URL is part of the content, so a machine is not the one to decide it. A
+/// <b>member's submission</b> is the one exception, and the reason is the same one read the other way round: the
+/// author is given no slug field at all, so there is no error they could act on, and two cooks both writing "Banana
+/// bread" must both be able to write it. There the server takes the first free slug from the title — the root, then
+/// the root and a number — and the author neither chooses it nor is shown it (RP.3.5, PC-306).
 /// </para>
 /// </remarks>
 public static partial class RecipeSlugs

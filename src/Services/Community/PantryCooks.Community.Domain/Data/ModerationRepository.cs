@@ -16,6 +16,15 @@ internal interface IModerationRepository
     Task<int> WaitingCountAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// What this account submitted, newest in the queue first and then by id, after <paramref name="after"/>; one
+    /// more than asked for, with every decision ever taken on each (CM-01, RP.3.5). Only this account's: the author
+    /// key is the filter, and a subject it did not submit is simply not among the rows.
+    /// </summary>
+    Task<List<ModerationItem>> ListForAuthorAsync(
+        Guid accountId, string? subjectService, Guid? subjectId, (DateTimeOffset QueuedAt, Guid Id)? after, int take,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Puts <paramref name="intake"/> in the queue: a new item, or an existing one that changes were asked for coming
     /// back. Nothing is written for an item already waiting or already judged.
     /// </summary>
@@ -128,6 +137,43 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
             .ThenBy(item => item.QueuedAt)
             .ThenBy(item => item.Id)
             .Take(query.Take)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<ModerationItem>> ListForAuthorAsync(
+        Guid accountId, string? subjectService, Guid? subjectId, (DateTimeOffset QueuedAt, Guid Id)? after, int take,
+        CancellationToken cancellationToken)
+    {
+        var rows = context.ModerationItems.AsNoTracking()
+            .Include(item => item.Decisions)
+
+            // The author key, never a subject the caller named on its own: an account reads what it submitted and
+            // nothing else, whatever ids a request carries (`.claude/rules/tenancy.md`, "Resolution"). The score is
+            // deliberately not included — what a model read is a moderator's advice, not the author's report (PC-305).
+            .Where(item => item.AuthorAccountId == accountId);
+
+        if (subjectService is { } service)
+        {
+            rows = rows.Where(item => item.SubjectService == service);
+        }
+
+        if (subjectId is { } subject)
+        {
+            rows = rows.Where(item => item.SubjectId == subject);
+        }
+
+        if (after is { } cursor)
+        {
+            // Newest first, with the id breaking a tie, so a resubmission while the author reads cannot repeat a row.
+            rows = rows.Where(item =>
+                item.QueuedAt < cursor.QueuedAt
+                || (item.QueuedAt == cursor.QueuedAt && item.Id.CompareTo(cursor.Id) > 0));
+        }
+
+        return rows
+            .OrderByDescending(item => item.QueuedAt)
+            .ThenBy(item => item.Id)
+            .Take(take)
             .ToListAsync(cancellationToken);
     }
 

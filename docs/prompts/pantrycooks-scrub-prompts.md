@@ -3191,7 +3191,9 @@ asked.
   platform's own list, every field is `JsonRequired`, and a throwing validator is that attempt's charged failure. The
   review's one finding not changed is RP.3.2's rather than RP.3.4's and is **the owner's call**: an account's erasure
   keeps the queued title, which `tenancy.md` calls account-owned until moderation publishes it — worth settling before
-  RP.3.5 makes submissions real.
+  RP.3.5 makes submissions real. **Settled there** (PC-308): the title stays and the actor is cleared, as a published
+  recipe keeps its title and loses its byline, because the row is the record of what moderation did and outlives the
+  people in it.
 - Differs from what was asked, each recorded with its reason: the scorer reads **the queue's row — the title and the
   kind — and not the recipe body** (PC-291, the owner's choice; nothing submits a recipe until RP.3.5, so there is no
   body to read in a live run either way), and **duplicates are a deterministic title match inside Community against
@@ -3203,7 +3205,7 @@ asked.
   for this capability, so **nothing here judges whether a score is any good** — every fixture is structural, which is
   the gap RP.3.3 recorded and this prompt does not close.
 
-## RP.3.5 Recipe submission — MVP
+## RP.3.5 Recipe submission — MVP — done
 
 ```text
 SCOPE: A guided submission form (details, ingredients with a live parse preview, steps, photos, tags) with
@@ -3216,6 +3218,46 @@ UTILIZATION: design-review and api-contract-checker after implementation.
 BEHAVIOR: Inspect what exists; show the form steps and states; wait for approval; implement; verify with specs
 for each step and a resumed draft; report anything that differs from what was asked.
 ```
+
+- Delivered: the recipe a cook writes, from the first word to a published page
+  (`docs/architecture-decisions/rp-3-5-recipe-submission.md`, PC-304..PC-310). `Recipes.RecipeSubmitted.v1` has a
+  producer at last: `/api/v1/me/submissions` is the author's own recipes — list with an allowance, create, read,
+  save, send, and a parse preview that writes nothing — and sending moves the recipe to `submitted` and writes the
+  event in one transaction. From there RP.3.2's queue and its decision do the rest, unchanged. The guided form is
+  the repository's **first flow page**: six steps (the recipe, ingredients with the parse beside each line, method,
+  photos, tags, review and send), a draft that saves on every move, and `/app/submit/:id` as the way back into it.
+- The owner approved the steps and the states before implementation and decided four questions: **Community gains
+  an author's read** of its own decisions, so the state comes from Recipes and the reason from Community and neither
+  service calls the other (PC-305); a draft's **slug follows its title and the old one is dropped**, because nothing
+  could ever have linked to a draft (PC-306); the **rate limit is counted from the account's own rows**, as the AI
+  allowance is (PC-307); and the moderation queue **keeps a deleted account's title** and clears the actor, which
+  settles the question RP.3.4 left open (PC-308).
+- Two decisions of the prompt's own: the recipe's content rules moved into `RecipeContentBusiness`, which the
+  editors' save and the member's submission both call, because two copies would be two answers to "what may a recipe
+  be" (PC-304); and an author's own write records **nothing** in the admin audit log, because every action that log
+  declares names a platform role a cook does not hold (PC-309). A member may show only photographs they uploaded
+  (PC-310).
+- **Review found twenty-two things and every defect is fixed**, the worst being the api-contract reviewer's first:
+  the web decoder wanted `offered` where the server sends `retired`, so the form would have opened empty on any
+  draft that carried a tag, and no fixture had one. Also fixed: a measured batch that every save cleared, a draft
+  cap that told cooks to wait for something that never happens, a `resetsAt` that was never true, a lost slug race
+  reported as a stale copy, a cursor on a column that moves, no focus move between steps, Back throwing away what
+  was typed, and one step's refusal holding up another. The library gained two inputs it should have owned —
+  `headingLevel` on `pc-form-section` and `legend` on `pc-choice-group`. Six findings are recorded unchanged with
+  reasons, chiefly the navigation-away guard (`ConfirmService` does not exist here) and the idempotency key on
+  `create` (`submit` is idempotent by state).
+- Differs from what was asked, each recorded: the form writes **one ingredient group and one step group** and names
+  neither, and sets **no photograph on a step** — both are fields the schema already has, not shapes, and asking a
+  cook to divide a recipe into named parts before writing it is a step in the way; a draft cannot be **deleted**;
+  and nothing puts a submission's unsure lines into the editors' parse review queue. AI proposing tags, parses and
+  nutrition is RP.3.6's (AI-04).
+- Verification: Recipes **876** (up from 844), Community **70** (up from 63), and the web's **383 app specs** (up
+  from 376) and 624 library specs, with the page contract clean, no new exemption and Prettier clean; every other
+  suite unchanged and passing. Both OpenAPI snapshots regenerated and diffed field by field — nothing removed,
+  nothing changed, only the new paths. One migration creates `recipes.RecipeSubmissions`. **Not run:** the live
+  AppHost, so the journey from a browser through the real emulator into the queue and back out as a published page
+  compiles and has never executed, and the pages were never opened in a browser — the flow's layout, its focus
+  between steps and the photo upload against real Media are read rather than seen.
 
 ## RP.3.6 AI help for submissions: tags, parsing and nutrition estimate — MVP
 

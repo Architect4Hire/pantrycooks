@@ -257,6 +257,27 @@ internal static class ModerationMapping
             score.ScoredAt);
     }
 
+    /// <summary>
+    /// One of the account's own submissions as its author reads it (CM-01, RP.3.5): the decision and its words, and
+    /// every decision ever taken on it. No moderator and no model's score — what the author is owed is what was
+    /// decided and why (PC-305).
+    /// </summary>
+    public static AuthorModerationItemServiceModel ToAuthorModel(ModerationItem item) => new(
+        item.Kind,
+        item.SubjectService,
+        item.SubjectId,
+        item.SubjectVersion,
+        item.State,
+        item.Decision,
+        item.Reason,
+        item.QueuedAt,
+        item.DecidedAt,
+        [.. item.Decisions
+            .OrderBy(decision => decision.DecidedAt)
+            .ThenBy(decision => decision.Id)
+            .Select(decision => new AuthorModerationDecisionServiceModel(
+                decision.Decision, decision.Reason, decision.DecidedAt))]);
+
     public static ModerationItemDetailServiceModel ToDetail(ModerationItem item) => new(
         ToModel(item),
         [.. item.Decisions

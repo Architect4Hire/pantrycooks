@@ -2,6 +2,7 @@ using System.Globalization;
 using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
 using PantryCooks.Recipes.Domain.Managers.Scaling;
@@ -133,6 +134,82 @@ internal static class RecipeMapping
         recipe.PublishedAt,
         warnings ?? [],
         AdminTags(recipe));
+
+    /// <summary>
+    /// One of an account's own submissions as its list shows it (RP.3.5). The slug is answered only for a recipe
+    /// that is public: a draft's slug is the server's own and is of no use to its author (PC-306).
+    /// </summary>
+    public static SubmissionSummaryServiceModel ToSubmissionSummary(RecipeSummaryRecord recipe) => new(
+        recipe.Id,
+        recipe.Title,
+        recipe.Status,
+        Editable(recipe.Status),
+        recipe.HasHeroPicture,
+        recipe.UpdatedAt,
+        recipe.Status == RecipeStatuses.Published ? recipe.Slug : null);
+
+    /// <summary>
+    /// One of an account's own submissions, as the guided form reads it (RP.3.5, CM-01): the content with the parse
+    /// beside every line, and the tags a visitor would be shown. No author id, because the one account that may read
+    /// this is the author; no test-kitchen mark, because only editorial recipes are tested; no moderator's tag
+    /// override and no retired slug.
+    /// </summary>
+    public static SubmissionServiceModel ToSubmissionModel(
+        RecipeRecord recipe, IReadOnlyList<RecipeWarningServiceModel>? warnings = null) => new(
+        recipe.Id,
+        recipe.Title,
+        recipe.Summary,
+        recipe.Status,
+        recipe.Version,
+        Editable(recipe.Status),
+        Times(recipe.Facts),
+        Yield(recipe.Facts),
+        recipe.Facts.Difficulty,
+        AdminTaxonomy(recipe.Terms),
+        ToPicture(recipe.HeroPicture),
+        [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
+        [.. recipe.IngredientGroups.Select(group => new AdminRecipeIngredientGroupServiceModel(
+            group.Id, group.Name, [.. group.Lines.Select(line => new AdminRecipeIngredientLineServiceModel(line.Id, line.Text, ParseModel(line.Parse)))]))],
+        [.. Numbered(recipe.StepGroups).Select(numbered => new AdminRecipeStepGroupServiceModel(
+            numbered.Group.Id, numbered.Group.Name, numbered.Steps))],
+        PublicTags(recipe),
+        recipe.Status == RecipeStatuses.Published ? recipe.Slug : null,
+        recipe.CreatedAt,
+        recipe.UpdatedAt,
+        recipe.PublishedAt,
+        warnings ?? []);
+
+    /// <summary>
+    /// Whether a submission's author may still change it: a draft and nothing else (RP.3.5). The server's answer, so
+    /// no page reasons about states — a submitted recipe is with the moderators, a published one is edited as a new
+    /// version for review (RC-11, RP.10.13), and a hidden one is what a moderator refused.
+    /// </summary>
+    private static bool Editable(string status) => status == RecipeStatuses.Draft;
+
+    /// <summary>
+    /// What the parser made of one line it has only been shown, never saved (RP.3.5's preview). Its own shape, with
+    /// no <c>parsedAt</c>: nothing was written, so there is no instant to name.
+    /// </summary>
+    public static IngredientLinePreviewParseServiceModel ToPreviewParse(
+        LineParse parse, IReadOnlyDictionary<Guid, IngredientRef> ingredients)
+    {
+        ArgumentNullException.ThrowIfNull(parse);
+
+        var ingredient = parse.IngredientId is { } id && ingredients.TryGetValue(id, out var found) ? found : null;
+        var record = new LineParseRecord(parse, ingredient, ParsedAt: null);
+
+        return new IngredientLinePreviewParseServiceModel(
+            parse.Status,
+            parse.Confidence,
+            parse.Reasons,
+            parse.ParserVersion,
+
+            // The structure whatever the reading, as the editors' screens carry it and unlike a visitor's read
+            // (PC-145). A visitor must not be shown a structure nobody trusts; the author of the line is the person
+            // who can fix it, and showing them what was read of "1 1/2 Tbsp lemon juice" while saying it needs a
+            // second look is the whole point of a preview.
+            Structure(record));
+    }
 
     /// <summary>
     /// Every tag as editors and moderators see it (RP.1.9): the computed state with the lines behind it, the override

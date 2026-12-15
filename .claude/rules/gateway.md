@@ -14,10 +14,13 @@ directly.
 - **API calls** (`/api/v1/**`) go to the **owning service** by path, with a gateway-signed token for that service
   attached. The route table is the service catalog's: `/api/v1/recipes`, `/api/v1/admin/recipes` (RP.1.2),
   `/api/v1/sitemaps/recipes` (RP.1.12, on the public-read limit),
-  `/api/v1/me/recipe-box`, `/api/v1/admin/recipes/audit` (RP.3.1, `PlatformAdmin`'s read of this service's admin
+  `/api/v1/me/recipe-box`, `/api/v1/me/submissions` (RP.3.5, the account's own recipes and the parse preview the
+  guided form draws), `/api/v1/admin/recipes/audit` (RP.3.1, `PlatformAdmin`'s read of this service's admin
   audit log) → Recipes;
   `/api/v1/search/recipes`, `/api/v1/search/home` (RP.1.17, the home feed) and `/api/v1/search/hubs` (RP.1.18, the
-  category hubs and one of them) → Search (RP.1.13, all on the public-read limit); `/api/v1/catalog`, `/api/v1/admin/catalog` (including `/audit`, RP.3.1) → Catalog (RP.0.9); `/api/v1/admin/moderation` (RP.3.2, the moderators' queue) and `/api/v1/admin/community/audit` (RP.3.2,
+  category hubs and one of them) → Search (RP.1.13, all on the public-read limit); `/api/v1/catalog`, `/api/v1/admin/catalog` (including `/audit`, RP.3.1) → Catalog (RP.0.9); `/api/v1/admin/moderation` (RP.3.2, the moderators' queue), `/api/v1/me/moderation` (RP.3.5, an author's read of
+  what was decided about their own submissions, and the one place the moderator's words reach them — a decision
+  carries none on the wire, PC-257, PC-305) and `/api/v1/admin/community/audit` (RP.3.2,
   `PlatformAdmin`'s read of this service's admin audit log) → Community, with `/api/v1/reviews` and
   `/api/v1/profiles` to come;
   `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;

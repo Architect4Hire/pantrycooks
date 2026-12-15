@@ -27,3 +27,22 @@ internal static class RecipeViews
     /// <summary>The field the recipe's id is recorded in, and the field the ranking counts by.</summary>
     public const string RecipeIdField = "recipeId";
 }
+
+/// <summary>
+/// What Recipes records in the funnel about a member sending a recipe for moderation (RP.3.5, CM-01): that one was
+/// sent, which recipe it was, and from where. Nothing of what it says.
+/// </summary>
+/// <remarks>
+/// Recorded from the facade and only when the send succeeded, as every funnel row is
+/// (<c>.claude/rules/analytics.md</c>). A draft saved is not recorded: a flow saves as the cook types, and counting
+/// keystrokes is noise.
+/// </remarks>
+internal static class RecipeSubmissionAnalytics
+{
+    /// <summary>Where a submission is recorded as happening: the guided form.</summary>
+    public const string Surface = AnalyticsSurfaces.Submission;
+
+    public const string SurfaceField = "surface";
+
+    public const string RecipeIdField = "recipeId";
+}

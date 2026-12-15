@@ -1,0 +1,552 @@
+<pc-page-head
+  heading="Write a recipe"
+  lede="Write it the way you cook it. Your draft saves as you go, so you can leave this and pick it up later. A moderator reads every recipe before it goes on PantryCooks."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/submit">Your recipes</a>
+  @if (submission(); as recipe) {
+    <pc-status-pill pcPageHeadBadges [tone]="statusTone(recipe.status)">
+      {{ statusWords[recipe.status] }}
+    </pc-status-pill>
+  }
+</pc-page-head>
+
+<!-- Always in the DOM, so what a step change or a save just did is announced where it happens. -->
+<p class="pc-sr-only" role="status">{{ said() }}</p>
+
+@if (loading()) {
+  <div class="flow" aria-busy="true">
+    <div class="flow-progress">
+      <pc-skeleton shape="line" />
+      <pc-skeleton shape="block" />
+    </div>
+    <pc-skeleton shape="card" />
+  </div>
+} @else if (problem() && !submission()) {
+  <pc-notice tone="error" role="alert">{{ errorMessage() }}</pc-notice>
+  <p class="away"><a pcButton variant="secondary" routerLink="/submit">Your recipes</a></p>
+} @else {
+  @if (submission(); as recipe) {
+    @if (!recipe.editable) {
+      <pc-notice [tone]="recipe.status === 'published' ? 'success' : 'neutral'" role="status">
+        {{ statusSentences[recipe.status] }}
+        @if (recipe.publishedSlug; as slug) {
+          <a [routerLink]="['/recipes', slug]">Read its page</a>
+        }
+      </pc-notice>
+    }
+
+    @if (decisions().length > 0) {
+      <section class="decided" aria-labelledby="decided-heading">
+        <h2 id="decided-heading">What the moderators said</h2>
+        <ul>
+          @for (decision of decisions(); track decision.decidedAt) {
+            <li>
+              <strong>{{ decisionWords[decision.decision] }}</strong>
+              @if (decision.reason; as why) {
+                <p>{{ why }}</p>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+
+  <div class="flow">
+    <div class="flow-progress">
+      <pc-progress tone="tool" [value]="progress()" label="How far through" [valueText]="progressText()" />
+      <nav aria-label="The steps of this recipe">
+        <pc-stepper label="The steps of this recipe" [steps]="stepperSteps()" />
+      </nav>
+    </div>
+
+    <pc-topic-card wide [heading]="step().label">
+      <details class="help">
+        <summary>What this step asks for</summary>
+        <p>{{ step().help }}</p>
+      </details>
+      <p class="legend">{{ step().legend }}</p>
+
+      @switch (step().id) {
+        @case ('details') {
+          <pc-form-section [headingLevel]="3" heading="What it is" intro="The name is what people will see first.">
+            <pc-field
+              forId="submit-title"
+              label="Name"
+              [required]="true"
+              [error]="(fieldErrors()['title'] ?? [])[0] ?? ''"
+            >
+              <input
+                id="submit-title"
+                type="text"
+                autocomplete="off"
+                [value]="title()"
+                [disabled]="!editable()"
+                (input)="title.set($any($event.target).value)"
+              />
+            </pc-field>
+            <pc-field forId="submit-summary" label="A line or two about it" hint="What makes it worth cooking.">
+              <textarea
+                id="submit-summary"
+                rows="3"
+                [value]="summary()"
+                [disabled]="!editable()"
+                (input)="summary.set($any($event.target).value)"
+              ></textarea>
+            </pc-field>
+          </pc-form-section>
+
+          <pc-form-section [headingLevel]="3" heading="How long it takes" intro="In minutes. We add them up for you.">
+            <pc-field-row [columns]="3">
+              <pc-field
+                forId="submit-prep"
+                label="Preparation"
+                [error]="(fieldErrors()['times.prepMinutes'] ?? [])[0] ?? ''"
+              >
+                <input
+                  id="submit-prep"
+                  type="number"
+                  min="0"
+                  inputmode="numeric"
+                  [value]="prepMinutes()"
+                  [disabled]="!editable()"
+                  (input)="prepMinutes.set($any($event.target).value)"
+                />
+              </pc-field>
+              <pc-field
+                forId="submit-cook"
+                label="Cooking"
+                [error]="(fieldErrors()['times.cookMinutes'] ?? [])[0] ?? ''"
+              >
+                <input
+                  id="submit-cook"
+                  type="number"
+                  min="0"
+                  inputmode="numeric"
+                  [value]="cookMinutes()"
+                  [disabled]="!editable()"
+                  (input)="cookMinutes.set($any($event.target).value)"
+                />
+              </pc-field>
+              <pc-field
+                forId="submit-rest"
+                label="Resting or chilling"
+                [error]="(fieldErrors()['times.restMinutes'] ?? [])[0] ?? ''"
+              >
+                <input
+                  id="submit-rest"
+                  type="number"
+                  min="0"
+                  inputmode="numeric"
+                  [value]="restMinutes()"
+                  [disabled]="!editable()"
+                  (input)="restMinutes.set($any($event.target).value)"
+                />
+              </pc-field>
+            </pc-field-row>
+            @if (submission()?.times; as times) {
+              <dl pcFacts layout="across">
+                <div pcFact label="Total">{{ times.totalMinutes }} min</div>
+              </dl>
+            }
+          </pc-form-section>
+
+          <pc-form-section [headingLevel]="3" heading="How much it makes">
+            <pc-field-row [columns]="2">
+              <pc-field
+                forId="submit-servings"
+                label="Servings"
+                [error]="(fieldErrors()['yield.servings'] ?? [])[0] ?? ''"
+              >
+                <input
+                  id="submit-servings"
+                  type="number"
+                  min="1"
+                  inputmode="numeric"
+                  [value]="servings()"
+                  [disabled]="!editable()"
+                  (input)="servings.set($any($event.target).value)"
+                />
+              </pc-field>
+              <pc-field forId="submit-yield" label="In your own words" hint="“About 24 cookies”">
+                <input
+                  id="submit-yield"
+                  type="text"
+                  [value]="yieldText()"
+                  [disabled]="!editable()"
+                  (input)="yieldText.set($any($event.target).value)"
+                />
+              </pc-field>
+            </pc-field-row>
+            <pc-choice-group
+              label="How hard is it?"
+              layout="fit"
+              idPrefix="difficulty-"
+              [options]="difficulties"
+              [(value)]="difficulty"
+            />
+          </pc-form-section>
+        }
+
+        @case ('ingredients') {
+          <pc-form-section
+            [headingLevel]="3"
+            heading="Ingredients"
+            intro="One to a line — “2 tbsp olive oil”. We keep your words exactly as you write them and read the amounts beside them."
+          >
+            <ul pcRuledList class="lines">
+              @for (line of lines(); track $index) {
+                <li>
+                  <div class="line">
+                    <pc-field
+                      [forId]="'submit-line-' + $index"
+                      [label]="'Ingredient ' + ($index + 1)"
+                      [labelHidden]="true"
+                    >
+                      <input
+                        [id]="'submit-line-' + $index"
+                        type="text"
+                        autocomplete="off"
+                        placeholder="2 tbsp olive oil"
+                        [value]="line.text"
+                        [disabled]="!editable()"
+                        (input)="setLine($index, $any($event.target).value)"
+                      />
+                    </pc-field>
+                    @if (editable()) {
+                      <button
+                        pcButton
+                        variant="text"
+                        size="sm"
+                        type="button"
+                        [attr.aria-label]="'Remove, ingredient ' + ($index + 1)"
+                        (click)="removeLine($index)"
+                      >
+                        Remove
+                      </button>
+                    }
+                  </div>
+                  @if (line.text.trim() !== '' && previewAt($index); as preview) {
+                    <p class="read">
+                      <pc-status-pill [tone]="parseTone(preview.parse.status)">
+                        {{ parseWords[preview.parse.status] }}
+                      </pc-status-pill>
+                      @if (preview.parse.structure; as structure) {
+                        <span class="read-detail">
+                          @if (structure.quantity; as quantity) {
+                            <span>{{ quantity.display }}</span>
+                          }
+                          @if (structure.unitText; as unit) {
+                            <span>{{ unit }}</span>
+                          }
+                          @if (structure.ingredient; as ingredient) {
+                            <span>{{ ingredient.name }}</span>
+                          }
+                        </span>
+                      }
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+            @if (editable()) {
+              <button pcButton variant="secondary" size="sm" type="button" (click)="addLine()">
+                Add another ingredient
+              </button>
+            }
+          </pc-form-section>
+        }
+
+        @case ('method') {
+          <pc-form-section [headingLevel]="3" heading="Method" intro="One step to a line. We number them for you.">
+            <ol pcRuledList class="steps">
+              @for (step of steps(); track $index) {
+                <li>
+                  <pc-field [forId]="'submit-step-' + $index" [label]="'Step ' + ($index + 1)">
+                    <textarea
+                      [id]="'submit-step-' + $index"
+                      rows="3"
+                      [value]="step.text"
+                      [disabled]="!editable()"
+                      (input)="setStepText($index, $any($event.target).value)"
+                    ></textarea>
+                  </pc-field>
+                  <pc-field-row [columns]="2">
+                    <pc-field
+                      [forId]="'submit-step-timer-' + $index"
+                      label="Timer, in minutes"
+                      hint="Leave it empty for a step nobody waits on."
+                    >
+                      <input
+                        [id]="'submit-step-timer-' + $index"
+                        type="number"
+                        min="1"
+                        inputmode="numeric"
+                        [value]="step.minutes ?? ''"
+                        [disabled]="!editable()"
+                        (input)="setStepMinutes($index, $any($event.target).value)"
+                      />
+                    </pc-field>
+                  </pc-field-row>
+                  @if (namableLines().length > 0) {
+                    <fieldset class="uses">
+                      <legend>What this step uses</legend>
+                      @for (line of namableLines(); track line.id) {
+                        <pc-checkbox
+                          [label]="line.text"
+                          [inputId]="'submit-step-' + $index + '-uses-' + line.id"
+                          [checked]="stepUses($index, line.id)"
+                          [disabled]="!editable()"
+                          (checkedChange)="toggleStepLine($index, line.id, $event)"
+                        />
+                      }
+                    </fieldset>
+                  }
+                  @if (editable()) {
+                    <button
+                      pcButton
+                      variant="text"
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="'Remove this step, step ' + ($index + 1)"
+                      (click)="removeStep($index)"
+                    >
+                      Remove this step
+                    </button>
+                  }
+                </li>
+              }
+            </ol>
+            @if (editable()) {
+              <button pcButton variant="secondary" size="sm" type="button" (click)="addStep()">Add another step</button>
+            }
+          </pc-form-section>
+        }
+
+        @case ('photos') {
+          <pc-form-section
+            [headingLevel]="3"
+            heading="Photos"
+            intro="The first one you add becomes the picture at the top. Every picture is checked before it is shown."
+          >
+            @if (editable()) {
+              <pc-uploader
+                label="Add a photo"
+                hint="JPEG, PNG or WebP."
+                accept="image/jpeg,image/png,image/webp"
+                [multiple]="true"
+                [items]="uploads()"
+                (filesSelected)="upload($event)"
+                (remove)="removeUpload($event)"
+              />
+            }
+
+            @if (submission(); as recipe) {
+              @if (recipe.heroPicture || recipe.gallery.length > 0) {
+                <ul class="pictures">
+                  @if (recipe.heroPicture; as hero) {
+                    <li>
+                      <figure>
+                        <img
+                          [src]="hero.sources[hero.sources.length - 1].srcset.split(' ')[0]"
+                          [alt]="hero.altText ?? ''"
+                          [width]="hero.width"
+                          [height]="hero.height"
+                          loading="lazy"
+                        />
+                        <figcaption>At the top of the page</figcaption>
+                      </figure>
+                      @if (editable()) {
+                        <button pcButton variant="text" size="sm" type="button" (click)="removePicture(hero.assetId)">
+                          Remove
+                        </button>
+                      }
+                    </li>
+                  }
+                  @for (picture of recipe.gallery; track picture.assetId) {
+                    <li>
+                      <figure>
+                        <img
+                          [src]="picture.sources[picture.sources.length - 1].srcset.split(' ')[0]"
+                          [alt]="picture.altText ?? ''"
+                          [width]="picture.width"
+                          [height]="picture.height"
+                          loading="lazy"
+                        />
+                      </figure>
+                      @if (editable()) {
+                        <div class="picture-actions">
+                          <button
+                            pcButton
+                            variant="text"
+                            size="sm"
+                            type="button"
+                            [attr.aria-label]="'Put at the top, photo ' + ($index + 2)"
+                            (click)="makeHero(picture.assetId)"
+                          >
+                            Put at the top
+                          </button>
+                          <button
+                            pcButton
+                            variant="text"
+                            size="sm"
+                            type="button"
+                            [attr.aria-label]="'Remove, photo ' + ($index + 2)"
+                            (click)="removePicture(picture.assetId)"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          </pc-form-section>
+        }
+
+        @case ('tags') {
+          <pc-form-section
+            [headingLevel]="3"
+            heading="Tags"
+            intro="How people will find it. These are the words PantryCooks browses by; there are no free-text tags."
+          >
+            @switch (tagsState()) {
+              @case ('loading') {
+                <div aria-busy="true">
+                  <p class="pc-sr-only" role="status">Reading the tags to choose from.</p>
+                  <pc-skeleton shape="line" [count]="3" />
+                </div>
+              }
+              @case ('error') {
+                <pc-notice tone="error" role="alert">
+                  {{ tagsMessage() }}
+                  @if (tagsProblem()?.retry !== 'none') {
+                    <button pcButton variant="secondary" size="sm" type="button" (click)="loadTaxonomy()">
+                      Try again
+                    </button>
+                  }
+                </pc-notice>
+              }
+              @case ('empty') {
+                <p class="help-note">There are no tags to choose from yet. You can send the recipe without any.</p>
+              }
+            }
+
+            @for (facet of facets; track facet.key) {
+              @if (optionsFor(facet.key).length > 0) {
+                <pc-choice-group
+                  [label]="facet.label"
+                  [legend]="true"
+                  layout="fit"
+                  [multiple]="true"
+                  [max]="maxTerms"
+                  [idPrefix]="facet.key + '-'"
+                  [options]="optionsFor(facet.key)"
+                  [value]="chosen(facet.key)"
+                  (valueChange)="chooseTerms(facet.key, $event)"
+                />
+              }
+            }
+          </pc-form-section>
+        }
+
+        @case ('review') {
+          <pc-form-section [headingLevel]="3" heading="Read it over" intro="This is what a moderator will read.">
+            @if (submission(); as recipe) {
+              <h4 class="review-title">{{ recipe.title }}</h4>
+              @if (recipe.summary; as summary) {
+                <p>{{ summary }}</p>
+              }
+              <dl pcFacts layout="across">
+                @if (recipe.times; as times) {
+                  <div pcFact label="Total">{{ times.totalMinutes }} min</div>
+                }
+                @if (recipe.yield?.servings; as servings) {
+                  <div pcFact label="Serves">{{ servings }}</div>
+                }
+                <div pcFact label="Ingredients">{{ namableLines().length }}</div>
+              </dl>
+
+              <h5>Ingredients</h5>
+              <ul pcRuledList>
+                @for (line of namableLines(); track line.id) {
+                  <li>{{ line.text }}</li>
+                }
+              </ul>
+
+              <h5>Method</h5>
+              <ol pcRuledList>
+                @for (group of recipe.stepGroups; track group.id) {
+                  @for (step of group.steps; track step.id) {
+                    <li [attr.value]="step.number">{{ step.text }}</li>
+                  }
+                }
+              </ol>
+
+              @if (recipe.status === 'draft') {
+                <p class="before-sending">
+                  When you send it, a moderator reads it. Nothing goes on PantryCooks until one has.
+                </p>
+              }
+            }
+          </pc-form-section>
+        }
+      }
+
+      <div pcTopicCardActions class="footer">
+        @if (needs().length > 0) {
+          <pc-validation-summary
+            label="Before this recipe can be kept"
+            [issues]="needs()"
+            [announce]="false"
+            (issueSelected)="showIssue($event)"
+          />
+        }
+
+        @if (saving()) {
+          <p class="footer-status">Saving…</p>
+        } @else if (said(); as message) {
+          <p class="footer-status">{{ message }}</p>
+        }
+
+        <div class="footer-moves">
+          @if (stepIndex() > 0) {
+            <button pcButton variant="text" type="button" [busy]="saving()" (click)="back()">Back</button>
+          }
+
+          @if (!onLastStep()) {
+            <button
+              pcButton
+              [variant]="stepReady() ? 'primary' : 'secondary'"
+              [attr.aria-disabled]="stepReady() ? null : 'true'"
+              type="button"
+              [busy]="saving()"
+              (click)="continue()"
+            >
+              Continue
+            </button>
+          } @else if (editable()) {
+            <button
+              pcButton
+              [variant]="stepReady() ? 'primary' : 'secondary'"
+              [attr.aria-disabled]="stepReady() ? null : 'true'"
+              type="button"
+              [busy]="sending()"
+              (click)="send()"
+            >
+              Send it to be read
+            </button>
+          }
+        </div>
+
+        @if (editable()) {
+          <div class="footer-leave">
+            <button pcButton variant="text" type="button" (click)="saveAndExit()">Save and exit</button>
+          </div>
+        }
+      </div>
+    </pc-topic-card>
+  </div>
+}

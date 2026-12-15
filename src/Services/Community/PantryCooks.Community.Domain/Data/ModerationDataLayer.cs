@@ -24,6 +24,11 @@ internal interface IModerationDataLayer
     Task<(IReadOnlyList<ModerationItem> Items, int WaitingCount)> ListAsync(
         ModerationQuery query, CancellationToken cancellationToken);
 
+    /// <summary>What this account submitted, newest in the queue first; one more than asked for (RP.3.5).</summary>
+    Task<IReadOnlyList<ModerationItem>> ListForAuthorAsync(
+        Guid accountId, string? subjectService, Guid? subjectId, (DateTimeOffset QueuedAt, Guid Id)? after, int take,
+        CancellationToken cancellationToken);
+
     /// <summary>
     /// Puts one submission in the queue and, where this deployment scores, asks the AI service to read it — the
     /// command on <c>ai-requests</c> written to Community's outbox in the item's own transaction, so a score is
@@ -66,6 +71,12 @@ internal sealed class ModerationDataLayer(
 {
     public Task<ModerationItem?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         items.FindAsync(id, cancellationToken);
+
+    public async Task<IReadOnlyList<ModerationItem>> ListForAuthorAsync(
+        Guid accountId, string? subjectService, Guid? subjectId, (DateTimeOffset QueuedAt, Guid Id)? after, int take,
+        CancellationToken cancellationToken) =>
+        await items.ListForAuthorAsync(accountId, subjectService, subjectId, after, take, cancellationToken)
+            .ConfigureAwait(false);
 
     public async Task<(IReadOnlyList<ModerationItem> Items, int WaitingCount)> ListAsync(
         ModerationQuery query, CancellationToken cancellationToken)

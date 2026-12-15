@@ -1,0 +1,154 @@
+.flow {
+  display: grid;
+  gap: var(--pc-space-4);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 60rem) {
+  .flow {
+    align-items: start;
+    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  }
+}
+
+.flow-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-3);
+}
+
+.help {
+  margin: 0 0 var(--pc-space-2);
+}
+
+.help summary {
+  cursor: pointer;
+  min-block-size: 44px;
+}
+
+.help p {
+  color: var(--pc-text-muted);
+  margin: var(--pc-space-1) 0 0;
+}
+
+.legend,
+.help-note {
+  color: var(--pc-text-muted);
+  margin: 0 0 var(--pc-space-3);
+}
+
+.away {
+  margin: var(--pc-space-3) 0 0;
+}
+
+.decided h2 {
+  font-size: var(--pc-font-size-lg);
+  margin: 0 0 var(--pc-space-2);
+}
+
+.decided ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.decided p {
+  color: var(--pc-text-muted);
+  margin: var(--pc-space-1) 0 0;
+}
+
+.line {
+  align-items: end;
+  display: flex;
+  gap: var(--pc-space-2);
+}
+
+.line pc-field {
+  flex: 1 1 auto;
+}
+
+.read {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin: var(--pc-space-1) 0 0;
+}
+
+.read-detail {
+  color: var(--pc-text-muted);
+  display: flex;
+  gap: var(--pc-space-2);
+}
+
+.uses {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-1);
+  margin: var(--pc-space-2) 0;
+  padding: 0;
+}
+
+.uses legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-3);
+  list-style: none;
+  margin: var(--pc-space-3) 0 0;
+  padding: 0;
+}
+
+.pictures figure {
+  margin: 0;
+}
+
+.pictures img {
+  block-size: auto;
+  border-radius: var(--pc-radius-md);
+  inline-size: 12rem;
+  max-inline-size: 100%;
+}
+
+.pictures figcaption {
+  color: var(--pc-text-muted);
+}
+
+.picture-actions {
+  display: flex;
+  gap: var(--pc-space-2);
+}
+
+.review-title {
+  font-size: var(--pc-font-size-xl);
+  margin: 0 0 var(--pc-space-2);
+}
+
+.before-sending {
+  color: var(--pc-text-muted);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-3);
+}
+
+.footer-status {
+  color: var(--pc-text-muted);
+  margin: 0;
+}
+
+.footer-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+}

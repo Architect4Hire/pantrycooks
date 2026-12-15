@@ -144,8 +144,18 @@ internal sealed record SlugOwner(Guid RecipeId, bool IsCurrent);
 /// <param name="Status">One of <see cref="RecipeStatuses"/>.</param>
 /// <param name="HasHeroPicture">Whether it has a hero picture at all; the list does not draw it.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
+/// <param name="CreatedAt">
+/// When it was created. What the author's own list is ordered and paged by (RP.3.5): a cursor must point at
+/// something that does not move, and a draft its author edits while paging would otherwise jump the cursor.
+/// </param>
 internal sealed record RecipeSummaryRecord(
-    Guid Id, string Slug, string Title, string Status, bool HasHeroPicture, DateTimeOffset UpdatedAt);
+    Guid Id,
+    string Slug,
+    string Title,
+    string Status,
+    bool HasHeroPicture,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset CreatedAt = default);
 
 /// <summary>One recipe with its pictures, as a repository reads it.</summary>
 /// <param name="Id">The recipe.</param>

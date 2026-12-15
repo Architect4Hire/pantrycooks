@@ -76,6 +76,7 @@ public static class AnalyticsEventNames
     public const string CartHandedOff = "cart_handed_off";
     public const string CookStarted = "cook_started";
     public const string CookCompleted = "cook_completed";
+    public const string RecipeSubmitted = "recipe_submitted";
     public const string ReviewSubmitted = "review_submitted";
     public const string ExperimentExposed = "experiment_exposed";
 }
@@ -101,10 +102,13 @@ public static class AnalyticsSurfaces
     public const string CookMode = "cook-mode";
     public const string Email = "email";
 
+    /// <summary>The guided submission form a member writes a recipe in (RP.3.5, CM-01).</summary>
+    public const string Submission = "submission";
+
     public static readonly IReadOnlyList<string> All =
     [
         Home, RecipePage, RecipeSearch, IngredientLookup, Hub, Collection, Article, RecipeBox, Pantry,
-        ShoppingList, MealPlan, CookMode, Email,
+        ShoppingList, MealPlan, CookMode, Email, Submission,
     ];
 }
 
@@ -207,6 +211,13 @@ public static class AnalyticsCatalogue
             RecipeId,
             new("stepCount", AnalyticsFieldKind.Count) { Max = AnalyticsPolicy.MaxSteps },
             new("durationSeconds", AnalyticsFieldKind.Duration) { Max = AnalyticsPolicy.MaxDurationSeconds },
+        ]),
+        new(AnalyticsEventNames.RecipeSubmitted, 1,
+            "A member sends a recipe of their own for moderation (RP.3.5). Which recipe and from where; never its "
+            + "title, its lines or its method, which no field may hold.",
+        [
+            RecipeId,
+            Surface,
         ]),
         new(AnalyticsEventNames.ReviewSubmitted, 1, "A rating or a review is submitted, before moderation sees it.",
         [
