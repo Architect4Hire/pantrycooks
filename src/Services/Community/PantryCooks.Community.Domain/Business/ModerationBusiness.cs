@@ -5,6 +5,7 @@ using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Profiles;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
@@ -254,7 +255,13 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
             ? await moderation.FindMadeItSubjectAsync(item.SubjectId, cancellationToken).ConfigureAwait(false)
             : null;
 
-        return ModerationMapping.ToDetail(item, review, madeIt);
+        // And a profile's name, bio and picture, likewise Community's own (CM-08, RP.3.9): a moderator decides
+        // whether a stranger may read this name and see this face, which they cannot do without seeing them.
+        var profile = ProfileModeration.IsOwnProfile(item.Kind, item.SubjectService)
+            ? await moderation.FindProfileSubjectAsync(item.SubjectId, cancellationToken).ConfigureAwait(false)
+            : null;
+
+        return ModerationMapping.ToDetail(item, review, madeIt, profile);
     }
 
     public async Task<OperationResult<ModerationItemDetailServiceModel>> DecideAsync(
@@ -342,8 +349,13 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
         var madeIt = MadeItModeration.DecisionFor(
             existing.Kind, existing.SubjectService, existing.SubjectId, existing.SubjectVersion, decision, reason);
 
+        // And to one of its own profiles (CM-08, RP.3.9). At most one of the three is ever set.
+        var profile = ProfileModeration.DecisionFor(
+            existing.Kind, existing.SubjectService, existing.SubjectId, existing.SubjectVersion, decision, reason);
+
         var written = await moderation
-            .DecideAsync(id, version, decision, reason, moderator, recorded, review, madeIt, cancellationToken)
+            .DecideAsync(
+                id, version, decision, reason, moderator, recorded, review, madeIt, profile, cancellationToken)
             .ConfigureAwait(false);
 
         return written switch

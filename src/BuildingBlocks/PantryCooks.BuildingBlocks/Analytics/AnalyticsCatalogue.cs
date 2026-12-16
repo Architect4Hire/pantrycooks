@@ -81,6 +81,7 @@ public static class AnalyticsEventNames
     public const string RecipeAssistAccepted = "recipe_assist_accepted";
     public const string ReviewSubmitted = "review_submitted";
     public const string MadeItRecorded = "made_it_recorded";
+    public const string ProfileSaved = "profile_saved";
     public const string ExperimentExposed = "experiment_exposed";
 }
 
@@ -261,6 +262,14 @@ public static class AnalyticsCatalogue
             RecipeId,
             new("photoCount", AnalyticsFieldKind.Count) { Required = true, Max = AnalyticsPolicy.MaxPhotos },
             new("hasText", AnalyticsFieldKind.Flag),
+        ]),
+        new(AnalyticsEventNames.ProfileSaved, 1,
+            "A cook writes their public profile (CM-08, RP.3.9), before moderation sees it. Whether there is a "
+            + "sentence and whether there is a picture; never the name, the handle or the sentence — a handle is as "
+            + "much a name as a name is, and there is no text field any of them could travel in.",
+        [
+            new("hasText", AnalyticsFieldKind.Flag),
+            new("hasPicture", AnalyticsFieldKind.Flag),
         ]),
         new(AnalyticsEventNames.ExperimentExposed, 1, "A running experiment's variant is read for a subject.",
         [

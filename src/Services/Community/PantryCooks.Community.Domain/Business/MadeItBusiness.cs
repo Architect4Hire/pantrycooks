@@ -85,7 +85,7 @@ internal sealed class MadeItBusiness(
         // A recipe Community has not heard of answers no check-ins rather than a 404: the page asking is rendering a
         // recipe Recipes has already published, and "nobody has made this" is the true answer whether the copy has
         // caught up or not (RP.3.7's rule for ratings).
-        var (summary, found, pictures) = await madeIts
+        var (summary, found, pictures, bylines) = await madeIts
             .ReadGalleryAsync(recipeId, after, take + 1, cancellationToken)
             .ConfigureAwait(false);
 
@@ -94,7 +94,7 @@ internal sealed class MadeItBusiness(
         return new RecipeMadeItsServiceModel(
             recipeId,
             MadeItMapping.Figures(summary),
-            [.. page.Select(madeIt => MadeItMapping.ToPublicModel(madeIt, pictures))],
+            [.. page.Select(madeIt => MadeItMapping.ToPublicModel(madeIt, pictures, bylines))],
             found.Count > take
                 ? MadeItCursor.Write(page[^1].PublishedAt ?? page[^1].UpdatedAt, page[^1].Id)
                 : null);
@@ -225,11 +225,12 @@ internal sealed class CommunityPictureProjectionBusiness(
     {
         ArgumentNullException.ThrowIfNull(picture);
 
-        // Only a review's photograph. Unlike Recipes, which keeps every purpose because a recipe's own read decides
-        // from it (RP.1.2), Community has one thing to draw: the photographs on a check-in. A recipe photograph and a
-        // profile picture are projected by the services that show them, and keeping copies here would be rows nothing
-        // reads and an account's deletion still has to find.
-        if (!string.Equals(picture.Purpose, MediaPurposes.ReviewPhoto, StringComparison.Ordinal))
+        // The two purposes Community draws: a check-in's photographs (RP.3.8) and a profile's picture (RP.3.9).
+        // A recipe's own photograph is projected by Recipes, which shows it, and keeping a copy here would be rows
+        // nothing reads and an account's deletion still has to find. Which purpose a picture may be *named* for is
+        // each feature's own question — a face is not a picture of a dish — and each asks it of this projection
+        // (MadeItPicturePurpose, ProfilePicturePurpose).
+        if (!CommunityPicturePurposes.IsProjected(picture.Purpose))
         {
             return false;
         }

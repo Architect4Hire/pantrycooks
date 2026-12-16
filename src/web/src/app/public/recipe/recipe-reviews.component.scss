@@ -33,3 +33,11 @@
 .none {
   color: var(--pc-text-muted);
 }
+
+/* Who wrote it: the avatar beside the name, which is the link to their profile (CM-08, RP.3.9). */
+.by {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  margin-block: 0 var(--pc-space-2);
+}

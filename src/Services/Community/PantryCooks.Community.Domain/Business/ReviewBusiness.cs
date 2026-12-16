@@ -70,7 +70,7 @@ internal sealed class ReviewBusiness(
         // A recipe Community has not heard of answers no ratings rather than a 404: the page asking is rendering a
         // recipe Recipes has already published, and "nobody has rated this" is the true answer whether the copy has
         // caught up or not. Nothing about who else exists is disclosed either way.
-        var (summary, found) = await reviews
+        var (summary, found, bylines) = await reviews
             .ReadPublishedAsync(recipeId, after, take + 1, cancellationToken)
             .ConfigureAwait(false);
 
@@ -79,7 +79,7 @@ internal sealed class ReviewBusiness(
         return new RecipeReviewsServiceModel(
             recipeId,
             RatingAverage.Figures(summary),
-            [.. page.Select(ReviewMapping.ToPublicModel)],
+            [.. page.Select(review => ReviewMapping.ToPublicModel(review, bylines))],
             found.Count > take
                 ? ReviewCursor.Write(page[^1].PublishedAt ?? page[^1].UpdatedAt, page[^1].Id)
                 : null);

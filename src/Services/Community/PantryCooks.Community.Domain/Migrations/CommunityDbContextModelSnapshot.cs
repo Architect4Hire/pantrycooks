@@ -701,6 +701,105 @@ namespace PantryCooks.Community.Domain.Migrations
                     b.ToTable("ModerationScoreFlags", "community");
                 });
 
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Profiles.CommunityProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Bio")
+                        .HasMaxLength(280)
+                        .HasColumnType("nvarchar(280)");
+
+                    b.Property<string>("ContentReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ContentState")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("ContentVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Handle")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid?>("PictureAssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PublishedBio")
+                        .HasMaxLength(280)
+                        .HasColumnType("nvarchar(280)");
+
+                    b.Property<int?>("PublishedContentVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PublishedDisplayName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("PublishedPictureAssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Profiles_Account");
+
+                    b.HasIndex("Handle")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Profiles_Handle");
+
+                    b.ToTable("Profiles", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Profiles.ProfileEdit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "SentAt")
+                        .HasDatabaseName("IX_ProfileEdits_Account");
+
+                    b.ToTable("ProfileEdits", "community");
+                });
+
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reviews.CommunityBackfill", b =>
                 {
                     b.Property<string>("Name")
@@ -726,6 +825,9 @@ namespace PantryCooks.Community.Domain.Migrations
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("Hidden")
                         .HasColumnType("bit");
 
@@ -749,6 +851,9 @@ namespace PantryCooks.Community.Domain.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("RecipeId");
+
+                    b.HasIndex("AuthorAccountId", "PublishedAt", "RecipeId")
+                        .HasDatabaseName("IX_Recipes_Author");
 
                     b.ToTable("Recipes", "community");
                 });

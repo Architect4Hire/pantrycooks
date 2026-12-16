@@ -5999,6 +5999,13 @@
             "items": {
               "$ref": "#/components/schemas/PublishedRecipeTagV1"
             }
+          },
+          "authorAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

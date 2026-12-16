@@ -18,14 +18,18 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
 ## Structured data and URLs
 
 - Every recipe page carries schema.org `Recipe` JSON-LD (with `aggregateRating`, `recipeIngredient`,
-  `recipeInstructions`, times, yield, nutrition when present); articles carry `Article`, videos `VideoObject`.
+  `recipeInstructions`, times, yield, nutrition when present); articles carry `Article`, videos `VideoObject`, and a
+  cook's profile carries `ProfilePage` whose `mainEntity` is the `Person` it is about — the name, the sentence and
+  the picture a moderator passed, and nothing a reader of the page is not told (RP.3.9).
   Validate with Google's Rich Results test in the change that alters them.
 - Slugs are stable; renames redirect (301). Every page has one canonical URL; syndicated recipes point at the source.
   A canonical URL is `canonicalUrl()`'s (`src/app/core/seo/`): the page's path on `Seo:CanonicalOrigin`, with no
   query string or fragment, or the source's URL when the owning service answers one (RP.1.12).
 - A public URL has one clean form: the SSR host 301s a trailing slash and a recipe slug in capitals to it.
 - Sitemaps list published, visible content only. Drafts, hidden items, private recipes, imported and AI-adapted
-  recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all. A sitemap lists only
+  recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all. **Not yet true for
+  profiles:** RP.3.9 ships the page and its canonical URL, and no sitemap route lists profiles; the prompt that adds
+  one answers it from Community, as each owning service answers its own part. A sitemap lists only
   URLs that are their own canonical, so a syndicated recipe is not in ours. Each owning service answers its part of
   the sitemap anonymously (`/api/v1/sitemaps/<content>`), and the SSR host writes the files (RP.1.12). The pages
   sitemap holds the home page, the browse page and every category hub that has recipes, read from Search's own hub

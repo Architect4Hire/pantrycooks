@@ -15,8 +15,16 @@ function reviews(over: Partial<RecipeReviews> = {}): RecipeReviews {
     recipeId: 'r1',
     rating: { average: 4.5, ratingCount: 12, reviewCount: 2 },
     reviews: [
-      { id: 'v1', stars: 5, body: 'Made it twice this week.', publishedAt: '2026-12-02T12:00:00Z' },
-      { id: 'v2', stars: 4, body: 'Good with less sugar.', publishedAt: '2026-12-01T12:00:00Z' },
+      // One writer has a public profile and one has not: a byline is read from the profile its owner chose to
+      // publish (CM-08, RP.3.9).
+      {
+        id: 'v1',
+        stars: 5,
+        body: 'Made it twice this week.',
+        publishedAt: '2026-12-02T12:00:00Z',
+        author: { handle: 'sam-cooks', displayName: 'Sam' },
+      },
+      { id: 'v2', stars: 4, body: 'Good with less sugar.', publishedAt: '2026-12-01T12:00:00Z', author: null },
     ],
     nextCursor: null,
     ...over,
@@ -81,16 +89,27 @@ describe('The recipe page’s reviews (RP.3.7)', () => {
       return harness.routeNativeElement!;
     }
 
-    it('draws the server’s figures and the published words, and names nobody', async () => {
+    it('draws the server’s figures and the published words', async () => {
       const el = await open();
 
       // The figure is the server's, read as a sentence; the page works nothing out.
       expect(text(el)).toContain('4.5 out of 5, from 12 ratings');
       expect(text(el)).toContain('Made it twice this week.');
       expect(el.querySelectorAll('li').length).toBe(2);
+    });
 
-      // No name on anyone's review: Community holds no profile until RP.3.9.
-      expect(text(el)).not.toContain('@');
+    it('names a writer with a public profile and links to it, and nobody else', async () => {
+      const el = await open();
+
+      // A byline is read from the profile its owner chose to publish (CM-08, RP.3.9, which closes PC-329): one of
+      // these two writers has one, and the other is as nameless as every review was before profiles existed.
+      const bylines = Array.from(el.querySelectorAll('.by'));
+      expect(bylines.length).toBe(1);
+      expect(text(bylines[0])).toContain('Sam');
+      expect(bylines[0].querySelector('a')?.getAttribute('href')).toBe('/profiles/sam-cooks');
+
+      // The avatar beside the name is decorative: the name is already in the text beside it.
+      expect(bylines[0].querySelector('pc-avatar')?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('says a recipe has no ratings rather than drawing nought stars', async () => {
@@ -112,7 +131,7 @@ describe('The recipe page’s reviews (RP.3.7)', () => {
       api.getReviews.and.resolveTo({
         ok: true,
         value: reviews({
-          reviews: [{ id: 'v3', stars: 3, body: 'A bit salty.', publishedAt: '2026-11-30T12:00:00Z' }],
+          reviews: [{ id: 'v3', stars: 3, body: 'A bit salty.', publishedAt: '2026-11-30T12:00:00Z', author: null }],
           nextCursor: null,
         }),
       });

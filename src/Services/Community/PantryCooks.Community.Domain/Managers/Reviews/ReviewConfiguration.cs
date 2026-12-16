@@ -69,6 +69,11 @@ internal sealed class CommunityRecipeConfiguration : IEntityTypeConfiguration<Co
 
         builder.Property(recipe => recipe.Title).IsRequired().HasMaxLength(ReviewLengths.RecipeTitle);
         builder.Property(recipe => recipe.Slug).IsRequired().HasMaxLength(ReviewLengths.RecipeSlug);
+
+        // A profile's recipes: this account's, newest first (CM-08, RP.3.9). The erasure finds them by the same
+        // index, to clear the author off every one.
+        builder.HasIndex(recipe => new { recipe.AuthorAccountId, recipe.PublishedAt, recipe.RecipeId })
+            .HasDatabaseName("IX_Recipes_Author");
     }
 }
 

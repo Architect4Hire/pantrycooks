@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Outcome } from '../models/account.models';
-import { MediaAsset, RECIPE_PHOTO, REVIEW_PHOTO, decodeMediaAsset } from '../models/media.models';
+import { MediaAsset, PROFILE_PHOTO, RECIPE_PHOTO, REVIEW_PHOTO, decodeMediaAsset } from '../models/media.models';
 import { call } from './gateway-call';
 
 const BASE = '/api/v1/media';
@@ -18,7 +18,8 @@ const BASE = '/api/v1/media';
  * on the server, writes it from a recipe's title (`.claude/rules/media.md`).
  *
  * The purpose says what the picture is for, and it is what each service's projection decides from: a recipe shows a
- * `recipe-photo`, and a check-in's gallery shows a `review-photo` (RP.3.8).
+ * `recipe-photo`, a check-in's gallery shows a `review-photo` (RP.3.8), and a public profile shows a
+ * `profile-photo` (RP.3.9).
  */
 @Injectable({ providedIn: 'root' })
 export class MediaApiService {
@@ -44,6 +45,19 @@ export class MediaApiService {
     const form = new FormData();
     form.append('file', file, file.name);
     form.append('purpose', REVIEW_PHOTO);
+    if (altText) form.append('altText', altText);
+
+    return call(this.http.post<unknown>(`${BASE}/uploads`, form), decodeMediaAsset);
+  }
+
+  /**
+   * Uploads one picture as the one on a cook's public profile (CM-08, RP.3.9). `altText` is what the person says is
+   * visible in it, and nothing else writes it.
+   */
+  uploadProfilePhoto(file: File, altText: string | null): Promise<Outcome<MediaAsset>> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('purpose', PROFILE_PHOTO);
     if (altText) form.append('altText', altText);
 
     return call(this.http.post<unknown>(`${BASE}/uploads`, form), decodeMediaAsset);

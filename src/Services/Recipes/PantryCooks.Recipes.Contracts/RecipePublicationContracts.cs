@@ -24,7 +24,16 @@ namespace PantryCooks.Recipes.Contracts;
 /// <para>
 /// Facts, not the aggregate: the author's own text of each ingredient line with the canonical ingredient its trusted
 /// parse names, the taxonomy term ids (names and states are Catalog's, which a consumer projects itself), and what a
-/// card draws. No author: there is no public byline until RP.4.3, and an author's account id is not a public fact.
+/// card draws.
+/// </para>
+/// <para>
+/// <b>The author is an opaque account id, for a consumer that answers for that account's own content</b>
+/// (<see cref="AuthorAccountId"/>, RP.3.9): Community keeps it on its copy of the publications so a cook's public
+/// profile can list the recipes they wrote. It is not a byline — Recipes sends no name, and the name on a page is
+/// Community's profile or, for an editorial recipe, RP.4.3's byline. A consumer that has no use for it holds
+/// nothing: Search does not index it and is still not a participant in an account's deletion (PC-181), and a
+/// consumer that does store it joins that workflow in the change that starts to
+/// (<c>.claude/rules/tenancy.md</c>).
 /// </para>
 /// <para>
 /// The diet tags and allergen flags are the ones in effect on this read (RP.1.16, PC-196), computed by RP.1.9's rules
@@ -52,6 +61,11 @@ namespace PantryCooks.Recipes.Contracts;
 /// <param name="HeroPicture">The picture at the top of its page, or null.</param>
 /// <param name="PublishedAt">When it first became public.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
+/// <param name="AuthorAccountId">
+/// The account that wrote it, null once that account has been deleted (<c>AccountErasure.Anonymize</c>, PC-137), and
+/// null from a producer that predates this field — which a consumer reads as "nobody is named", never as its own
+/// absence of a record (RP.3.9).
+/// </param>
 [IntegrationEvent("Recipes.RecipeVersionPublished", 1)]
 public sealed record RecipeVersionPublishedV1(
     Guid RecipeId,
@@ -69,7 +83,8 @@ public sealed record RecipeVersionPublishedV1(
     DateTimeOffset PublishedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<PublishedRecipeTagV1>? DietTags = null,
-    IReadOnlyList<PublishedRecipeTagV1>? AllergenTags = null) : IIntegrationEvent;
+    IReadOnlyList<PublishedRecipeTagV1>? AllergenTags = null,
+    Guid? AuthorAccountId = null) : IIntegrationEvent;
 
 /// <summary>
 /// One diet tag or allergen flag of a published recipe, in the state in effect — computed from its ingredients, or a

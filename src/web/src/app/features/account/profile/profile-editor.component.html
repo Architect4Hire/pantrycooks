@@ -1,0 +1,178 @@
+<pc-page-head
+  heading="Your public profile"
+  lede="What other cooks see when they open your page. A moderator reads it before anyone else does."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  @if (stateWords(); as said) {
+    <pc-status-pill pcPageHeadBadges [tone]="stateTone()">{{ said }}</pc-status-pill>
+  }
+</pc-page-head>
+
+<!-- The one fixed place for what is true of the whole page. -->
+<pc-notice tone="warning" role="status" [quiet]="!reason()">
+  @if (reason(); as said) {
+    @if (contentState() === 'changes-requested') {
+      A moderator asked for a change: {{ said }}
+    } @else {
+      A moderator did not publish your profile: {{ said }}
+    }
+  }
+</pc-notice>
+
+<p class="pc-sr-only" role="status">{{ state() === 'loading' ? 'Getting your profile.' : '' }}</p>
+
+@switch (state()) {
+  @case ('loading') {
+    <pc-card aria-busy="true">
+      <pc-skeleton shape="line" [count]="6" />
+    </pc-card>
+  }
+  @case ('failed') {
+    <pc-notice tone="error" role="alert">
+      Your profile could not be loaded.
+      <button pcButton type="button" variant="text" size="sm" (click)="load()">Try again</button>
+    </pc-notice>
+  }
+  @default {
+    <pc-card>
+      <form class="profile-form" novalidate (submit)="$event.preventDefault(); save()">
+        @if (handleEditable()) {
+          <pc-form-section
+            heading="Your address"
+            intro="The address other cooks will link to. It is chosen once and cannot be changed afterwards."
+          >
+            <pc-field
+              forId="your-profile-handle"
+              label="Handle"
+              hint="Lower-case letters, digits and single hyphens, from {{ limits.handleMin }} to {{
+                limits.handleMax
+              }} characters."
+              [required]="true"
+              [error]="fieldError('handle')"
+            >
+              <input
+                id="your-profile-handle"
+                type="text"
+                autocomplete="off"
+                [maxLength]="limits.handleMax"
+                [value]="handle()"
+                (input)="typedHandle($event)"
+                placeholder="sam-cooks"
+              />
+            </pc-field>
+          </pc-form-section>
+        } @else {
+          <pc-form-section heading="Your address" intro="Chosen when you made your profile, and fixed since.">
+            <p class="fixed-handle">
+              {{ '@' + (mine()?.handle ?? '') }}
+              @if (publicPath(); as path) {
+                <a [routerLink]="path">See your page</a>
+              }
+            </p>
+          </pc-form-section>
+        }
+
+        <pc-form-section heading="Your name" intro="The name other cooks read on your recipes and your reviews.">
+          <pc-field
+            forId="your-profile-name"
+            label="Name"
+            [required]="true"
+            [error]="fieldError('displayName')"
+            hint="At most {{ limits.displayNameMax }} characters."
+          >
+            <input
+              id="your-profile-name"
+              type="text"
+              autocomplete="nickname"
+              [maxLength]="limits.displayNameMax"
+              [value]="displayName()"
+              (input)="typedName($event)"
+            />
+          </pc-field>
+        </pc-form-section>
+
+        <pc-form-section heading="About you" intro="A sentence or two about how you cook. Optional.">
+          <pc-field
+            forId="your-profile-bio"
+            label="About you"
+            hint="At most {{ limits.bioMax }} characters."
+            [error]="fieldError('bio')"
+          >
+            <textarea
+              id="your-profile-bio"
+              rows="3"
+              [maxLength]="limits.bioMax"
+              [value]="bio()"
+              (input)="typedBio($event)"
+              placeholder="Weeknight cook, bread on Sundays."
+            ></textarea>
+          </pc-field>
+        </pc-form-section>
+
+        <pc-form-section heading="Your picture" intro="One photograph. A moderator sees it before anyone else does.">
+          @if (picture(); as shown) {
+            <figure class="picture">
+              <pc-recipe-picture [picture]="shown" sizes="8rem" />
+              <figcaption>
+                <button
+                  pcButton
+                  variant="text"
+                  size="sm"
+                  type="button"
+                  [disabled]="!canWrite()"
+                  (click)="removePicture()"
+                >
+                  Remove your picture
+                </button>
+              </figcaption>
+            </figure>
+          }
+
+          @if (pictureError(); as said) {
+            <pc-notice tone="error" role="alert">{{ said }}</pc-notice>
+          }
+
+          <pc-uploader
+            label="Add a picture"
+            hint="JPEG, PNG or WebP. One picture."
+            accept="image/jpeg,image/png,image/webp"
+            [items]="uploads()"
+            (filesSelected)="upload($event)"
+            (remove)="removeUpload($event)"
+          />
+        </pc-form-section>
+
+        <!-- Where the profile stands, in the server's own words. These are states, not events, so they are not
+             announced as alerts; the moderator's reason is read under the head. -->
+        @switch (contentState()) {
+          @case ('pending') {
+            <pc-notice>
+              Your profile is with the moderators. Nothing of it is public until one of them has read it.
+            </pc-notice>
+          }
+          @case ('published') {
+            <pc-notice tone="success">
+              Your profile is on PantryCooks.
+              @if (publicPath(); as path) {
+                <a [routerLink]="path">See your page</a>.
+              }
+            </pc-notice>
+          }
+        }
+
+        @if (problemMessage(); as said) {
+          <pc-notice tone="error" role="alert">{{ said }}</pc-notice>
+        }
+
+        <div class="save">
+          <!-- Focusable while it waits, as every form's Save is: a disabled button drops the cook's focus to the
+               page and says nothing (DESIGN-SYSTEM.md, "A button that is waiting"). -->
+          <button pcButton type="submit" variant="primary" [busy]="saving()" [attr.aria-disabled]="!canWrite() || null">
+            {{ saving() ? 'Saving…' : 'Save your profile' }}
+          </button>
+          <p class="saved" role="status" aria-live="polite">{{ saved() ? 'Saved.' : '' }}</p>
+        </div>
+      </form>
+    </pc-card>
+  }
+}

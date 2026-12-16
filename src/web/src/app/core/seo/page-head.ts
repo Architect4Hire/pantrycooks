@@ -27,7 +27,7 @@ export interface PageHeadContent {
   readonly noindex?: boolean;
   /** Open Graph, which link previews read; its `url` is the canonical one. */
   readonly openGraph?: {
-    readonly type: 'article' | 'website';
+    readonly type: 'article' | 'website' | 'profile';
     readonly title: string;
     readonly description?: string | null;
     readonly url: string;

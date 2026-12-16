@@ -34,6 +34,14 @@
                   }
                 </ul>
               }
+              <!-- A name only where the cook published a profile (CM-08, RP.3.9); the avatar is decorative because
+                   the name is beside it in the text. -->
+              @if (madeIt.author; as author) {
+                <p class="by">
+                  <pc-avatar size="sm" [name]="author.displayName" [decorative]="true" />
+                  <a [routerLink]="['/profiles', author.handle]">{{ author.displayName }}</a>
+                </p>
+              }
               <p class="when">Made {{ madeOnWords(madeIt.madeOn) }}</p>
               @if (madeIt.note) {
                 <p class="words">{{ madeIt.note }}</p>

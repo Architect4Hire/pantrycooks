@@ -13,6 +13,7 @@ using PantryCooks.Community.Domain.Business;
 using PantryCooks.Community.Domain.Gateways;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Profiles;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Media.Contracts;
@@ -59,7 +60,8 @@ public sealed class CommunityHost : IAsyncDisposable
     public static async Task<CommunityHost> CreateAsync(
         Action<CommunityModerationOptions>? moderation = null,
         Action<CommunityReviewOptions>? reviews = null,
-        Action<CommunityMadeItOptions>? madeIts = null)
+        Action<CommunityMadeItOptions>? madeIts = null,
+        Action<CommunityProfileOptions>? profiles = null)
     {
         var caller = new TestCaller();
         var recipes = new FakeRecipesPublication();
@@ -74,6 +76,7 @@ public sealed class CommunityHost : IAsyncDisposable
                     services.Configure<CommunityModerationOptions>(options => moderation?.Invoke(options));
                     services.Configure<CommunityReviewOptions>(options => reviews?.Invoke(options));
                     services.Configure<CommunityMadeItOptions>(options => madeIts?.Invoke(options));
+                    services.Configure<CommunityProfileOptions>(options => profiles?.Invoke(options));
                     services.Replace(ServiceDescriptor.Scoped<IRecipesPublicationGateway>(_ => recipes));
                     services.AddScoped<RecipeSubmittedConsumer>();
                     services.AddScoped<RecipePublishedConsumer>();
@@ -236,11 +239,12 @@ public sealed class CommunityHost : IAsyncDisposable
         long revision = 1,
         string title = "A cook's soup",
         string? slug = null,
-        Action<Envelope>? envelope = null) =>
+        Action<Envelope>? envelope = null,
+        Guid? authorAccountId = null) =>
         Host.DeliverAsync(
             new RecipeVersionPublishedV1(
                 recipeId, revision, slug ?? "a-cooks-soup", title, null, "community", [], [], null, null, false, null,
-                Host.Clock.UtcNow, Host.Clock.UtcNow),
+                Host.Clock.UtcNow, Host.Clock.UtcNow, null, null, authorAccountId),
             envelope);
 
     /// <summary>Delivers one <c>Recipes.RecipeHidden.v1</c>, so the copy knows the recipe has left the public.</summary>
@@ -391,6 +395,87 @@ public sealed class CommunityHost : IAsyncDisposable
     public async Task<RecipeMadeItsServiceModel> GalleryAsync(Guid recipeId, string? cursor = null, int? limit = null)
     {
         var read = await MadeIts(madeIts => madeIts.ReadAsync(recipeId, cursor, limit, CancellationToken.None));
+        Assert.True(read.Succeeded, read.Error?.Code);
+        return read.Value!;
+    }
+
+    /// <summary>One call to the public read of a cook's profile (CM-08, RP.3.9).</summary>
+    public Task<T> Profiles<T>(Func<IPublicProfileFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IPublicProfileFacade>()));
+
+    /// <summary>
+    /// Signs in as <paramref name="accountId"/>, runs one call to that account's own profile, and signs back in as
+    /// the moderator.
+    /// </summary>
+    public async Task<T> MyProfileAs<T>(Guid accountId, Func<IMyProfileFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+
+        try
+        {
+            return await Host.InScopeAsync(provider => call(provider.GetRequiredService<IMyProfileFacade>()));
+        }
+        finally
+        {
+            Caller.SignedIn(ModeratorAccountId, PlatformRoleNames.Moderator);
+        }
+    }
+
+    /// <summary>Writes <paramref name="accountId"/>'s profile, which must succeed.</summary>
+    public async Task<MyProfileServiceModel> WroteProfileAsync(
+        Guid accountId,
+        string handle = "sam-cooks",
+        string displayName = "Sam",
+        string? bio = null,
+        Guid? pictureAssetId = null)
+    {
+        var written = await MyProfileAs(accountId, profiles => profiles.WriteAsync(
+            new WriteProfileViewModel(handle, displayName, bio, pictureAssetId), CancellationToken.None));
+
+        Assert.True(written.Succeeded, written.Error?.Code);
+        return written.Value!;
+    }
+
+    /// <summary>The item in the queue for one account's profile card, or null when there is none.</summary>
+    public async Task<ModerationItemServiceModel?> QueuedProfileAsync(Guid accountId)
+    {
+        var queue = await Moderation(moderation =>
+            moderation.ListAsync(ModerationBusiness.AnyState, null, null, null, null, CancellationToken.None));
+
+        Assert.True(queue.Succeeded, queue.Error?.Code);
+
+        return queue.Value!.Items
+            .Where(item => item.Kind == Contracts.ModerationKinds.Profile && item.AuthorAccountId == accountId)
+            .OrderByDescending(item => item.SubjectVersion)
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Writes <paramref name="accountId"/>'s profile and passes it, so it has a public page: the state every test
+    /// about a published profile starts from.
+    /// </summary>
+    public async Task<MyProfileServiceModel> PublishedProfileAsync(
+        Guid accountId,
+        string handle = "sam-cooks",
+        string displayName = "Sam",
+        string? bio = null,
+        Guid? pictureAssetId = null)
+    {
+        await WroteProfileAsync(accountId, handle, displayName, bio, pictureAssetId);
+
+        var item = await QueuedProfileAsync(accountId);
+        Assert.NotNull(item);
+        await DecideAsync(item.Id, item.Version, Contracts.ModerationDecisions.Approved);
+
+        var mine = await MyProfileAs(accountId, profiles => profiles.ReadAsync(CancellationToken.None));
+        Assert.True(mine.Succeeded, mine.Error?.Code);
+        return mine.Value!;
+    }
+
+    /// <summary>A cook's profile as a visitor reads it, which must be there.</summary>
+    public async Task<PublicProfileServiceModel> ProfileAsync(string handle)
+    {
+        var read = await Profiles(profiles => profiles.ReadAsync(handle, CancellationToken.None));
         Assert.True(read.Succeeded, read.Error?.Code);
         return read.Value!;
     }

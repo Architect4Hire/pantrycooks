@@ -7,6 +7,8 @@
  * and the intrinsic size — so nothing here builds a URL.
  */
 
+import { ProfileByline, decodeProfileByline } from './byline.models';
+
 /** Where a check-in's content is. The check-in counts at once; only what it shows waits for a person. */
 export type MadeItContentState = 'none' | 'pending' | 'published' | 'rejected' | 'changes-requested';
 
@@ -53,7 +55,11 @@ export interface MadeItFigures {
   readonly galleryCount: number;
 }
 
-/** One published check-in. It carries no name: Community holds no profile until RP.3.9. */
+/**
+ * One published check-in.
+ *
+ * `author` is the cook's public profile, and it is null wherever there is none (CM-08, RP.3.9).
+ */
 export interface MadeIt {
   readonly id: string;
   /** The day it was made, as `YYYY-MM-DD`. */
@@ -61,6 +67,7 @@ export interface MadeIt {
   readonly note: string | null;
   readonly publishedAt: string;
   readonly photos: readonly MadeItPicture[];
+  readonly author: ProfileByline | null;
 }
 
 /** A recipe's figures and a page of its gallery. */
@@ -193,7 +200,11 @@ function decodeMadeIt(value: unknown): MadeIt | null {
   const photos = decodeMadeItPictures(r['photos']);
   if (!photos) return null;
 
-  return { id: r['id'], madeOn: r['madeOn'], note, publishedAt: r['publishedAt'], photos };
+  const rawAuthor = orNull(r['author']);
+  const author = rawAuthor === null ? null : decodeProfileByline(rawAuthor);
+  if (rawAuthor !== null && author === null) return null;
+
+  return { id: r['id'], madeOn: r['madeOn'], note, publishedAt: r['publishedAt'], photos, author };
 }
 
 export function decodeRecipeMadeIts(value: unknown): RecipeMadeIts | null {

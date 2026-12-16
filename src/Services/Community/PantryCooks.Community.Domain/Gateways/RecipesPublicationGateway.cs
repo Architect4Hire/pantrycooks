@@ -35,7 +35,8 @@ internal sealed class RecipesPublicationGateway(RecipesInternalClient recipes) :
                     recipe.Revision,
                     recipe.Title ?? string.Empty,
                     recipe.Slug ?? string.Empty,
-                    recipe.PublishedAt))],
+                    recipe.PublishedAt,
+                    recipe.AuthorAccountId))],
             page.NextAfter);
     }
 }

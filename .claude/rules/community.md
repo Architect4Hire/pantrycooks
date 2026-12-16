@@ -34,6 +34,27 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   review's photograph — all three refused with the same words, because a route that told them apart would say whose
   pictures exist (PC-342, PC-310's rule). Community keeps its own projection of `Media.MediaReady` for them, and a
   tombstone so a picture already in flight when an account was deleted is never projected back (PC-101's rule).
+- **A cook's public profile is Community's** (CM-08, RP.3.9, `rp-3-9-public-profiles.md`): one row per account, with
+  the handle its page is read at, the name a stranger reads, the sentence under it and a Media asset id for the
+  picture. The name is **Community's, not Identity's**: Identity's display name is what the app greets the account by
+  and is public nowhere (PC-181), and what the account chose to show strangers is this row — which is the whole of
+  what "only what the account chose to make public is shown" means for a name (PC-346). The three are judged
+  **together, as one reading**, and until a moderator has passed one there is no public page at all: a profile is the
+  one thing here whose every part is user-written, so there is no part of it that may be shown while nobody has read
+  it (PC-347). What was passed stays on the page while an edit waits (RC-11's rule, PC-325). The handle is chosen
+  once and fixed afterwards, so no link to a cook ever breaks (PC-349), and a handle is taken the moment it is
+  chosen, published or not. A profile's picture is a `profile-photo` its owner uploaded, which Community's own
+  projection of `Media.MediaReady` holds — the same three refusals in the same words as a check-in's photograph
+  (PC-310's rule). An account's deletion **deletes the profile outright**, unlike every other row Community keeps: a
+  review and a check-in are content a recipe keeps and they lose whom they name (PC-137's rule), but a profile *is*
+  the person (PC-350).
+- **A byline is read from a published profile and from nowhere else** (PC-348, which closes PC-329). A review and an
+  "I made it" card carry their author's name, and a link to their page, only where that account has a profile a
+  moderator has passed; an account with none, one waiting, one refused and one deleted are all as nameless as every
+  review was before profiles existed. The byline carries the name and the handle and no picture: `pc-avatar` draws
+  initials, and a list of ten reviews does not carry ten pictures' renditions for a 36-pixel circle. A profile page
+  shows only public content — recipes still public, reviews whose words were passed, check-ins the gallery shows —
+  and a recipe that has left the public takes its reviews and its check-ins off the profile too (PC-333's rule).
 - Tweaks are structured (swap, add, change amount, change time) and reference canonical ingredients where possible.
 - A remix credits and links its original, always.
 - Submissions and reviews are rate-limited per account (`LimitedOperation`).
@@ -47,7 +68,7 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   decision is applied there too (RP.3.7, PC-326): the owner of a thing writes its own item and has nobody to tell,
   and a service subscribing to its own topic would leave a window in which a review exists and nothing is queued for
   it.
-- One queue for submissions, reviews, check-ins, photos, comments and reports, with approve, reject and
+- One queue for submissions, reviews, check-ins, profiles, photos, comments and reports, with approve, reject and
   request-changes actions. A **check-in** is one item, `made-it`, judging its note and every photograph together in
   one decision, because that is what a moderator reads and because a check-in with a note and no photograph must be
   judged too; `photo` therefore has no producer and awaits a prompt that needs a decision about one picture alone
@@ -61,10 +82,12 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 - The queue holds what a row shows — the kind, the title as its author wrote it, who wrote it, when, the state and the
   reason — and no part of the thing itself. Community makes no call to read another service's content; the page links
   to the subject, whose own service answers for it (PC-259). What Community **owns**, it reads in full and draws: a
-  **review**'s row shows the words' opening and the detail read carries the whole of them (RP.3.7, PC-328), and a
-  **check-in**'s row shows the note's opening (or what its pictures are of) while the detail read carries the note
-  and every photograph, drawn from Community's own projection — "photos go through moderation" means nothing unless
-  the moderator sees them (RP.3.8, PC-339). A long review is scored on its opening, which is recorded rather than
+  **review**'s row shows the words' opening and the detail read carries the whole of them (RP.3.7, PC-328), a
+  **profile**'s row shows the name and its detail read carries the handle, the whole of the bio and the picture drawn
+  (RP.3.9, PC-351) — a moderator deciding whether a stranger may read this name and see this face has to read and
+  see them — and a **check-in**'s row shows the note's opening (or what its pictures are of) while the detail read
+  carries the note and every photograph, drawn from Community's own projection — "photos go through moderation" means
+  nothing unless the moderator sees them (RP.3.8, PC-339). A long review is scored on its opening, which is recorded rather than
   hidden.
 - A decision carries no reason on the wire: a consumer needs to know what was decided, not why
   (`Community.ModerationDecided.v1`, PC-257). The words stay in Community, where a moderator and the author read
@@ -88,11 +111,13 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   pay for the platform to moderate them, and an author who had spent their month adapting recipes would otherwise
   stop being scored with nothing on any screen to say why (PC-294).
 - Hidden content returns 404 publicly and stays visible to its author with the reason: a recipe's at
-  `/api/v1/me/moderation/decisions` (RP.3.5), a review's on the review's own read, and a check-in's on its own, because
-  Community holds both the thing and the decision and that is one read rather than two (RP.3.7, RP.3.8). A recipe that
+  `/api/v1/me/moderation/decisions` (RP.3.5), a review's on the review's own read, a check-in's on its own, and a
+  profile's on `/api/v1/me/profile` (RP.3.9), because Community holds both the thing and the decision and that is one
+  read rather than two (RP.3.7, RP.3.8). A recipe that
   has left the public takes its reviews and its gallery with it, figures included (PC-333).
 - Blocking: a blocked account sees none of the blocker's content and cannot reply to or mention them.
-- A private profile shows nothing beyond the display name.
+- A private profile shows nothing beyond the display name. **Not yet true:** RP.3.9 ships public profiles only, and
+  every profile a moderator has passed is public to everyone; the private-profile setting is RP.3.10's.
 
 ## Editorial
 

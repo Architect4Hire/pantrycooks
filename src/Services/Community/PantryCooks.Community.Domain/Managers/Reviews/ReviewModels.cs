@@ -36,15 +36,23 @@ public sealed record RecipeRatingServiceModel(decimal? Average, int RatingCount,
 /// One published review as the public reads it (CM-03, RP.3.7).
 /// </summary>
 /// <remarks>
-/// <b>No author.</b> Community holds no profile until RP.3.9 builds them, so a review carries no name and no id of
-/// anybody's; a page shows the words and the stars (the owner's decision for RP.3.7). The author key is in the row
-/// for the erasure to find it by and is not a public fact.
+/// <b>A name only where its owner published one</b> (CM-08, RP.3.9, which closes PC-329). <see cref="Author"/> is the
+/// author's public profile, and it is null wherever there is none — an account that never made a profile, one
+/// waiting for a moderator, one a moderator refused, and one that has been deleted all answer alike, which is what
+/// every review answered before profiles existed. The author key stays in the row for the erasure to find it by and
+/// is still not a public fact: a byline is read from the profile its owner chose to publish.
 /// </remarks>
 /// <param name="Id">Community's id for the review, which is what a page keys its list on.</param>
 /// <param name="Stars">The rating it was written with.</param>
 /// <param name="Body">The words a moderator published.</param>
 /// <param name="PublishedAt">When those words became public.</param>
-public sealed record ReviewServiceModel(Guid Id, int Stars, string Body, DateTimeOffset PublishedAt);
+/// <param name="Author">Who wrote it, where they have a public profile; null otherwise.</param>
+public sealed record ReviewServiceModel(
+    Guid Id,
+    int Stars,
+    string Body,
+    DateTimeOffset PublishedAt,
+    Profiles.ProfileBylineServiceModel? Author);
 
 /// <summary>
 /// One recipe's ratings and a page of its published reviews (<c>GET /api/v1/reviews?recipe=</c>, CM-03, RP.3.7).
@@ -176,11 +184,21 @@ internal static class RatingAverage
 internal static class ReviewMapping
 {
     /// <summary>One published review for the public page. Only ever called for a row that has published words.</summary>
-    public static ReviewServiceModel ToPublicModel(RecipeReview review) => new(
+    public static ReviewServiceModel ToPublicModel(
+        RecipeReview review, IReadOnlyDictionary<Guid, Profiles.CommunityProfile> bylines) => new(
         review.Id,
         review.Stars,
         review.PublishedBody ?? string.Empty,
-        review.PublishedAt ?? review.UpdatedAt);
+        review.PublishedAt ?? review.UpdatedAt,
+
+        // Whose it is, where its author published a profile; null for an author who has not (PC-329's rule, kept by
+        // the prompt that closed it).
+        Profiles.ProfileMapping.Byline(ByAuthor(review.AuthorAccountId, bylines)));
+
+    /// <summary>The author's profile, where there is one in hand.</summary>
+    private static Profiles.CommunityProfile? ByAuthor(
+        Guid? authorAccountId, IReadOnlyDictionary<Guid, Profiles.CommunityProfile> bylines) =>
+        authorAccountId is { } author && bylines.TryGetValue(author, out var profile) ? profile : null;
 
     /// <summary>The account's own rating, or the empty answer when it has none.</summary>
     public static MyReviewServiceModel ToMyModel(

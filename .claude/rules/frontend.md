@@ -66,6 +66,10 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   panel is a plain GET form, so it narrows the results with JavaScript off. `search.html` is the reference.
 - **Pantry, lists and the recipe box** are libraries; a **shopping list** groups `pc-check-row`s by aisle with the
   cart action at its foot.
+- **A cook's profile** is a detail page about one person (RP.3.9): the page head with their picture, their name and
+  the sentence they wrote, a facts strip of what they have made public, then their recipes, their reviews and their
+  check-ins as sections, and the areas collections and badges will fill. Only what a moderator passed, and only
+  content that is already public elsewhere.
 - **Meal plan** is a library of days; plan generation is a flow.
 - **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
 - **Recipe submission** and **onboarding** are flows.

@@ -22,6 +22,15 @@
             <pc-rating [value]="review.stars" />
             <span class="when">{{ review.publishedAt | date: 'longDate' : 'UTC' : 'en-US' }}</span>
           </p>
+          <!-- A name only where its writer published a profile (CM-08, RP.3.9): an account with none is as nameless
+               as every review was before profiles existed, and the avatar beside the name is decorative because the
+               name is already in the text. -->
+          @if (review.author; as author) {
+            <p class="by">
+              <pc-avatar size="sm" [name]="author.displayName" [decorative]="true" />
+              <a [routerLink]="['/profiles', author.handle]">{{ author.displayName }}</a>
+            </p>
+          }
           <p class="words">{{ review.body }}</p>
         </li>
       }

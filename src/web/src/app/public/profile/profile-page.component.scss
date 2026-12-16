@@ -1,0 +1,102 @@
+:host {
+  display: block;
+}
+
+/* The page's one section, framed from the public tokens (DESIGN-SYSTEM.md, "The public page"); its blocks are the
+   same stack apart as a signed-in page's. */
+.profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-page-stack);
+  max-inline-size: var(--pc-public-width);
+  margin-inline: auto;
+  padding-inline: var(--pc-public-gutter);
+  padding-block: var(--pc-page-top) var(--pc-page-bottom);
+}
+
+.profile > pc-page-head {
+  margin-block-end: 0;
+}
+
+/* Who this is: the avatar beside the handle and when they started sharing. */
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-4);
+}
+
+.said > p {
+  margin: 0;
+}
+
+.handle {
+  font-weight: 600;
+}
+
+.since {
+  color: var(--pc-text-muted);
+}
+
+/* A cook's reviews read down the page rather than across it: each is a few lines of someone's words. */
+.reviews {
+  display: grid;
+  gap: var(--pc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review > h3 {
+  margin-block: 0 var(--pc-space-2);
+  font-size: var(--pc-font-size-md);
+}
+
+.review > pc-rating {
+  display: block;
+  margin-block-end: var(--pc-space-2);
+}
+
+.words {
+  margin-block: 0 var(--pc-space-2);
+  max-inline-size: var(--pc-measure-prose);
+  white-space: pre-line;
+}
+
+.when {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+/* One check-in: its photographs, the recipe it is of, the day and the note. */
+.entry > h3 {
+  margin-block: var(--pc-space-3) var(--pc-space-1);
+  font-size: var(--pc-font-size-md);
+}
+
+.photos {
+  display: grid;
+  gap: var(--pc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos figure {
+  margin: 0;
+}
+
+.photos figcaption {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.pager {
+  display: grid;
+  gap: var(--pc-space-3);
+  justify-items: start;
+}
+
+.again {
+  margin: 0;
+}

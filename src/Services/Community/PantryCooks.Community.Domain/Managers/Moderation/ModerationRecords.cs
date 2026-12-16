@@ -281,7 +281,8 @@ internal static class ModerationMapping
     public static ModerationItemDetailServiceModel ToDetail(
         ModerationItem item,
         Reviews.ReviewSubject? review = null,
-        MadeIts.MadeItSubject? madeIt = null) => new(
+        MadeIts.MadeItSubject? madeIt = null,
+        Profiles.ProfileSubject? profile = null) => new(
         ToModel(item),
         [.. item.Decisions
             .OrderBy(decision => decision.DecidedAt)
@@ -308,5 +309,23 @@ internal static class ModerationMapping
                 madeIt.RecipeSlug,
                 MadeIts.MadeItMapping.Pictures(
                     [.. madeIt.Photos.Select(picture => picture.AssetId)],
-                    madeIt.Photos.ToDictionary(picture => picture.AssetId))));
+                    madeIt.Photos.ToDictionary(picture => picture.AssetId))),
+
+        // And a profile's name, bio and picture (CM-08, RP.3.9), for the same reason: a moderator deciding whether a
+        // stranger may read this name and see this face has to read and see them.
+        profile is null
+            ? null
+            : new ModerationProfileServiceModel(
+                profile.Handle,
+                profile.DisplayName,
+                profile.Bio,
+                profile.ContentState,
+                profile.Picture is null
+                    ? null
+                    : MadeIts.MadeItMapping.Pictures(
+                        [profile.Picture.AssetId],
+                        new Dictionary<Guid, MadeIts.CommunityPictureRecord>
+                        {
+                            [profile.Picture.AssetId] = profile.Picture,
+                        })[0]));
 }

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using PantryCooks.BuildingBlocks.Messages;
+using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
@@ -130,6 +132,39 @@ public class PublicationTests
         Assert.Equal(2, events.Count);
         Assert.NotNull(events[0].HeroPicture);
         Assert.Null(events[1].HeroPicture);
+    }
+
+    [Fact]
+    public async Task The_event_names_the_account_that_wrote_the_recipe_and_stops_naming_a_deleted_one()
+    {
+        await using var recipes = await RecipesHost.CreateAsync();
+        var cook = Guid.CreateVersion7();
+        var draft = await recipes.DraftAsync(cook, "Chana masala");
+
+        var sent = await recipes.SubmissionsAs(cook, submissions => submissions.SubmitAsync(
+            draft.Id, new SubmitRecipeViewModel(draft.Version), None));
+        Assert.True(sent.Succeeded, sent.Error?.Code);
+
+        // A consumer acts as the service, not as the cook whose session sent the recipe.
+        recipes.Caller.Service(RecipesService.Name);
+        Assert.Equal(
+            DeliveryKind.Completed,
+            (await recipes.DeliverModerationAsync(draft.Id, sent.Value!.Version, ModerationDecisions.Approved)).Kind);
+
+        // Who wrote it, for a consumer that answers for that account's own content: Community's public profiles
+        // (RP.3.9). An opaque id and no name — Recipes sends no byline.
+        var published = Assert.Single(await EventsAsync(recipes, draft.Id));
+        Assert.Equal(cook, published.AuthorAccountId);
+
+        // The recipe keeps its row and loses its author (PC-137), and that writes **no** message: nothing the public
+        // reads has changed, and the event exists to keep an index in step with the page. So a consumer holding the
+        // author clears it in its own answer to the deletion rather than waiting to be told again — which is what
+        // Community does, in the same pass that deletes the profile the recipes were listed on (RP.3.9).
+        await recipes.EraseAsync(cook);
+
+        var after = Assert.Single(await EventsAsync(recipes, draft.Id));
+        Assert.Equal(cook, after.AuthorAccountId);
+        Assert.Null((await recipes.RecipeRowAsync(draft.Id)).AuthorAccountId);
     }
 
     [Fact]

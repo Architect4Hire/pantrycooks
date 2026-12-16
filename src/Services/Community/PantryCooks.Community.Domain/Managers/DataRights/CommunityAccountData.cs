@@ -6,8 +6,9 @@ namespace PantryCooks.Community.Domain.Managers.DataRights;
 
 /// <summary>
 /// Every table in the <c>community</c> schema, with what an account's deletion does to it (RP.0.8). Community holds
-/// three things about a person: who submitted the item in the moderation queue, who decided about it, and who rated
-/// a recipe (CM-03, RP.3.7). All three are cleared and the rows stay — a moderation decision is the record of what the platform did, and an audit of it
+/// who submitted the item in the moderation queue, who decided about it, who rated a recipe (CM-03, RP.3.7), who said
+/// they made one (CM-04, RP.3.8), whose recipe its copy of the publications holds, and each cook's own public profile
+/// (CM-08, RP.3.9). All but the profile are cleared and the rows stay — a moderation decision is the record of what the platform did, and an audit of it
 /// outlives the people in it (<c>AccountErasure.Anonymize</c>), which is why Community joins the deletion workflow in
 /// the change that creates it (PC-53). Its funnel rows (RP.0.11) name nobody, because Community has not declared that
 /// it erases them (<c>ErasesAnalyticsAccounts</c>, PC-82) and so records anonymous counts only.
@@ -58,10 +59,16 @@ public static class CommunityAccountData
             "Each recipe's rating count, the sum of its stars and how many of its reviews are published (CM-03, "
             + "RP.3.7). A figure about a recipe and about nobody: an average is nobody's, and an account's deletion "
             + "leaves it alone because the rating it cleared stays in the count."),
-        new("Recipes", AccountErasure.NotAccountData,
-            "Community's copy of the published recipes: the id, the title, the slug and whether the recipe has left "
-            + "the public, from Recipes' own events (CM-03, RP.3.7). Published content, and Recipes sends no author "
-            + "(PC-181), so there is nothing of anyone's in it."),
+        new("Recipes", AccountErasure.Anonymize,
+            "Community's copy of the published recipes: the id, the title, the slug, whether the recipe has left the "
+            + "public, and — since RP.3.9 — the account that wrote it, which is what lets a cook's profile list their "
+            + "recipes without calling Recipes. The deletion clears the author and keeps the row: the recipe is "
+            + "published content that outlives its author (PC-137), and Community must not forget that it is public. "
+            + "Recipes writes no message when an author is erased, because nothing a visitor reads on the recipe "
+            + "changes, so this copy clears the key itself.")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("Backfills", AccountErasure.NotAccountData,
             "How far the fill of that copy has read. One row per fill; nothing about a person."),
         new("RecipeMadeIts", AccountErasure.Anonymize,
@@ -92,6 +99,25 @@ public static class CommunityAccountData
         new("PictureRenditions", AccountErasure.Delete,
             "The widths and formats Media rendered of those pictures. Deleted with the picture they belong to, which "
             + "the database does.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("Profiles", AccountErasure.Delete,
+            "One cook's public profile (CM-08, RP.3.9): the handle its page is read at, the name, the sentence and "
+            + "the Media asset id of the picture, as its owner last wrote them and as a moderator passed them. "
+            + "Deleted outright, unlike every other row here: a review and a check-in are content a recipe keeps and "
+            + "they lose whom they name (PC-137's rule), but a profile *is* the person — a page with their name, "
+            + "their face and their words on it, which nobody would be left to correct, answer for or take down. "
+            + "Every byline of theirs goes with it, because a byline is read from this row and from nowhere else.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("ProfileEdits", AccountErasure.Delete,
+            "That an account sent a reading of its profile to be judged (CM-08, RP.3.9): the account, the profile "
+            + "and the instant, and nothing of the card itself. One append-only row per send, because a new reading "
+            + "withdraws the one waiting (PC-335's rule) and an allowance counted from the queue would never bite — "
+            + "which is what RecipeSubmissions is for in Recipes (PC-307). Deleted with the profile, as every record "
+            + "of an account's having sent a recipe goes with the account (PC-308's rule).")
         {
             NotExportedBecause = ExportPending,
         },

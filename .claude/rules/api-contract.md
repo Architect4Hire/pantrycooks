@@ -10,7 +10,8 @@ where `.claude/rules/services.md` allows a synchronous read, and are versioned a
 
 ## Resource conventions
 
-- Public content: `/api/v1/recipes/...`, `/api/v1/articles/...`, `/api/v1/profiles/...`, `/api/v1/search/...`.
+- Public content: `/api/v1/recipes/...`, `/api/v1/articles/...`, `/api/v1/profiles/...` (RP.3.9, a cook's profile
+  and one page of each of its sections), `/api/v1/search/...`.
 - Household data: `/api/v1/households/{householdSlug}/...` (pantry, lists, plans, grocery).
 - Account data: `/api/v1/me/...` (recipe box, notes, preferences, notifications, submissions, saved searches).
 - Moderation, CMS and admin: `/api/v1/admin/...`, role-gated; machine operations: `/api/v1/ops/...`.

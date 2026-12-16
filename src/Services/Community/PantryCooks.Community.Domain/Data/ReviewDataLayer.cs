@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Profiles;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
@@ -24,10 +25,18 @@ internal interface IReviewDataLayer
     Task<CommunityRecipe?> FindRecipeAsync(Guid recipeId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// A recipe's figures and one page of its published reviews, or nothing at all when the recipe is not public.
+    /// A recipe's figures, one page of its published reviews and the published profile of each author on that page,
+    /// or nothing at all when the recipe is not public.
     /// </summary>
-    Task<(RecipeRatingSummary? Summary, List<RecipeReview> Reviews)> ReadPublishedAsync(
-        Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken);
+    /// <remarks>
+    /// The bylines are read in one query for the whole page, never one per review (CM-08, RP.3.9), and only for an
+    /// author who has a published profile — a page of reviews by cooks with none carries no name at all, exactly as
+    /// every page did before profiles existed (PC-329).
+    /// </remarks>
+    Task<(RecipeRatingSummary? Summary, List<RecipeReview> Reviews,
+        Dictionary<Guid, CommunityProfile> Bylines)> ReadPublishedAsync(
+            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take,
+            CancellationToken cancellationToken);
 
     /// <summary>One account's own rating of one recipe, with the recipe's figures beside it.</summary>
     Task<(RecipeReview? Review, RecipeRatingSummary? Summary)> ReadForAccountAsync(
@@ -67,6 +76,7 @@ internal sealed class ReviewDataLayer(
     CommunityDbContext context,
     IReviewRepository reviews,
     IMadeItRepository madeIts,
+    IProfileRepository profiles,
     IModerationRepository items,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -76,19 +86,32 @@ internal sealed class ReviewDataLayer(
     public Task<CommunityRecipe?> FindRecipeAsync(Guid recipeId, CancellationToken cancellationToken) =>
         reviews.FindRecipeAsync(recipeId, cancellationToken);
 
-    public async Task<(RecipeRatingSummary? Summary, List<RecipeReview> Reviews)> ReadPublishedAsync(
-        Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken)
+    public async Task<(RecipeRatingSummary? Summary, List<RecipeReview> Reviews,
+        Dictionary<Guid, CommunityProfile> Bylines)> ReadPublishedAsync(
+            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take,
+            CancellationToken cancellationToken)
     {
         // A recipe that has left the public takes its reviews with it: hidden content answers nothing publicly
         // (.claude/rules/community.md), and its own page is a 404, so its words and its figures are not a way round
         // that. They are not deleted — a recipe published again has its reviews rather than having lost them.
         if (await reviews.FindRecipeAsync(recipeId, cancellationToken).ConfigureAwait(false) is { Hidden: true })
         {
-            return (null, []);
+            return (null, [], []);
         }
 
-        return (await reviews.FindSummaryAsync(recipeId, cancellationToken).ConfigureAwait(false),
-            await reviews.PublishedPageAsync(recipeId, after, take, cancellationToken).ConfigureAwait(false));
+        var summary = await reviews.FindSummaryAsync(recipeId, cancellationToken).ConfigureAwait(false);
+        var page = await reviews.PublishedPageAsync(recipeId, after, take, cancellationToken).ConfigureAwait(false);
+
+        // One query for every byline on the page, rather than one per review.
+        var bylines = await profiles
+            .BylinesAsync(
+                [.. page.Where(review => review.AuthorAccountId != null)
+                    .Select(review => review.AuthorAccountId!.Value)
+                    .Distinct()],
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return (summary, page, bylines);
     }
 
     public async Task<(RecipeReview? Review, RecipeRatingSummary? Summary)> ReadForAccountAsync(

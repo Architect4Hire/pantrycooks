@@ -53,3 +53,11 @@
   margin: var(--pc-space-3) 0 0;
   font-size: var(--pc-font-size-sm);
 }
+
+/* Who made it: the avatar beside the name, which is the link to their profile (CM-08, RP.3.9). */
+.by {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  margin-block: var(--pc-space-2) 0;
+}

@@ -201,6 +201,7 @@ internal sealed class ReviewRepository(CommunityDbContext context) : IReviewRepo
                 Revision = update.Revision,
                 Title = update.Title,
                 Slug = update.Slug,
+                AuthorAccountId = update.AuthorAccountId,
                 PublishedAt = update.PublishedAt,
                 ReceivedAt = now,
             });
@@ -211,6 +212,11 @@ internal sealed class ReviewRepository(CommunityDbContext context) : IReviewRepo
         held.Revision = update.Revision;
         held.Title = update.Title;
         held.Slug = update.Slug;
+
+        // Who wrote it, as the newest message names them (RP.3.9). A message that names nobody clears it: either the
+        // author was deleted, or the producer predates the field, and in both cases this copy must not go on saying
+        // whose recipe it is.
+        held.AuthorAccountId = update.AuthorAccountId;
         held.PublishedAt = update.PublishedAt;
         held.Hidden = false;
         held.ReceivedAt = now;

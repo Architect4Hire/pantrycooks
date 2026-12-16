@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Profiles;
 using PantryCooks.Community.Domain.Managers.Reviews;
 
 namespace PantryCooks.Community.Domain;
@@ -63,6 +64,12 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     /// <summary>That an account's pictures are erased, so nothing of theirs is ever projected again (PC-101).</summary>
     internal DbSet<CommunityAccountErasure> AccountErasures => Set<CommunityAccountErasure>();
 
+    /// <summary>One cook's public profile: the name, the sentence and the face they chose (CM-08, RP.3.9).</summary>
+    internal DbSet<CommunityProfile> Profiles => Set<CommunityProfile>();
+
+    /// <summary>One send of a profile's card to the moderators: what the daily allowance is counted from.</summary>
+    internal DbSet<ProfileEdit> ProfileEdits => Set<ProfileEdit>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -80,6 +87,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
         modelBuilder.ApplyConfiguration(new CommunityPictureConfiguration());
         modelBuilder.ApplyConfiguration(new CommunityPictureRenditionConfiguration());
         modelBuilder.ApplyConfiguration(new CommunityAccountErasureConfiguration());
+        modelBuilder.ApplyConfiguration(new CommunityProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new ProfileEditConfiguration());
     }
 }
 

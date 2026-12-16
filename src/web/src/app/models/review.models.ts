@@ -6,6 +6,8 @@
  * nothing (`.claude/rules/frontend.md`, "Data and errors").
  */
 
+import { ProfileByline, decodeProfileByline } from './byline.models';
+
 /** Where a review's words are. The stars count from the moment they are written; only the words wait for a person. */
 export type ReviewBodyState = 'none' | 'pending' | 'published' | 'rejected' | 'changes-requested';
 
@@ -20,12 +22,18 @@ export interface RecipeRating {
   readonly reviewCount: number;
 }
 
-/** One published review. It carries no name: Community holds no profile until RP.3.9. */
+/**
+ * One published review.
+ *
+ * `author` is its writer's public profile, and it is null wherever there is none (CM-08, RP.3.9): a name is shown
+ * because its owner chose to show one, never because Community holds an account id.
+ */
 export interface Review {
   readonly id: string;
   readonly stars: number;
   readonly body: string;
   readonly publishedAt: string;
+  readonly author: ProfileByline | null;
 }
 
 /** A recipe's figures and a page of its published reviews. */
@@ -81,7 +89,11 @@ function decodeReview(value: unknown): Review | null {
   if (!r || !text(r['id']) || !text(r['body']) || !text(r['publishedAt'])) return null;
   if (!stars(r['stars'])) return null;
 
-  return { id: r['id'], stars: r['stars'], body: r['body'], publishedAt: r['publishedAt'] };
+  const rawAuthor = orNull(r['author']);
+  const author = rawAuthor === null ? null : decodeProfileByline(rawAuthor);
+  if (rawAuthor !== null && author === null) return null;
+
+  return { id: r['id'], stars: r['stars'], body: r['body'], publishedAt: r['publishedAt'], author };
 }
 
 export function decodeRecipeReviews(value: unknown): RecipeReviews | null {

@@ -1,0 +1,238 @@
+<section class="profile">
+  <!-- One head for every state: no such cook and could-not-load change its heading rather than adding a second one. -->
+  <pc-page-head [heading]="heading()" [lede]="profile()?.bio ?? ''">
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">Home</a>
+    @if (profile()?.picture; as picture) {
+      <pc-recipe-picture pcPageHeadMedia [picture]="picture" priority sizes="(min-width: 34rem) 11rem, 100vw" />
+    }
+  </pc-page-head>
+
+  @switch (outcome().kind) {
+    @case ('not-found') {
+      <pc-notice>
+        Nobody is sharing recipes at this address. It may have a typo, or the cook may not have a public profile.
+        <a routerLink="/">Go to the home page</a>.
+      </pc-notice>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error">
+        PantryCooks couldn’t load this profile just now. Nothing is wrong with it; try again in a moment.
+      </pc-notice>
+      <p class="again"><a pcButton variant="secondary" [href]="here">Try again</a></p>
+    }
+  }
+
+  @if (profile(); as profile) {
+    <!-- Who this is, beside the figures: the avatar draws their initials where there is no picture, and the picture
+         itself is in the head above. -->
+    <div class="who">
+      <pc-avatar size="lg" [name]="profile.displayName" [decorative]="true" />
+      <div class="said">
+        <p class="handle">{{ '@' + profile.handle }}</p>
+        <p class="since">{{ sinceWords(profile.publishedAt) }}</p>
+      </div>
+    </div>
+
+    <dl pcFacts layout="across" aria-label="At a glance">
+      <div pcFact label="Recipes">{{ recipeCountWords(profile.figures.recipeCount) }}</div>
+      <div pcFact label="Reviews">{{ reviewCountWords(profile.figures.reviewCount) }}</div>
+      <div pcFact label="Made it">{{ madeItCountWords(profile.figures.madeItCount) }}</div>
+    </dl>
+
+    <pc-list-shell
+      [heading]="sectionHeading('Recipes', profile.figures.recipeCount)"
+      [state]="recipes().length ? 'ready' : 'empty'"
+    >
+      <pc-empty-state
+        pcListShellEmpty
+        variant="first-use"
+        illustration="recipe"
+        title="No published recipes yet"
+        [description]="profile.displayName + '’s recipes appear here once a moderator has published them.'"
+      />
+      <ul pcCardGrid minColumn="18rem">
+        @for (recipe of recipes(); track recipe.recipeId) {
+          <li>
+            <!-- No picture: Community's copy of the publications holds none, so the card draws the library's own
+                 panel where one would be. -->
+            <pc-recipe-card
+              [title]="recipe.title"
+              [rating]="recipe.rating ?? 0"
+              [ratingCount]="ratingCountWords(recipe.ratingCount)"
+              [saved]="box.saved(recipe.recipeId)"
+              (saveToggled)="box.toggle(recipe.recipeId)"
+            >
+              <a pcRecipeCardTitle [routerLink]="['/recipes', recipe.slug]">{{ recipe.title }}</a>
+              <dl pcFacts layout="inline">
+                <div pcFact label="Published">{{ onWords(recipe.publishedAt) }}</div>
+              </dl>
+            </pc-recipe-card>
+          </li>
+        }
+      </ul>
+      @if (nextRecipes()) {
+        <div pcListShellPagination class="pager">
+          @if (failed() === 'recipes') {
+            <pc-notice tone="error" role="alert">PantryCooks couldn’t load more recipes just now.</pc-notice>
+          }
+          <button
+            pcButton
+            variant="secondary"
+            type="button"
+            [busy]="loading() === 'recipes'"
+            [disabled]="loading() !== null"
+            (click)="showMoreRecipes()"
+          >
+            {{ loading() === 'recipes' ? 'Loading more…' : 'Show more recipes' }}
+          </button>
+        </div>
+      }
+    </pc-list-shell>
+
+    <pc-list-shell
+      [heading]="sectionHeading('Reviews', profile.figures.reviewCount)"
+      [state]="reviews().length ? 'ready' : 'empty'"
+    >
+      <pc-empty-state
+        pcListShellEmpty
+        variant="first-use"
+        illustration="recipe"
+        title="No reviews yet"
+        [description]="'Reviews appear here once a moderator has published the words.'"
+      />
+      <ul class="reviews">
+        @for (review of reviews(); track review.id) {
+          <li>
+            <pc-card>
+              <article class="review">
+                <h3
+                  ><a [routerLink]="['/recipes', review.recipeSlug]">{{ review.recipeTitle }}</a></h3
+                >
+                <pc-rating [value]="review.stars" [label]="starsWords(review.stars)" />
+                <p class="words">{{ review.body }}</p>
+                <p class="when">{{ onWords(review.publishedAt) }}</p>
+              </article>
+            </pc-card>
+          </li>
+        }
+      </ul>
+      @if (nextReviews()) {
+        <div pcListShellPagination class="pager">
+          @if (failed() === 'reviews') {
+            <pc-notice tone="error" role="alert">PantryCooks couldn’t load more reviews just now.</pc-notice>
+          }
+          <button
+            pcButton
+            variant="secondary"
+            type="button"
+            [busy]="loading() === 'reviews'"
+            [disabled]="loading() !== null"
+            (click)="showMoreReviews()"
+          >
+            {{ loading() === 'reviews' ? 'Loading more…' : 'Show more reviews' }}
+          </button>
+        </div>
+      }
+    </pc-list-shell>
+
+    <pc-list-shell
+      [heading]="sectionHeading('Made it', profile.figures.madeItCount)"
+      [state]="madeIts().length ? 'ready' : 'empty'"
+    >
+      <pc-empty-state
+        pcListShellEmpty
+        variant="first-use"
+        illustration="picture"
+        title="Nothing shown yet"
+        [description]="'Check-ins appear here once a moderator has published what they show.'"
+      />
+      <ul pcCardGrid minColumn="14rem" class="made-its">
+        @for (madeIt of madeIts(); track madeIt.id) {
+          <li>
+            <pc-card>
+              <article class="entry">
+                @if (madeIt.photos.length > 0) {
+                  <ul class="photos">
+                    @for (photo of madeIt.photos; track photo.assetId) {
+                      <li>
+                        <figure>
+                          <pc-recipe-picture [picture]="photo" sizes="(min-width: 48rem) 14rem, 100vw" />
+                          <figcaption>
+                            <button pcButton variant="text" size="sm" type="button" (click)="show(madeIt, photo)">
+                              View larger<span class="pc-sr-only"
+                                >, photograph {{ $index + 1 }} of {{ madeIt.photos.length }} of
+                                {{ madeIt.recipeTitle }}</span
+                              >
+                            </button>
+                          </figcaption>
+                        </figure>
+                      </li>
+                    }
+                  </ul>
+                }
+                <h3
+                  ><a [routerLink]="['/recipes', madeIt.recipeSlug]">{{ madeIt.recipeTitle }}</a></h3
+                >
+                <p class="when">Made {{ madeOnWords(madeIt.madeOn) }}</p>
+                @if (madeIt.note) {
+                  <p class="words">{{ madeIt.note }}</p>
+                }
+              </article>
+            </pc-card>
+          </li>
+        }
+      </ul>
+      @if (nextMadeIts()) {
+        <div pcListShellPagination class="pager">
+          @if (failed() === 'made-its') {
+            <pc-notice tone="error" role="alert">PantryCooks couldn’t load more check-ins just now.</pc-notice>
+          }
+          <button
+            pcButton
+            variant="secondary"
+            type="button"
+            [busy]="loading() === 'made-its'"
+            [disabled]="loading() !== null"
+            (click)="showMoreMadeIts()"
+          >
+            {{ loading() === 'made-its' ? 'Loading more…' : 'Show more check-ins' }}
+          </button>
+        </div>
+      }
+    </pc-list-shell>
+
+    <!-- The two areas this prompt gives a profile and later prompts fill: each says what it is waiting for, rather
+         than drawing a shelf a visitor would read as empty. -->
+    <pc-topic-card heading="Collections">
+      <pc-empty-state
+        variant="first-use"
+        illustration="basket"
+        title="No public collections yet"
+        description="Cooks will be able to share collections of recipes here."
+      />
+    </pc-topic-card>
+
+    <pc-topic-card heading="Badges">
+      <pc-empty-state
+        variant="first-use"
+        illustration="sparkle"
+        title="No badges yet"
+        description="Badges for a first recipe, for reviews and for test-kitchen features will appear here."
+      />
+    </pc-topic-card>
+  }
+</section>
+
+@if (enlarged(); as shown) {
+  <pc-lightbox
+    [open]="true"
+    heading="A cook's photograph"
+    [description]="'Made ' + madeOnWords(shown.madeOn)"
+    (closeRequested)="enlarged.set(null)"
+  >
+    <pc-recipe-picture [picture]="shown.picture" sizes="100vw" />
+    @if (shown.picture.attribution) {
+      <p pcLightboxCaption>{{ shown.picture.attribution }}</p>
+    }
+  </pc-lightbox>
+}

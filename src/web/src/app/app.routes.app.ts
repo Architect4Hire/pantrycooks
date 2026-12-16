@@ -20,7 +20,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * and what was decided about it.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
- * reset or changed — the account's preferences (RP.0.7), and its privacy choices, data export and deletion (RP.0.8).
+ * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
+ * export and deletion (RP.0.8).
  * Each is one short form, so the reading width. The doors into the account — signing in and up, an address confirmed,
  * a forgotten or reset password — declare `data: { door }`: the frame draws them beside a food photograph, with no
  * header or footer, and the door names the photograph.
@@ -102,6 +103,15 @@ const pages: Routes = [
         canActivate: [signedInGuard],
         loadComponent: () =>
           import('./features/account/preferences/preferences.component').then((m) => m.PreferencesComponent),
+      },
+      {
+        // The account's own public profile (CM-08, RP.3.9): what a stranger reads, written here and judged by a
+        // moderator before anyone else sees it.
+        path: 'profile',
+        title: 'Your public profile · PantryCooks',
+        canActivate: [signedInGuard],
+        loadComponent: () =>
+          import('./features/account/profile/profile-editor.component').then((m) => m.ProfileEditorComponent),
       },
     ],
   },

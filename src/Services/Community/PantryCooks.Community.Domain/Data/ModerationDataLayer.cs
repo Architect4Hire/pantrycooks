@@ -9,6 +9,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Profiles;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
@@ -53,7 +54,8 @@ internal interface IModerationDataLayer
     /// </summary>
     Task<DecisionWrite> DecideAsync(
         Guid id, int version, string decision, string? reason, Guid? moderatorAccountId, AdminAuditEntryDraft audit,
-        ReviewDecision? review, MadeItDecision? madeIt, CancellationToken cancellationToken);
+        ReviewDecision? review, MadeItDecision? madeIt, ProfileDecision? profile,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// One of Community's own reviews as a moderator reads it, or null when the id is not one (CM-03, RP.3.7).
@@ -65,6 +67,12 @@ internal interface IModerationDataLayer
     /// when the id is not one (CM-04, RP.3.8).
     /// </summary>
     Task<MadeItSubject?> FindMadeItSubjectAsync(Guid madeItId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One of Community's own profiles as a moderator reads it — the name, the whole of the bio and the picture
+    /// drawn — or null when the id is not one (CM-08, RP.3.9).
+    /// </summary>
+    Task<ProfileSubject?> FindProfileSubjectAsync(Guid profileId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Clears the account from the queue and from Community's transport rows, and publishes Community's answer in the
@@ -80,6 +88,8 @@ internal sealed class ModerationDataLayer(
     IReviewRepository reviews,
     IMadeItRepository madeIts,
     IMadeItDataLayer madeItData,
+    IProfileRepository profiles,
+    IProfileDataLayer profileData,
     IAdminAuditLog audit,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -149,9 +159,13 @@ internal sealed class ModerationDataLayer(
     public Task<MadeItSubject?> FindMadeItSubjectAsync(Guid madeItId, CancellationToken cancellationToken) =>
         madeIts.MadeItSubjectAsync(madeItId, cancellationToken);
 
+    public Task<ProfileSubject?> FindProfileSubjectAsync(Guid profileId, CancellationToken cancellationToken) =>
+        profiles.ProfileSubjectAsync(profileId, cancellationToken);
+
     public async Task<DecisionWrite> DecideAsync(
         Guid id, int version, string decision, string? reason, Guid? moderatorAccountId, AdminAuditEntryDraft recorded,
-        ReviewDecision? review, MadeItDecision? madeIt, CancellationToken cancellationToken)
+        ReviewDecision? review, MadeItDecision? madeIt, ProfileDecision? profile,
+        CancellationToken cancellationToken)
     {
         var outcome = DecisionWrite.Unknown;
 
@@ -193,11 +207,19 @@ internal sealed class ModerationDataLayer(
                 await ApplyReviewDecisionAsync(review, ct).ConfigureAwait(false);
             }
 
-            // And a check-in's note and photographs, by the same reasoning (CM-04, RP.3.8). At most one of the two is
-            // ever set: an item is one kind of thing.
+            // And a check-in's note and photographs, by the same reasoning (CM-04, RP.3.8). At most one of the three
+            // is ever set: an item is one kind of thing.
             if (madeIt is not null)
             {
                 await ApplyMadeItDecisionAsync(madeIt, ct).ConfigureAwait(false);
+            }
+
+            // And a profile's card (CM-08, RP.3.9). Nothing is announced and no figure moves: an approval is what
+            // gives the profile a public page at all, and nothing outside Community holds anything about it.
+            if (profile is not null)
+            {
+                await profiles.ApplyDecisionAsync(profile, clock.UtcNow, ct).ConfigureAwait(false);
+                await context.SaveChangesAsync(ct).ConfigureAwait(false);
             }
 
             return true;
@@ -332,6 +354,12 @@ internal sealed class ModerationDataLayer(
             // RP.3.8). Inside this transaction, so Identity is told Community has finished only once all of it has
             // committed.
             cleared += await madeItData.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
+
+            // And its public profile, which is deleted outright rather than losing whom it names: a profile *is* the
+            // person (CM-08, RP.3.9). Its recipes stay public and the copy forgets whose they were, as Recipes
+            // itself forgets (PC-137). Every byline of theirs goes with the profile, because a byline is read from
+            // it and from nowhere else.
+            cleared += await profileData.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
 
             await AdminAuditDataErasure.EraseAccountAsync(context, accountId, ct).ConfigureAwait(false);
             await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), ct).ConfigureAwait(false);

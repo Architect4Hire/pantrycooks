@@ -201,8 +201,9 @@ internal sealed class CommunityPicture
     public Guid OwnerAccountId { get; set; }
 
     /// <summary>
-    /// What it was uploaded for, as Media recorded it. A check-in shows only a <c>review-photo</c>: a recipe's own
-    /// photograph is its author's and a profile picture is a face, and neither is a picture of this dish.
+    /// What it was uploaded for, as Media recorded it. Community projects the two purposes it draws — a check-in's
+    /// <c>review-photo</c> and a profile's <c>profile-photo</c> (RP.3.9) — and each feature reads this to decide
+    /// which it may name: a check-in shows a photograph of a dish, and a profile a face.
     /// </summary>
     public string Purpose { get; set; } = string.Empty;
 

@@ -195,6 +195,25 @@ internal sealed class CommunityRecipe
     /// <summary>The slug its page is read by.</summary>
     public required string Slug { get; set; }
 
+    /// <summary>
+    /// The account that wrote it, as <c>Recipes.RecipeVersionPublished.v1</c> names it (RP.3.9), or null for a
+    /// recipe nobody is named for — one whose author has been deleted, or one published before Recipes carried the
+    /// field.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is what lets a cook's public profile list the recipes they wrote without Community calling Recipes and
+    /// without a page-render hop (CM-08, RP.3.9). It is <b>not</b> a byline: Recipes sends no name, and the name on
+    /// a profile is the profile's own.
+    /// </para>
+    /// <para>
+    /// It is the first thing about a person in this copy, so the copy joins the account-data list's
+    /// <c>Anonymize</c> column with it: the deletion clears the key and keeps the row, because the recipe is public
+    /// content that outlives its author (PC-137) and Community must not forget that a recipe is public.
+    /// </para>
+    /// </remarks>
+    public Guid? AuthorAccountId { get; set; }
+
     /// <summary>Whether it has left the public. A hidden recipe takes no new ratings.</summary>
     public bool Hidden { get; set; }
 

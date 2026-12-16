@@ -111,7 +111,35 @@ public sealed record ModerationItemDetailServiceModel(
     ModerationItemServiceModel Item,
     IReadOnlyList<ModerationDecisionServiceModel> Decisions,
     ModerationReviewServiceModel? Review = null,
-    ModerationMadeItServiceModel? MadeIt = null);
+    ModerationMadeItServiceModel? MadeIt = null,
+    ModerationProfileServiceModel? Profile = null);
+
+/// <summary>
+/// A queued profile as a moderator reads it (CM-08, RP.3.9): the handle, the name, the whole of the bio and the
+/// picture, which together are the whole of what the decision is about.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A decision here decides whether a stranger may read this name and see this face, so a moderator who could see
+/// neither would be rubber-stamping, exactly as they would for a check-in's photograph (PC-339). Community owns the
+/// profile and the projection the picture is drawn from, so this is a read of its own store and no call to anybody.
+/// </para>
+/// <para>
+/// Untrusted text and untrusted pixels, wherever they are read: a display name and a bio are a stranger's words, on
+/// a moderator's screen and in a prompt alike (<c>.claude/rules/ai.md</c>, "Grounding").
+/// </para>
+/// </remarks>
+/// <param name="Handle">The address the profile would be read at.</param>
+/// <param name="DisplayName">The name being judged.</param>
+/// <param name="Bio">The sentence under it, in full, or null.</param>
+/// <param name="ContentState">Where the card is: one of <c>ProfileContentStates</c>.</param>
+/// <param name="Picture">The picture being judged, drawn as any other, or null.</param>
+public sealed record ModerationProfileServiceModel(
+    string Handle,
+    string DisplayName,
+    string? Bio,
+    string ContentState,
+    MadeIts.MadeItPictureServiceModel? Picture);
 
 /// <summary>
 /// A queued check-in as a moderator reads it (CM-04, RP.3.8): the note in full and every photograph of the reading
@@ -180,9 +208,10 @@ public sealed record ModerationQueueServiceModel(
 /// </summary>
 /// <remarks>
 /// Two: Recipes, whose submitted recipes RP.3.2's intake queues, and Community itself, whose reviews carry words a
-/// person passes before anyone reads them (CM-03, RP.3.7). Community's own are not queued by an event — a service
-/// that owns the thing writes the item in the same transaction as the thing, and the event is what another service
-/// has instead (<c>.claude/rules/community.md</c>, "Moderation").
+/// person passes before anyone reads them (CM-03, RP.3.7), whose check-ins carry a note and photographs (CM-04,
+/// RP.3.8) and whose profiles carry a name, a sentence and a face (CM-08, RP.3.9). Community's own are not queued by
+/// an event — a service that owns the thing writes the item in the same transaction as the thing, and the event is
+/// what another service has instead (<c>.claude/rules/community.md</c>, "Moderation").
 /// </remarks>
 public static class ModerationSubjectServices
 {
@@ -341,4 +370,46 @@ public static class CommunityErrorCodes
     /// The answer carries the caller's own figures and nobody else's.
     /// </summary>
     public const string MadeItTooMany = "community.made-it.too_many.unprocessable";
+
+    /// <summary>
+    /// The profile itself is not one that can be written: a name too long or too short, a bio too long, a handle
+    /// made of characters a handle is not, or a page asked for in a way the route cannot answer (CM-08, RP.3.9).
+    /// </summary>
+    public const string ProfileInvalid = "community.profile.invalid";
+
+    /// <summary>
+    /// There is no public profile with that handle. The same answer for a handle nobody has taken, one whose profile
+    /// is waiting for a moderator, one a moderator refused and one whose account has been deleted: a route that told
+    /// them apart would say which handles exist, and whose profile had been turned down
+    /// (<c>.claude/rules/api-contract.md</c>, "Shapes").
+    /// </summary>
+    public const string ProfileNotFound = "community.profile.not_found";
+
+    /// <summary>
+    /// Another account already has that handle. A state conflict, and re-reading says nothing useful: the caller
+    /// chooses a different one and sends the same request again.
+    /// </summary>
+    [RetryAdvice(ProblemRetry.Same)]
+    public const string ProfileHandleTaken = "community.profile.handle_taken.conflict";
+
+    /// <summary>
+    /// A handle was sent that is not the one this profile already has. It is chosen once and fixed afterwards (the
+    /// owner's decision for RP.3.9), and a request that would change it is refused rather than quietly ignored.
+    /// </summary>
+    [RetryAdvice(ProblemRetry.Same)]
+    public const string ProfileHandleFixed = "community.profile.handle_fixed.conflict";
+
+    /// <summary>
+    /// The picture is not one this account uploaded as a profile picture and PantryCooks has finished. The same
+    /// words whether it is someone else's, was never there, or is still being rendered (PC-310's rule); waiting and
+    /// asking again is the only thing a caller can usefully do, which is what <c>later</c> says.
+    /// </summary>
+    [RetryAdvice(ProblemRetry.Later)]
+    public const string ProfilePictureNotReady = "community.profile.picture_not_ready.conflict";
+
+    /// <summary>
+    /// The account has sent as many readings of its profile today as PantryCooks takes from one account. The answer
+    /// carries the caller's own figures and nobody else's.
+    /// </summary>
+    public const string ProfileTooMany = "community.profile.too_many.unprocessable";
 }

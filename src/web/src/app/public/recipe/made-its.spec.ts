@@ -35,14 +35,23 @@ function madeIts(over: Partial<RecipeMadeIts> = {}): RecipeMadeIts {
     recipeId: 'r1',
     figures: { madeItCount: 12, galleryCount: 2 },
     madeIts: [
+      // One cook has a public profile and one has not (CM-08, RP.3.9).
       {
         id: 'm1',
         madeOn: '2026-12-02',
         note: 'Doubled the garlic.',
         publishedAt: '2026-12-02T12:00:00Z',
         photos: [picture()],
+        author: { handle: 'sam-cooks', displayName: 'Sam' },
       },
-      { id: 'm2', madeOn: '2026-12-01', note: null, publishedAt: '2026-12-01T12:00:00Z', photos: [picture('a2')] },
+      {
+        id: 'm2',
+        madeOn: '2026-12-01',
+        note: null,
+        publishedAt: '2026-12-01T12:00:00Z',
+        photos: [picture('a2')],
+        author: null,
+      },
     ],
     nextCursor: null,
     ...over,
@@ -112,16 +121,24 @@ describe('The recipe page’s "I made it" check-ins (RP.3.8)', () => {
       return harness.routeNativeElement!;
     }
 
-    it('draws the server’s count and the passed cards, and names nobody', async () => {
+    it('draws the server’s count and the passed cards', async () => {
       const el = await open();
 
       // The figure is the server's, read as a sentence; the page works nothing out.
       expect(text(el)).toContain('12 cooks have made this');
       expect(text(el)).toContain('Doubled the garlic.');
       expect(el.querySelectorAll('.made-its > li').length).toBe(2);
+    });
 
-      // No name on anyone's check-in: Community holds no profile until RP.3.9.
-      expect(text(el)).not.toContain('@');
+    it('names a cook with a public profile and links to it, and nobody else', async () => {
+      const el = await open();
+
+      // One of the two cooks published a profile; the other's card is its day, its note and its photographs
+      // (CM-08, RP.3.9).
+      const bylines = Array.from(el.querySelectorAll('.by'));
+      expect(bylines.length).toBe(1);
+      expect(text(bylines[0])).toContain('Sam');
+      expect(bylines[0].querySelector('a')?.getAttribute('href')).toBe('/profiles/sam-cooks');
     });
 
     it('says why the count is larger than the gallery', async () => {
@@ -161,7 +178,14 @@ describe('The recipe page’s "I made it" check-ins (RP.3.8)', () => {
         ok: true,
         value: madeIts({
           madeIts: [
-            { id: 'm3', madeOn: '2026-11-30', note: 'A bit salty.', publishedAt: '2026-11-30T12:00:00Z', photos: [] },
+            {
+              id: 'm3',
+              madeOn: '2026-11-30',
+              note: 'A bit salty.',
+              publishedAt: '2026-11-30T12:00:00Z',
+              photos: [],
+              author: null,
+            },
           ],
           nextCursor: null,
         }),

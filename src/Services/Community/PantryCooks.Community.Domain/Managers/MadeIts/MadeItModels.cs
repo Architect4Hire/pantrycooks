@@ -85,21 +85,23 @@ public sealed record MadeItPictureServiceModel(
 /// One published check-in as the public reads it (CM-04, RP.3.8).
 /// </summary>
 /// <remarks>
-/// <b>No author.</b> Community holds no profile until RP.3.9 builds them, so a check-in carries no name and no id of
-/// anybody's; the gallery shows the day, the note and the photographs (PC-329's rule for reviews, applied here). The
-/// author key is in the row for the erasure to find it by and is not a public fact.
+/// <b>A name only where its owner published one</b> (CM-08, RP.3.9, which closes PC-329). <see cref="Author"/> is the
+/// author's public profile, and it is null wherever there is none, which is what every card answered before profiles
+/// existed. The author key stays in the row for the erasure to find it by and is still not a public fact.
 /// </remarks>
 /// <param name="Id">Community's id for the check-in, which is what a page keys its list on.</param>
 /// <param name="MadeOn">The day it was made, in UTC.</param>
 /// <param name="Note">The note a moderator published, or null for a check-in that shows photographs alone.</param>
 /// <param name="PublishedAt">When the content reached the gallery.</param>
 /// <param name="Photos">Its photographs, in the author's own order.</param>
+/// <param name="Author">Who made it, where they have a public profile; null otherwise.</param>
 public sealed record MadeItServiceModel(
     Guid Id,
     DateOnly MadeOn,
     string? Note,
     DateTimeOffset PublishedAt,
-    IReadOnlyList<MadeItPictureServiceModel> Photos);
+    IReadOnlyList<MadeItPictureServiceModel> Photos,
+    Profiles.ProfileBylineServiceModel? Author);
 
 /// <summary>
 /// One recipe's made-it figures and a page of its gallery (<c>GET /api/v1/made-its?recipe=</c>, CM-04, RP.3.8).
@@ -263,9 +265,11 @@ internal static class MadeItMapping
     /// </summary>
     public static MadeItServiceModel ToPublicModel(
         RecipeMadeIt madeIt,
-        IReadOnlyDictionary<Guid, CommunityPictureRecord> pictures)
+        IReadOnlyDictionary<Guid, CommunityPictureRecord> pictures,
+        IReadOnlyDictionary<Guid, Profiles.CommunityProfile> bylines)
     {
         ArgumentNullException.ThrowIfNull(madeIt);
+        ArgumentNullException.ThrowIfNull(bylines);
 
         return new MadeItServiceModel(
             madeIt.Id,
@@ -276,7 +280,14 @@ internal static class MadeItMapping
             // page as it was passed rather than emptying the card.
             madeIt.PublishedNote,
             madeIt.PublishedAt ?? madeIt.UpdatedAt,
-            Pictures(PublishedPhotos(madeIt), pictures));
+            Pictures(PublishedPhotos(madeIt), pictures),
+
+            // Whose it is, where its author published a profile; null for an author who has not (PC-329's rule, kept
+            // by the prompt that closed it).
+            Profiles.ProfileMapping.Byline(
+                madeIt.AuthorAccountId is { } author && bylines.TryGetValue(author, out var profile)
+                    ? profile
+                    : null));
     }
 
     /// <summary>The account's own check-in for today, or the empty answer when it has none.</summary>

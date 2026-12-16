@@ -1,7 +1,8 @@
 /**
  * schema.org JSON-LD that any public page writes (RP.1.12, NF-06): the serializer every structured-data script goes
  * through, and the `Article` and `VideoObject` builders the article (RP.4.4) and video (RP.10.17) pages will use. A
- * recipe's own builder is the recipe page's (`recipeStructuredData`), and a hub's is {@link collectionPageStructuredData}.
+ * recipe's own builder is the recipe page's (`recipeStructuredData`), a hub's is {@link collectionPageStructuredData}
+ * and a cook's is {@link profilePageStructuredData}.
  *
  * Every builder takes what the owning service answered and writes it down; none works anything out. URLs are
  * absolute on the canonical origin before they arrive here.
@@ -124,6 +125,51 @@ export function collectionPageStructuredData(input: CollectionPageStructuredData
     };
   }
   return data;
+}
+
+/** What a public profile knows about itself (CM-08, RP.3.9), every URL absolute. */
+export interface ProfilePageStructuredDataInput {
+  /** The page's canonical URL. */
+  readonly url: string;
+  /** The origin the site is published on, for the publisher. */
+  readonly origin: string;
+  /** The name a moderator passed. */
+  readonly name: string;
+  /** The sentence under it, or null. */
+  readonly description?: string | null;
+  /** The profile picture's renditions, widest first; none when there is no picture. */
+  readonly images: readonly string[];
+  /** When the profile first became public, ISO 8601. */
+  readonly dateCreated: string;
+}
+
+/**
+ * schema.org `ProfilePage` for one cook, whose `mainEntity` is the `Person` it is about.
+ *
+ * **Only what the account chose to make public**: the name, the sentence and the picture a moderator passed. No
+ * email address, no account id and nothing a visitor cannot already read on the page — a crawler is told exactly
+ * what a reader is told. Nothing of their recipes, reviews or check-ins is listed here: each of those has its own
+ * page, which says what it is, and naming them twice would say more about a person than their page does.
+ */
+export function profilePageStructuredData(input: ProfilePageStructuredDataInput): StructuredData {
+  const person: Record<string, unknown> = {
+    '@type': 'Person',
+    '@id': `${input.url}#person`,
+    name: input.name,
+    url: input.url,
+  };
+  if (input.description) person['description'] = input.description;
+  if (input.images.length > 0) person['image'] = [...input.images];
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    '@id': `${input.url}#profile`,
+    url: input.url,
+    dateCreated: input.dateCreated,
+    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: `${input.origin}/` },
+    mainEntity: person,
+  };
 }
 
 /** A caption track for a video: WebVTT, in one language. */

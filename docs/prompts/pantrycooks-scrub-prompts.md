@@ -3534,6 +3534,73 @@ BEHAVIOR: Inspect what exists; show the profile layout; wait for approval; imple
 anything that differs from what was asked.
 ```
 
+- Delivered: public profiles in **Community** — one row per account, with the handle its page is read at, the name
+  a stranger reads, the sentence under it and a Media asset id for the picture; `PUT /api/v1/me/profile` replaces it
+  and `GET /api/v1/profiles/{handle}` answers the card, the figures and the first page of its recipes, its reviews and
+  its check-ins; the page is server-rendered with `ProfilePage` JSON-LD; and **a review and an "I made it" card now
+  carry their author's name**, where that author has a profile a moderator has passed, which closes PC-329. The
+  decisions are in `docs/architecture-decisions/rp-3-9-public-profiles.md` (PC-346..PC-353). The owner approved the
+  layout before implementation and chose on four questions:
+  - **the whole card waits for a moderator** — name, bio and picture as one reading — and until one is passed there
+    is no public page at all (PC-347), because a profile is the one thing here whose every part is user-written;
+  - **the recipe page gains bylines now** (PC-348), read from a published profile and from nowhere else;
+  - **Recipes' publication event carries the author** as an optional field (PC-352), so a profile lists every recipe
+    its owner wrote, editorial and syndicated included — the one contract this prompt names between two services;
+  - **the handle is chosen once** and fixed afterwards (PC-349), so no link to a cook ever breaks.
+
+  The shape:
+
+  ```text
+  Recipes    RecipeVersionPublished.v1 + optional authorAccountId (and the internal published read)
+  Community  community.Profiles · community.ProfileEdits · community.Recipes + AuthorAccountId
+             Pictures now projects profile-photo as well as review-photo
+             GET /api/v1/profiles/{handle} (+ /recipes, /reviews, /made-its)  ·  GET/PUT /api/v1/me/profile
+             ModerationKinds.Profile · ProfileContentStates · the detail read's `profile`
+             a byline on every public review and every gallery card
+  Gateway    /api/v1/profiles (public-read) · /api/v1/me/profile (account)
+  Analytics  profile_saved v1 · hasText · hasPicture
+  Web        /profiles/:handle (public detail page) · /account/profile (settings)
+             byline.models · profile.models · profiles-api · profilePageStructuredData
+  ```
+
+- Differs from the prompt: **collections and badges are areas with an empty state**, because public collections are
+  RP.10.7's and badges RP.10.6's; **a profile's recipe cards carry no picture**, because Community's copy of the
+  publications holds a title, a slug and whether the recipe is public and is not a search document; **the recipe page
+  gained bylines**, which the prompt does not mention and PC-329 parked here; **Recipes was touched** for one optional
+  field on one event; and there is **no `[OperationLimit]`**, as every prompt since RP.0.8 has recorded — the
+  allowance is `Community:Profiles:MaxEditsADay`, counted from `community.ProfileEdits` (PC-353), an append-only row
+  per send, because a new reading withdraws the queue item before it and an allowance counted from the queue would
+  never have bitten.
+- Review: `@design-review` ran and ranked eleven findings, of which **two were defects, not preferences**, each now
+  fixed with a test that fails without it:
+  - **an automatic write sent what was being typed** — removing the picture, or a picture finishing its upload, sent
+    the live form, so a cook half-way through rewriting their bio would have sent those words to a moderator without
+    pressing Save. Both now send the name and the sentence the server holds. This is RP.3.8's own finding, in a file
+    written after it;
+  - **a picture that became ready during a save was dropped silently**, the write having returned early while
+    another was in flight. It now waits for that write and goes with the next.
+
+  Three more were real and are fixed: the Save was `disabled` while it waited, which drops the cook's focus to the
+  page (it is focusable with `aria-disabled` now, as every other form's Save is); a write's answer overwrote a name
+  or a sentence typed since; and a refused picture was said twice. Three were checked against the house pattern and
+  **not** changed, with the reason, in `docs/architecture-decisions/rp-3-9-public-profiles.md` — including the
+  reviewer's second "defect", a figure they could not see the server for: a profile's made-it count is Community's
+  count of **gallery** check-ins, not every check-in.
+- Verification: Community **198** (up from 172), Recipes **910** (up from 909), Platform **223** (up from 219: two
+  gateway routes, each with its own header theories), BuildingBlocks 217, Identity 163, Catalog 312, Media 141,
+  Search 187 (33 skipped), AI 308 (1 skipped, the pre-existing live check), and the web's **445 app specs** (up from
+  428) and 624 library specs, page contract clean with no new exemption (7 public pages, 16 signed-in), Prettier
+  clean, and `npm run build` clean for the library, the signed-in bundle and SSR. `dotnet format
+  --verify-no-changes` is clean on every project touched (its one complaint is pre-existing, in the AI service's data
+  layer, which this change does not touch). Community's OpenAPI snapshot was regenerated and read field by field:
+  **five new paths, twelve new schemas, `author` on a review and on a made-it, and `profile` on the moderators'
+  detail — nothing removed and nothing changed**; Recipes' events and OpenAPI snapshots each gained one nullable
+  field and nothing else. Community's events snapshot is untouched, because a profile publishes nothing. One
+  migration: two `community` tables, one column on `Recipes` and three indexes. **Not run:** the live AppHost, so the
+  loop from a browser through the emulator — an upload, Media's worker, `MediaReady`, a profile, its queue item, a
+  moderator's decision, the page — has never executed end to end; the pages were never opened in a browser, and no
+  Lighthouse figures were taken for the profile page.
+
 ## RP.3.10 Report, block and private profiles — MVP
 
 ```text

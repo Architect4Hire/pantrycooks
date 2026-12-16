@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
+  PcAvatarComponent,
   PcButtonComponent,
   PcCardComponent,
   PcCardGridComponent,
@@ -25,13 +27,16 @@ import { madeItWords, madeOnWords } from './recipe-words';
  * written and what it shows waits for a person (PC-336), so a recipe may honestly read "12 cooks have made this" with
  * three cards under it. Neither figure stands for the other, and the browser works out neither.
  *
- * **Published content only, and no names.** A check-in waiting for a moderator is nobody's business but its author's,
- * and Community holds no profile to put a name to until RP.3.9 — so a card is its day, its note and its photographs.
+ * **Published content only, and a name only where the cook published a profile** (CM-08, RP.3.9). A check-in waiting
+ * for a moderator is nobody's business but its author's; a published card carries the cook's name and links to their
+ * profile when they have one, and is otherwise its day, its note and its photographs.
  */
 @Component({
   selector: 'pc-recipe-made-its',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RouterLink,
+    PcAvatarComponent,
     PcButtonComponent,
     PcCardComponent,
     PcCardGridComponent,

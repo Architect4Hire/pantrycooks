@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
+  PcAvatarComponent,
   PcButtonComponent,
   PcNoticeComponent,
   PcRatingComponent,
@@ -19,15 +21,18 @@ import { ratingWords } from './recipe-words';
  * (`.claude/rules/seo-ssr.md`). "Show more" reads the next page in the browser; without script, the first page is
  * what there is.
  *
- * **Published words only, and no names.** A review waiting for a moderator is nobody's business but its author's,
- * and Community holds no profile to put a name to until RP.3.9 — so a review is its stars, its words and when they
- * were published.
+ * **Published words only, and a name only where its writer published a profile** (CM-08, RP.3.9, which closes
+ * PC-329). A review waiting for a moderator is nobody's business but its author's; a published one carries its
+ * writer's name and links to their profile when they have one, and is otherwise its stars, its words and when they
+ * were published — which is what every review read before profiles existed.
  */
 @Component({
   selector: 'pc-recipe-reviews',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
+    RouterLink,
+    PcAvatarComponent,
     PcButtonComponent,
     PcNoticeComponent,
     PcRatingComponent,

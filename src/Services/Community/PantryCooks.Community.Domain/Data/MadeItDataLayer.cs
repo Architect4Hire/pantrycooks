@@ -5,6 +5,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Profiles;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
@@ -24,8 +25,9 @@ internal interface IMadeItDataLayer
     /// <summary>
     /// A recipe's made-it figures and one page of its gallery, or nothing at all when the recipe is not public.
     /// </summary>
-    Task<(RecipeRatingSummary? Summary, List<RecipeMadeIt> MadeIts, Dictionary<Guid, CommunityPictureRecord> Pictures)>
-        ReadGalleryAsync(
+    Task<(RecipeRatingSummary? Summary, List<RecipeMadeIt> MadeIts,
+        Dictionary<Guid, CommunityPictureRecord> Pictures,
+        Dictionary<Guid, CommunityProfile> Bylines)> ReadGalleryAsync(
             Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken);
 
     /// <summary>One account's own check-in of one recipe for a day, with the recipe's figures beside it.</summary>
@@ -64,6 +66,7 @@ internal sealed class MadeItDataLayer(
     CommunityDbContext context,
     IMadeItRepository madeIts,
     IReviewRepository reviews,
+    IProfileRepository profiles,
     IModerationRepository items,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -73,7 +76,8 @@ internal sealed class MadeItDataLayer(
     public DateOnly Today() => DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
 
     public async Task<(RecipeRatingSummary? Summary, List<RecipeMadeIt> MadeIts,
-        Dictionary<Guid, CommunityPictureRecord> Pictures)> ReadGalleryAsync(
+        Dictionary<Guid, CommunityPictureRecord> Pictures,
+        Dictionary<Guid, CommunityProfile> Bylines)> ReadGalleryAsync(
             Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken)
     {
         // A recipe that has left the public takes its gallery with it: hidden content answers nothing publicly
@@ -82,7 +86,7 @@ internal sealed class MadeItDataLayer(
         // check-ins rather than having lost them.
         if (await reviews.FindRecipeAsync(recipeId, cancellationToken).ConfigureAwait(false) is { Hidden: true })
         {
-            return (null, [], []);
+            return (null, [], [], []);
         }
 
         var summary = await reviews.FindSummaryAsync(recipeId, cancellationToken).ConfigureAwait(false);
@@ -94,7 +98,18 @@ internal sealed class MadeItDataLayer(
                 [.. page.SelectMany(MadeItMapping.PublishedPhotos).Distinct()], cancellationToken)
             .ConfigureAwait(false);
 
-        return (summary, page, pictures);
+        // And one query for every byline on the page, rather than one per check-in (CM-08, RP.3.9). Only an author
+        // with a published profile is named; every other card shows the day, the note and the photographs, as every
+        // card did before profiles existed (PC-329).
+        var bylines = await profiles
+            .BylinesAsync(
+                [.. page.Where(madeIt => madeIt.AuthorAccountId != null)
+                    .Select(madeIt => madeIt.AuthorAccountId!.Value)
+                    .Distinct()],
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return (summary, page, pictures, bylines);
     }
 
     public async Task<(RecipeMadeIt? MadeIt, int TimesMade, RecipeRatingSummary? Summary,

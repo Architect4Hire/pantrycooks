@@ -15,6 +15,9 @@ export const RECIPE_PHOTO = 'recipe-photo';
 /** What a cook's own photograph of a dish is uploaded for: a review's, and an "I made it" check-in's (RP.3.8). */
 export const REVIEW_PHOTO = 'review-photo';
 
+/** What the picture on a cook's public profile is uploaded for (CM-08, RP.3.9): a face, not a dish. */
+export const PROFILE_PHOTO = 'profile-photo';
+
 /** One uploaded picture. */
 export interface MediaAsset {
   readonly id: string;

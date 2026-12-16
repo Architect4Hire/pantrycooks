@@ -9,7 +9,7 @@ do with a household's private data; published content is public and owned by its
 | Zone | Key | Examples | Who reads it |
 |---|---|---|---|
 | **Platform reference** | none | `Ingredient`, `IngredientAlias`, `MeasurementUnit`, `MeasurementConversion`, `Cuisine`, `DietaryTag`, `Allergen`, `CookingTechnique`, `EquipmentType`, `FoodCategory`, `Aisle`, taxonomy terms | everyone |
-| **Published content** | `AuthorAccountId` (+ editorial ownership) | published `Recipe`, `RecipeVersion`, `Article`, `RecipeReview` (its stars at once, its words once moderation has passed them, RP.3.7), `RecipeMadeIt` (its count at once, its note and photographs once moderation has passed them, RP.3.8), public `Collection`, public `PlanTemplate`, `Profile` | everyone, once published and not hidden by moderation |
+| **Published content** | `AuthorAccountId` (+ editorial ownership) | published `Recipe`, `RecipeVersion`, `Article`, `RecipeReview` (its stars at once, its words once moderation has passed them, RP.3.7), `RecipeMadeIt` (its count at once, its note and photographs once moderation has passed them, RP.3.8), public `Collection`, public `PlanTemplate`, `CommunityProfile` (nothing of it until moderation has passed a reading of the name, the bio and the picture together, RP.3.9) | everyone, once published and not hidden by moderation |
 | **Household-owned** | `HouseholdId` | `PantryItem`, `ShoppingList`, `ShoppingListLine`, `MealPlan`, `MealPlanSlot`, `HouseholdProfile`, `HouseholdMember` preferences, `GroceryConnection`, product choices | members of that household only |
 | **Account-owned** | `AccountId` | `RecipeBoxSave`, `RecipeBoxFolder`, `RecipeSubmission`, private notes and personal edits, imported recipes, AI-adapted variants, drafts and submissions before publication, preferences, consent, notification settings, saved searches | that account only |
 
@@ -41,7 +41,10 @@ moderation, not a copy into a public table.
   `rp-3-2-moderation-queue.md`, PC-260, widened in RP.3.7 to clear the author from every rating it wrote while
   keeping the row and the recipe's average, `rp-3-7-ratings-reviews.md`, and again in RP.3.8 to keep every check-in
   without its author, take a note nobody passed, and delete the photographs Media deletes the bytes of,
-  `rp-3-8-made-it-check-ins.md`, PC-345, and by the AI service in RP.3.3, the first service all of whose data is one
+  `rp-3-8-made-it-check-ins.md`, PC-345, and again in RP.3.9 to **delete** that account's public profile outright and
+  clear it from whose recipes its copy of the publications says they are, `rp-3-9-public-profiles.md`, PC-350 — the
+  one row Community deletes rather than anonymises, because a profile *is* the person, and every byline of theirs is
+  read from it; and by the AI service in RP.3.3, the first service all of whose data is one
   account's own and is therefore all deleted, `rp-3-3-ai-gateway.md`, PC-282). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its

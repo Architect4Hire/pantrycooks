@@ -49,7 +49,12 @@ internal static class RecipePublication
             publishedAt,
             recipe.UpdatedAt,
             [.. tags.Diets.Select(tag => new PublishedRecipeTagV1(tag.Key, tag.State))],
-            [.. tags.Allergens.Select(tag => new PublishedRecipeTagV1(tag.Key, tag.State))]);
+            [.. tags.Allergens.Select(tag => new PublishedRecipeTagV1(tag.Key, tag.State))],
+
+            // Who wrote it, for a consumer that answers for that account's own content — Community's public profiles
+            // (RP.3.9). Null once the account has been deleted, because the recipe keeps its row and loses its author
+            // (PC-137), and a profile that is gone has nothing to list.
+            recipe.AuthorAccountId);
     }
 
     /// <summary>The canonical ingredient a line's parse names, when that parse is trusted (PC-145); never a guess.</summary>

@@ -5,6 +5,7 @@ import { HUB_KINDS } from './models/hub.models';
 import { browsePageResolver } from './public/browse/browse-page.resolver';
 import { homePageResolver } from './public/home/home-page.resolver';
 import { hubPageResolver } from './public/hub/hub-page.resolver';
+import { profilePageResolver } from './public/profile/profile-page.resolver';
 import { COOK_PATH, recipePageResolver } from './public/recipe/recipe-page.resolver';
 import { searchPageResolver } from './public/search/search-page.resolver';
 
@@ -71,6 +72,14 @@ const pages: Routes = [
     runGuardsAndResolvers: 'paramsChange' as const,
     loadComponent: () => import('./public/hub/hub-page.component').then((m) => m.HubPageComponent),
   })),
+  {
+    // A cook's public profile (RP.3.9): read before the page renders, which also sets the response's 404 or 503. A
+    // new handle reads again. The address and the API route say the same word, as a hub's do (RP.1.18).
+    path: 'profiles/:handle',
+    resolve: { profile: profilePageResolver },
+    runGuardsAndResolvers: 'paramsChange',
+    loadComponent: () => import('./public/profile/profile-page.component').then((m) => m.ProfilePageComponent),
+  },
   {
     // The design-system showcase (RP.0.4): every part of @pantry-cooks/ui, server-rendered so each is proven safe
     // to render on the server, and marked noindex by the page itself. Outside the page contract by design.

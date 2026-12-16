@@ -15,11 +15,13 @@ public static class CommunityService
 /// is one of its own to act on.
 /// </summary>
 /// <remarks>
-/// One queue holds all five (<c>.claude/rules/community.md</c>, "Moderation"). <see cref="RecipeSubmission"/> is
-/// Recipes', queued by event; <see cref="Review"/> (RP.3.7) and <see cref="MadeIt"/> (RP.3.8) are Community's own,
-/// queued in the transaction that writes the thing. <see cref="Photo"/> and <see cref="Report"/> have no producer
-/// yet: reports arrive with RP.3.10, and a photograph is judged with the check-in it is on rather than one item per
-/// picture (RP.3.8, PC-337), so <see cref="Photo"/> awaits a prompt that needs a decision about one picture alone.
+/// One queue holds all six (<c>.claude/rules/community.md</c>, "Moderation"). <see cref="RecipeSubmission"/> is
+/// Recipes', queued by event; <see cref="Review"/> (RP.3.7), <see cref="MadeIt"/> (RP.3.8) and
+/// <see cref="Profile"/> (RP.3.9) are Community's own, queued in the transaction that writes the thing.
+/// <see cref="Photo"/> and <see cref="Report"/> have no producer yet: reports arrive with RP.3.10, and a photograph
+/// is judged with the check-in it is on rather than one item per picture (RP.3.8, PC-337), so <see cref="Photo"/>
+/// awaits a prompt that needs a decision about one picture alone — a profile's picture is judged with the name and
+/// the bio beside it, for the same reason.
 /// </remarks>
 public static class ModerationKinds
 {
@@ -36,13 +38,21 @@ public static class ModerationKinds
     /// </summary>
     public const string MadeIt = "made-it";
 
+    /// <summary>
+    /// One cook's public profile (CM-08, RP.3.9): the display name, the bio and the picture, judged together in one
+    /// decision, because that is what a stranger reads as one thing and because a name is as public as a sentence.
+    /// Until a reading has been passed there is no public page, so this is the one kind of Community's own whose
+    /// subject has nothing public at all while it waits.
+    /// </summary>
+    public const string Profile = "profile";
+
     /// <summary>A photograph judged on its own. No producer yet (RP.3.8, PC-337).</summary>
     public const string Photo = "photo";
 
     /// <summary>Something a member reported (RP.3.10).</summary>
     public const string Report = "report";
 
-    public static IReadOnlyList<string> All { get; } = [RecipeSubmission, Review, MadeIt, Photo, Report];
+    public static IReadOnlyList<string> All { get; } = [RecipeSubmission, Review, MadeIt, Profile, Photo, Report];
 }
 
 /// <summary>

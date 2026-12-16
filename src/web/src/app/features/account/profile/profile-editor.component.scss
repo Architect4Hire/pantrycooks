@@ -1,0 +1,36 @@
+// The form's own rhythm; its sections, fields, uploader and notices are the library's.
+.profile-form {
+  display: grid;
+  gap: var(--pc-space-5);
+}
+
+// The handle once it is fixed: the address, and the way to the page it is read at.
+.fixed-handle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-3);
+  margin: 0;
+  font-weight: 600;
+}
+
+.picture {
+  display: grid;
+  justify-items: start;
+  gap: var(--pc-space-2);
+  margin: 0;
+}
+
+.save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-4);
+}
+
+// The form's own save state, beside its Save, as DESIGN-SYSTEM.md has it.
+.saved {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}

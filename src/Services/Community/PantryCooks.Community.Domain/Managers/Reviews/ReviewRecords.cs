@@ -57,7 +57,12 @@ internal sealed record ReviewDecision(
 /// <param name="Slug">The slug its page is read by.</param>
 /// <param name="PublishedAt">When it first became public.</param>
 internal sealed record CommunityRecipeUpdate(
-    Guid RecipeId, long Revision, string Title, string Slug, DateTimeOffset PublishedAt)
+    Guid RecipeId,
+    long Revision,
+    string Title,
+    string Slug,
+    DateTimeOffset PublishedAt,
+    Guid? AuthorAccountId = null)
 {
     /// <summary>Why this recipe cannot be copied, or null when it can.</summary>
     public string? Problem() =>

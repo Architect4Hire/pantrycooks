@@ -518,3 +518,20 @@ internal static class MadeItPicturePurpose
     public static bool IsAllowed(string purpose) =>
         string.Equals(purpose, MediaPurposes.ReviewPhoto, StringComparison.Ordinal);
 }
+
+/// <summary>
+/// What Community's projection of <c>Media.MediaReady</c> keeps at all: the purposes Community itself draws.
+/// </summary>
+/// <remarks>
+/// Two — a check-in's photograph (RP.3.8) and a profile's picture (RP.3.9). A recipe's own photograph is Recipes'
+/// to draw, and a copy of it here would be rows nothing reads and an account's deletion still has to find
+/// (PC-342's reasoning, now that Community draws two things rather than one). Keeping a picture is not the same
+/// question as letting a feature name one: a face is not a picture of a dish, so each feature has its own gate above
+/// this.
+/// </remarks>
+internal static class CommunityPicturePurposes
+{
+    public static bool IsProjected(string purpose) =>
+        string.Equals(purpose, MediaPurposes.ReviewPhoto, StringComparison.Ordinal)
+        || string.Equals(purpose, MediaPurposes.ProfilePhoto, StringComparison.Ordinal);
+}

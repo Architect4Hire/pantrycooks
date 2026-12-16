@@ -262,6 +262,11 @@
             "nullable": false
           }
         ]
+      },
+      {
+        "name": "authorAccountId",
+        "type": "Guid",
+        "nullable": true
       }
     ]
   },
