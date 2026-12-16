@@ -65,7 +65,7 @@ public class RunFailureTests
     {
         await using var host = await AiHost.CreateAsync(withCapability: true);
 
-        // Exactly what a development host with Foundry:Azure off registers.
+        // Exactly what a development host with Models:AzureOpenAi off registers.
         host.Provider.Throws(new Domain.Gateways.AiProviderNotConfiguredException("chat"));
 
         var taskId = Guid.CreateVersion7();

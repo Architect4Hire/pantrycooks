@@ -11,9 +11,11 @@ using PantryCooks.Community.Domain.Facade;
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.Community.Domain.Business;
 using PantryCooks.Community.Domain.Gateways;
+using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Identity.Contracts;
+using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Contracts;
 
 namespace PantryCooks.Community.Tests.Support;
@@ -51,8 +53,13 @@ public sealed class CommunityHost : IAsyncDisposable
     /// <param name="reviews">
     /// What this deployment decides about ratings and reviews (RP.3.7). Left alone it is what the service ships.
     /// </param>
+    /// <param name="madeIts">
+    /// What this deployment decides about check-ins (RP.3.8). Left alone it is what the service ships.
+    /// </param>
     public static async Task<CommunityHost> CreateAsync(
-        Action<CommunityModerationOptions>? moderation = null, Action<CommunityReviewOptions>? reviews = null)
+        Action<CommunityModerationOptions>? moderation = null,
+        Action<CommunityReviewOptions>? reviews = null,
+        Action<CommunityMadeItOptions>? madeIts = null)
     {
         var caller = new TestCaller();
         var recipes = new FakeRecipesPublication();
@@ -66,12 +73,14 @@ public sealed class CommunityHost : IAsyncDisposable
                     services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
                     services.Configure<CommunityModerationOptions>(options => moderation?.Invoke(options));
                     services.Configure<CommunityReviewOptions>(options => reviews?.Invoke(options));
+                    services.Configure<CommunityMadeItOptions>(options => madeIts?.Invoke(options));
                     services.Replace(ServiceDescriptor.Scoped<IRecipesPublicationGateway>(_ => recipes));
                     services.AddScoped<RecipeSubmittedConsumer>();
                     services.AddScoped<RecipePublishedConsumer>();
                     services.AddScoped<RecipeHiddenFromReviewsConsumer>();
                     services.AddScoped<ModerationScoredConsumer>();
                     services.AddScoped<AiTaskFailedConsumer>();
+                    services.AddScoped<MediaReadyConsumer>();
                     services.AddScoped<AccountDeletionRequestedConsumer>();
                 },
                 messaging => messaging
@@ -80,6 +89,7 @@ public sealed class CommunityHost : IAsyncDisposable
                     .Subscribe<RecipeHiddenV1, RecipeHiddenFromReviewsConsumer>()
                     .Subscribe<ModerationScoredV1, ModerationScoredConsumer>()
                     .Subscribe<AiTaskFailedV1, AiTaskFailedConsumer>()
+                    .Subscribe<MediaReadyV1, MediaReadyConsumer>()
                     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
             caller,
             recipes);
@@ -277,6 +287,113 @@ public sealed class CommunityHost : IAsyncDisposable
     public Task<Guid> ReviewIdAsync(Guid recipeId, Guid accountId) =>
         Host.QueryAsync(async context => (await context.Set<RecipeReview>().AsNoTracking()
             .SingleAsync(review => review.RecipeId == recipeId && review.AuthorAccountId == accountId)).Id);
+
+    /// <summary>One call to the public read of a recipe's made-it figures and its gallery (CM-04, RP.3.8).</summary>
+    public Task<T> MadeIts<T>(Func<IRecipeMadeItFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeMadeItFacade>()));
+
+    /// <summary>
+    /// Signs in as <paramref name="accountId"/>, runs one call to that account's own check-in, and signs back in as
+    /// the moderator — so a test can check in as a cook and then decide as a moderator without saying so each time.
+    /// </summary>
+    public async Task<T> MyMadeItAs<T>(Guid accountId, Func<IMyMadeItFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+
+        try
+        {
+            return await Host.InScopeAsync(provider => call(provider.GetRequiredService<IMyMadeItFacade>()));
+        }
+        finally
+        {
+            Caller.SignedIn(ModeratorAccountId, PlatformRoleNames.Moderator);
+        }
+    }
+
+    /// <summary>
+    /// Delivers one <c>Media.MediaReady.v1</c> through the consumer host, so Community's projection holds the
+    /// picture — which is what a check-in's photograph is checked against.
+    /// </summary>
+    public Task<DeliveryResult> ReadyPictureAsync(
+        Guid assetId,
+        Guid ownerAccountId,
+        string purpose = MediaPurposes.ReviewPhoto,
+        string? altText = "A bowl of soup",
+        IReadOnlyList<MediaRenditionV1>? renditions = null,
+        Action<Envelope>? envelope = null) =>
+        Host.DeliverAsync(
+            new MediaReadyV1(
+                assetId,
+                Guid.CreateVersion7(),
+                ownerAccountId.ToString(),
+                purpose,
+                1600,
+                1200,
+                altText,
+                null,
+                null,
+                Host.Clock.UtcNow,
+                renditions ??
+                [
+                    new(Guid.CreateVersion7(), "avif", "image/avif", 640, 480, 40_000),
+                    new(Guid.CreateVersion7(), "webp", "image/webp", 640, 480, 60_000),
+                    new(Guid.CreateVersion7(), "jpeg", "image/jpeg", 640, 480, 90_000),
+                ]),
+            envelope);
+
+    /// <summary>A ready review photograph of <paramref name="ownerAccountId"/>'s, and its asset id.</summary>
+    public async Task<Guid> PictureAsync(Guid ownerAccountId, string purpose = MediaPurposes.ReviewPhoto)
+    {
+        var assetId = Guid.CreateVersion7();
+        var delivered = await ReadyPictureAsync(assetId, ownerAccountId, purpose);
+        Assert.Equal(DeliveryKind.Completed, delivered.Kind);
+        return assetId;
+    }
+
+    /// <summary>Publishes a recipe and checks in on it as <paramref name="accountId"/>, which must succeed.</summary>
+    public async Task<MyMadeItServiceModel> CheckedInAsync(
+        Guid recipeId,
+        Guid accountId,
+        string? note = null,
+        IReadOnlyList<Guid>? photoAssetIds = null,
+        bool publishRecipe = true)
+    {
+        if (publishRecipe)
+        {
+            var published = await PublishRecipeAsync(recipeId);
+            Assert.Equal(DeliveryKind.Completed, published.Kind);
+        }
+
+        var written = await MyMadeItAs(accountId, madeIts => madeIts.WriteAsync(
+            recipeId, new WriteMadeItViewModel(note, photoAssetIds), CancellationToken.None));
+
+        Assert.True(written.Succeeded, written.Error?.Code);
+        return written.Value!;
+    }
+
+    /// <summary>The item in the queue for one account's check-in content, or null when there is none.</summary>
+    public async Task<ModerationItemServiceModel?> QueuedMadeItAsync(Guid accountId)
+    {
+        var queue = await Moderation(moderation =>
+            moderation.ListAsync(ModerationBusiness.AnyState, null, null, null, null, CancellationToken.None));
+
+        Assert.True(queue.Succeeded, queue.Error?.Code);
+
+        // The newest reading of this account's content: the queue orders by when an item was queued, and two
+        // readings written at the same instant of a test's clock tie there, so the version says which is newer.
+        return queue.Value!.Items
+            .Where(item => item.Kind == Contracts.ModerationKinds.MadeIt && item.AuthorAccountId == accountId)
+            .OrderByDescending(item => item.SubjectVersion)
+            .FirstOrDefault();
+    }
+
+    /// <summary>A recipe's made-it figures and the gallery as a visitor reads them.</summary>
+    public async Task<RecipeMadeItsServiceModel> GalleryAsync(Guid recipeId, string? cursor = null, int? limit = null)
+    {
+        var read = await MadeIts(madeIts => madeIts.ReadAsync(recipeId, cursor, limit, CancellationToken.None));
+        Assert.True(read.Succeeded, read.Error?.Code);
+        return read.Value!;
+    }
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
 }

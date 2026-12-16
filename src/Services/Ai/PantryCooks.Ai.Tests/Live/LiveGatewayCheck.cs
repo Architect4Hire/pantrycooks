@@ -160,7 +160,7 @@ public sealed class LiveGatewayCheck
         services.AddSingleton<IAiFailureClassifier, OpenAiFailureClassifier>();
         services.AddSingleton(Options.Create(new AiGatewayOptions
         {
-            ProviderName = "foundry",
+            ProviderName = "azure-openai",
             ModelName = connection.DeploymentId,
             ModelDeployment = connection.DeploymentId,
         }));

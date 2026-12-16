@@ -5,9 +5,11 @@
     <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
     <ProjectReference Include="..\PantryCooks.Community.Domain\PantryCooks.Community.Domain.csproj" />
 
-    <!-- Community takes its queue items from Recipes' RecipeSubmitted and answers Identity's AccountDeletionRequested;
-         only their Contracts cross the boundary. -->
+    <!-- Community takes its queue items from Recipes' RecipeSubmitted, answers Identity's AccountDeletionRequested,
+         and projects Media's MediaReady for the photographs on a check-in (CM-04, RP.3.8); only their Contracts cross
+         the boundary. -->
     <ProjectReference Include="..\..\Identity\PantryCooks.Identity.Contracts\PantryCooks.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
     <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
   </ItemGroup>
 

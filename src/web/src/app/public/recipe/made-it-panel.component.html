@@ -1,0 +1,145 @@
+<pc-topic-card heading="I made this">
+  <!-- One block per slot, each the slot's only root: content projection looks through one control-flow block, not a
+       block inside another. -->
+  @if (!signedIn()) {
+    <p>Sign in to say you made this, and show how it turned out.</p>
+  }
+  @if (!signedIn()) {
+    <a pcTopicCardActions pcButton variant="secondary" [href]="signInHref"
+      >Sign in<span class="pc-sr-only"> to say you made this recipe</span></a
+    >
+  }
+
+  @if (signedIn()) {
+    <div class="made-it">
+      <!-- The live region exists before it has anything to say, so what lands in it is announced
+           (`DESIGN-SYSTEM.md`, pc-notice: a live region must exist before it has text). -->
+      <pc-notice tone="success" role="status" [quiet]="!saved() || problem() !== null">{{
+        saved() && !problem() ? 'Saved.' : ''
+      }}</pc-notice>
+
+      @switch (state()) {
+        @case ('loading') {
+          <!-- The shape of what is coming, and one sentence said rather than shown. Nothing may be written yet: the
+               save replaces the day's check-in, and this panel does not know what the day holds. -->
+          <div class="waiting" aria-busy="true">
+            <p class="pc-sr-only" role="status">Reading your check-in.</p>
+            <pc-skeleton shape="line" [count]="2" />
+            <pc-skeleton shape="block" />
+          </div>
+        }
+        @case ('failed') {
+          <pc-notice tone="error" role="alert">
+            PantryCooks couldn’t read your check-in just now, so it can’t be changed without losing what you already
+            showed.
+          </pc-notice>
+        }
+        @case ('ready') {
+          @if (timesMade(); as made) {
+            <p class="times"
+              >{{ made }}
+              @if (madeOn(); as day) {
+                <span class="when">· last on {{ day }}</span>
+              }
+            </p>
+          }
+          @if (!checkedInToday()) {
+            <p class="prompt">Cooked it today? Say so, and add a photo or a note if you like.</p>
+          }
+
+          <pc-field
+            forId="your-made-it-note"
+            label="How did it go?"
+            hint="Optional. A moderator reads it before anyone else does."
+            [error]="noteError()"
+          >
+            <textarea
+              id="your-made-it-note"
+              rows="3"
+              [maxLength]="maxLength"
+              [value]="note()"
+              (input)="typed($event)"
+              placeholder="What you changed, how it turned out, who ate it."
+            ></textarea>
+          </pc-field>
+
+          @if (photos().length > 0) {
+            <ul class="photos">
+              @for (photo of photos(); track photo.assetId; let index = $index) {
+                <li>
+                  <figure>
+                    <pc-recipe-picture [picture]="photo" sizes="8rem" />
+                    <figcaption>
+                      <button
+                        pcButton
+                        variant="text"
+                        size="sm"
+                        type="button"
+                        [disabled]="!canWrite()"
+                        (click)="removePhoto(photo.assetId)"
+                      >
+                        <pc-icon name="trash" />Remove<span class="pc-sr-only">
+                          photo {{ index + 1 }} of {{ photos().length }}</span
+                        >
+                      </button>
+                    </figcaption>
+                  </figure>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (photoError(); as said) {
+            <pc-notice tone="error" role="alert">{{ said }}</pc-notice>
+          }
+
+          @if (canAddPhoto()) {
+            <pc-uploader
+              label="Add a photo"
+              hint="JPEG, PNG or WebP. Up to {{ maxPhotos }} on one check-in."
+              accept="image/jpeg,image/png,image/webp"
+              [multiple]="true"
+              [items]="uploads()"
+              (filesSelected)="upload($event)"
+              (remove)="removeUpload($event)"
+            />
+          }
+
+          <!-- Where the content is, in the server's own words. These are states, not events, so they are not
+               announced as alerts: the moderator's reason is read where it sits. -->
+          @switch (contentState()) {
+            @case ('pending') {
+              <pc-notice>What you showed is with the moderators. Your check-in is already counted.</pc-notice>
+            }
+            @case ('published') {
+              <pc-notice tone="success">What you showed is on this page.</pc-notice>
+            }
+            @case ('rejected') {
+              <pc-notice tone="warning">
+                A moderator did not publish what you showed{{ reason() ? ': ' + reason() : '.' }} Your check-in still
+                counts.
+              </pc-notice>
+            }
+            @case ('changes-requested') {
+              <pc-notice tone="warning">
+                A moderator asked for a change{{ reason() ? ': ' + reason() : '.' }} Edit it and save again.
+              </pc-notice>
+            }
+          }
+
+          @if (problemMessage(); as said) {
+            <pc-notice tone="error" role="alert">{{ said }}</pc-notice>
+          }
+        }
+      }
+    </div>
+  }
+  @if (signedIn() && state() === 'failed') {
+    <button pcTopicCardActions pcButton variant="secondary" type="button" (click)="load()">Try again</button>
+  }
+  @if (signedIn() && state() !== 'failed') {
+    <button pcTopicCardActions pcButton type="button" [busy]="saving()" [disabled]="!canWrite()" (click)="save()">
+      {{ saving() ? 'Saving…' : checkedInToday() ? 'Save changes' : 'I made this' }}
+    </button>
+  }
+</pc-topic-card>

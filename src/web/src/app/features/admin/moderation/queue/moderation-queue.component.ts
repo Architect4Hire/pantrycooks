@@ -32,6 +32,8 @@ import {
   ModerationKind,
   ModerationStateFilter,
 } from '../../../../models/moderation.models';
+import { RecipePictureComponent } from '../../../../public/recipe/recipe-picture.component';
+import { madeOnWords } from '../../../../public/recipe/recipe-words';
 import { ModerationApiService } from '../../../../services/moderation-api.service';
 import {
   DECISION_SENTENCES,
@@ -88,6 +90,7 @@ const DECISIONS: readonly ModerationDecision[] = ['approved', 'rejected', 'chang
     PcSelectFieldComponent,
     PcStatusPillComponent,
     PcToolbarComponent,
+    RecipePictureComponent,
   ],
   templateUrl: './moderation-queue.component.html',
   styleUrl: './moderation-queue.component.scss',
@@ -98,6 +101,8 @@ export class ModerationQueueComponent {
   protected readonly states = STATES;
   protected readonly decisions = DECISIONS;
   protected readonly kinds = MODERATION_KINDS;
+  /** A day written as a date, in UTC, so a moderator east of UTC is not shown the wrong day. */
+  protected readonly madeOnWords = madeOnWords;
   protected readonly kindWords = KIND_WORDS;
   protected readonly stateWords = STATE_WORDS;
   protected readonly decisionWords = DECISION_WORDS;
@@ -118,6 +123,13 @@ export class ModerationQueueComponent {
   protected readonly moreProblem = signal<Problem | null>(null);
   /** Said once a page has arrived: how many are shown, and whether there are more. */
   protected readonly summary = signal('');
+
+  /**
+   * The words typed about an item and not yet sent, by item id. Kept so that closing the drawer — by Escape, by the
+   * scrim or by Close — does not destroy a refusal's reason, which is the one thing in the drawer the server cannot
+   * answer again.
+   */
+  private readonly draftReasons = new Map<string, string>();
 
   /** The item being reviewed in the drawer, or null when it is shut. */
   protected readonly reviewing = signal<ModerationItemDetail | null>(null);
@@ -165,16 +177,33 @@ export class ModerationQueueComponent {
 
   protected review(item: ModerationItem): void {
     this.decision.set('approved');
-    this.reason.set('');
     this.decisionProblem.set(null);
     this.notice.set('');
 
+    // The words a moderator had typed about *this* item come back with it. Escape, the scrim and Close all shut the
+    // drawer, and a refusal's reason is the one thing in it that cannot be read again from the server — so it is
+    // kept rather than lost (`.claude/rules/frontend.md`: unsaved edits survive). The drawer does not yet *ask*
+    // before discarding, which `DESIGN-SYSTEM.md` wants through `ConfirmService`; that service does not exist in
+    // this workspace, so no page can, and the prompt that builds it takes this over.
+    this.reason.set(this.draftReasons.get(item.id) ?? '');
+
     // Opened with what the list already holds, so the drawer draws at once; the history arrives beside it.
-    this.reviewing.set({ item, decisions: [] });
+    this.reviewing.set({ item, decisions: [], review: null, madeIt: null });
     void this.loadDetail(item.id);
   }
 
   protected closeReview(): void {
+    const open = this.reviewing();
+    const typed = this.reason().trim();
+
+    if (open !== null) {
+      if (typed.length > 0) {
+        this.draftReasons.set(open.item.id, this.reason());
+      } else {
+        this.draftReasons.delete(open.item.id);
+      }
+    }
+
     this.reviewing.set(null);
     this.decisionProblem.set(null);
   }
@@ -202,7 +231,11 @@ export class ModerationQueueComponent {
     }
 
     const item = decided.value.item;
+
+    // The words were sent, so the kept draft goes with them: they are in the decision's own record now.
+    this.draftReasons.delete(item.id);
     this.reviewing.set(null);
+    this.reason.set('');
     this.notice.set(`${this.stateWords[item.state]}: ${item.title}.`);
 
     // The row says what the server now holds, and the waiting count is read again with the page.

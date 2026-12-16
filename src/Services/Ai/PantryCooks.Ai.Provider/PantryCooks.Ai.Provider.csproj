@@ -5,10 +5,10 @@
     PantryCooks.Ai.Domain depends on IChatClient and IEmbeddingGenerator alone, and AiBoundaryTests fails if a
     provider type ever reaches it.
 
-    The OpenAI client rather than a provider-specific one: Microsoft Foundry serves the OpenAI-compatible routes, and
-    so does Foundry Local in development, so one client reaches a cloud deployment and a local model without a second
-    SDK or a second code path. The endpoint comes from a connection string the AppHost composed; the client appends
-    the rest.
+    The OpenAI client rather than Azure.AI.OpenAI: an Azure OpenAI resource's `/openai/v1` route carries no
+    `api-version` and is served to the stock OpenAI client (PC-281), and so is any other OpenAI-compatible server — a
+    local model included — so one client reaches every provider without a second SDK or a second code path. The
+    endpoint comes from a connection string the AppHost composed; the client appends the rest.
   -->
 
   <ItemGroup>

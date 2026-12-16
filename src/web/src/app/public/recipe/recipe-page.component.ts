@@ -43,6 +43,8 @@ import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService, unitsParam } from '../..
 import { SessionService } from '../../services/session.service';
 import { KitchenPanelComponent } from './kitchen-panel.component';
 import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
+import { MadeItPanelComponent } from './made-it-panel.component';
+import { RecipeMadeItsComponent } from './recipe-made-its.component';
 import { RecipeReviewsComponent } from './recipe-reviews.component';
 import { YourRatingPanelComponent } from './your-rating-panel.component';
 import { RecipeHead } from './recipe-head';
@@ -125,6 +127,8 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     TimersTrayComponent,
     KitchenPanelComponent,
     RecipeBoxPanelComponent,
+    MadeItPanelComponent,
+    RecipeMadeItsComponent,
     RecipeReviewsComponent,
     YourRatingPanelComponent,
     RecipePictureComponent,
@@ -256,6 +260,12 @@ export class RecipePageComponent {
   protected readonly reviews = computed(() => {
     const page = this.page();
     return page.kind === 'ready' ? page.reviews : null;
+  });
+
+  /** The recipe's made-it figures and the first page of its gallery, or null (CM-04, RP.3.8). */
+  protected readonly madeIts = computed(() => {
+    const page = this.page();
+    return page.kind === 'ready' ? page.madeIts : null;
   });
 
   protected readonly readAt = computed(() => {

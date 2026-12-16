@@ -7,6 +7,7 @@ import { ModerationDecision, ModerationKind, ModerationState } from '../../../mo
 export const KIND_WORDS: Readonly<Record<ModerationKind, string>> = {
   'recipe-submission': 'Recipe',
   review: 'Review',
+  'made-it': 'Made it',
   photo: 'Photo',
   report: 'Report',
 };
@@ -38,7 +39,9 @@ export function stateTone(state: ModerationState): PcStatusPillTone {
 }
 
 export function kindTone(kind: ModerationKind): PcTone {
-  return kind === 'recipe-submission' ? 'basil' : kind === 'report' ? 'tomato' : 'neutral';
+  if (kind === 'recipe-submission') return 'basil';
+  if (kind === 'report') return 'tomato';
+  return kind === 'made-it' ? 'amber' : 'neutral';
 }
 
 /** Whether a decision is refused without the moderator's words (PC-258). The server refuses it either way. */

@@ -47,30 +47,33 @@ var cache = builder.AddRedis("cache");
 ```
 Consume with `builder.AddRedisDistributedCache("cache")`.
 
-**Microsoft Foundry** — the AI provider (copied from CreatorPantry's B-15). Confirm package status against the installed Aspire version:
+**The model deployments** — **not** an Aspire model resource. RP.3.3 declares none, by either name (PC-281):
+`AddAzureOpenAI()` provisions a resource, which is not what a developer pointing at one they already own needs, and
+`AddFoundry(...).RunAsFoundryLocal()` drives a Foundry CLI command that was renamed, so the resource never starts
+(microsoft/aspire#20189). What the AppHost does instead is compose a connection string per deployment from
+parameters, so the key is resolved at the point it reaches a resource and never read into the AppHost's own
+configuration:
 ```csharp
-// Aspire.Hosting.Foundry. RunAsFoundryLocal() needs the Foundry CLI on the machine, which is why
-// AppHost.cs gates the whole block on Foundry:Enabled.
-var foundry = builder.AddFoundry("foundry").RunAsFoundryLocal();
+// Gated on Models:AzureOpenAi, so a machine with no model account is never prompted.
+var endpoint = builder.AddParameter("azure-openai-endpoint");            // .../openai/v1 — no api-version
+var key      = builder.AddParameter("azure-openai-key", secret: true);
+var chat     = builder.AddParameter("azure-openai-chat-deployment");
 
-// Model name/version/format come from configuration, so take the string overload rather than a
-// FoundryModels.Local.* constant.
-var chat       = foundry.AddDeployment("chat", "phi-4-mini", "5", "Microsoft");
-var embeddings = foundry.AddDeployment("embeddings", "qwen3-embedding-0.6b", "1", "Microsoft");
-```
-Consume with `Aspire.Azure.AI.Inference` — two different client types, so neither needs a service key:
-```csharp
-builder.AddAzureChatCompletionsClient("chat").AddChatClient();            // non-keyed IChatClient
-builder.AddAzureEmbeddingsClient("embeddings").AddEmbeddingGenerator();   // non-keyed IEmbeddingGenerator
-```
-Both read `ConnectionStrings:<name>`, take the deployment name from it, and register the
-`Microsoft.Extensions.AI` trace sources and meters themselves — ServiceDefaults needs no change. No API key
-belongs in configuration: Foundry Local publishes its own key in the connection string, and Azure mode
-publishes none and uses the ambient Azure credential.
+var resource = builder.AddConnectionString(
+    "chat",
+    ReferenceExpression.Create($"Endpoint={endpoint};Key={key};DeploymentId={chat}"));
 
-Chat and embedding deployments stay **separate named resources** so they can be sized, swapped and traced
-independently. This wiring belongs in the AI service's `PantryCooks.Ai.Provider`, the only assembly allowed to name a
-provider SDK; no other service references a model resource.
+ai.Api.WithReference(resource);
+aiWorker.WithReference(resource);                                        // the Worker is what actually calls
+```
+Consumed by `PantryCooks.Ai.Provider.AddAiProvider()`, which parses the three fields and registers `IChatClient` and
+`IEmbeddingGenerator` over the stock **OpenAI** client — one client for Azure OpenAI's `/openai/v1` route and for any
+other OpenAI-compatible server. All three fields or none: a half-made connection string must read "not configured",
+and outside Development a missing one is a startup failure rather than a fallback.
+
+Chat and embeddings stay **separate named connections** so they can be sized, swapped and traced independently. This
+wiring belongs in `PantryCooks.Ai.Provider`, the only assembly allowed to name a provider SDK; no other service
+references a model.
 
 **Another project**:
 ```csharp

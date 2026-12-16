@@ -23,8 +23,9 @@ public static class AiProviderRegistration
     /// <remarks>
     /// <para>
     /// Each deployment is decided on its own, because they are independent resources. Chat without embeddings is a
-    /// real intermediate state — a chat model is cheap to point at Foundry Local, embeddings are not useful until
-    /// there is a vector column to fill — and one missing deployment must not take the other's client away.
+    /// real intermediate state — a chat model is cheap to point at a local OpenAI-compatible server, embeddings are
+    /// not useful until there is a vector column to fill — and one missing deployment must not take the other's
+    /// client away.
     /// </para>
     /// <para>
     /// <b>Outside Development a missing deployment is a startup failure rather than a fallback.</b> The fallback
@@ -54,7 +55,7 @@ public static class AiProviderRegistration
             // name one in its reply.
             builder.Services.Configure<AiGatewayOptions>(options =>
             {
-                options.ProviderName = "foundry";
+                options.ProviderName = "azure-openai";
                 options.ModelName = chat.DeploymentId;
                 options.ModelDeployment = chat.DeploymentId;
             });

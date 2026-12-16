@@ -30,10 +30,11 @@ infrastructure in manual setup scripts or developer-specific configuration.
   reports clean without looking.
 - Configured chat and embedding model resources, given to the AI service's Api and Worker only (RP.3.3). Each is one
   connection string — `Endpoint=…;Key=…;DeploymentId=…` — composed from parameters, under the names `chat` and
-  `embeddings`. `RunAsFoundryLocal()` is **not** used: Aspire's Foundry integration drives the CLI's `foundry service`
-  command, which the CLI renamed to `foundry server`, so the resource fails to start and everything waiting on it
-  stalls (microsoft/aspire#20189, PC-281). A developer running Foundry Local supplies its endpoint as a connection
-  string, which is the same pass-through path as any other OpenAI-compatible server.
+  `embeddings`. **No Aspire model resource is declared**, by either name: `AddAzureOpenAI()` provisions one, and
+  `AddFoundry().RunAsFoundryLocal()` drives the Foundry CLI's `foundry service` command, which the CLI renamed to
+  `foundry server`, so that resource fails to start and everything waiting on it stalls (microsoft/aspire#20189,
+  PC-281). An endpoint, a key and a deployment name are three values, and the same pass-through reaches any other
+  OpenAI-compatible server — a local model included — without a second code path.
 - The search index: Meilisearch (`search-index`, `getmeili/meilisearch` on a pinned tag, a data volume), given to
   Search's Api and Worker only (RP.1.13, PC-176). It is disposable: Search's Worker rebuilds it from Search's own copy
   in SQL when it finds it empty, so a lost volume costs a rebuild, not data.
@@ -75,15 +76,16 @@ Generated once per machine and persisted to that machine's user secrets on first
 P-256 pair), `search-index-master-key` (the search engine's, RP.1.13) and one `service-credential-<service>` per service (its identity at the gateway's internal token
 endpoint). The Service Bus emulator needs Docker and its own SQL Edge container, both started by Aspire. If the dashboard ever prompts for one, the machine's parameter store was reset.
 
-Real Azure values each developer supplies for themselves — prompted on first run when `Foundry:Azure` is `true` (the
-default in the AppHost's `appsettings.json`, confirmed by the owner for RP.3.3, PC-280): `foundry-endpoint`,
-`foundry-key`, `foundry-chat-deployment`, `foundry-embeddings-deployment`. The endpoint is the **OpenAI-compatible**
-one, including the `/openai/v1` path, because the AI service reaches every provider through the OpenAI client
-(PC-281). A developer with no model account turns it off once; the Api and Worker then register model clients that
-report "not configured" and refuse every call:
+Real Azure values each developer supplies for themselves — prompted on first run when `Models:AzureOpenAi` is
+`true` (the default in the AppHost's `appsettings.json`, confirmed by the owner for RP.3.3, PC-280):
+`azure-openai-endpoint`, `azure-openai-key`, `azure-openai-chat-deployment`,
+`azure-openai-embeddings-deployment`. The provider is an **Azure OpenAI** resource, and the endpoint is its **v1**
+one, including the `/openai/v1` path — that route carries no `api-version`, which is why the stock OpenAI client
+reaches it (PC-281). A developer with no model account turns it off once; the Api and Worker then register model
+clients that report "not configured" and refuse every call:
 
 ```
-dotnet user-secrets set "Foundry:Azure" "false" --project src/AppHost/PantryCooks.AppHost
+dotnet user-secrets set "Models:AzureOpenAi" "false" --project src/AppHost/PantryCooks.AppHost
 ```
 
 Off by default, each behind a switch in the AppHost's `appsettings.json`, so no machine is prompted until someone

@@ -15,9 +15,11 @@ public static class CommunityService
 /// is one of its own to act on.
 /// </summary>
 /// <remarks>
-/// One queue holds all four (<c>.claude/rules/community.md</c>, "Moderation"). Only
-/// <see cref="RecipeSubmission"/> has a producer today: reviews arrive with RP.3.7, made-it photographs with RP.3.8,
-/// and reports with RP.3.10.
+/// One queue holds all five (<c>.claude/rules/community.md</c>, "Moderation"). <see cref="RecipeSubmission"/> is
+/// Recipes', queued by event; <see cref="Review"/> (RP.3.7) and <see cref="MadeIt"/> (RP.3.8) are Community's own,
+/// queued in the transaction that writes the thing. <see cref="Photo"/> and <see cref="Report"/> have no producer
+/// yet: reports arrive with RP.3.10, and a photograph is judged with the check-in it is on rather than one item per
+/// picture (RP.3.8, PC-337), so <see cref="Photo"/> awaits a prompt that needs a decision about one picture alone.
 /// </remarks>
 public static class ModerationKinds
 {
@@ -27,13 +29,20 @@ public static class ModerationKinds
     /// <summary>A written review of a recipe (RP.3.7).</summary>
     public const string Review = "review";
 
-    /// <summary>A photograph on a review or a made-it (RP.3.8).</summary>
+    /// <summary>
+    /// One cook's "I made it" check-in with what it shows (CM-04, RP.3.8): its note and its photographs, judged
+    /// together in one decision, because that is what a moderator reads. The check-in itself is never judged — it
+    /// counts the moment it is written, as a star does (PC-336).
+    /// </summary>
+    public const string MadeIt = "made-it";
+
+    /// <summary>A photograph judged on its own. No producer yet (RP.3.8, PC-337).</summary>
     public const string Photo = "photo";
 
     /// <summary>Something a member reported (RP.3.10).</summary>
     public const string Report = "report";
 
-    public static IReadOnlyList<string> All { get; } = [RecipeSubmission, Review, Photo, Report];
+    public static IReadOnlyList<string> All { get; } = [RecipeSubmission, Review, MadeIt, Photo, Report];
 }
 
 /// <summary>

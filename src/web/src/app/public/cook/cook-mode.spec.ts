@@ -126,7 +126,7 @@ describe('CookModeComponent (RP.2.3)', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
-    page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null };
+    page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null };
     wakeLock = new FakeWakeLock();
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: wakeLock });
   });

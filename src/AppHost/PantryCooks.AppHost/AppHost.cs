@@ -329,37 +329,39 @@ aiWorker.WithEnvironment("Messaging__MaxConcurrentCalls", "1");
 // into this process's own configuration on the way past. AddConnectionString names a value the AppHost's own
 // configuration supplies, so a key never reaches source control.
 //
-// Three states. A developer with a Foundry or Azure OpenAI resource — the default, Foundry:Azure — is prompted for
-// it in the dashboard. One who has supplied the connection strings another way gets those passed through. With
-// Foundry:Azure off and nothing supplied, the Api and the Worker register the model clients that report
+// Three states. A developer with an Azure OpenAI resource — the default, Models:AzureOpenAi — is prompted for it in
+// the dashboard. One who has supplied the connection strings another way gets those passed through. With
+// Models:AzureOpenAi off and nothing supplied, the Api and the Worker register the model clients that report
 // "not configured" instead, and `aspire run` starts with no model account at all.
 //
-// RunAsFoundryLocal() is deliberately not used: Aspire's Foundry integration drives the Foundry CLI's `foundry
-// service` command, which the CLI renamed to `foundry server`, so the resource fails to start and everything
-// waiting on it stalls (microsoft/aspire#20189). A developer running Foundry Local points Foundry:ChatModel at its
-// endpoint instead, which is the same pass-through path as any other OpenAI-compatible server.
-if (builder.Configuration.GetValue("Foundry:Azure", true) && !HasSuppliedDeployment())
+// No Aspire model resource is declared at all, by either name. AddAzureOpenAI() provisions a resource, and
+// AddFoundry().RunAsFoundryLocal() drives the Foundry CLI's `foundry service` command, which the CLI renamed to
+// `foundry server`, so that resource fails to start and everything waiting on it stalls (microsoft/aspire#20189).
+// An endpoint, a key and a deployment name are three values; asking for them is cheaper than either, and the same
+// pass-through reaches any other OpenAI-compatible server — a local model included — without a second code path.
+if (builder.Configuration.GetValue("Models:AzureOpenAi", true) && !HasSuppliedDeployment())
 {
     // These are real values — an endpoint, a key, two deployment names — so unlike the generated secrets above, a
     // person has to supply them; there is nothing to generate. The dashboard offers an "Enter values" form for
     // unresolved parameters with a "Save to user secret" box. Treat it as a convenience, not the primary path: a
     // browser reload after its single-use login token is spent can permanently drop a pending prompt
     // (.claude/rules/aspire.md). The reliable path reaches the same store:
-    //   dotnet user-secrets set "Parameters:foundry-endpoint" "<value>" --project src/AppHost/PantryCooks.AppHost
-    //   dotnet user-secrets set "Parameters:foundry-key" "<value>" --project src/AppHost/PantryCooks.AppHost
-    //   dotnet user-secrets set "Parameters:foundry-chat-deployment" "<value>" --project src/AppHost/PantryCooks.AppHost
-    //   dotnet user-secrets set "Parameters:foundry-embeddings-deployment" "<value>" --project src/AppHost/PantryCooks.AppHost
+    //   dotnet user-secrets set "Parameters:<name>" "<value>" --project src/AppHost/PantryCooks.AppHost
+    //
+    // where <name> is azure-openai-endpoint, azure-openai-key, azure-openai-chat-deployment or
+    // azure-openai-embeddings-deployment.
     //
     // The endpoint is not marked secret because it is not one: masking it would only make the value harder to check
     // against the portal when a deployment name is wrong.
-    var foundryEndpoint = builder.AddParameter("foundry-endpoint")
+    var endpoint = builder.AddParameter("azure-openai-endpoint")
         .WithDescription(
-            "The **OpenAI-compatible** endpoint of your Azure AI Foundry or Azure OpenAI resource, including the "
-            + "`/openai/v1` path — `https://<resource>.openai.azure.com/openai/v1`. Azure shows the host under "
-            + "*Keys and Endpoint*. A trailing slash is removed for you.",
+            "The **v1** endpoint of your Azure OpenAI resource, including the `/openai/v1` path — "
+            + "`https://<resource>.openai.azure.com/openai/v1`. Azure shows the host under *Keys and Endpoint*; add "
+            + "the path yourself. A trailing slash is removed for you. That route carries no `api-version`, which is "
+            + "why the stock OpenAI client reaches it (PC-281).",
             enableMarkdown: true);
 
-    var foundryKey = builder.AddParameter("foundry-key", secret: true)
+    var key = builder.AddParameter("azure-openai-key", secret: true)
         .WithDescription(
             "**Key 1** or **Key 2** from the same *Keys and Endpoint* page. Tick *Save to user secret* so it is not "
             + "asked for again. It is never written to source control or returned by the API.",
@@ -374,7 +376,7 @@ if (builder.Configuration.GetValue("Foundry:Azure", true) && !HasSuppliedDeploym
 
     void AddDeployment(string connectionName, string label, string placeholder)
     {
-        var deployment = builder.AddParameter($"foundry-{connectionName}-deployment")
+        var deployment = builder.AddParameter($"azure-openai-{connectionName}-deployment")
             .WithDescription(
                 $"The **deployment name** for {connectionName} as it appears under *Deployments* in the Azure "
                 + "portal. This is the name given at creation, which is often the model name rather than "
@@ -384,7 +386,7 @@ if (builder.Configuration.GetValue("Foundry:Azure", true) && !HasSuppliedDeploym
         var resource = builder.AddConnectionString(
             connectionName,
             ReferenceExpression.Create(
-                $"Endpoint={foundryEndpoint};Key={foundryKey};DeploymentId={deployment}"));
+                $"Endpoint={endpoint};Key={key};DeploymentId={deployment}"));
 
         ai.Api.WithReference(resource);
         aiWorker.WithReference(resource);
@@ -453,6 +455,11 @@ var mediaEvents = messaging.AddEventTopic(
 // subscription on the same topic, filtered to the one event it handles, so Identity's deletion messages are not
 // delivered to it and its pictures are not delivered to Identity.
 mediaEvents.AddSubscriber("recipes", ordered: false, "Media.MediaReady.v1");
+
+// And Community reads a finished review photograph into the projection a recipe's made-it gallery draws from, and
+// that a check-in's own pictures are checked against (CM-04, RP.3.8). Its own subscription, filtered to the same one
+// event: each consumer keeps the projection it needs, and neither is delivered the other's.
+mediaEvents.AddSubscriber("community", ordered: false, "Media.MediaReady.v1");
 
 // And Recipes answers the deletion, which is what gives `recipes-events` its first subscriber.
 var recipesEvents = messaging.AddEventTopic(

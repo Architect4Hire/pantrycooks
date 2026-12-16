@@ -279,7 +279,9 @@ internal static class ModerationMapping
                 decision.Decision, decision.Reason, decision.DecidedAt))]);
 
     public static ModerationItemDetailServiceModel ToDetail(
-        ModerationItem item, Reviews.ReviewSubject? review = null) => new(
+        ModerationItem item,
+        Reviews.ReviewSubject? review = null,
+        MadeIts.MadeItSubject? madeIt = null) => new(
         ToModel(item),
         [.. item.Decisions
             .OrderBy(decision => decision.DecidedAt)
@@ -291,5 +293,20 @@ internal static class ModerationMapping
         review is null
             ? null
             : new ModerationReviewServiceModel(
-                review.Stars, review.Body, review.BodyState, review.RecipeId, review.RecipeTitle, review.RecipeSlug));
+                review.Stars, review.Body, review.BodyState, review.RecipeId, review.RecipeTitle, review.RecipeSlug),
+
+        // And a check-in's note and every photograph of the reading being judged (CM-04, RP.3.8): a moderator who
+        // cannot see a picture cannot decide about it.
+        madeIt is null
+            ? null
+            : new ModerationMadeItServiceModel(
+                madeIt.Note,
+                madeIt.ContentState,
+                madeIt.MadeOn,
+                madeIt.RecipeId,
+                madeIt.RecipeTitle,
+                madeIt.RecipeSlug,
+                MadeIts.MadeItMapping.Pictures(
+                    [.. madeIt.Photos.Select(picture => picture.AssetId)],
+                    madeIt.Photos.ToDictionary(picture => picture.AssetId))));
 }

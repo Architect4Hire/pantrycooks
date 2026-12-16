@@ -109,7 +109,7 @@ public sealed class RecipeAssistOptions
     /// </summary>
     /// <remarks>
     /// On by default, and the AI service's own switches decide whether anything comes back: a host with
-    /// <c>Foundry:Azure</c> off answers that the provider is not configured, which Recipes records as
+    /// <c>Models:AzureOpenAi</c> off answers that the provider is not configured, which Recipes records as
     /// <c>unavailable</c> rather than as "nothing to suggest" (<c>.claude/rules/aspire.md</c>).
     /// </remarks>
     public bool Enabled { get; set; } = true;

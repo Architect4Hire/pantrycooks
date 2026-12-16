@@ -137,6 +137,21 @@ internal sealed class RecipeRatingSummary
     /// <summary>How many of those ratings carry words the moderators have published.</summary>
     public int ReviewCount { get; set; }
 
+    /// <summary>
+    /// How many times cooks have said they made it (CM-04, RP.3.8): one per check-in, whatever became of its note
+    /// and its photographs.
+    /// </summary>
+    /// <remarks>
+    /// On the same row as the ratings, moved by the same arithmetic <c>UPDATE</c> and reconciled by the same nightly
+    /// pass, because it is the same question — what a recipe's figures are — and one row per recipe is what keeps
+    /// them consistent with each other. A check-in counts from the moment it is written (PC-336), so this is never a
+    /// moderated figure; <see cref="MadeItGalleryCount"/> is what the gallery can actually show.
+    /// </remarks>
+    public int MadeItCount { get; set; }
+
+    /// <summary>How many of those check-ins have content a moderator has published — what the gallery holds.</summary>
+    public int MadeItGalleryCount { get; set; }
+
     /// <summary>Rises with every change; what a consumer orders two messages by.</summary>
     public long Revision { get; set; }
 

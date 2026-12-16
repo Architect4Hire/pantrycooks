@@ -23,8 +23,11 @@ directly.
   what was decided about their own submissions, and the one place the moderator's words reach them — a decision
   carries none on the wire, PC-257, PC-305), `/api/v1/reviews` (RP.3.7, a recipe's ratings and its published
   reviews, anonymous and on the public-read limit, which the recipe page renders from), `/api/v1/me/reviews`
-  (RP.3.7, the account's own rating of a recipe, on the account limit) and `/api/v1/admin/community/audit` (RP.3.2,
-  `PlatformAdmin`'s read of this service's admin audit log) → Community, with `/api/v1/profiles` to come;
+  (RP.3.7, the account's own rating of a recipe, on the account limit), `/api/v1/made-its` (RP.3.8, a recipe's
+  "I made it" figures and its gallery, anonymous and on the public-read limit, which the recipe page renders from),
+  `/api/v1/me/made-its` (RP.3.8, the account's own check-in of a recipe for today, on the account limit) and
+  `/api/v1/admin/community/audit` (RP.3.2, `PlatformAdmin`'s read of this service's admin audit log) → Community, with
+  `/api/v1/profiles` to come;
   `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity

@@ -7,6 +7,7 @@ using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Community.Contracts;
+using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
@@ -52,12 +53,18 @@ internal interface IModerationDataLayer
     /// </summary>
     Task<DecisionWrite> DecideAsync(
         Guid id, int version, string decision, string? reason, Guid? moderatorAccountId, AdminAuditEntryDraft audit,
-        ReviewDecision? review, CancellationToken cancellationToken);
+        ReviewDecision? review, MadeItDecision? madeIt, CancellationToken cancellationToken);
 
     /// <summary>
     /// One of Community's own reviews as a moderator reads it, or null when the id is not one (CM-03, RP.3.7).
     /// </summary>
     Task<ReviewSubject?> FindReviewSubjectAsync(Guid reviewId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One of Community's own check-ins as a moderator reads it — the note in full and every photograph — or null
+    /// when the id is not one (CM-04, RP.3.8).
+    /// </summary>
+    Task<MadeItSubject?> FindMadeItSubjectAsync(Guid madeItId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Clears the account from the queue and from Community's transport rows, and publishes Community's answer in the
@@ -71,6 +78,8 @@ internal sealed class ModerationDataLayer(
     CommunityDbContext context,
     IModerationRepository items,
     IReviewRepository reviews,
+    IMadeItRepository madeIts,
+    IMadeItDataLayer madeItData,
     IAdminAuditLog audit,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -137,9 +146,12 @@ internal sealed class ModerationDataLayer(
     public Task<ReviewSubject?> FindReviewSubjectAsync(Guid reviewId, CancellationToken cancellationToken) =>
         reviews.ReviewSubjectAsync(reviewId, cancellationToken);
 
+    public Task<MadeItSubject?> FindMadeItSubjectAsync(Guid madeItId, CancellationToken cancellationToken) =>
+        madeIts.MadeItSubjectAsync(madeItId, cancellationToken);
+
     public async Task<DecisionWrite> DecideAsync(
         Guid id, int version, string decision, string? reason, Guid? moderatorAccountId, AdminAuditEntryDraft recorded,
-        ReviewDecision? review, CancellationToken cancellationToken)
+        ReviewDecision? review, MadeItDecision? madeIt, CancellationToken cancellationToken)
     {
         var outcome = DecisionWrite.Unknown;
 
@@ -179,6 +191,13 @@ internal sealed class ModerationDataLayer(
             if (review is not null)
             {
                 await ApplyReviewDecisionAsync(review, ct).ConfigureAwait(false);
+            }
+
+            // And a check-in's note and photographs, by the same reasoning (CM-04, RP.3.8). At most one of the two is
+            // ever set: an item is one kind of thing.
+            if (madeIt is not null)
+            {
+                await ApplyMadeItDecisionAsync(madeIt, ct).ConfigureAwait(false);
             }
 
             return true;
@@ -240,6 +259,62 @@ internal sealed class ModerationDataLayer(
         }
     }
 
+    /// <summary>
+    /// Writes what a decision does to a check-in's note and photographs and, where the gallery changed, moves the
+    /// recipe's gallery count (CM-04, RP.3.8).
+    /// </summary>
+    /// <remarks>
+    /// No event: a made-it count has no consumer, so nothing is announced
+    /// (<c>MadeItDataLayer.MoveFiguresAsync</c>). The recipe page reads Community's own answer when it renders.
+    /// </remarks>
+    private async Task ApplyMadeItDecisionAsync(MadeItDecision madeIt, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        var applied = await madeIts.ApplyDecisionAsync(madeIt, now, cancellationToken).ConfigureAwait(false);
+
+        if (applied is not { } change)
+        {
+            // The author changed the note or the photographs since the moderator read them. The decision stands in
+            // the queue's own record, and the new reading is already waiting for a decision of its own.
+            return;
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        if (change.GalleryDelta == 0)
+        {
+            return;
+        }
+
+        if (!await madeIts
+                .MoveMadeItSummaryAsync(change.RecipeId, 0, change.GalleryDelta, now, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            // A check-in whose recipe has no figures row at all: its own write made one, so this cannot happen
+            // without the row having been removed by hand. Rebuilt from the rows themselves rather than left for the
+            // nightly pass, which walks the figures it holds and would never visit a recipe with no row at all.
+            var (ratingCount, ratingSum, reviewCount) = await reviews
+                .CountFromRowsAsync(change.RecipeId, cancellationToken).ConfigureAwait(false);
+
+            var (madeItCount, galleryCount) = await madeIts
+                .CountMadeItsFromRowsAsync(change.RecipeId, cancellationToken).ConfigureAwait(false);
+
+            reviews.AddSummary(new RecipeRatingSummary
+            {
+                RecipeId = change.RecipeId,
+                RatingCount = ratingCount,
+                RatingSum = ratingSum,
+                ReviewCount = reviewCount,
+                MadeItCount = madeItCount,
+                MadeItGalleryCount = galleryCount,
+                Revision = 1,
+                UpdatedAt = now,
+            });
+
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     public async Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken)
     {
         var cleared = 0;
@@ -251,6 +326,12 @@ internal sealed class ModerationDataLayer(
             // And everything the account rated: the row stays and loses whom it names, so a recipe's average does
             // not move because a person left (CM-03, RP.3.7).
             cleared += await reviews.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
+
+            // And everything the account said it made, with the photographs it showed: the rows stay and lose whom
+            // they name, the unpublished note goes, and the pictures go because Media deletes the bytes (CM-04,
+            // RP.3.8). Inside this transaction, so Identity is told Community has finished only once all of it has
+            // committed.
+            cleared += await madeItData.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
 
             await AdminAuditDataErasure.EraseAccountAsync(context, accountId, ct).ConfigureAwait(false);
             await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), ct).ConfigureAwait(false);

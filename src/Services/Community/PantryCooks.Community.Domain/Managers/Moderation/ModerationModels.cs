@@ -110,7 +110,40 @@ public sealed record ModerationScoreServiceModel(
 public sealed record ModerationItemDetailServiceModel(
     ModerationItemServiceModel Item,
     IReadOnlyList<ModerationDecisionServiceModel> Decisions,
-    ModerationReviewServiceModel? Review = null);
+    ModerationReviewServiceModel? Review = null,
+    ModerationMadeItServiceModel? MadeIt = null);
+
+/// <summary>
+/// A queued check-in as a moderator reads it (CM-04, RP.3.8): the note in full and every photograph of the reading
+/// being judged, drawn from Community's own projection of Media's ready pictures.
+/// </summary>
+/// <remarks>
+/// <para>
+/// "Photos go through moderation" cannot mean anything unless the moderator sees them, so the pictures are here and
+/// the page draws them. Community owns the check-in and the projection, so this is a read of its own store and no
+/// call to anybody — what PC-259 forbids is Community reading another service's content.
+/// </para>
+/// <para>
+/// Untrusted text and untrusted pixels, wherever they are read: the note is a stranger's words, on a moderator's
+/// screen and in a prompt alike, and the alt text beside a picture is the uploader's
+/// (<c>.claude/rules/ai.md</c>, "Grounding").
+/// </para>
+/// </remarks>
+/// <param name="Note">The note, in full, or null for a check-in that shows photographs alone.</param>
+/// <param name="ContentState">Where the content is: one of <c>MadeItContentStates</c>.</param>
+/// <param name="MadeOn">The day the cook says they made it.</param>
+/// <param name="RecipeId">The recipe made.</param>
+/// <param name="RecipeTitle">Its title, from Community's copy, or null where the copy has not caught up.</param>
+/// <param name="RecipeSlug">Its slug, so the page links to it; null likewise.</param>
+/// <param name="Photos">Every photograph this reading names, drawn as the gallery would draw them.</param>
+public sealed record ModerationMadeItServiceModel(
+    string? Note,
+    string ContentState,
+    DateOnly MadeOn,
+    Guid RecipeId,
+    string? RecipeTitle,
+    string? RecipeSlug,
+    IReadOnlyList<MadeIts.MadeItPictureServiceModel> Photos);
 
 /// <summary>
 /// A queued review as a moderator reads it (CM-03, RP.3.7): the rating it was written with, the words in full, and
@@ -280,4 +313,32 @@ public static class CommunityErrorCodes
     /// caller's own figures and nobody else's.
     /// </summary>
     public const string ReviewTooMany = "community.review.too_many.unprocessable";
+
+    /// <summary>
+    /// The check-in itself is not one that can be written: a note too long or too short, too many photographs, the
+    /// same photograph twice, or a page asked for in a way the route cannot answer (CM-04, RP.3.8).
+    /// </summary>
+    public const string MadeItInvalid = "community.made-it.invalid";
+
+    /// <summary>
+    /// There is no public recipe with that id. The same answer for a recipe that does not exist, one that was never
+    /// published, a draft, a private copy and one that has been taken down: a check-in must never tell a stranger
+    /// which (<c>.claude/rules/api-contract.md</c>, "Shapes").
+    /// </summary>
+    public const string MadeItRecipeNotFound = "community.made-it.recipe.not_found";
+
+    /// <summary>
+    /// One of the photographs is not one this account uploaded and PantryCooks has finished. The same words whether
+    /// the picture is someone else's, was never there, or is still being rendered: a route that told those apart
+    /// would say whose pictures exist (PC-310's rule, applied here). Waiting and asking again is the only thing a
+    /// caller can usefully do, which is what <c>later</c> says; it is not a promise that the picture will arrive.
+    /// </summary>
+    [RetryAdvice(ProblemRetry.Later)]
+    public const string MadeItPictureNotReady = "community.made-it.picture_not_ready.conflict";
+
+    /// <summary>
+    /// The account has checked in with something to show as many times today as PantryCooks takes from one account.
+    /// The answer carries the caller's own figures and nobody else's.
+    /// </summary>
+    public const string MadeItTooMany = "community.made-it.too_many.unprocessable";
 }

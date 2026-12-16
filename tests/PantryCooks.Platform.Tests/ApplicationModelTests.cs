@@ -408,7 +408,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
                 "community-events/identity", "community-events/recipes", "community-events/search",
                 "identity-events/ai", "identity-events/catalog", "identity-events/community", "identity-events/media",
                 "identity-events/recipes",
-                "media-events/identity", "media-events/recipes",
+                "media-events/community", "media-events/identity", "media-events/recipes",
                 "recipes-events/community", "recipes-events/identity", "recipes-events/search",
             ],
             subscriptions);
@@ -452,6 +452,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // Recipes' own subscription on Media's topic, so Media's pictures are not delivered to Identity and
             // Media's erasure answers are not delivered to Recipes.
             ("media-events", "recipes", ["Media.MediaReady.v1"]),
+
+            // And Community's, for the photographs on an "I made it" check-in (CM-04, RP.3.8): the same one event,
+            // on a subscription of its own, because each consumer keeps the projection it needs and neither is
+            // delivered the other's.
+            ("media-events", "community", ["Media.MediaReady.v1"]),
 
             // Catalog's first subscriber: Recipes' projections of the managed taxonomy (RP.1.6) and of the canonical
             // ingredients its parser matches against (RP.1.8, PC-141). One correlation rule per type, ORed.
@@ -633,7 +638,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // the AppHost composed from the parameters a developer supplied.
             "ai-api", "ai-worker", "service-credential-ai",
             "chat", "embeddings",
-            "foundry-endpoint", "foundry-key", "foundry-chat-deployment", "foundry-embeddings-deployment",
+            "azure-openai-endpoint", "azure-openai-key", "azure-openai-chat-deployment",
+            "azure-openai-embeddings-deployment",
 
             // Six topics, each with its first subscription (PC-18): an account's deletion, which Media, Recipes,
             // Catalog, Community and the AI service all erase for and all answer (PC-53, PC-101, RP.3.1, RP.3.2,
@@ -642,7 +648,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // capability's answer, which Community stores beside the item it asked about (AI-07, RP.3.4).
             "identity-events", "identity-events-media", "identity-events-recipes", "identity-events-catalog",
             "identity-events-community", "identity-events-ai",
-            "media-events", "media-events-identity", "media-events-recipes",
+            "media-events", "media-events-identity", "media-events-recipes", "media-events-community",
             "recipes-events", "recipes-events-identity", "recipes-events-search", "recipes-events-community",
             "catalog-events", "catalog-events-recipes", "catalog-events-search", "catalog-events-identity",
             "community-events", "community-events-recipes", "community-events-identity", "community-events-search",

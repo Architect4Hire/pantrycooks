@@ -194,3 +194,41 @@ export function ratingWords(average: number | null, count: number): string {
   const stars = Number.isInteger(average) ? String(average) : average.toFixed(1);
   return `${stars} out of 5, from ${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'rating' : 'ratings'}`;
 }
+
+/**
+ * How many cooks have made a recipe, read as a sentence (CM-04, RP.3.8): "12 cooks have made this", or how to be the
+ * first. The figure is Community's; this only puts words round it.
+ */
+export function madeItWords(count: number): string {
+  if (count <= 0) return 'Nobody has said they made this yet';
+  return count === 1 ? '1 cook has made this' : `${new Intl.NumberFormat('en-US').format(count)} cooks have made this`;
+}
+
+/**
+ * How many times one account has made a recipe, for its own panel: "You made this once", "…twice", "…3 times".
+ */
+export function timesMadeWords(count: number): string {
+  if (count <= 0) return '';
+  if (count === 1) return 'You made this once';
+  if (count === 2) return 'You made this twice';
+  return `You made this ${new Intl.NumberFormat('en-US').format(count)} times`;
+}
+
+/**
+ * A day a cook says they made a recipe, as Community answers it (`YYYY-MM-DD`), written as a date.
+ *
+ * Formatted here rather than through `DatePipe` because Angular reads a date-only ISO string as **local** midnight:
+ * printed in UTC it comes out a day earlier for anyone east of it, and the server's render and the hydrated one
+ * disagree. Read as noon UTC instead, which lands on the same calendar day in every zone, and formatted in UTC so
+ * both renders write the same words.
+ */
+export function madeOnWords(madeOn: string | null): string {
+  if (madeOn === null || !/^\d{4}-\d{2}-\d{2}$/.test(madeOn)) return '';
+
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date(`${madeOn}T12:00:00Z`));
+}

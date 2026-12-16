@@ -40,21 +40,25 @@ internal interface IModerationRepository
         ModerationIntake intake, Guid? scoringTaskId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Takes out of the queue the item waiting on an earlier reading of one of Community's own reviews (CM-03,
-    /// RP.3.7), so one review is never two rows a moderator has to judge. Answers whether there was one.
+    /// Takes out of the queue the item waiting on an earlier reading of one of Community's own things — a review's
+    /// words (CM-03, RP.3.7) or a check-in's content (CM-04, RP.3.8) — so one thing is never two rows a moderator has
+    /// to judge. Answers whether there was one.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Only an item still <c>pending</c>, and only for a review: a decided item is the record of a decision and is
-    /// never removed (PC-256). A pending item has no decisions by definition, so nothing of what moderation did is
-    /// lost — what goes is a question about words that no longer exist, which a moderator would otherwise answer to
-    /// no effect.
+    /// Only an item still <c>pending</c>, and only for one of Community's own kinds: a decided item is the record of a
+    /// decision and is never removed (PC-256). A pending item has no decisions by definition, so nothing of what
+    /// moderation did is lost — what goes is a question about content that no longer exists, which a moderator would
+    /// otherwise answer to no effect.
     /// </para>
     /// <para>
     /// Its score row goes with it, which the database does.
     /// </para>
     /// </remarks>
-    Task<bool> WithdrawPendingReviewAsync(Guid reviewId, CancellationToken cancellationToken);
+    /// <param name="kind">One of <c>ModerationKinds</c>: the kind of Community's own thing.</param>
+    /// <param name="subjectId">Community's id for it.</param>
+    /// <param name="cancellationToken">The token.</param>
+    Task<bool> WithdrawPendingAsync(string kind, Guid subjectId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes what a model found onto the item it was asked about (AI-07, RP.3.4). It changes no item's state.
@@ -351,12 +355,13 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
         }
     }
 
-    public async Task<bool> WithdrawPendingReviewAsync(Guid reviewId, CancellationToken cancellationToken)
+    public async Task<bool> WithdrawPendingAsync(
+        string kind, Guid subjectId, CancellationToken cancellationToken)
     {
         var waiting = await context.ModerationItems
             .Where(item => item.SubjectService == ModerationSubjectServices.Community
-                && item.Kind == ModerationKinds.Review
-                && item.SubjectId == reviewId
+                && item.Kind == kind
+                && item.SubjectId == subjectId
                 && item.State == ModerationStates.Pending)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

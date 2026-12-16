@@ -2,8 +2,10 @@ import { isPlatformServer } from '@angular/common';
 import { PLATFORM_ID, RESPONSE_INIT, TransferState, inject, makeStateKey } from '@angular/core';
 import { RedirectCommand, ResolveFn, Router } from '@angular/router';
 
+import { RecipeMadeIts } from '../../models/made-it.models';
 import { MeasuringSystem, Recipe } from '../../models/recipe.models';
 import { RecipeReviews } from '../../models/review.models';
+import { MadeItsApiService } from '../../services/made-its-api.service';
 import { RecipesApiService, servingsParam, unitsParam } from '../../services/recipes-api.service';
 import { ReviewsApiService } from '../../services/reviews-api.service';
 
@@ -24,6 +26,11 @@ export type RecipePage =
        * recipe is the page's one required read (`.claude/rules/seo-ssr.md`, "Rendering").
        */
       readonly reviews: RecipeReviews | null;
+      /**
+       * The recipe's made-it figures and the first page of its gallery (CM-04, RP.3.8), or null when Community did
+       * not answer — the page then says so where the gallery is and still renders the recipe.
+       */
+      readonly madeIts: RecipeMadeIts | null;
     }
   /** Not public — never published, a draft, hidden, retired, or no such slug. Recipes answers them all alike. */
   | { readonly kind: 'not-found' }
@@ -76,6 +83,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
   const router = inject(Router);
   const api = inject(RecipesApiService);
   const reviewsApi = inject(ReviewsApiService);
+  const madeItsApi = inject(MadeItsApiService);
   const key = recipePageKey(slug, servings, units);
 
   let page: RecipePage;
@@ -88,10 +96,14 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
   } else {
     const answer = await api.getRecipe(slug, servings, units);
 
-    // Community keys a recipe's reviews on the recipe's id, which only Recipes' answer carries, so this read waits
-    // for it rather than running beside it (RP.3.7). Its own timeout, and its own failure: a Community that did not
-    // answer renders a placeholder where the reviews are, never a page that failed.
-    const reviews = answer.ok ? await reviewsApi.getReviews(answer.value.id) : null;
+    // Community keys a recipe's reviews and its check-ins on the recipe's id, which only Recipes' answer carries, so
+    // these reads wait for it rather than running beside it (RP.3.7). They run beside *each other*: both are
+    // Community's, both are sections of this page, and one waiting for the other would add its whole latency to the
+    // render for nothing. Their own timeouts, and their own failures: a Community that did not answer renders a
+    // placeholder where each section is, never a page that failed.
+    const [reviews, madeIts] = answer.ok
+      ? await Promise.all([reviewsApi.getReviews(answer.value.id), madeItsApi.getMadeIts(answer.value.id)])
+      : [null, null];
 
     page = answer.ok
       ? {
@@ -99,6 +111,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
           recipe: answer.value,
           readAt: new Date().toISOString(),
           reviews: reviews?.ok ? reviews.value : null,
+          madeIts: madeIts?.ok ? madeIts.value : null,
         }
       : answer.problem.status === 404 || answer.problem.status === 400
         ? { kind: 'not-found' }
@@ -113,6 +126,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
       recipe: { ...page.recipe, redirectedFromSlug: null },
       readAt: page.readAt,
       reviews: page.reviews,
+      madeIts: page.madeIts,
     });
     if (response) response.status = 301;
     // Cook mode (RP.2.3) reads through here too, and its 301 keeps it in cook mode, on the same step.

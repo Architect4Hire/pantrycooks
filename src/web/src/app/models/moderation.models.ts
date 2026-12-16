@@ -6,8 +6,13 @@
  * The page draws them and works nothing out (`.claude/rules/frontend.md`, "Data and errors").
  */
 
-/** What kind of thing an item is about. Only a recipe submission has a producer today (PC-255). */
-export type ModerationKind = 'recipe-submission' | 'review' | 'photo' | 'report';
+import { MadeItPicture, decodeMadeItPictures } from './made-it.models';
+
+/**
+ * What kind of thing an item is about. A recipe submission is Recipes', queued by event; a review (RP.3.7) and a
+ * check-in (RP.3.8) are Community's own. `photo` and `report` have no producer yet (PC-337).
+ */
+export type ModerationKind = 'recipe-submission' | 'review' | 'made-it' | 'photo' | 'report';
 
 /** What a moderator may decide. Each is a person's: AI scoring orders the queue and decides nothing. */
 export type ModerationDecision = 'approved' | 'rejected' | 'changes-requested';
@@ -18,7 +23,13 @@ export type ModerationState = 'pending' | ModerationDecision;
 /** What the queue may be asked for: one state, or every state at once. */
 export type ModerationStateFilter = ModerationState | 'all';
 
-export const MODERATION_KINDS: readonly ModerationKind[] = ['recipe-submission', 'review', 'photo', 'report'];
+export const MODERATION_KINDS: readonly ModerationKind[] = [
+  'recipe-submission',
+  'review',
+  'made-it',
+  'photo',
+  'report',
+];
 
 const KINDS: readonly string[] = MODERATION_KINDS;
 const STATES: readonly string[] = ['pending', 'approved', 'rejected', 'changes-requested'];
@@ -55,10 +66,41 @@ export interface ModerationItem {
   readonly version: number;
 }
 
-/** One item with every decision ever taken on it. */
+/**
+ * The whole of a review's words, for an item that is one of Community's own (CM-03, RP.3.7). A moderator passing
+ * words nobody could read would be a rubber stamp.
+ */
+export interface ModerationReview {
+  readonly stars: number;
+  readonly body: string;
+  readonly bodyState: string;
+  readonly recipeId: string;
+  readonly recipeTitle: string | null;
+  readonly recipeSlug: string | null;
+}
+
+/**
+ * The whole of a check-in's note and every photograph of the reading being judged (CM-04, RP.3.8). "Photos go through
+ * moderation" means nothing unless the moderator sees them, so the pictures are here and the page draws them.
+ */
+export interface ModerationMadeIt {
+  readonly note: string | null;
+  readonly contentState: string;
+  readonly madeOn: string;
+  readonly recipeId: string;
+  readonly recipeTitle: string | null;
+  readonly recipeSlug: string | null;
+  readonly photos: readonly MadeItPicture[];
+}
+
+/** One item with every decision ever taken on it, and the subject Community owns, where it owns one. */
 export interface ModerationItemDetail {
   readonly item: ModerationItem;
   readonly decisions: readonly ModerationDecisionEntry[];
+  /** A review's own words, for an item of kind `review`; null for anything else. */
+  readonly review: ModerationReview | null;
+  /** A check-in's note and photographs, for an item of kind `made-it`; null for anything else. */
+  readonly madeIt: ModerationMadeIt | null;
 }
 
 /** A page of the queue, oldest first; `nextCursor` is null on the last. */
@@ -163,10 +205,72 @@ export function decodeModerationQueue(value: unknown): ModerationQueue | null {
     : null;
 }
 
+function review(value: unknown): ModerationReview | null {
+  const body = record(value);
+  if (!body) return null;
+
+  const recipeTitle = orNull(body['recipeTitle']);
+  const recipeSlug = orNull(body['recipeSlug']);
+
+  return whole(body['stars']) &&
+    text(body['body']) &&
+    text(body['bodyState']) &&
+    text(body['recipeId']) &&
+    textOrNull(recipeTitle) &&
+    textOrNull(recipeSlug)
+    ? {
+        stars: body['stars'],
+        body: body['body'],
+        bodyState: body['bodyState'],
+        recipeId: body['recipeId'],
+        recipeTitle,
+        recipeSlug,
+      }
+    : null;
+}
+
+function madeIt(value: unknown): ModerationMadeIt | null {
+  const body = record(value);
+  if (!body) return null;
+
+  const note = orNull(body['note']);
+  const recipeTitle = orNull(body['recipeTitle']);
+  const recipeSlug = orNull(body['recipeSlug']);
+  const photos = decodeMadeItPictures(body['photos']);
+
+  return textOrNull(note) &&
+    text(body['contentState']) &&
+    text(body['madeOn']) &&
+    text(body['recipeId']) &&
+    textOrNull(recipeTitle) &&
+    textOrNull(recipeSlug) &&
+    photos !== null
+    ? {
+        note,
+        contentState: body['contentState'],
+        madeOn: body['madeOn'],
+        recipeId: body['recipeId'],
+        recipeTitle,
+        recipeSlug,
+        photos,
+      }
+    : null;
+}
+
 export function decodeModerationItem(value: unknown): ModerationItemDetail | null {
   const body = record(value);
   if (!body) return null;
   const decoded = item(body['item']);
   const decisions = list(body['decisions'], entry);
-  return decoded && decisions ? { item: decoded, decisions } : null;
+  if (!decoded || !decisions) return null;
+
+  // Absent is null, and present-but-unreadable is a refusal: a subject a moderator cannot read is not one they may
+  // decide about from a half-decoded answer.
+  const held = orNull(body['review']);
+  const made = orNull(body['madeIt']);
+  const theReview = held === null ? null : review(held);
+  const theMadeIt = made === null ? null : madeIt(made);
+  if ((held !== null && theReview === null) || (made !== null && theMadeIt === null)) return null;
+
+  return { item: decoded, decisions, review: theReview, madeIt: theMadeIt };
 }

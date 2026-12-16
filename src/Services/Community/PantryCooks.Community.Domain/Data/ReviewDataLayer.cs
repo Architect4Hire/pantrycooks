@@ -66,6 +66,7 @@ internal interface IReviewDataLayer
 internal sealed class ReviewDataLayer(
     CommunityDbContext context,
     IReviewRepository reviews,
+    IMadeItRepository madeIts,
     IModerationRepository items,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -210,7 +211,7 @@ internal sealed class ReviewDataLayer(
                 // Whatever is waiting is waiting on words that no longer exist. One review is never two rows a
                 // moderator has to judge, and a decision about an older reading would publish nothing and say so to
                 // nobody (RP.3.7).
-                await items.WithdrawPendingReviewAsync(review.Id, ct).ConfigureAwait(false);
+                await items.WithdrawPendingAsync(ModerationKinds.Review, review.Id, ct).ConfigureAwait(false);
 
                 if (words is not null)
                 {
@@ -394,24 +395,40 @@ internal sealed class ReviewDataLayer(
                 var (ratingCount, ratingSum, reviewCount) = await reviews
                     .CountFromRowsAsync(recipeId, ct).ConfigureAwait(false);
 
+                // The made-it figures are on the same row and are put right by the same pass (CM-04, RP.3.8): they
+                // are moved by the same incremental arithmetic and are open to the same drift.
+                var (madeItCount, galleryCount) = await madeIts
+                    .CountMadeItsFromRowsAsync(recipeId, ct).ConfigureAwait(false);
+
                 var now = clock.UtcNow;
-                var drifted = summary.RatingCount != ratingCount
+                var ratingsDrifted = summary.RatingCount != ratingCount
                     || summary.RatingSum != ratingSum
                     || summary.ReviewCount != reviewCount;
+
+                var drifted = ratingsDrifted
+                    || summary.MadeItCount != madeItCount
+                    || summary.MadeItGalleryCount != galleryCount;
 
                 summary.RatingCount = ratingCount;
                 summary.RatingSum = ratingSum;
                 summary.ReviewCount = reviewCount;
+                summary.MadeItCount = madeItCount;
+                summary.MadeItGalleryCount = galleryCount;
                 summary.ReconciledAt = now;
 
                 if (drifted)
                 {
                     summary.Revision++;
                     summary.UpdatedAt = now;
-
-                    // Announced again, because every consumer has been drawing the figure that had drifted.
-                    outbox.Enqueue(RatingAnnouncements.For(summary, now));
                     corrected++;
+                }
+
+                if (ratingsDrifted)
+                {
+                    // Announced again, because every consumer has been drawing the figure that had drifted. Only for
+                    // the rating figures: a made-it count has no consumer to tell, and the event carries none of it
+                    // (MadeItDataLayer.MoveFiguresAsync).
+                    outbox.Enqueue(RatingAnnouncements.For(summary, now));
                 }
 
                 await context.SaveChangesAsync(ct).ConfigureAwait(false);

@@ -72,7 +72,7 @@ flowchart LR
   Services --> SQL[(SQL Server<br/>one schema per service)]
   Services --> Redis[(Redis)]
   Media --> Blob[(Blob storage + CDN)]
-  AI --> Foundry[Microsoft Foundry]
+  AI --> Models[Azure OpenAI]
   Commerce --> Partners[Grocery partners and Stripe]
 ```
 
@@ -104,8 +104,8 @@ The full rules are in [`.claude/rules/services.md`](.claude/rules/services.md) a
 | Edge                      | YARP backend-for-frontend with `HttpOnly` session cookies                  |
 | Frontend                  | Angular 22 (standalone components, signals, SSR for public pages), SCSS    |
 | Design system             | `@pantry-cooks/ui` with light and dark themes from the PantryCooks logo    |
-| Identity                  | ASP.NET Core Identity with Google and Apple sign-in                        |
-| AI                        | Microsoft.Extensions.AI and Semantic Kernel on Microsoft Foundry           |
+| Identity                  | ASP.NET Core Identity, local email-and-password accounts (PC-31)           |
+| AI                        | Microsoft.Extensions.AI and Semantic Kernel on Azure OpenAI                |
 | Payments                  | Stripe (premium only)                                                      |
 | Observability             | OpenTelemetry through Aspire ServiceDefaults                               |
 
@@ -145,7 +145,7 @@ records why, along with the `src/WebHost` name.
 - The [Aspire CLI](https://learn.microsoft.com/dotnet/aspire/)
 - [Node.js](https://nodejs.org/) LTS and npm
 - [Docker](https://www.docker.com/) (SQL Server, Redis and the Service Bus emulator run in containers)
-- Optional: an Azure AI Foundry endpoint for AI features
+- Optional: an Azure OpenAI endpoint and key for AI features
 
 ### Run everything
 
@@ -167,7 +167,7 @@ monitor polls for NF-04's 99.9%.
 No AI account? Turn the AI provider off once:
 
 ```bash
-dotnet user-secrets set "Foundry:Azure" "false" --project src/AppHost/PantryCooks.AppHost
+dotnet user-secrets set "Models:AzureOpenAi" "false" --project src/AppHost/PantryCooks.AppHost
 ```
 
 Grocery partners, Stripe, email and nutrition data are each behind an off-by-default switch. See

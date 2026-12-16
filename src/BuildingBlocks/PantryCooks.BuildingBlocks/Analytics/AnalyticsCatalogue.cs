@@ -80,6 +80,7 @@ public static class AnalyticsEventNames
     public const string RecipeAssistRequested = "recipe_assist_requested";
     public const string RecipeAssistAccepted = "recipe_assist_accepted";
     public const string ReviewSubmitted = "review_submitted";
+    public const string MadeItRecorded = "made_it_recorded";
     public const string ExperimentExposed = "experiment_exposed";
 }
 
@@ -251,6 +252,14 @@ public static class AnalyticsCatalogue
             new("rating", AnalyticsFieldKind.Count) { Required = true, Max = AnalyticsPolicy.MaxRating },
             new("hasPhoto", AnalyticsFieldKind.Flag),
             // Whether there were words, never the words.
+            new("hasText", AnalyticsFieldKind.Flag),
+        ]),
+        new(AnalyticsEventNames.MadeItRecorded, 1,
+            "A cook says they made a recipe (CM-04, RP.3.8), before moderation sees what it shows. Which recipe, how "
+            + "many photographs and whether there was a note; never the note.",
+        [
+            RecipeId,
+            new("photoCount", AnalyticsFieldKind.Count) { Required = true, Max = AnalyticsPolicy.MaxPhotos },
             new("hasText", AnalyticsFieldKind.Flag),
         ]),
         new(AnalyticsEventNames.ExperimentExposed, 1, "A running experiment's variant is read for a subject.",

@@ -3,7 +3,8 @@
 Media is its own service, with a `Worker` of its own for the rendering (RP.1.1,
 `docs/architecture-decisions/rp-1-1-photo-pipeline.md`). Other services hold media **ids** and the facts from
 `MediaReady` — the intrinsic size, the uploader's words, the credit and every rendition with its width — in a
-projection of their own, and build a rendition's URL with `MediaRoutes.RenditionUrl` (Recipes is the first, RP.1.2).
+projection of their own, and build a rendition's URL with `MediaRoutes.RenditionUrl` (Recipes is the first, RP.1.2; Community is the second, RP.3.8, for
+the photographs on an "I made it" check-in — it keeps `review-photo` alone, because that is the one purpose it draws).
 They never read the media schema or blob containers directly.
 
 Media bytes live in object storage; metadata, ownership, relationships, and processing status live in SQL.

@@ -39,7 +39,7 @@ const REFUSED: ModerationItem = {
 
 const QUEUE: ModerationQueue = { items: [SOUP, REFUSED], nextCursor: 'bmV4dA', waitingCount: 1 };
 
-const DETAIL: ModerationItemDetail = { item: SOUP, decisions: [] };
+const DETAIL: ModerationItemDetail = { item: SOUP, decisions: [], review: null, madeIt: null };
 
 const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
 
@@ -147,6 +147,82 @@ describe('the moderation queue (RP.3.2)', () => {
     expect(everywhere()).toContain('are the recipes service’s');
   });
 
+  it('draws a review’s words, because approving words nobody could read would be a rubber stamp', async () => {
+    api.get.and.resolveTo(
+      ok({
+        item: { ...SOUP, kind: 'review', subjectService: 'community', title: 'Good with less sugar.' },
+        decisions: [],
+        review: {
+          stars: 4,
+          body: 'Good with less sugar, and I left out the cream.',
+          bodyState: 'pending',
+          recipeId: 'r1',
+          recipeTitle: 'Courgette soup',
+          recipeSlug: 'courgette-soup',
+        },
+        madeIt: null,
+      }),
+    );
+
+    await open();
+    await press('Review');
+
+    expect(everywhere()).toContain('Good with less sugar, and I left out the cream.');
+
+    // Community owns the review, so it reads one in full and calls nobody: what PC-259 forbids is reading another
+    // service's content.
+    expect(everywhere()).not.toContain('are the recipes service’s');
+  });
+
+  it('draws a check-in’s note and its photographs, because a photograph nobody saw cannot be judged', async () => {
+    api.get.and.resolveTo(
+      ok({
+        item: { ...SOUP, kind: 'made-it', subjectService: 'community', title: 'Doubled the garlic.' },
+        decisions: [],
+        review: null,
+        madeIt: {
+          note: 'Doubled the garlic and it was perfect.',
+          contentState: 'pending',
+          madeOn: '2026-12-02',
+          recipeId: 'r1',
+          recipeTitle: 'Courgette soup',
+          recipeSlug: 'courgette-soup',
+          photos: [
+            {
+              assetId: 'a1',
+              width: 1600,
+              height: 1200,
+              altText: 'A bowl of green soup',
+              rightsHolder: null,
+              attribution: null,
+              sources: [
+                {
+                  format: 'jpeg',
+                  mediaType: 'image/jpeg',
+                  srcset: '/api/v1/media/renditions/abc 640w',
+                  renditions: [
+                    { id: 'abc', url: '/api/v1/media/renditions/abc', width: 640, height: 480, byteSize: 90000 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    await open();
+    await press('Review');
+
+    expect(everywhere()).toContain('Doubled the garlic and it was perfect.');
+
+    // The picture itself, with the intrinsic size that holds its space and the uploader's own words.
+    const img = document.querySelector<HTMLImageElement>('.subject-photos img')!;
+    expect(img.getAttribute('width')).toBe('1600');
+    expect(img.getAttribute('alt')).toBe('A bowl of green soup');
+    expect(everywhere()).not.toContain('are the recipes service’s');
+  });
+
   it('records a decision at the version it read, and says what it did', async () => {
     await open();
     await press('Review');
@@ -170,6 +246,8 @@ describe('the moderation queue (RP.3.2)', () => {
           version: 2,
         },
         decisions: [],
+        review: null,
+        madeIt: null,
       }),
     );
 
@@ -177,6 +255,24 @@ describe('the moderation queue (RP.3.2)', () => {
 
     expect(api.decide).toHaveBeenCalledWith('i1', 1, 'changes-requested', 'The method stops halfway.');
     expect(text()).toContain('Changes asked for: Courgette soup.');
+  });
+
+  it('keeps a refusal’s words when the drawer is closed, because nothing else holds them', async () => {
+    await open();
+    await press('Review');
+
+    const why = document.querySelector<HTMLTextAreaElement>('#moderation-reason')!;
+    why.value = 'The method stops halfway.';
+    why.dispatchEvent(new Event('input'));
+    await render();
+
+    // Escape, the scrim and Close all shut the drawer. A refusal's reason is the one thing in it the server cannot
+    // answer again, so it comes back with the item (`.claude/rules/frontend.md`: unsaved edits survive).
+    await press('Close');
+    expect(document.querySelector('#moderation-reason')).toBeNull();
+
+    await press('Review');
+    expect(document.querySelector<HTMLTextAreaElement>('#moderation-reason')!.value).toBe('The method stops halfway.');
   });
 
   it('says on the reason field that a refusal the server would not take needs words', async () => {

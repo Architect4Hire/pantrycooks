@@ -16,7 +16,7 @@ public sealed class CommunityModerationOptions
     /// </summary>
     /// <remarks>
     /// On by default, and the AI service's own switches decide whether anything comes back: a host with
-    /// <c>Foundry:Azure</c> off answers <c>ai.provider.not_configured</c>, which Community records as
+    /// <c>Models:AzureOpenAi</c> off answers <c>ai.provider.not_configured</c>, which Community records as
     /// <c>unavailable</c> rather than as a clean score (<c>.claude/rules/aspire.md</c>). Turning it off here stops
     /// the command being written at all, which is what a deployment that wants no model in its moderation path sets.
     /// </remarks>

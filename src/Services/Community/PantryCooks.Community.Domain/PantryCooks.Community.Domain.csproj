@@ -3,9 +3,10 @@
   <!--
     The Community service's domain (RP.3.2, AD-02): the moderation queue in the `community` schema — one item per
     thing waiting to be judged, the moderator's decision on it and the reason, and the event the owning service acts
-    on; and the ratings and reviews (CM-03, RP.3.7) — one rating per account per recipe, each recipe's figures, and
-    Community's copy of the published recipes a rating is allowed against. Made-its, Q&A, profiles, follows and
-    collections arrive with their own prompts.
+    on; the ratings and reviews (CM-03, RP.3.7) — one rating per account per recipe, each recipe's figures, and
+    Community's copy of the published recipes a rating is allowed against; and the "I made it" check-ins (CM-04,
+    RP.3.8) — one per account per recipe per day, with the note and the photographs a moderator passes before the
+    recipe's gallery shows them. Q&A, profiles, follows and collections arrive with their own prompts.
   -->
 
   <ItemGroup>
@@ -27,6 +28,13 @@
       own outbox, the kind, the closed list of reasons a score may name, and the two answers it reads back.
     -->
     <ProjectReference Include="..\..\Ai\PantryCooks.Ai.Contracts\PantryCooks.Ai.Contracts.csproj" />
+
+    <!--
+      And it keeps a projection of Media's ready pictures (CM-04, RP.3.8), so a made-it's gallery is drawn from
+      Community's own answer and a picture is checked before a check-in may name it. Media's Contracts and nothing
+      else: the bytes are Media's and the renditions' URLs are built from MediaRoutes.
+    -->
+    <ProjectReference Include="..\..\Media\PantryCooks.Media.Contracts\PantryCooks.Media.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

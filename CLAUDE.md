@@ -79,7 +79,8 @@ The same stack as CreatorPantry:
 - **Identity:** ASP.NET Core Identity, local email-and-password accounts (PC-31). Identity answers who the user is; household
   membership answers what they may do with private data; platform roles gate moderation and editorial work.
 - **AI:** the AI service, on `Microsoft.Extensions.AI` (`IChatClient`, `IEmbeddingGenerator`) with Semantic Kernel.
-  Microsoft Foundry is the provider (Foundry Local in development). Only `PantryCooks.Ai.Provider` names a provider
+  An **Azure OpenAI** resource is the provider, reached on its `/openai/v1` route by the stock OpenAI client, which
+  also reaches any other OpenAI-compatible server in development. Only `PantryCooks.Ai.Provider` names a provider
   SDK, and no other service references a model.
 - **Payments:** Stripe (premium only), behind an application-owned gateway.
 - **Media:** metadata in SQL; bytes in blob storage behind a CDN.

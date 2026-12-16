@@ -267,6 +267,10 @@
              off paper, like everything that is not marked `on-paper` (PC-165). -->
         <pc-recipe-reviews [recipeId]="recipe.id" [read]="reviews()" />
 
+        <!-- What other cooks made (CM-04, RP.3.8). Read beside the reviews when the page rendered, so it is here with
+             JavaScript off; off paper, like everything that is not marked `on-paper` (PC-165). -->
+        <pc-recipe-made-its [recipeId]="recipe.id" [read]="madeIts()" />
+
         @if (recipe.gallery.length > 0) {
           <pc-topic-card heading="More pictures" wide>
             <ul pcCardGrid>
@@ -287,6 +291,7 @@
 
       <aside class="rail" aria-label="Your kitchen">
         <pc-your-rating-panel [recipeId]="recipe.id" />
+        <pc-made-it-panel [recipeId]="recipe.id" />
         <pc-recipe-box-panel [recipeId]="recipe.id" [title]="recipe.title" />
         <pc-kitchen-panel
           heading="This week’s plan"

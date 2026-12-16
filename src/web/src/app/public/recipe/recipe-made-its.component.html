@@ -1,0 +1,87 @@
+<pc-topic-card heading="Cooks made this" wide>
+  @if (read() === null) {
+    <pc-notice tone="warning">
+      PantryCooks couldn’t load what other cooks made just now. Everything else on this page is as it should be.
+    </pc-notice>
+  } @else {
+    <p class="summary">
+      <span class="figure">{{ countWords() }}</span>
+    </p>
+  }
+
+  @if (madeIts().length > 0) {
+    <ul pcCardGrid minColumn="14rem" class="made-its">
+      @for (madeIt of madeIts(); track madeIt.id) {
+        <li>
+          <pc-card>
+            <article class="entry">
+              @if (madeIt.photos.length > 0) {
+                <ul class="photos">
+                  @for (photo of madeIt.photos; track photo.assetId) {
+                    <li>
+                      <figure>
+                        <pc-recipe-picture [picture]="photo" sizes="(min-width: 48rem) 14rem, 100vw" />
+                        <figcaption>
+                          <button pcButton variant="text" size="sm" type="button" (click)="show(madeIt, photo)">
+                            View larger<span class="pc-sr-only"
+                              >, photograph {{ $index + 1 }} of {{ madeIt.photos.length }} made
+                              {{ madeOnWords(madeIt.madeOn) }}</span
+                            >
+                          </button>
+                        </figcaption>
+                      </figure>
+                    </li>
+                  }
+                </ul>
+              }
+              <p class="when">Made {{ madeOnWords(madeIt.madeOn) }}</p>
+              @if (madeIt.note) {
+                <p class="words">{{ madeIt.note }}</p>
+              }
+            </article>
+          </pc-card>
+        </li>
+      }
+    </ul>
+  } @else if (read() !== null) {
+    <p class="none">Nobody has shown a photograph of this one yet.</p>
+  }
+
+  <!-- The count and the gallery answer different questions, so the card says why they differ rather than leaving a
+       visitor to wonder where the rest went. -->
+  @if (someNotShown() && madeIts().length > 0) {
+    <p class="rest">Some cooks checked in without a photograph or a note, or are waiting for a moderator.</p>
+  }
+
+  @if (failed()) {
+    <pc-notice tone="error" role="alert"> PantryCooks couldn’t load more just now. Try again in a moment. </pc-notice>
+  }
+
+  @if (nextCursor()) {
+    <button
+      pcTopicCardActions
+      pcButton
+      variant="secondary"
+      type="button"
+      [busy]="loading()"
+      [disabled]="loading()"
+      (click)="showMore()"
+    >
+      {{ loading() ? 'Loading more…' : 'Show more' }}
+    </button>
+  }
+</pc-topic-card>
+
+@if (enlarged(); as shown) {
+  <pc-lightbox
+    [open]="true"
+    heading="A cook's photograph"
+    [description]="'Made ' + madeOnWords(shown.madeOn)"
+    (closeRequested)="enlarged.set(null)"
+  >
+    <pc-recipe-picture [picture]="shown.picture" sizes="100vw" />
+    @if (shown.picture.attribution) {
+      <p pcLightboxCaption>{{ shown.picture.attribution }}</p>
+    }
+  </pc-lightbox>
+}

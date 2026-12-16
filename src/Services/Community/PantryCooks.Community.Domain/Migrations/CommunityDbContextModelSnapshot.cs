@@ -312,6 +312,197 @@ namespace PantryCooks.Community.Domain.Migrations
                     b.ToTable("OutboxMessages", "community");
                 });
 
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.CommunityAccountErasure", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ErasedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("AccountErasures", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.CommunityPicture", b =>
+                {
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AltText")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("AssetVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Attribution")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OwnerAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset>("ReadyAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RightsHolder")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("AssetId");
+
+                    b.HasIndex("OwnerAccountId")
+                        .HasDatabaseName("IX_Pictures_Owner");
+
+                    b.ToTable("Pictures", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.CommunityPictureRendition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("ByteSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId", "Width")
+                        .HasDatabaseName("IX_PictureRenditions_Asset");
+
+                    b.ToTable("PictureRenditions", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.RecipeMadeIt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ContentState")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("ContentVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly>("MadeOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("PublishedContentVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PublishedNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorAccountId", "UpdatedAt")
+                        .HasDatabaseName("IX_RecipeMadeIts_Author");
+
+                    b.HasIndex("RecipeId", "AuthorAccountId", "MadeOn")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RecipeMadeIts_RecipeAccountDay")
+                        .HasFilter("[AuthorAccountId] IS NOT NULL");
+
+                    b.HasIndex("RecipeId", "PublishedAt", "Id")
+                        .HasDatabaseName("IX_RecipeMadeIts_Recipe");
+
+                    b.ToTable("RecipeMadeIts", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.RecipeMadeItPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("MadeItId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PublishedContentVersion")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("IX_RecipeMadeItPhotos_Asset");
+
+                    b.HasIndex("MadeItId", "AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RecipeMadeItPhotos_MadeItAsset");
+
+                    b.ToTable("RecipeMadeItPhotos", "community");
+                });
+
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationDecisionRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -567,6 +758,12 @@ namespace PantryCooks.Community.Domain.Migrations
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("MadeItCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MadeItGalleryCount")
+                        .HasColumnType("int");
+
                     b.Property<int>("RatingCount")
                         .HasColumnType("int");
 
@@ -659,6 +856,28 @@ namespace PantryCooks.Community.Domain.Migrations
                     b.ToTable("RecipeReviews", "community");
                 });
 
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.CommunityPictureRendition", b =>
+                {
+                    b.HasOne("PantryCooks.Community.Domain.Managers.MadeIts.CommunityPicture", "Picture")
+                        .WithMany("Renditions")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Picture");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.RecipeMadeItPhoto", b =>
+                {
+                    b.HasOne("PantryCooks.Community.Domain.Managers.MadeIts.RecipeMadeIt", "MadeIt")
+                        .WithMany("Photos")
+                        .HasForeignKey("MadeItId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MadeIt");
+                });
+
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationDecisionRow", b =>
                 {
                     b.HasOne("PantryCooks.Community.Domain.Managers.Moderation.ModerationItem", null)
@@ -684,6 +903,16 @@ namespace PantryCooks.Community.Domain.Migrations
                         .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.CommunityPicture", b =>
+                {
+                    b.Navigation("Renditions");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.MadeIts.RecipeMadeIt", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Moderation.ModerationItem", b =>

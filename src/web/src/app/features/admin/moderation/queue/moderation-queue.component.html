@@ -118,10 +118,63 @@
       <div pcFact label="State">{{ stateWords[reviewing.item.state] }}</div>
     </dl>
 
-    <p class="elsewhere">
-      Its words, pictures and method are the {{ reviewing.item.subjectService }} service’s. Read them there before
-      deciding.
-    </p>
+    <!-- What Community itself owns, drawn here: a review's words in full (RP.3.7) and a check-in's note and every
+         photograph (RP.3.8). A decision about something nobody could read or see would be a rubber stamp. Anything
+         another service owns is linked to instead, because Community holds no copy of it (PC-259). -->
+    @if (reviewing.review; as review) {
+      <section class="subject" aria-labelledby="moderation-subject">
+        <h3 id="moderation-subject">The review</h3>
+        <p class="subject-stars">{{ review.stars }} out of 5</p>
+        <p class="subject-words">{{ review.body }}</p>
+        @if (review.recipeSlug; as slug) {
+          <p class="subject-link">
+            <a [routerLink]="['/recipes', slug]">{{ review.recipeTitle ?? 'The recipe' }}</a>
+          </p>
+        }
+      </section>
+    }
+
+    @if (reviewing.madeIt; as madeIt) {
+      <section class="subject" aria-labelledby="moderation-subject">
+        <h3 id="moderation-subject">What they showed</h3>
+        <p class="subject-stars">Made {{ madeOnWords(madeIt.madeOn) }}</p>
+        @if (madeIt.note) {
+          <p class="subject-words">{{ madeIt.note }}</p>
+        }
+        @if (madeIt.photos.length > 0) {
+          <ul class="subject-photos">
+            @for (photo of madeIt.photos; track photo.assetId) {
+              <li>
+                <figure>
+                  <pc-recipe-picture [picture]="photo" sizes="18rem" />
+                  <!-- What the uploader said is visible, or that they said nothing: a moderator deciding about a
+                       picture should be told when it has no description rather than shown a blank line. -->
+                  <figcaption>
+                    @if (photo.altText) {
+                      Described as: {{ photo.altText }}
+                    } @else {
+                      No description given.
+                    }
+                  </figcaption>
+                </figure>
+              </li>
+            }
+          </ul>
+        }
+        @if (madeIt.recipeSlug; as slug) {
+          <p class="subject-link">
+            <a [routerLink]="['/recipes', slug]">{{ madeIt.recipeTitle ?? 'The recipe' }}</a>
+          </p>
+        }
+      </section>
+    }
+
+    @if (!reviewing.review && !reviewing.madeIt) {
+      <p class="elsewhere">
+        Its words, pictures and method are the {{ reviewing.item.subjectService }} service’s. Read them there before
+        deciding.
+      </p>
+    }
 
     @if (reviewing.decisions.length > 0) {
       <section class="history" aria-labelledby="moderation-history">

@@ -6,8 +6,10 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Business;
 using PantryCooks.Community.Domain.Data;
+using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Reviews;
+using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Contracts;
 
 namespace PantryCooks.Community.Domain.Facade;
@@ -450,3 +452,121 @@ internal sealed class ReviewReconcileFacade(IReviewProjectionBusiness projection
     public Task<ReconcilePass> ReconcileAsync(CancellationToken cancellationToken) =>
         projection.ReconcileAsync(cancellationToken);
 }
+
+/// <summary>
+/// A recipe's made-it figures and its gallery, for any visitor (<c>/api/v1/made-its</c>, CM-04, RP.3.8). Anonymous:
+/// the count and the photographs on a public recipe page are public content.
+/// </summary>
+/// <remarks>
+/// The recipe page reads this when it renders, beside Recipes' own read and the reviews', and a slow Community
+/// renders a placeholder rather than failing the page (<c>.claude/rules/seo-ssr.md</c>). Nothing personal is in the
+/// answer: a check-in carries no name and no account id, because Community holds no profile until RP.3.9.
+/// </remarks>
+public interface IRecipeMadeItFacade
+{
+    /// <summary>A recipe's figures and one page of its gallery, most recently published first.</summary>
+    Task<OperationResult<RecipeMadeItsServiceModel>> ReadAsync(
+        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The signed-in account's own check-in of a recipe (<c>/api/v1/me/made-its</c>, CM-04, RP.3.8): read today's, and
+/// replace it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The account is the session's, read from the gateway's user token and never from a body, a query string or a
+/// header (<c>.claude/rules/tenancy.md</c>, "Resolution"); a service token is refused, because no service cooks a
+/// recipe for a person.
+/// </para>
+/// <para>
+/// <b>Nothing here publishes a note or a photograph.</b> The check-in counts at once — there is nothing in "I made
+/// this" for a moderator to judge — and what it shows reaches the gallery only when a person has passed it
+/// (<c>.claude/rules/community.md</c>). There is no operation on this route that writes <c>published</c>, which is
+/// what makes the restriction a property of the API rather than a rule to remember.
+/// </para>
+/// </remarks>
+public interface IMyMadeItFacade
+{
+    /// <summary>This account's check-in of one recipe for today, or the empty answer when it has none.</summary>
+    Task<OperationResult<MyMadeItServiceModel>> ReadAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    /// <summary>Replaces this account's check-in of one recipe for today, note, photographs and all.</summary>
+    Task<OperationResult<MyMadeItServiceModel>> WriteAsync(
+        Guid recipeId, WriteMadeItViewModel input, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Where Media's ready pictures enter Community (CM-04, RP.3.8): the event consumer's boundary, never a route. The
+/// photo pipeline is the only way a picture reaches a check-in.
+/// </summary>
+public interface ICommunityPictureFacade
+{
+    /// <summary>Applies one <c>Media.MediaReady.v1</c>; false when nothing was kept.</summary>
+    Task<bool> ApplyReadyPictureAsync(
+        MediaReadyV1 picture, DateTimeOffset occurredAt, CancellationToken cancellationToken);
+}
+
+internal sealed class RecipeMadeItFacade(IMadeItBusiness madeIts) : IRecipeMadeItFacade
+{
+    public Task<OperationResult<RecipeMadeItsServiceModel>> ReadAsync(
+        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken) =>
+        madeIts.ReadAsync(recipeId, cursor, limit, cancellationToken);
+}
+
+internal sealed class MyMadeItFacade(
+    IMadeItBusiness madeIts, ICurrentCaller caller, IAnalyticsLog analytics) : IMyMadeItFacade
+{
+    public async Task<OperationResult<MyMadeItServiceModel>> ReadAsync(
+        Guid recipeId, CancellationToken cancellationToken) =>
+        Account() is { } accountId
+            ? await madeIts.ReadForAccountAsync(accountId, recipeId, cancellationToken).ConfigureAwait(false)
+            : NoAccount();
+
+    public async Task<OperationResult<MyMadeItServiceModel>> WriteAsync(
+        Guid recipeId, WriteMadeItViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        if (Account() is not { } accountId)
+        {
+            return NoAccount();
+        }
+
+        var result = await madeIts.WriteAsync(accountId, recipeId, input, cancellationToken).ConfigureAwait(false);
+
+        // One check-in written, and only when it was: a refused request did nothing worth measuring
+        // (.claude/rules/analytics.md). Which recipe, how many photographs as a count, and whether there were words —
+        // never the words, which no field of any kind could hold. Anonymous, because Community has not declared that
+        // it erases its funnel rows (ErasesAnalyticsAccounts, PC-82).
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.MadeItRecorded, fields => fields
+                .Id("recipeId", recipeId)
+                .Count("photoCount", input.PhotoAssetIds?.Count ?? 0)
+                .Flag("hasText", !string.IsNullOrWhiteSpace(input.Note)));
+        }
+
+        return result;
+    }
+
+    /// <summary>The session's account, or null for an anonymous caller or a service token.</summary>
+    private Guid? Account() =>
+        caller.IsUser && Guid.TryParse(caller.AccountId, out var accountId) ? accountId : null;
+
+    /// <summary>
+    /// No session, or a service token — which the route's own policy has already refused, so this is the belt the
+    /// facade wears anyway. A 404, because a check-in of nobody's is a record that does not exist.
+    /// </summary>
+    private static OperationError NoAccount() => OperationError.Of(
+        CommunityErrorCodes.MadeItRecipeNotFound, "There is no such recipe.");
+}
+
+internal sealed class CommunityPictureFacade(
+    ICommunityPictureProjectionBusiness pictures) : ICommunityPictureFacade
+{
+    public Task<bool> ApplyReadyPictureAsync(
+        MediaReadyV1 picture, DateTimeOffset occurredAt, CancellationToken cancellationToken) =>
+        pictures.ApplyAsync(picture, occurredAt, cancellationToken);
+}
+

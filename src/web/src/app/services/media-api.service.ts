@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Outcome } from '../models/account.models';
-import { MediaAsset, RECIPE_PHOTO, decodeMediaAsset } from '../models/media.models';
+import { MediaAsset, RECIPE_PHOTO, REVIEW_PHOTO, decodeMediaAsset } from '../models/media.models';
 import { call } from './gateway-call';
 
 const BASE = '/api/v1/media';
@@ -16,6 +16,9 @@ const BASE = '/api/v1/media';
  *
  * The bytes are the person's own and go nowhere else. Alt text is the uploader's words; nothing here, and nothing
  * on the server, writes it from a recipe's title (`.claude/rules/media.md`).
+ *
+ * The purpose says what the picture is for, and it is what each service's projection decides from: a recipe shows a
+ * `recipe-photo`, and a check-in's gallery shows a `review-photo` (RP.3.8).
  */
 @Injectable({ providedIn: 'root' })
 export class MediaApiService {
@@ -28,6 +31,19 @@ export class MediaApiService {
     const form = new FormData();
     form.append('file', file, file.name);
     form.append('purpose', RECIPE_PHOTO);
+    if (altText) form.append('altText', altText);
+
+    return call(this.http.post<unknown>(`${BASE}/uploads`, form), decodeMediaAsset);
+  }
+
+  /**
+   * Uploads one picture as a review's photograph — what a cook shows on an "I made it" check-in (CM-04, RP.3.8).
+   * `altText` is what the person says is visible in it, and nothing else writes it.
+   */
+  uploadReviewPhoto(file: File, altText: string | null): Promise<Outcome<MediaAsset>> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('purpose', REVIEW_PHOTO);
     if (altText) form.append('altText', altText);
 
     return call(this.http.post<unknown>(`${BASE}/uploads`, form), decodeMediaAsset);

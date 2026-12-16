@@ -31,7 +31,7 @@ free `PC-` number. A further decision copied from CreatorPantry keeps its `B-` i
 | ID | Topic | Requirements | Status | Decision |
 | --- | --- | --- | --- | --- |
 | PC-01 | Product position in the Pantry family | PF-01..PF-06 | Decided | PantryCooks is the consumer hub: PantryPress is creator publishing, CreatorPantry is AI-assisted recipe development. This product is where home cooks find, plan, shop and cook. |
-| PC-02 | Stack and toolkit | NF-01, NF-04 | Decided | CreatorPantry's stack: .NET 10 with Aspire, ASP.NET Core Web APIs on EF Core 10, Angular with SSR, SQL Server, Redis, blob storage and Microsoft Foundry, built with CreatorPantry's `.claude/` rules, skills and reviewers adapted. |
+| PC-02 | Stack and toolkit | NF-01, NF-04 | Decided | CreatorPantry's stack: .NET 10 with Aspire, ASP.NET Core Web APIs on EF Core 10, Angular with SSR, SQL Server, Redis, blob storage and Azure OpenAI, built with CreatorPantry's `.claude/` rules, skills and reviewers adapted. |
 | PC-03 | A new repository | — | Decided | A new PantryCooks repository, not modules inside CreatorPantry. Shared code (identity, AI gateway, Stripe) is adapted or packaged; the prompt that touches one decides which. |
 | PC-04 | Households are MVP | AC-02, SL-06 | Decided | Shared lists (SL-06) are MVP and need a sharing unit, so AC-02 moves from v1 to MVP. The household is the tenant for pantry, lists and plans. |
 | PC-05 | One prompt per requirement ID | — | Decided | Every requirement ID is assigned to exactly one SCRUB prompt; a prompt builds only what its IDs say. |
@@ -64,7 +64,7 @@ of bounds and needs its own record in that product.
 
 - .NET 10 with one Aspire AppHost and ServiceDefaults; ASP.NET Core Web APIs on EF Core 10; Angular 22 with SSR
   for public pages; SQL Server 2025 (one database, a schema per service, native vectors); Redis; blob storage
-  behind a CDN; Microsoft Foundry for models (Foundry Local in development); Stripe for premium only.
+  behind a CDN; Azure OpenAI for models, on its OpenAI-compatible `/openai/v1` route; Stripe for premium only.
 - Azure Service Bus between services — the **emulator** locally, run by Aspire.
 - Observability is OpenTelemetry through ServiceDefaults, one trace from the gateway through every service call,
   outbox message and consumer.

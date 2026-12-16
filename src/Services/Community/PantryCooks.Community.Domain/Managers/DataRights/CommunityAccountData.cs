@@ -64,6 +64,45 @@ public static class CommunityAccountData
             + "(PC-181), so there is nothing of anyone's in it."),
         new("Backfills", AccountErasure.NotAccountData,
             "How far the fill of that copy has read. One row per fill; nothing about a person."),
+        new("RecipeMadeIts", AccountErasure.Anonymize,
+            "One account's \"I made it\" check-in of one recipe on one day (CM-04, RP.3.8): the recipe, the day, the "
+            + "note as its author last wrote it, which reading of the content is with the moderators and why, and "
+            + "which reading the gallery shows. The deletion clears the author and keeps the row, as a review's is "
+            + "kept (PC-137's rule), and takes an unpublished note with it (PC-334's rule): a note nobody passed is "
+            + "one nobody may ever read.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("RecipeMadeItPhotos", AccountErasure.Delete,
+            "Which of Media's pictures a check-in shows, in the author's own order, and which reading of the content "
+            + "each was passed in (CM-04, RP.3.8). Deleted with the account, because Media deletes the bytes with it: "
+            + "a check-in keeps its words and loses its pictures rather than pointing at nothing. A check-in left "
+            + "with neither leaves the gallery.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("Pictures", AccountErasure.Delete,
+            "Community's projection of Media's ready review photographs (CM-04, RP.3.8): the asset, the uploader, the "
+            + "intrinsic size, the uploader's words about what is visible and the credit they asked for. Deleted with "
+            + "the account, because the bytes are Media's and go with it (PC-101's rule) — without this a "
+            + "photographer who deleted their account would still be credited in a live gallery.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("PictureRenditions", AccountErasure.Delete,
+            "The widths and formats Media rendered of those pictures. Deleted with the picture they belong to, which "
+            + "the database does.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("AccountErasures", AccountErasure.Retain,
+            "The tombstone: the opaque account id and when its pictures went, nothing personal and nothing about the "
+            + "pictures. Kept because it is what refuses a Media.MediaReady already in flight when the erasure ran, "
+            + "and because it shows the erasure was done (PC-101's rule).")
+        {
+            NotExportedBecause =
+                "Written as the account's pictures are erased; there is no account left to export it to.",
+        },
         .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,

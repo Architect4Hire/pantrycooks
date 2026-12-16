@@ -30,6 +30,9 @@ public static partial class AnalyticsPolicy
     public const int MaxAssistKinds = 3;
     public const int MaxRating = 5;
 
+    /// <summary>How many photographs one check-in shows (CM-04, RP.3.8: <c>MadeItBounds.MaxPhotos</c>).</summary>
+    public const int MaxPhotos = 4;
+
     /// <summary>Thirty days: longer than any cooking session, and a bound a wrong clock cannot pass.</summary>
     public const int MaxDurationSeconds = 30 * 24 * 60 * 60;
 

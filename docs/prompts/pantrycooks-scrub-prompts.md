@@ -166,7 +166,7 @@ Reuse these rather than rebuilding them:
 ## Credentials and external prerequisites
 
 - **Domain registration**, done by the owner.
-- **Azure**: a subscription for Aspire deployment, SQL, Redis, blob storage, CDN and AI Foundry.
+- **Azure**: a subscription for Aspire deployment, SQL, Redis, blob storage, CDN and Azure OpenAI.
 - **Grocery partners**: developer accounts.
 - **Stripe**: test-mode keys and a webhook secret, stored as Aspire secret parameters.
 - **Nutrition and barcode data**: keys, if a licensed source is chosen.
@@ -3152,6 +3152,12 @@ anything that differs from what was asked.
   SQL Server trigger and the `ai-requests` subscription have been read rather than executed; and the live check
   (`PC_LIVE_CHAT`), so no real model has been asked anything — the one piece of this prompt's verification that is
   outstanding, and the only one that could show whether a model declines an instruction planted in a review.
+- Renamed 2026-12-16, after the owner said the provider is an **Azure OpenAI** resource rather than an Azure AI
+  Foundry one: the switch `Foundry:Azure` is now `Models:AzureOpenAi`, the four parameters are `azure-openai-endpoint`,
+  `azure-openai-key`, `azure-openai-chat-deployment` and `azure-openai-embeddings-deployment`, and every attempt
+  records the provider as `azure-openai`. **Naming only** — no Aspire model resource was ever declared under either
+  name, and the call is the same one PC-281 describes: the stock OpenAI client on the resource's versionless
+  `/openai/v1` route with its key. A machine holding the old user secrets is prompted once for the new names.
 
 ## RP.3.4 Moderation assist — MVP — done
 
@@ -3421,7 +3427,7 @@ concurrency tests on the average; report anything that differs from what was ask
   to end; the pages were never opened in a browser, and no Lighthouse figures were taken for the recipe page's new
   sections.
 
-## RP.3.8 "I made it" check-ins — MVP
+## RP.3.8 "I made it" check-ins — MVP — done
 
 ```text
 SCOPE: An "I made it" action with optional photos and note; the made-it count and a photo gallery on the recipe.
@@ -3432,6 +3438,89 @@ UTILIZATION: design-review after implementation.
 BEHAVIOR: Inspect what exists; show the flow and gallery; wait for approval; implement; verify with specs;
 report anything that differs from what was asked.
 ```
+
+- Delivered: "I made it" check-ins in **Community** — one row per account per recipe per **day**, which the database
+  enforces; `PUT /api/v1/me/made-its/{recipeId}` replaces today's; the public read at `/api/v1/made-its?recipe=`
+  answers the figures and a page of the gallery; the recipe page shows the count and the passed cards in its server
+  HTML, each picture opening large, and a hydrated "I made this" panel with its own uploader; and the moderators'
+  drawer now draws a check-in's note and every photograph — and a review's words, which RP.3.7 had been answering and
+  no page had been reading. The decisions are in
+  `docs/architecture-decisions/rp-3-8-made-it-check-ins.md` (PC-336..PC-345). The owner approved the flow and the
+  gallery before implementation and chose on three questions:
+  - **a check-in counts at once; only what it shows waits** for a moderator (PC-336), as a star does (PC-322);
+  - **one queue item per check-in**, of a new kind `made-it`, judging the note and the photographs together rather
+    than one item per picture (PC-337);
+  - **the "Most made" sort waits for its own prompt** (PC-338), closing nothing RP.1.13 and RP.1.17 had assigned
+    here.
+
+  The shape:
+
+  ```text
+  Community  RecipeMadeIts · RecipeMadeItPhotos · Pictures · PictureRenditions · AccountErasures
+             RecipeRatingSummaries + MadeItCount · MadeItGalleryCount
+             GET /api/v1/made-its?recipe=   ·  GET/PUT /api/v1/me/made-its/{recipeId}
+             ModerationKinds.MadeIt · MadeItContentStates · the detail read's `madeIt`
+             MediaReadyConsumer → the projection  ·  RatingReconcileSweep now recounts both figures
+  Gateway    /api/v1/made-its (public-read) · /api/v1/me/made-its (account)
+  AppHost    media-events/community, filtered to Media.MediaReady.v1
+  Analytics  made_it_recorded v1 · recipeId · photoCount · hasText
+  Web        pc-recipe-made-its · pc-made-it-panel · the resolver's two Community reads in parallel
+             the moderators' drawer draws the subject Community owns
+  ```
+
+- **What waits and what does not.** `MadeItCount` rises when the check-in is written and `MadeItGalleryCount` when a
+  moderator passes what it shows, so a recipe honestly reads "12 cooks have made this" with three cards under it —
+  and the page says why rather than reading as a gallery that lost cards. A refusal takes down what was shown and
+  leaves the count. `PublishedNote` is its own column (PC-341): deriving it emptied a passed card the moment its
+  author started typing, which a test caught. A photograph the author **removes** leaves the gallery at once, because
+  taking down your own picture is your own hand; one they **add** waits.
+- **The pipeline and the pictures.** Community keeps its own projection of `Media.MediaReady`, filtered to
+  `review-photo`, with a tombstone so a picture already in flight when an account was deleted is never projected back
+  (PC-101's rule). A check-in may name only a ready picture the caller uploaded for a review — all three refusals
+  carry the same words, because a route that told them apart would say whose pictures exist (PC-342, PC-310's rule).
+- What differs from what was asked:
+  - **A new moderation kind, `made-it`** (PC-337), where `photo` had been reserved for this prompt; `photo` keeps no
+    producer and its comment now says why.
+  - **The moderators' drawer gained the subject Community owns** (PC-339). The prompt does not mention it and
+    "photos go through moderation" cannot work without it; it also closed RP.3.7's silent gap.
+  - **The count and the gallery are two figures** (PC-336), where the prompt says "the made-it count".
+  - **Community gained a projection of Media's ready pictures**, which the prompt does not mention.
+  - **The recipe page's two Community reads now run in parallel**, which closes PC-331 for that pair.
+  - **No `[OperationLimit]`** and **no idempotency key**, as every prompt since RP.0.8 has recorded: the allowance is
+    `Community:MadeIts:MaxCheckInsADay`, counted from the account's own queue rows, and a replace is idempotent by
+    shape.
+  - **No new library part**: `pc-lightbox`, `ul[pcCardGrid]`, `pc-uploader` and `pc-card` were built in RP.0.4 and
+    `pc-recipe-picture` in RP.1.10; the gallery is a composition of them.
+- Review: `@design-review` ran and ranked fifteen findings, of which **two were defects, not preferences**, each now
+  fixed with a test that fails without it:
+  - **the panel could delete a cook's check-in** — a failed read of today's check-in returned silently, the form drew
+    empty with its save enabled, and because the `PUT` replaces the day, one click sent no note and no photographs
+    and wiped what was there. The panel now holds the form and the save until the read answers, says so when it
+    failed, and offers "Try again";
+  - **the moderators' drawer discarded a typed refusal reason** (RP.3.2's, in a file this change touched). It now
+    keeps the words per item and hands them back; it still does not *ask* first, because `ConfirmService` does not
+    exist in this workspace and no page can.
+
+  Four more were real and are fixed: an automatic write (removing a photo, a picture becoming ready) sent the dirty
+  note rather than the one the server holds; a ready photograph could be dropped silently when a write was in flight,
+  and an answer overwrote a note typed since; one timer handle served every poll, so a second upload orphaned the
+  first's chain and a failed check left an item reading "success" for ever; and **a day shifted backwards east of
+  UTC**, because Angular reads a date-only ISO string as local midnight — which also made the server's render and the
+  hydrated one disagree. Three accessibility findings are fixed (live regions that exist before they have text,
+  field-adjacent server errors, and "Remove" and "View larger" named by the photograph they act on). Two were
+  reported and deliberately not changed, with the reason, in
+  `docs/architecture-decisions/rp-3-8-made-it-check-ins.md`.
+- Verification: Community **172** (up from 130), Platform **219** (unchanged in count; two topology expectations
+  widened), BuildingBlocks 217, Recipes 909, Identity 163, Catalog 312, Media 141, Search 187 (33 skipped), AI 308
+  (1 skipped, the pre-existing live check), and the web's **428 app specs** (up from 404) and 624 library specs, page
+  contract clean with no new exemption, Prettier clean, and `npm run build` clean for the library, the signed-in
+  bundle and SSR. `dotnet format --verify-no-changes` is clean on every project touched. Community's OpenAPI snapshot
+  was regenerated and read field by field: two new paths, seven new schemas and a `madeIt` on the moderators' detail
+  — **nothing removed and nothing changed**. Its events snapshot is untouched, because a made-it publishes nothing.
+  One migration: five `community` tables and two columns on `RecipeRatingSummaries`. **Not run:** the live AppHost,
+  so the loop from a browser through the emulator — an upload, Media's worker, `MediaReady`, a check-in, its queue
+  item, a moderator's decision, the gallery — has never executed end to end; the pages were never opened in a
+  browser, and no Lighthouse figures were taken for the recipe page's new section.
 
 ## RP.3.9 Public profiles — MVP
 

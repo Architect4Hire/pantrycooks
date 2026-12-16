@@ -100,3 +100,50 @@
   color: var(--pc-text-muted);
   margin: 0;
 }
+
+/* What Community itself owns, read in the drawer: a review's words, a check-in's note and its photographs. */
+.subject {
+  display: grid;
+  gap: var(--pc-space-2);
+}
+
+.subject h3 {
+  margin: 0;
+  font-size: var(--pc-font-size-md);
+}
+
+.subject-stars {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+.subject-words {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.subject-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subject-photos figure {
+  margin: 0;
+  width: 18rem;
+  max-width: 100%;
+}
+
+.subject-photos figcaption {
+  margin-top: var(--pc-space-1);
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+.subject-link {
+  margin: 0;
+}

@@ -57,8 +57,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 
 - **Recipe page** is a detail page: hero with facts and actions, the pantry match banner, then ingredients
   (servings stepper, US/metric, check rows with pantry status) beside the method (numbered steps with timer buttons),
-  then reviews; a right rail holds this week's plan, the shopping list and "Use it up". `index.html` in the mockups
-  is the reference.
+  then reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed check-ins, each picture
+  opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", this week's plan, the shopping list and
+  "Use it up". `index.html` in the mockups is the reference.
 - **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
   time, diet, allergens, cuisine, course, equipment, difficulty), active filter tokens, sort, a `ul[pcCardGrid]` of
   `pc-recipe-card`, and "Show more". Every facet value carries the count the server worked out for it, 0 included; the

@@ -18,8 +18,8 @@ Date: 2026-12-14.
 | PC-277 | The allowance is credits, a monthly period, 1,000 by default | Decided by the owner |
 | PC-278 | A hold reserves for every call a run may make, and an unmeasured call is charged the estimate | Decided |
 | PC-279 | A hold is released by a sweep, not by the run that abandoned it | Decided |
-| PC-280 | `Foundry:Azure` stays on by default, and a clean clone is prompted on its first run | Decided by the owner |
-| PC-281 | The provider is reached through the OpenAI client, and `RunAsFoundryLocal()` is not used | Decided |
+| PC-280 | `Models:AzureOpenAi` stays on by default, and a clean clone is prompted on its first run | Decided by the owner |
+| PC-281 | Azure OpenAI is reached through the OpenAI client, and no Aspire model resource is declared | Decided |
 | PC-282 | The AI service joins the account-deletion workflow in the change that creates it | Decided |
 | PC-283 | The AI service answers one route, and work arrives only on the queue | Decided |
 | PC-284 | A template input is a value the server chose; trust per input is left open | Decided (review), open |
@@ -243,18 +243,24 @@ together would make the metric that would tell them so read as something else.
 This is the Worker's only job in RP.3.3, and it is why the Worker exists at all in a prompt that registers no
 capability. The `ai-requests` consumer is registered there too and has nothing to read until RP.3.4.
 
-## PC-280 `Foundry:Azure` stays on by default, and a clean clone is prompted on its first run
+## PC-280 `Models:AzureOpenAi` stays on by default, and a clean clone is prompted on its first run
 
-`.claude/rules/aspire.md` already says `Foundry:Azure` is true in the AppHost's `appsettings.json` and that a developer
+> **Renamed 2026-12-16.** This switch and its four parameters shipped as `Foundry:Azure`, `foundry-endpoint`,
+> `foundry-key`, `foundry-chat-deployment` and `foundry-embeddings-deployment`. The owner confirmed the provider is an
+> **Azure OpenAI** resource, not an Azure AI Foundry one, so every name was changed to say so. Nothing else moved: no
+> Aspire model resource was ever declared under either name, and the call is made exactly as PC-281 describes. A
+> machine that already has the old user secrets will be prompted again, once, for the new names.
+
+`.claude/rules/aspire.md` already says the switch is true in the AppHost's `appsettings.json` and that a developer
 is prompted for four real Azure values on first run. Every *other* provider switch in that file's table is off by
 default, so RP.3.3 is where the two statements meet.
 
 The owner chose to follow the rule as written. A clean clone's first `aspire run` now prompts for
-`foundry-endpoint`, `foundry-key`, `foundry-chat-deployment` and `foundry-embeddings-deployment`; a developer with no
-model account turns it off once:
+`azure-openai-endpoint`, `azure-openai-key`, `azure-openai-chat-deployment` and
+`azure-openai-embeddings-deployment`; a developer with no model account turns it off once:
 
 ```
-dotnet user-secrets set "Foundry:Azure" "false" --project src/AppHost/PantryCooks.AppHost
+dotnet user-secrets set "Models:AzureOpenAi" "false" --project src/AppHost/PantryCooks.AppHost
 ```
 
 with which the Api and the Worker register the model clients that report "not configured" and refuse every call, and
@@ -266,24 +272,32 @@ configuration value rather than a parameter. The rule's own warning stands: the 
 failure mode where a browser reload after its single-use login token is spent permanently drops a pending prompt, and
 `dotnet user-secrets set` reaches the same store.
 
-## PC-281 The provider is reached through the OpenAI client, and `RunAsFoundryLocal()` is not used
+## PC-281 Azure OpenAI is reached through the OpenAI client, and no Aspire model resource is declared
 
 `PantryCooks.Ai.Provider` is the only assembly in the solution that names a model SDK, as CLAUDE.md and
 `.claude/rules/ai.md` require, and `AiBoundaryTests` fails a reference to one from anywhere else. What it names is
-`Microsoft.Extensions.AI.OpenAI` over the OpenAI client, not a Foundry-specific SDK.
+`Microsoft.Extensions.AI.OpenAI` over the stock OpenAI client — not `Azure.AI.OpenAI`.
 
-Two reasons. Microsoft Foundry serves the OpenAI-compatible routes and so does Foundry Local, so one client reaches a
-cloud deployment and a local model with no second SDK and no second code path. And this repository pins Aspire's
-hosting packages at 17.0.0, whose matching AI *client* integration is still a preview on the 13.6 line; taking that
-dependency to save a dozen lines of connection-string parsing would have been the larger risk. The connection string
-is three fields, and `AiModelConnection.TryParse` reads them — all three or none, because a half-made one must read
-"not configured" rather than becoming a host that starts and then 404s on a cook's first request.
+That is a supported way to call Azure OpenAI, not a workaround. The resource's **v1** route,
+`https://<resource>.openai.azure.com/openai/v1`, is versionless: it carries no `api-version`, and Microsoft documents
+pointing the OpenAI client's base address at it with the resource's own key
+([api-version lifecycle](https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle)). A dated
+`api-version` belongs to the older `/openai` path, which is the one `Azure.AI.OpenAI` and its `ServiceVersion` exist
+to drive. One client therefore reaches the cloud deployment and any other OpenAI-compatible server — a local model
+included — with no second SDK and no second code path.
 
-`AddFoundry(...).RunAsFoundryLocal()` is deliberately not used. Aspire's integration drives the Foundry CLI's
-`foundry service` command, which the CLI renamed to `foundry server`, so the resource fails to start and everything
+The connection string is three fields, and `AiModelConnection.TryParse` reads them — all three or none, because a
+half-made one must read "not configured" rather than becoming a host that starts and then 404s on a cook's first
+request. Parsed here rather than by an Aspire client integration because this repository pins Aspire's hosting
+packages at 17.0.0, whose matching AI *client* integration is still a preview on the 13.6 line; taking that dependency
+to save a dozen lines would have been the larger risk.
+
+**No Aspire model resource is declared, by either name.** `AddAzureOpenAI()` provisions a resource, which is not what
+a developer pointing at one they already own needs. `AddFoundry(...).RunAsFoundryLocal()` drives the Foundry CLI's
+`foundry service` command, which the CLI renamed to `foundry server`, so that resource fails to start and everything
 waiting on it stalls ([microsoft/aspire#20189](https://github.com/microsoft/aspire/issues/20189)); CreatorPantry
-documents the same breakage and works around it with a CLI shim. A developer running Foundry Local supplies its
-endpoint as a connection string instead, which is the same pass-through path as any other OpenAI-compatible server.
+documents the same breakage and works around it with a CLI shim. An endpoint, a key and a deployment name are three
+parameters composed into a connection string, which costs neither.
 
 A provider-specific classifier is registered over the domain's conservative fallback, and it is the reason a safety
 block is never retried: with the fallback alone a content filter, a rate limit and a dropped connection are all "some
@@ -411,7 +425,7 @@ together, and the redelivery claims a task that is `Requested` again.
 What *was* reachable is simpler: an exception out of a capability's own code. The handler call had no `try` around it,
 so a capability's bug left the run with its attempts lost, rolled the transaction back, and was redelivered until it
 dead-lettered — with the cook still waiting. `AiProviderNotConfiguredException` escaped the same way, which every
-development host with `Foundry:Azure` off would have hit on its first real task.
+development host with `Models:AzureOpenAi` off would have hit on its first real task.
 
 Both are now caught and fail the task, so the asking service is told. Cancellation is deliberately re-thrown: a host
 stopping is not an answer about the work. A failed run releases its lease, so nothing is left looking claimed.

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Reviews;
 
@@ -12,12 +13,13 @@ namespace PantryCooks.Community.Domain;
 /// Q&amp;A, profiles, follows and collections arrive with their own prompts.
 /// </summary>
 /// <remarks>
-/// What Community holds about a person is who submitted a queued item, who decided about it, and who rated a recipe.
-/// None is an <c>IAccountOwned</c> entity: a moderator reads every account's items and a public page shows every
-/// account's reviews, which a query filter on the caller's own account would hide (the reason published content is
-/// not either, PC-88); the route's <c>Moderator</c> policy decides who may read the queue, and a review's own route
-/// resolves the account from the session. All three are listed in
-/// <see cref="Managers.DataRights.CommunityAccountData.Tables"/> as cleared and kept (RP.0.8).
+/// What Community holds about a person is who submitted a queued item, who decided about it, who rated a recipe, who
+/// said they made one, and who uploaded a photograph on a check-in. None is an <c>IAccountOwned</c> entity: a
+/// moderator reads every account's items and a public page shows every account's reviews and check-ins, which a query
+/// filter on the caller's own account would hide (the reason published content is not either, PC-88); the route's
+/// <c>Moderator</c> policy decides who may read the queue, and an account's own routes resolve the account from the
+/// session. Every one is listed in <see cref="Managers.DataRights.CommunityAccountData.Tables"/> with what the
+/// deletion does to it (RP.0.8).
 /// </remarks>
 public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> options) : ServiceDbContext(options)
 {
@@ -46,6 +48,21 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     /// <summary>How far a fill of that copy has read.</summary>
     internal DbSet<CommunityBackfill> Backfills => Set<CommunityBackfill>();
 
+    /// <summary>One cook's "I made it" check-in, with what it shows (CM-04, RP.3.8).</summary>
+    internal DbSet<RecipeMadeIt> RecipeMadeIts => Set<RecipeMadeIt>();
+
+    /// <summary>The photographs on a check-in: Media asset ids and the place each holds.</summary>
+    internal DbSet<RecipeMadeItPhoto> RecipeMadeItPhotos => Set<RecipeMadeItPhoto>();
+
+    /// <summary>Community's projection of Media's ready pictures: what a gallery is drawn from.</summary>
+    internal DbSet<CommunityPicture> Pictures => Set<CommunityPicture>();
+
+    /// <summary>Their responsive renditions, as Media published them.</summary>
+    internal DbSet<CommunityPictureRendition> PictureRenditions => Set<CommunityPictureRendition>();
+
+    /// <summary>That an account's pictures are erased, so nothing of theirs is ever projected again (PC-101).</summary>
+    internal DbSet<CommunityAccountErasure> AccountErasures => Set<CommunityAccountErasure>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -58,6 +75,11 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
         modelBuilder.ApplyConfiguration(new RecipeRatingSummaryConfiguration());
         modelBuilder.ApplyConfiguration(new CommunityRecipeConfiguration());
         modelBuilder.ApplyConfiguration(new CommunityBackfillConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeMadeItConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeMadeItPhotoConfiguration());
+        modelBuilder.ApplyConfiguration(new CommunityPictureConfiguration());
+        modelBuilder.ApplyConfiguration(new CommunityPictureRenditionConfiguration());
+        modelBuilder.ApplyConfiguration(new CommunityAccountErasureConfiguration());
     }
 }
 

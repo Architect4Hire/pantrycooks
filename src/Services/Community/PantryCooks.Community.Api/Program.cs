@@ -7,6 +7,7 @@ using PantryCooks.Community.Api.Hosting;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain;
 using PantryCooks.Identity.Contracts;
+using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Contracts;
 
 // The Community service (RP.3.2, AD-02): the moderation queue, which is the first thing it owns. Nothing
@@ -33,7 +34,13 @@ using PantryCooks.Recipes.Contracts;
 // recipes, from Recipes' own events and filled once from Recipes' internal read, so a rating is only ever written for
 // a recipe that is public. A pass reconciles every recipe's figures with its rows (RatingReconcileSweep).
 //
-// Made-its, Q&A, profiles, follows and collections arrive with their own prompts.
+// And it owns the "I made it" check-ins (CM-04, RP.3.8): one per account per recipe per day, whose count is in the
+// recipe's figures at once and whose note and photographs a moderator passes before the gallery shows them. Those go
+// into its own queue in the check-in's transaction too, and nothing is published: the count has no consumer, and the
+// recipe page reads Community's own answer when it renders. It keeps a projection of Media's ready review
+// photographs, so a gallery is drawn without calling Media and a cook shows their own pictures and nobody else's.
+//
+// Q&A, profiles, follows and collections arrive with their own prompts.
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,6 +52,7 @@ builder.AddServiceMessaging(messaging => messaging
     .Subscribe<RecipeHiddenV1, RecipeHiddenFromReviewsConsumer>()
     .Subscribe<ModerationScoredV1, ModerationScoredConsumer>()
     .Subscribe<AiTaskFailedV1, AiTaskFailedConsumer>()
+    .Subscribe<MediaReadyV1, MediaReadyConsumer>()
     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>());
 builder.AddServiceApi(CommunityService.Name);
 

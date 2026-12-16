@@ -15,9 +15,10 @@ export interface PageRequestContext {
   /** Where the SSR host reaches Search's public read (`services__search-api__http__0`), or null (RP.1.13). */
   readonly searchApiOrigin?: string | null;
   /**
-   * Where the SSR host reaches Community's public read of a recipe's ratings and published reviews
-   * (`services__community-api__http__0`), or null (CM-03, RP.3.7). A page whose Community did not answer renders the
-   * reviews as a placeholder and still renders the recipe.
+   * Where the SSR host reaches Community's public reads of a recipe — its ratings and published reviews (CM-03,
+   * RP.3.7), and its "I made it" figures and gallery (CM-04, RP.3.8) — or null
+   * (`services__community-api__http__0`). A page whose Community did not answer renders each of those sections as a
+   * placeholder and still renders the recipe.
    */
   readonly communityApiOrigin?: string | null;
   /**

@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Data;
+using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
@@ -247,7 +248,13 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
             ? await moderation.FindReviewSubjectAsync(item.SubjectId, cancellationToken).ConfigureAwait(false)
             : null;
 
-        return ModerationMapping.ToDetail(item, review);
+        // And a check-in's note and photographs, likewise Community's own (CM-04, RP.3.8): "photos go through
+        // moderation" means nothing unless the moderator sees them.
+        var madeIt = MadeItModeration.IsOwnMadeIt(item.Kind, item.SubjectService)
+            ? await moderation.FindMadeItSubjectAsync(item.SubjectId, cancellationToken).ConfigureAwait(false)
+            : null;
+
+        return ModerationMapping.ToDetail(item, review, madeIt);
     }
 
     public async Task<OperationResult<ModerationItemDetailServiceModel>> DecideAsync(
@@ -330,8 +337,13 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
         var review = ReviewModeration.DecisionFor(
             existing.Kind, existing.SubjectService, existing.SubjectId, existing.SubjectVersion, decision, reason);
 
+        // And to one of its own check-ins (CM-04, RP.3.8). At most one of the two is ever set: an item is one kind of
+        // thing.
+        var madeIt = MadeItModeration.DecisionFor(
+            existing.Kind, existing.SubjectService, existing.SubjectId, existing.SubjectVersion, decision, reason);
+
         var written = await moderation
-            .DecideAsync(id, version, decision, reason, moderator, recorded, review, cancellationToken)
+            .DecideAsync(id, version, decision, reason, moderator, recorded, review, madeIt, cancellationToken)
             .ConfigureAwait(false);
 
         return written switch

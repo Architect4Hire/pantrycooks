@@ -111,8 +111,8 @@ otherwise write a command naming an empty account and have the AI service refuse
 
 `Community:Moderation:ScoringEnabled` turns it off for a deployment that wants no model in its moderation path. It is
 on by default, because the AI service's own switches already decide whether anything comes back: a host with
-`Foundry:Azure` off answers `ai.provider.not_configured`, which lands as `unavailable` (PC-297) rather than as a clean
-score.
+`Models:AzureOpenAi` off answers `ai.provider.not_configured`, which lands as `unavailable` (PC-297) rather than as a
+clean score.
 
 ## PC-295 The score is a row beside the item, and the item is not a score
 

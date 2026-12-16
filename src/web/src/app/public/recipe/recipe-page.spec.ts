@@ -26,6 +26,8 @@ import { StepTimers } from '../../core/cooking/step-timers';
 import { PreferencesApiService } from '../../services/preferences-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
 import { STRUCTURED_DATA_ID } from './recipe-head';
+import { MadeItsApiService } from '../../services/made-its-api.service';
+import { ReviewsApiService } from '../../services/reviews-api.service';
 import { RecipePage, recipePageKey, recipePageResolver } from './recipe-page.resolver';
 import { RecipePageComponent } from './recipe-page.component';
 import { serializeStructuredData } from '../../core/seo/structured-data';
@@ -596,6 +598,55 @@ describe('recipePageResolver', () => {
     expect(TestBed.inject(TransferState).get(recipePageKey('weeknight-chicken-traybake'), null)?.kind).toBe('ready');
   });
 
+  it('reads Community’s two sections beside each other, after Recipes has answered', async () => {
+    setUp('server');
+
+    const started: string[] = [];
+    let releaseReviews: () => void = () => {};
+    let releaseMadeIts: () => void = () => {};
+
+    TestBed.overrideProvider(ReviewsApiService, {
+      useValue: {
+        getReviews: () => {
+          started.push('reviews');
+          return new Promise((resolve) => {
+            releaseReviews = () => resolve({ ok: false, problem: NO_ANSWER });
+          });
+        },
+      },
+    });
+
+    TestBed.overrideProvider(MadeItsApiService, {
+      useValue: {
+        getMadeIts: () => {
+          started.push('made-its');
+          return new Promise((resolve) => {
+            releaseMadeIts = () => resolve({ ok: false, problem: NO_ANSWER });
+          });
+        },
+      },
+    });
+
+    const resolving = resolve('weeknight-chicken-traybake');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Both are Community's, both are sections of this page, and both are keyed on the recipe's id — so they wait for
+    // Recipes and then run beside each other. One waiting for the other would add its whole latency to the render.
+    expect(started).toEqual(['reviews', 'made-its']);
+
+    releaseReviews();
+    releaseMadeIts();
+
+    const page = (await resolving) as Extract<RecipePage, { kind: 'ready' }>;
+
+    // Neither answered, and the recipe is still a page: each section renders a placeholder of its own.
+    expect(page.kind).toBe('ready');
+    expect(page.reviews).toBeNull();
+    expect(page.madeIts).toBeNull();
+    expect(response.status).toBe(200);
+  });
+
   it('answers a recipe that is not public with 404, and says no more than Recipes did', async () => {
     setUp('server');
     const page = await resolve('a-draft');
@@ -788,7 +839,9 @@ describe('RecipePageComponent', () => {
   });
 
   describe('with a recipe', () => {
-    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null }));
+    beforeEach(
+      () => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null }),
+    );
 
     it('opens with one page head: the title, the summary, the Tested badge alone and the picture', async () => {
       const el = await open();
@@ -1090,6 +1143,7 @@ describe('RecipePageComponent', () => {
         }),
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
+        madeIts: null,
       };
       const el = await open();
 
@@ -1160,7 +1214,9 @@ describe('RecipePageComponent', () => {
     };
     const facts = (el: HTMLElement) => Array.from(el.querySelectorAll('dl[layout="across"] [pcFact]')).map(fact);
 
-    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null }));
+    beforeEach(
+      () => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null }),
+    );
 
     it('puts the stepper at the top of the ingredients at the count the recipe serves, and says nothing more', async () => {
       const el = await open();
@@ -1181,6 +1237,7 @@ describe('RecipePageComponent', () => {
         recipe: recipe({ yield: { text: 'About 24 cookies', servings: null, batch: null } }),
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
+        madeIts: null,
       };
       const el = await open();
 
@@ -1294,7 +1351,7 @@ describe('RecipePageComponent', () => {
     });
 
     it('opens scaled when the server read it scaled, and keeps the head and the method as written', async () => {
-      page = { kind: 'ready', recipe: atFive, readAt: '2026-12-11T15:30:00Z', reviews: null };
+      page = { kind: 'ready', recipe: atFive, readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null };
       const el = await open('/recipes/weeknight-chicken-traybake?servings=5');
 
       expect(count(el)).toBe('5');
@@ -1310,7 +1367,7 @@ describe('RecipePageComponent', () => {
   describe('cooking from the page (RP.2.3, RP.2.4, RP.2.5)', () => {
     beforeEach(() => {
       sessionStorage.clear();
-      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null };
+      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null };
     });
 
     afterEach(() => {
@@ -1358,6 +1415,7 @@ describe('RecipePageComponent', () => {
         recipe: recipe({ id: 'other', slug: 'other-recipe' }),
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
+        madeIts: null,
       };
       await harness.navigateByUrl('/recipes/other-recipe');
       harness.fixture.detectChanges();
@@ -1451,7 +1509,9 @@ describe('RecipePageComponent', () => {
       harness.fixture.detectChanges();
     };
 
-    beforeEach(() => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null }));
+    beforeEach(
+      () => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null }),
+    );
 
     it('starts on the system the recipe is written in, beside the stepper, and asks for nothing', async () => {
       const el = await open();
@@ -1543,6 +1603,7 @@ describe('RecipePageComponent', () => {
         recipe: recipe({ yield: { text: 'About 24 cookies', servings: null, batch: null } }),
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
+        madeIts: null,
       };
       const el = await open();
 
@@ -1585,6 +1646,7 @@ describe('RecipePageComponent', () => {
         recipe: shownIn('us', [null, null, null]),
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
+        madeIts: null,
       };
       await open('/recipes/weeknight-chicken-traybake?units=us');
       await settle();
@@ -1593,7 +1655,7 @@ describe('RecipePageComponent', () => {
       harness.fixture.destroy();
       TestBed.resetTestingModule();
       startSession = { status: 'signed-out' };
-      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null };
+      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null };
       await open();
       await settle();
       expect(reads).toEqual([]);

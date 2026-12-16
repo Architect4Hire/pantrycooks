@@ -9,8 +9,11 @@
 /** Where the picture is in the pipeline, as Media names it. */
 export type MediaStatus = 'scanned' | 'processing' | 'ready' | 'rejected';
 
-/** What a picture is uploaded for. A recipe's own photograph is the only purpose a submission uses. */
+/** What a picture is uploaded for. A recipe's own photograph is the purpose a submission uses. */
 export const RECIPE_PHOTO = 'recipe-photo';
+
+/** What a cook's own photograph of a dish is uploaded for: a review's, and an "I made it" check-in's (RP.3.8). */
+export const REVIEW_PHOTO = 'review-photo';
 
 /** One uploaded picture. */
 export interface MediaAsset {

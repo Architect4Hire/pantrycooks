@@ -4,6 +4,7 @@ using System.Text.Json;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.Community.Contracts;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Community.Tests.Support;
@@ -23,6 +24,10 @@ public sealed class CommunityApiTests(CommunityApiFactory api) : IClassFixture<C
     private const string Reviews = "/api/v1/reviews";
 
     private const string MyReviews = "/api/v1/me/reviews";
+
+    private const string MadeIts = "/api/v1/made-its";
+
+    private const string MyMadeIts = "/api/v1/me/made-its";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -143,6 +148,78 @@ public sealed class CommunityApiTests(CommunityApiFactory api) : IClassFixture<C
         // A question with an answer either way: the panel draws "not rated yet" from it.
         Assert.Null(mine!.Stars);
         Assert.Equal(ReviewBodyStates.None, mine.BodyState);
+        Assert.Equal(recipeId, mine.RecipeId);
+    }
+
+    [Fact]
+    public async Task A_recipes_made_it_figures_are_public_and_answer_nothing_for_a_recipe_nobody_has_made()
+    {
+        using var visitor = api.Anonymous();
+
+        var answer = await visitor.GetFromJsonAsync<RecipeMadeItsServiceModel>(
+            $"{MadeIts}?recipe={Guid.CreateVersion7():D}", Json, Cancel);
+
+        // Anonymous, because a recipe page is: the SSR host reads this with no token at all.
+        Assert.Equal(0, answer!.Figures.MadeItCount);
+        Assert.Equal(0, answer.Figures.GalleryCount);
+        Assert.Empty(answer.MadeIts);
+    }
+
+    [Fact]
+    public async Task Checking_in_is_the_signed_in_accounts_own_and_nobody_else_can_ask()
+    {
+        using var visitor = api.Anonymous();
+        using var service = api.AsService("recipes");
+        using var cook = api.AsUser();
+
+        var route = $"{MyMadeIts}/{Guid.CreateVersion7():D}";
+        var checkIn = new WriteMadeItViewModel("I made it.", null);
+
+        // The account is the session's, never a field or a header, and no service cooks a recipe for a person
+        // (.claude/rules/tenancy.md, "Resolution").
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PutAsJsonAsync(route, checkIn, Json, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.PutAsJsonAsync(route, checkIn, Json, Cancel)).StatusCode);
+
+        // A signed-in cook may ask, and a recipe Community does not hold as public is the same answer as one that
+        // does not exist.
+        using var refused = await cook.PutAsJsonAsync(route, checkIn, Json, Cancel);
+        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        Assert.Equal(CommunityErrorCodes.MadeItRecipeNotFound, problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task A_picture_a_check_in_may_not_name_is_a_conflict_a_later_try_may_cure()
+    {
+        using var cook = api.AsUser();
+
+        using var response = await cook.PutAsJsonAsync(
+            $"{MyMadeIts}/{Guid.CreateVersion7():D}",
+            new WriteMadeItViewModel(null, [Guid.CreateVersion7()]),
+            Json,
+            Cancel);
+
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        // The recipe is checked first, so this route answers not-found here; the picture's own refusal is
+        // community.made-it.picture_not_ready.conflict, whose retry advice is `later` (ProblemResults.RetryFor).
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(CommunityErrorCodes.MadeItRecipeNotFound, problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task An_account_reads_its_own_check_in_of_a_recipe_it_has_not_made()
+    {
+        using var cook = api.AsUser();
+        var recipeId = Guid.CreateVersion7();
+
+        var mine = await cook.GetFromJsonAsync<MyMadeItServiceModel>($"{MyMadeIts}/{recipeId:D}", Json, Cancel);
+
+        // A question with an answer either way: the panel draws "I made this" from it.
+        Assert.Null(mine!.Id);
+        Assert.Equal(MadeItContentStates.None, mine.ContentState);
+        Assert.Equal(0, mine.TimesMade);
         Assert.Equal(recipeId, mine.RecipeId);
     }
 

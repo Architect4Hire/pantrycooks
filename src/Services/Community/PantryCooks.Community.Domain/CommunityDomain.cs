@@ -8,6 +8,7 @@ using PantryCooks.Community.Domain.Business;
 using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Facade;
 using PantryCooks.Community.Domain.Gateways;
+using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Reviews;
 
@@ -27,6 +28,11 @@ public static class CommunityDomain
 
         builder.Services.AddOptions<CommunityModerationOptions>()
             .Bind(builder.Configuration.GetSection(CommunityModerationOptions.SectionName))
+            .ValidateOnStart();
+
+        builder.Services.AddOptions<CommunityMadeItOptions>()
+            .Bind(builder.Configuration.GetSection(CommunityMadeItOptions.SectionName))
+            .Validate(options => options.MaxCheckInsADay > 0, "Community:MadeIts:MaxCheckInsADay must be positive.")
             .ValidateOnStart();
 
         builder.Services.AddOptions<CommunityReviewOptions>()
@@ -50,6 +56,7 @@ public static class CommunityDomain
         // test host that calls this alone must still get a working default rather than an empty one.
         services.AddOptions<CommunityModerationOptions>();
         services.AddOptions<CommunityReviewOptions>();
+        services.AddOptions<CommunityMadeItOptions>();
 
         services.AddScoped<IModerationFacade, ModerationFacade>();
         services.AddScoped<IAuthorModerationFacade, AuthorModerationFacade>();
@@ -61,15 +68,22 @@ public static class CommunityDomain
         services.AddScoped<IMyReviewFacade, MyReviewFacade>();
         services.AddScoped<IReviewProjectionFacade, ReviewProjectionFacade>();
         services.AddScoped<IReviewReconcileFacade, ReviewReconcileFacade>();
+        services.AddScoped<IRecipeMadeItFacade, RecipeMadeItFacade>();
+        services.AddScoped<IMyMadeItFacade, MyMadeItFacade>();
+        services.AddScoped<ICommunityPictureFacade, CommunityPictureFacade>();
 
         services.AddScoped<IModerationBusiness, ModerationBusiness>();
         services.AddScoped<IReviewBusiness, ReviewBusiness>();
         services.AddScoped<IReviewProjectionBusiness, ReviewProjectionBusiness>();
+        services.AddScoped<IMadeItBusiness, MadeItBusiness>();
+        services.AddScoped<ICommunityPictureProjectionBusiness, CommunityPictureProjectionBusiness>();
 
         services.AddScoped<IModerationDataLayer, ModerationDataLayer>();
         services.AddScoped<IModerationRepository, ModerationRepository>();
         services.AddScoped<IReviewDataLayer, ReviewDataLayer>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
+        services.AddScoped<IMadeItDataLayer, MadeItDataLayer>();
+        services.AddScoped<IMadeItRepository, MadeItRepository>();
 
         // Another PantryCooks service is an external system: Recipes' typed internal client is called from a Gateway
         // class (.claude/rules/backend.md). The client itself is registered by the Api, which owns the credential.
