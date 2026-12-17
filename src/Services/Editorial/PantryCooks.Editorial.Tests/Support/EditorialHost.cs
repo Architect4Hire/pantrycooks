@@ -1,0 +1,183 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PantryCooks.BuildingBlocks.Auth;
+using PantryCooks.BuildingBlocks.Messaging;
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Editorial.Api.Consumers;
+using PantryCooks.Editorial.Contracts;
+using PantryCooks.Editorial.Domain;
+using PantryCooks.Editorial.Domain.Facade;
+using PantryCooks.Editorial.Domain.Managers.Workflow;
+using PantryCooks.Identity.Contracts;
+
+namespace PantryCooks.Editorial.Tests.Support;
+
+/// <summary>
+/// The Editorial domain on in-memory SQLite (<see cref="ServiceTestHost{TContext}"/>). Each call runs in a fresh
+/// scope, as one request or one handler would. The desk starts empty; a test that wants a piece writes one the way a
+/// writer does.
+/// </summary>
+public sealed class EditorialHost : IAsyncDisposable
+{
+    private EditorialHost(ServiceTestHost<EditorialDbContext> host, TestCaller caller)
+    {
+        Host = host;
+        Caller = caller;
+
+        // The desk's default voice: somebody who writes and edits, which is most of what a test does before it gets
+        // to the part it is about. A test that cares which role acted says so with AsWriter/AsEditor/AsPublisher.
+        caller.SignedIn(EditorAccountId, EditorialRoles.Editor);
+    }
+
+    public ServiceTestHost<EditorialDbContext> Host { get; }
+
+    /// <summary>Who is asking, as the gateway's token would say it.</summary>
+    public TestCaller Caller { get; }
+
+    /// <summary>The editor the host's requests come from unless a test says otherwise.</summary>
+    public Guid EditorAccountId { get; } = Guid.CreateVersion7();
+
+    /// <summary>A writer.</summary>
+    public Guid WriterAccountId { get; } = Guid.CreateVersion7();
+
+    /// <summary>A second writer, for the test that one writer cannot touch another's piece.</summary>
+    public Guid OtherWriterAccountId { get; } = Guid.CreateVersion7();
+
+    /// <summary>A publisher.</summary>
+    public Guid PublisherAccountId { get; } = Guid.CreateVersion7();
+
+    /// <param name="schedule">
+    /// What this deployment decides about scheduled publishing. Left alone it is what the service ships.
+    /// </param>
+    public static async Task<EditorialHost> CreateAsync(Action<EditorialScheduleOptions>? schedule = null)
+    {
+        var caller = new TestCaller();
+
+        return new(
+            await ServiceTestHost<EditorialDbContext>.CreateAsync(
+                EditorialDomain.ServiceName,
+                services =>
+                {
+                    EditorialDomain.AddEditorial(services);
+                    services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
+                    services.Configure<EditorialScheduleOptions>(options => schedule?.Invoke(options));
+                    services.AddScoped<AccountDeletionRequestedConsumer>();
+                },
+                messaging => messaging
+                    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
+            caller);
+    }
+
+    /// <summary>Signs in as the writer, with the writer role and nothing else.</summary>
+    public EditorialHost AsWriter(Guid? accountId = null)
+    {
+        Caller.SignedIn(accountId ?? WriterAccountId, EditorialRoles.Writer);
+        return this;
+    }
+
+    /// <summary>Signs in as the editor.</summary>
+    public EditorialHost AsEditor()
+    {
+        Caller.SignedIn(EditorAccountId, EditorialRoles.Editor);
+        return this;
+    }
+
+    /// <summary>Signs in as the publisher.</summary>
+    public EditorialHost AsPublisher()
+    {
+        Caller.SignedIn(PublisherAccountId, EditorialRoles.Publisher);
+        return this;
+    }
+
+    /// <summary>Signs in as somebody holding <paramref name="roles"/>.</summary>
+    public EditorialHost As(Guid accountId, params string[] roles)
+    {
+        Caller.SignedIn(accountId, roles);
+        return this;
+    }
+
+    /// <summary>One call to the desk.</summary>
+    public Task<T> Desk<T>(Func<IEditorialDeskFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IEditorialDeskFacade>()));
+
+    /// <summary>Creates a draft, which must succeed.</summary>
+    public async Task<EditorialItemServiceModel> DraftedAsync(
+        string kind = EditorialKinds.Article,
+        string title = "How to roast a chicken",
+        string? slug = null,
+        string? summary = null)
+    {
+        var created = await Desk(desk => desk.CreateAsync(
+            new CreateEditorialItemViewModel(kind, title, slug ?? "how-to-roast-a-chicken", summary),
+            CancellationToken.None));
+
+        Assert.True(created.Succeeded, created.Error?.Code);
+        return created.Value!.Item;
+    }
+
+    /// <summary>
+    /// Takes one move, whatever the answer. The clock moves a second first, so the audit log's rows and the desk's
+    /// page are in the order the moves were made rather than tied on one instant.
+    /// </summary>
+    public Task<OperationResult<EditorialItemDetailServiceModel>> MoveAsync(
+        Guid id, int version, string verb, string? note = null, DateTimeOffset? publishAt = null)
+    {
+        Host.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        return Desk(desk => desk.TransitionAsync(
+            id, new TakeEditorialTransitionViewModel(version, verb, note, publishAt), CancellationToken.None));
+    }
+
+    /// <summary>Takes one move that must succeed, and answers the piece as it stands afterwards.</summary>
+    public async Task<EditorialItemServiceModel> MovedAsync(
+        Guid id, int version, string verb, string? note = null, DateTimeOffset? publishAt = null)
+    {
+        var moved = await MoveAsync(id, version, verb, note, publishAt);
+        Assert.True(moved.Succeeded, moved.Error?.Code);
+        return moved.Value!.Item;
+    }
+
+    /// <summary>
+    /// Drafts a piece, sends it for review and has an editor approve it: the state every test about scheduling and
+    /// publishing starts from.
+    /// </summary>
+    public async Task<EditorialItemServiceModel> ApprovedAsync(string slug = "how-to-roast-a-chicken")
+    {
+        var draft = await AsWriter().DraftedAsync(slug: slug);
+        var submitted = await MovedAsync(draft.Id, draft.Version, EditorialTransitions.Submit);
+        return await AsEditor().MovedAsync(submitted.Id, submitted.Version, EditorialTransitions.Approve);
+    }
+
+    /// <summary>One piece as the desk reads it, which must be there.</summary>
+    public async Task<EditorialItemDetailServiceModel> ReadAsync(Guid id)
+    {
+        var read = await Desk(desk => desk.GetAsync(id, CancellationToken.None));
+        Assert.True(read.Succeeded, read.Error?.Code);
+        return read.Value!;
+    }
+
+    /// <summary>One pass of the scheduled-publishing sweep, as the Worker runs it.</summary>
+    public Task<ScheduledPublishPass> SweepAsync(int batch = 50) =>
+        Host.InScopeAsync(provider =>
+            provider.GetRequiredService<IEditorialScheduleFacade>().PublishDueAsync(batch, CancellationToken.None));
+
+    /// <summary>Everything Editorial has published to its own topic, oldest first.</summary>
+    public async Task<List<OutboxRow>> EventsAsync() =>
+        [.. (await Host.OutboxAsync()).Where(row => row.Destination == "editorial-events")];
+
+    /// <summary>Delivers one <c>Identity.AccountDeletionRequested.v1</c> through the consumer host.</summary>
+    public Task<DeliveryResult> DeliverDeletionAsync(Guid accountId, Action<Envelope>? envelope = null) =>
+        Host.DeliverAsync(new AccountDeletionRequestedV1(accountId.ToString(), Host.Clock.UtcNow), envelope);
+
+    /// <summary>One piece straight from the database, for a test about what was written rather than what was said.</summary>
+    public Task<(string State, DateTimeOffset? ScheduledFor, DateTimeOffset? PublishedAt, Guid? Writer, string? Note)> RowAsync(Guid id) =>
+        Host.QueryAsync(async context =>
+        {
+            var item = await context.Set<EditorialItem>().AsNoTracking().SingleAsync(row => row.Id == id);
+            return (item.State, item.ScheduledFor, item.PublishedAt, item.WriterAccountId, item.ReviewNote);
+        });
+
+    public ValueTask DisposeAsync() => Host.DisposeAsync();
+}

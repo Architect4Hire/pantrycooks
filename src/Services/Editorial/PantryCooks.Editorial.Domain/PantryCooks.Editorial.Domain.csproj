@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Editorial service's domain (AD-01, RP.4.1): the CMS workflow in the `editorial` schema — one row per piece of
+    editorial content, whatever kind it is, with its state, its schedule, the editor's last words about it, and the
+    append-only record of every transition. Articles' blocks (RP.4.4), the test kitchen's notes (RP.4.2), curated
+    menus, seasonal hubs and newsletter issues arrive with their own prompts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Editorial.Contracts\PantryCooks.Editorial.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Editorial.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Editorial.Worker" />
+    <InternalsVisibleTo Include="PantryCooks.Editorial.Tests" />
+  </ItemGroup>
+
+</Project>

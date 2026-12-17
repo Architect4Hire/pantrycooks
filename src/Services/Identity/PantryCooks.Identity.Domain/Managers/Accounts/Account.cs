@@ -56,11 +56,23 @@ public static class PlatformRoles
     public const string TestKitchen = PlatformRoleNames.TestKitchen;
     public const string PlatformAdmin = PlatformRoleNames.PlatformAdmin;
 
+    /// <summary>Writes editorial content (AD-01, RP.4.1).</summary>
+    public const string Writer = PlatformRoleNames.Writer;
+
+    /// <summary>Schedules, publishes and archives it (AD-01, RP.4.1).</summary>
+    public const string Publisher = PlatformRoleNames.Publisher;
+
+    /// <remarks>
+    /// Appended to, never reordered: the ids are the seed data's and a row written under one stays under it. The
+    /// editorial desk's two roles arrived with RP.4.1, which is the first prompt that had a workflow to separate.
+    /// </remarks>
     public static readonly IReadOnlyList<(Guid Id, string Name)> All =
     [
         (new Guid("0193a6c0-0000-7000-8000-000000000001"), Moderator),
         (new Guid("0193a6c0-0000-7000-8000-000000000002"), Editor),
         (new Guid("0193a6c0-0000-7000-8000-000000000003"), TestKitchen),
         (new Guid("0193a6c0-0000-7000-8000-000000000004"), PlatformAdmin),
+        (new Guid("0193a6c0-0000-7000-8000-000000000005"), Writer),
+        (new Guid("0193a6c0-0000-7000-8000-000000000006"), Publisher),
     ];
 }

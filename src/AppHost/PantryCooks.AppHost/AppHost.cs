@@ -280,6 +280,24 @@ var community = builder.AddPantryService(
 // (.claude/rules/seo-ssr.md, "Rendering").
 ssr.WithReference(community.Api);
 
+// Editorial (AD-01, RP.4.1): the CMS workflow. Everything the editorial desk publishes — an article, a curated menu,
+// a hub's landing copy, a newsletter issue — moves through one state machine, and the four desk roles are separated
+// on purpose: a writer cannot approve their own piece, an editor cannot publish one, and a publisher cannot write
+// one. Its topic exists because Identity's deletion workflow subscribes to its answer: it holds who wrote each piece.
+//
+// It uses nothing beyond what every service is given. Its Worker publishes a piece when its scheduled instant arrives
+// — a schedule is a clock and publishing is a write, so neither belongs on a request thread — and it consumes
+// nothing: Editorial accepts no commands on a queue of its own, and Identity's deletion is the Api's to answer.
+var editorial = builder.AddPantryService(
+    platform, "editorial", "../../Services/Editorial/PantryCooks.Editorial.Api/PantryCooks.Editorial.Api.csproj");
+
+var editorialWorker = builder.AddPantryWorker(
+    platform, editorial, "../../Services/Editorial/PantryCooks.Editorial.Worker/PantryCooks.Editorial.Worker.csproj");
+
+// No Messaging__MaxConcurrentCalls: that figure is the Service Bus consumer host's, and this Worker registers no
+// consumer — Editorial accepts no commands. What keeps two hosts from publishing one piece twice is the version's
+// own concurrency token, which refuses the losing pass's whole batch (PC-364).
+
 // Search (RP.1.13, SR-01): full-text search over the published recipes. Its Api answers a search and keeps Search's
 // copy of the recipes and of Catalog's words; its Worker writes the engine from that copy, from the commands on
 // `search-indexing`, so an index update never runs on a request thread. Both are given the engine and nothing else
@@ -419,7 +437,7 @@ bool HasSuppliedDeployment() =>
     builder.Configuration.GetConnectionString("chat") is not null
     || builder.Configuration.GetConnectionString("embeddings") is not null;
 
-PantryService[] services = [identity, catalog, media, recipes, search, community, ai];
+PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, ai];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -446,6 +464,10 @@ identityEvents.AddSubscriber("community", ordered: false, "Identity.AccountDelet
 // And the AI service, whose every row — an allowance, the periods it is spent over, the holds and the provenance of
 // each call — is one account's own (RP.3.3).
 identityEvents.AddSubscriber("ai", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// And Editorial, which holds who wrote each piece of editorial content and who took each recorded action on it
+// (AD-01, RP.4.1).
+identityEvents.AddSubscriber("editorial", ordered: false, "Identity.AccountDeletionRequested.v1");
 
 // Media answers, and Identity completes the deletion when every participant has.
 var mediaEvents = messaging.AddEventTopic(
@@ -522,6 +544,12 @@ aiEvents.AddSubscriber(
     "recipes", ordered: false,
     "Ai.RecipeTagsProposed.v1", "Ai.RecipeLineParsesProposed.v1", "Ai.RecipeNutritionEstimated.v1",
     "Ai.AiTaskFailed.v1");
+
+// Editorial answers the deletion, which is what gives `editorial-events` its first subscriber (AD-01, RP.4.1).
+// Editorial.ArticlePublished is not declared: it is RP.4.4's, with the body an article has and the public page that
+// reads it, and a topic's events are declared with the subscriber that reads them (PC-18).
+messaging.AddEventTopic(
+    "editorial", firstSubscriber: "identity", ordered: false, "Editorial.AccountDataErased.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).

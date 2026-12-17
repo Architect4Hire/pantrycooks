@@ -34,6 +34,13 @@
     <Project Path="src/Services/Community/PantryCooks.Community.Domain/PantryCooks.Community.Domain.csproj" />
     <Project Path="src/Services/Community/PantryCooks.Community.Tests/PantryCooks.Community.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Editorial/">
+    <Project Path="src/Services/Editorial/PantryCooks.Editorial.Api/PantryCooks.Editorial.Api.csproj" />
+    <Project Path="src/Services/Editorial/PantryCooks.Editorial.Contracts/PantryCooks.Editorial.Contracts.csproj" />
+    <Project Path="src/Services/Editorial/PantryCooks.Editorial.Domain/PantryCooks.Editorial.Domain.csproj" />
+    <Project Path="src/Services/Editorial/PantryCooks.Editorial.Tests/PantryCooks.Editorial.Tests.csproj" />
+    <Project Path="src/Services/Editorial/PantryCooks.Editorial.Worker/PantryCooks.Editorial.Worker.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Media/">
     <Project Path="src/Services/Media/PantryCooks.Media.Api/PantryCooks.Media.Api.csproj" />
     <Project Path="src/Services/Media/PantryCooks.Media.Contracts/PantryCooks.Media.Contracts.csproj" />

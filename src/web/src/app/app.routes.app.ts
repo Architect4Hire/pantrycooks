@@ -19,6 +19,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * `admin/moderation` (RP.3.2) is the moderators' queue: everything a member has written that is waiting to be judged,
  * and what was decided about it.
  *
+ * `admin/cms` (AD-01, RP.4.1) is the editorial desk: every piece the desk is working on, and the moves through the
+ * workflow — written, reviewed, approved, scheduled, published, archived.
+ *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
  * export and deletion (RP.0.8).
@@ -150,6 +153,15 @@ const pages: Routes = [
     canActivate: [signedInGuard],
     loadComponent: () =>
       import('./features/admin/moderation/queue/moderation-queue.component').then((m) => m.ModerationQueueComponent),
+  },
+  {
+    // The editorial desk (AD-01, RP.4.1): the four editorial roles' alone, which the server decides on every
+    // request; the page says so when it refuses. A library at the standard width, with a piece — and every move
+    // through the workflow — in a drawer. A piece's own page arrives with its body (RP.4.4).
+    path: 'admin/cms',
+    title: 'Editorial desk · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./features/admin/cms/desk/cms-desk.component').then((m) => m.CmsDeskComponent),
   },
   {
     // The catalogue editors' pages (RP.0.9): the Editor role's alone, which the server decides on every request; the

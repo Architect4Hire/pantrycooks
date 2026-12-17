@@ -38,6 +38,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("media-api")]
     [InlineData("media-worker")]
     [InlineData("recipes-api")]
+    [InlineData("editorial-api")]
+    [InlineData("editorial-worker")]
     [InlineData("clamav")]
     [InlineData("mail")]
     [InlineData("internal-token-signing-key")]
@@ -394,8 +396,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // Community since the moderation queue names who submitted and who decided (RP.3.2), and the AI service,
         // whose every row is one account's own (RP.3.3)); Recipes reads a
         // finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into its own projections, and acts on
-        // Community's decisions (RP.3.2). No topic exists without a subscriber (PC-18), and no subscription receives
-        // an event its consumer does not handle.
+        // Community's decisions (RP.3.2); and Editorial answers the deletion too, because it holds who wrote each piece
+        // of editorial content (AD-01, RP.4.1). No topic exists without a subscriber (PC-18), and no subscription
+        // receives an event its consumer does not handle.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
             .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}")
             .Order(StringComparer.Ordinal)
@@ -406,8 +409,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
                 "ai-events/community", "ai-events/identity", "ai-events/recipes",
                 "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
                 "community-events/identity", "community-events/recipes", "community-events/search",
-                "identity-events/ai", "identity-events/catalog", "identity-events/community", "identity-events/media",
-                "identity-events/recipes",
+                "editorial-events/identity",
+                "identity-events/ai", "identity-events/catalog", "identity-events/community",
+                "identity-events/editorial", "identity-events/media", "identity-events/recipes",
                 "media-events/community", "media-events/identity", "media-events/recipes",
                 "recipes-events/community", "recipes-events/identity", "recipes-events/search",
             ],
@@ -422,8 +426,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("identity-events", "catalog", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "community", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "ai", ["Identity.AccountDeletionRequested.v1"]),
+            ("identity-events", "editorial", ["Identity.AccountDeletionRequested.v1"]),
             ("media-events", "identity", ["Media.AccountDataErased.v1"]),
             ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
+            ("editorial-events", "identity", ["Editorial.AccountDataErased.v1"]),
 
             // Catalog's answer goes to Identity alone, on its own subscription, so Catalog's reference data is not
             // delivered to Identity and its erasure answers are not delivered to Recipes or Search (RP.3.1).
@@ -633,6 +639,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // given. What it judges stays in the service that owns it; the queue holds only what a row shows.
             "community-api", "service-credential-community",
 
+            // Editorial (AD-01, RP.4.1): its Api, its Worker — scheduled publishing is a clock and a write, and
+            // neither belongs on a request thread — and its credential. Nothing beyond what every service is given.
+            "editorial-api", "editorial-worker", "service-credential-editorial",
+
             // The AI service (RP.3.3): its Api, its Worker — a model call takes seconds and never belongs on a request
             // thread — its credential, and the two model deployments both hosts are given, each one connection string
             // the AppHost composed from the parameters a developer supplied.
@@ -657,6 +667,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // And Recipes reads the three submission-assist answers, which is the second capability's asking service
             // (AI-04, RP.3.6).
             "ai-events-recipes",
+
+            // And Editorial's own topic, with Identity as its first subscriber: it holds who wrote each piece, so it
+            // answers an account's deletion (AD-01, RP.4.1). Editorial.ArticlePublished is RP.4.4's, with the public
+            // page that reads it.
+            "editorial-events", "editorial-events-identity", "identity-events-editorial",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

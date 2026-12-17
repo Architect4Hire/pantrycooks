@@ -32,7 +32,10 @@ directly.
   the cooks it has blocked, both on the account limit; a report reopens the thing's own queue item and a block is
   applied to every public read where the reader is known) and
   `/api/v1/admin/community/audit` (RP.3.2, `PlatformAdmin`'s read of this service's admin audit log) → Community;
-  `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;
+  `/api/v1/articles` → Editorial, with `/api/v1/admin/cms` (RP.4.1, the editorial desk: the pieces the desk is working
+  on and the moves through the workflow) and `/api/v1/admin/editorial/audit` (RP.3.1, `PlatformAdmin`'s read of this
+  service's admin audit log), both on the account limit — Editorial has no public read until an article's page
+  (RP.4.4); `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity
   (`/api/v1/account/consent-policy`, which every visitor's banner reads, on the public-read limit);

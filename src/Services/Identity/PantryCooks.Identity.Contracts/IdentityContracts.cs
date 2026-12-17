@@ -104,6 +104,14 @@ public static class AccountDeletionParticipants
     /// </summary>
     public const string Ai = "ai";
 
+    /// <summary>
+    /// Editorial (AD-01, RP.4.1) holds who wrote each piece of editorial content and who took each recorded action on
+    /// it. The pieces stay and lose their byline, exactly as a recipe does when its author leaves (PC-137): a
+    /// published article is content the site keeps, and a draft deleted out from under an editor's review would be a
+    /// URL that stopped working because somebody closed their account.
+    /// </summary>
+    public const string Editorial = "editorial";
+
     /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
-    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community, Ai];
+    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community, Ai, Editorial];
 }

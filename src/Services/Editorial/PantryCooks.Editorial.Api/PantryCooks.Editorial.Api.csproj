@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\PantryCooks.Editorial.Domain\PantryCooks.Editorial.Domain.csproj" />
+
+    <!-- Editorial answers Identity's AccountDeletionRequested: it holds who wrote each piece (PC-53). Only Identity's
+         Contracts crosses the boundary. -->
+    <ProjectReference Include="..\..\Identity\PantryCooks.Identity.Contracts\PantryCooks.Identity.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Editorial.Tests" />
+  </ItemGroup>
+
+</Project>

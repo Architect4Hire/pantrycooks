@@ -148,8 +148,32 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 
 ## Editorial
 
-- Roles: writer, editor, test kitchen, publisher. Workflow: `Draft → InReview → Approved → Scheduled → Published →
-  Archived`. Scheduled publishing runs in the Worker; every transition is audited.
+- Roles: writer, editor, test kitchen, publisher — platform roles, assigned by Identity and read off the gateway's
+  user token, and **none implies another** (AD-01, RP.4.1, `.claude/rules/auth.md`): a writer cannot approve their own
+  piece, an editor cannot publish one, and a publisher cannot write one. The test kitchen's own transition is RP.4.2's;
+  until then a test-kitchen cook opens the desk and reads it, and that is all.
+- Workflow: `Draft → InReview → Approved → Scheduled → Published → Archived`, one state machine for **everything the
+  desk publishes** — an article, a curated menu, a hub's landing copy, a newsletter issue — so that each kind's own
+  prompt adds a body and not a second workflow (RP.4.1, `rp-4-1-editorial-workflow.md`). It is one table,
+  `EditorialTransitions`: the route's answer, the Business's refusal, the audit row's action and the desk's buttons all
+  read it, and a move it does not hold cannot be taken. A piece's `available` is worked out by the server from that
+  table, the caller's roles **and whose piece it is**, so no page reasons about states (PC-363). Only a draft's fields
+  may change; an edit to anything further on is a new round, and the one way back is an editor asking for changes.
+  `Archived` is terminal: RP.4.1 ships no move out of it.
+- Scheduled publishing runs in the **Worker** (`ScheduledPublishSweep`): a schedule is a clock and publishing is a
+  write, so a piece goes live because a pass found its instant had come, never because somebody made a request at the
+  right minute. A publisher's `publish` and the sweep leave a piece in exactly the same condition, and the instant is
+  cleared inside the publishing transaction, so no pass can publish anything twice (PC-364). Scheduling into the past
+  is refused rather than published at once — that is a time-zone mistake far more often than a request to go live now.
+- Every transition is audited: one append-only row in `editorial.AdminAuditEntries`, naming the account and the role
+  it was taken in, written in the transaction that makes the change, so a refused move records nothing (RP.3.1,
+  AD-09). The sweep's own publications are recorded as `service:editorial` with no actor, because nobody was asking.
+  Only "ask for changes" requires words, and for the same reason a refused submission does (PC-258): its writer reads
+  them.
+- A piece's writer is the session's account and its kind is set at creation, neither ever a request field. An
+  account's deletion clears the writer and keeps the piece, as a recipe keeps its place and loses its byline
+  (PC-137's rule); the editor's last words go with the writer they were written to, because there is nobody left to
+  read them.
 - Articles embed **live** recipe cards (title, rating, image read at render), never a stale copy.
 - Curated menus and seasonal hubs are scheduled content; adding a menu to a plan is idempotent.
 - Every video publishes with captions.

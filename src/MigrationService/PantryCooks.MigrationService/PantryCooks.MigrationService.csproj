@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\Services\Ai\PantryCooks.Ai.Domain\PantryCooks.Ai.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Catalog\PantryCooks.Catalog.Domain\PantryCooks.Catalog.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Community\PantryCooks.Community.Domain\PantryCooks.Community.Domain.csproj" />
+    <ProjectReference Include="..\..\Services\Editorial\PantryCooks.Editorial.Domain\PantryCooks.Editorial.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Identity\PantryCooks.Identity.Domain\PantryCooks.Identity.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Media\PantryCooks.Media.Domain\PantryCooks.Media.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Recipes\PantryCooks.Recipes.Domain\PantryCooks.Recipes.Domain.csproj" />

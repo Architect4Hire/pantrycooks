@@ -6,8 +6,9 @@ infrastructure in manual setup scripts or developer-specific configuration.
 ## Required resources
 
 - Gateway, Web host (signed-in app), SSR host (public pages) and MigrationService.
-- One `Api` project per service in the catalog (`.claude/rules/services.md`), plus a `Worker` for AI, Media, Search
-  and Notifications.
+- One `Api` project per service in the catalog (`.claude/rules/services.md`), plus a `Worker` for AI, Media, Search,
+  Notifications and Editorial (RP.4.1: scheduled publishing is a clock and a write, and neither belongs on a request
+  thread).
 - SQL Server 2025 with persistent local data and **one database** (`pantrycooks`); each service gets that database's
   connection and works only in its own schema (vector support for recipe similarity and semantic search).
 - **Azure Service Bus** through `AddAzureServiceBus("messaging").RunAsEmulator()`, with every topic, subscription,

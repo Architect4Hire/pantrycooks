@@ -8,8 +8,10 @@ does not receive or store bearer tokens. Anonymous visitors read public pages wi
 - ASP.NET Core Identity owns users, credentials, recovery, lockout and platform role assignment. Accounts are
   local — an email address and a password — with no external login (Google, Apple): the owner's decision for RP.0.5
   (`docs/architecture-decisions/rp-0-5-identity.md`, PC-31). Adding one is a new decision record.
-- Platform roles: `Moderator`, `Editor`, `TestKitchen`, `PlatformAdmin`. Each is assigned explicitly and audited;
-  none implies another.
+- Platform roles: `Moderator`, `Writer`, `Editor`, `TestKitchen`, `Publisher`, `PlatformAdmin`. Each is assigned
+  explicitly and audited; none implies another. `Writer` and `Publisher` arrived with the editorial workflow (AD-01,
+  RP.4.1), which is the first thing that had four jobs to keep apart: a writer drafts and sends, an editor passes or
+  sends back, a publisher schedules and publishes, and nobody does two of those unless somebody gave them both roles.
 - Household authorization is always derived from `HouseholdMembership` (`.claude/rules/tenancy.md`).
 - Support impersonation or administrative access to private data requires a separate audited design; never infer it
   from a platform role.
@@ -82,8 +84,9 @@ partner alone, so two partners cannot correlate one person. No route, contract o
 
 ## Sensitive operations
 
-Moderation decisions, role changes, household member removal, account deletion, grocery account connection, payment
-changes, secret rotation and destructive deletion require explicit policies and audit events.
+Moderation decisions, editorial workflow transitions, role changes, household member removal, account deletion,
+grocery account connection, payment changes, secret rotation and destructive deletion require explicit policies and
+audit events.
 
 Every admin and moderator action is recorded in the admin audit log (RP.3.1, AD-09,
 `docs/architecture-decisions/rp-3-1-admin-audit-log.md`): one row in the recording service's own schema, written by

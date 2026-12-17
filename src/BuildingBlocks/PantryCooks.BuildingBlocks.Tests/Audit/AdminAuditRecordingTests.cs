@@ -280,14 +280,19 @@ public class AdminAuditRecordingTests
             Assert.NotEmpty(action.Roles);
             Assert.All(action.Roles, role => Assert.Contains(
                 role,
-                (string[])[PlatformRoleNames.Editor, PlatformRoleNames.TestKitchen, PlatformRoleNames.Moderator, PlatformRoleNames.PlatformAdmin],
+                (string[])
+                [
+                    PlatformRoleNames.Editor, PlatformRoleNames.TestKitchen, PlatformRoleNames.Moderator,
+                    PlatformRoleNames.PlatformAdmin, PlatformRoleNames.Writer, PlatformRoleNames.Publisher,
+                ],
                 StringComparer.Ordinal));
         }
 
-        // The three services that record anything today — Catalog's and Recipes' editors (RP.3.1) and Community's
-        // moderators (RP.3.2) — and nothing is declared for a service with no route.
+        // The four services that record anything today — Catalog's and Recipes' editors (RP.3.1), Community's
+        // moderators (RP.3.2) and the editorial desk (AD-01, RP.4.1) — and nothing is declared for a service with no
+        // route.
         Assert.Equal(
-            ["catalog", "community", "recipes"],
+            ["catalog", "community", "editorial", "recipes"],
             AdminAuditActions.All.Values.Select(action => action.Service).Distinct().Order(StringComparer.Ordinal));
     }
 }

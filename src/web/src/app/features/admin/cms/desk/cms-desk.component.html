@@ -1,0 +1,340 @@
+<pc-page-head
+  heading="Editorial desk"
+  lede="Everything the desk publishes is written, reviewed, scheduled and published the same way. Every move is recorded with your name, your role and your words."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  <button pcPageHeadActions pcButton type="button" (click)="write()">Write a piece</button>
+</pc-page-head>
+
+@if (notice(); as said) {
+  <pc-notice tone="success" role="status">{{ said }}</pc-notice>
+}
+
+<pc-toolbar ariaLabel="Filter the desk" [loading]="listState() === 'loading'">
+  <div pcToolbarFilters pcChipGroup label="Show">
+    <button pcChip type="button" [pressed]="state() === null" (click)="showState(null)">Everything</button>
+    @for (option of states; track option) {
+      <button pcChip type="button" [pressed]="state() === option" (click)="showState(option)">
+        {{ stateWords[option] }}
+      </button>
+    }
+  </div>
+  <pc-select-field pcToolbarFilters label="Show one kind of thing">
+    <select [value]="kind() ?? ''" (change)="showKind($any($event.target).value)">
+      <option value="">Every kind</option>
+      @for (one of kinds; track one) {
+        <option [value]="one">{{ kindWords[one] }}</option>
+      }
+    </select>
+  </pc-select-field>
+</pc-toolbar>
+
+<pc-list-shell heading="Pieces" loadingLayout="cards" [state]="listState()" [errorMessage]="errorMessage()">
+  <!-- A refusal that a second try cannot change (no desk role) offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid minColumn="20rem">
+    @for (piece of items(); track piece.id) {
+      <li>
+        <pc-card>
+          <article class="entry">
+            <div class="entry-badges">
+              <pc-badge [tone]="kindTone(piece.kind)">{{ kindWords[piece.kind] }}</pc-badge>
+              <pc-status-pill [tone]="stateTone(piece.state)">{{ stateWords[piece.state] }}</pc-status-pill>
+            </div>
+            <h3 class="entry-title">{{ piece.title }}</h3>
+            <p class="entry-slug">/{{ piece.slug }}</p>
+            <dl pcFacts layout="inline">
+              <div pcFact label="Changed">{{ piece.updatedAt | date: 'medium' }}</div>
+              @if (piece.scheduledFor; as at) {
+                <div pcFact label="Goes live">{{ at | date: 'medium' }}</div>
+              }
+              @if (piece.publishedAt; as at) {
+                <div pcFact label="Published">{{ at | date: 'medium' }}</div>
+              }
+            </dl>
+            <div class="entry-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="show(piece)">Open</button>
+            </div>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  <div pcListShellEmpty>
+    @if (filtered()) {
+      <pc-empty-state
+        variant="no-results"
+        illustration="search"
+        title="Nothing here"
+        description="No piece is in that state, or of that kind, just now."
+      >
+        <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="clearFilters()">
+          Clear filters
+        </button>
+      </pc-empty-state>
+    } @else {
+      <pc-empty-state
+        illustration="article"
+        title="Nothing on the desk"
+        description="Articles, menus, hub copy and newsletters start here as a draft."
+      >
+        <button pcEmptyStateActions pcButton type="button" (click)="write()">Write a piece</button>
+      </pc-empty-state>
+    }
+  </div>
+
+  <div pcListShellPagination class="pager">
+    <p class="pager-summary" role="status">{{ summary() }}</p>
+    @if (moreProblem()) {
+      <pc-notice tone="error" role="alert">{{ moreMessage() }}</pc-notice>
+    }
+    @if (nextCursor()) {
+      <button
+        pcButton
+        variant="secondary"
+        type="button"
+        [busy]="loadingMore()"
+        [attr.aria-disabled]="loadingMore() || null"
+        (click)="loadMore()"
+      >
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>
+
+@if (writing()) {
+  <pc-drawer
+    [open]="true"
+    heading="Write a piece"
+    description="It starts as a draft, and its kind is fixed once it is written."
+    (closeRequested)="closeWriting()"
+  >
+    <pc-form-section heading="The piece" [headingLevel]="3" [problem]="sectionProblem()">
+      <pc-field forId="cms-new-kind" label="Kind" hint="What it will become. This cannot be changed afterwards.">
+        <select id="cms-new-kind" [value]="newKind()" (change)="newKind.set($any($event.target).value)">
+          @for (one of kinds; track one) {
+            <option [value]="one">{{ kindWords[one] }}</option>
+          }
+        </select>
+      </pc-field>
+
+      <pc-field forId="cms-new-title" label="Title" [required]="true" [error]="fieldError()('title')">
+        <input
+          id="cms-new-title"
+          type="text"
+          maxlength="200"
+          [value]="title()"
+          (input)="title.set($any($event.target).value)"
+        />
+      </pc-field>
+
+      <pc-field
+        forId="cms-new-slug"
+        label="Slug"
+        [required]="true"
+        hint="The address its page is read at: lower-case letters, digits and single hyphens."
+        [error]="fieldError()('slug')"
+      >
+        <input
+          id="cms-new-slug"
+          type="text"
+          maxlength="120"
+          [value]="slug()"
+          (input)="slug.set($any($event.target).value)"
+        />
+      </pc-field>
+
+      <pc-field
+        forId="cms-new-summary"
+        label="Standfirst"
+        hint="One paragraph under the title. Optional."
+        [error]="fieldError()('summary')"
+      >
+        <textarea
+          id="cms-new-summary"
+          rows="3"
+          maxlength="400"
+          [value]="standfirst()"
+          (input)="standfirst.set($any($event.target).value)"
+        ></textarea>
+      </pc-field>
+    </pc-form-section>
+
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="closeWriting()">Cancel</button>
+      <button pcButton type="button" [busy]="working()" [attr.aria-disabled]="working() || null" (click)="create()">
+        Write the draft
+      </button>
+    </div>
+  </pc-drawer>
+}
+
+@if (open(); as open) {
+  <pc-drawer
+    [open]="true"
+    [heading]="open.item.title"
+    [description]="kindWords[open.item.kind] + ' · ' + stateWords[open.item.state]"
+    (closeRequested)="closeDrawer()"
+  >
+    <dl pcFacts layout="stacked">
+      <div pcFact label="Address">/{{ open.item.slug }}</div>
+      <div pcFact label="Written">{{ open.item.createdAt | date: 'medium' }}</div>
+      <div pcFact label="Last changed">{{ open.item.updatedAt | date: 'medium' }}</div>
+      @if (open.item.scheduledFor; as at) {
+        <div pcFact label="Goes live">{{ at | date: 'medium' }}</div>
+      }
+      @if (open.item.publishedAt; as at) {
+        <div pcFact label="First published">{{ at | date: 'medium' }}</div>
+      }
+    </dl>
+
+    <!-- What an editor last asked for, which its writer reads and nobody else does. -->
+    @if (open.reviewNote; as asked) {
+      <pc-notice tone="warning">{{ asked }}</pc-notice>
+    }
+
+    <!-- The list's own row is drawn above; this says what could not be read beside it, so a writer is never shown a
+         piece with no editor's note and left to think nobody asked for anything. -->
+    @if (detailProblem(); as refused) {
+      <pc-notice tone="warning" role="status">
+        {{ detailMessage() }}
+        @if (refused.retry !== 'none') {
+          <button pcButton variant="text" size="sm" type="button" (click)="retryDetail()">Try again</button>
+        }
+      </pc-notice>
+    }
+
+    <!-- Only a draft's fields may change, and only by somebody the server says may change them. `editable` is the
+         server's answer, never this page's reading of the state. -->
+    @if (open.item.editable) {
+      <pc-form-section heading="The piece" [headingLevel]="3" [problem]="sectionProblem()">
+        <pc-field forId="cms-title" label="Title" [required]="true" [error]="fieldError()('title')">
+          <input
+            id="cms-title"
+            type="text"
+            maxlength="200"
+            [value]="title()"
+            (input)="title.set($any($event.target).value)"
+          />
+        </pc-field>
+
+        <pc-field
+          forId="cms-slug"
+          label="Slug"
+          [required]="true"
+          hint="The address its page is read at."
+          [error]="fieldError()('slug')"
+        >
+          <input
+            id="cms-slug"
+            type="text"
+            maxlength="120"
+            [value]="slug()"
+            (input)="slug.set($any($event.target).value)"
+          />
+        </pc-field>
+
+        <pc-field forId="cms-summary" label="Standfirst" [error]="fieldError()('summary')">
+          <textarea
+            id="cms-summary"
+            rows="3"
+            maxlength="400"
+            [value]="standfirst()"
+            (input)="standfirst.set($any($event.target).value)"
+          ></textarea>
+        </pc-field>
+      </pc-form-section>
+    } @else {
+      <p class="fixed">
+        Its fields are fixed in this state. An editor sends a piece back to its writer to change it.
+      </p>
+    }
+
+    <!-- Every option here is the server's answer: `available` is what this caller may do to this piece next, and
+         each move says for itself what taking it needs. -->
+    @if (open.item.available.length > 0) {
+      <pc-choice-group
+        label="What happens next"
+        [legend]="true"
+        [options]="moveOptions()"
+        [value]="chosen()"
+        (valueChange)="chooseByVerb($event)"
+      />
+
+      @if (move(); as verb) {
+        @if (verb.needsNote) {
+          <pc-field
+            forId="cms-note"
+            label="What has to change"
+            [required]="true"
+            hint="Its writer reads this. Say what is wrong, or what to change."
+            [error]="fieldError()('note')"
+          >
+            <textarea
+              id="cms-note"
+              rows="4"
+              maxlength="500"
+              [value]="note()"
+              (input)="note.set($any($event.target).value)"
+            ></textarea>
+          </pc-field>
+        }
+
+        @if (verb.needsInstant) {
+          <pc-field
+            forId="cms-publish-at"
+            label="Goes live at"
+            [required]="true"
+            hint="Your own time zone. Editorial’s worker publishes it then."
+            [error]="fieldError()('publishAt')"
+          >
+            <input
+              id="cms-publish-at"
+              type="datetime-local"
+              [value]="publishAt()"
+              (input)="publishAt.set($any($event.target).value)"
+            />
+          </pc-field>
+        }
+      }
+    } @else {
+      <pc-notice tone="neutral">
+        There is nothing for you to do to this piece. Another role takes it from here, or it has reached the archive.
+      </pc-notice>
+    }
+
+    @if (moveProblem(); as refused) {
+      @if (move() !== null) {
+        <pc-notice tone="error" role="alert">{{ moveMessage() }}</pc-notice>
+      }
+    }
+
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Close</button>
+      @if (open.item.editable && move() === null) {
+        <button
+          pcButton
+          variant="secondary"
+          type="button"
+          [busy]="working()"
+          [attr.aria-disabled]="working() || null"
+          (click)="save()"
+        >
+          Save the draft
+        </button>
+      }
+      @if (move(); as verb) {
+        <button pcButton type="button" [busy]="working()" [attr.aria-disabled]="working() || null" (click)="take()">
+          {{ verbWords[verb.verb] }}
+        </button>
+      }
+    </div>
+  </pc-drawer>
+}

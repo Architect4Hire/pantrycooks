@@ -18,6 +18,9 @@
     <!-- And the AI service's, which answers for an account's AI allowance and the provenance of every call it paid
          for (RP.3.3). -->
     <ProjectReference Include="..\..\Ai\PantryCooks.Ai.Contracts\PantryCooks.Ai.Contracts.csproj" />
+
+    <!-- And Editorial's answer (AD-01, RP.4.1): it holds who wrote each piece of editorial content. -->
+    <ProjectReference Include="..\..\Editorial\PantryCooks.Editorial.Contracts\PantryCooks.Editorial.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

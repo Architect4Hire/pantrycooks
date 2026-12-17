@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    Editorial's publishing host (AD-01, RP.4.1; .claude/rules/services.md: a Worker only where long-running work needs
+    its own host). Scheduled publishing runs here and nowhere else (the prompt's restriction): a schedule is a clock
+    and publishing is a write, so a piece goes live because a pass found its instant had come, never because somebody
+    happened to make a request at the right minute.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Messaging\PantryCooks.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\PantryCooks.Editorial.Domain\PantryCooks.Editorial.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Editorial.Tests" />
+  </ItemGroup>
+
+</Project>

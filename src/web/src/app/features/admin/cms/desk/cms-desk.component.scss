@@ -1,0 +1,43 @@
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}
+
+.entry-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+}
+
+.entry-title {
+  font-size: var(--pc-font-size-lg);
+  margin: 0;
+}
+
+.entry-slug {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry-actions {
+  margin-block-start: auto;
+}
+
+.fixed {
+  color: var(--pc-text-muted);
+  max-inline-size: var(--pc-measure-prose);
+}
+
+.pager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}
+
+.pager-summary {
+  color: var(--pc-text-muted);
+  margin: 0;
+}

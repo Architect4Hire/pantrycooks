@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What other parts of PantryCooks may know about Editorial: its name, which is its token audience; the CMS
+    vocabulary (what kinds of thing the desk publishes and the states one moves through); and its answer to an
+    account's deletion. Nothing of the desk's own rows, and no article body — that is RP.4.4's, and it will be a
+    public read rather than a contract between services.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

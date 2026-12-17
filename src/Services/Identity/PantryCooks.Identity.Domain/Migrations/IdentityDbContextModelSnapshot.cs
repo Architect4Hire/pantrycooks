@@ -97,6 +97,20 @@ namespace PantryCooks.Identity.Domain.Migrations
                             ConcurrencyStamp = "0193a6c0000070008000000000000004",
                             Name = "PlatformAdmin",
                             NormalizedName = "PLATFORMADMIN"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a6c0-0000-7000-8000-000000000005"),
+                            ConcurrencyStamp = "0193a6c0000070008000000000000005",
+                            Name = "Writer",
+                            NormalizedName = "WRITER"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a6c0-0000-7000-8000-000000000006"),
+                            ConcurrencyStamp = "0193a6c0000070008000000000000006",
+                            Name = "Publisher",
+                            NormalizedName = "PUBLISHER"
                         });
                 });
 

@@ -1,0 +1,40 @@
+using Microsoft.EntityFrameworkCore;
+using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.Editorial.Domain.Managers.Workflow;
+
+namespace PantryCooks.Editorial.Domain;
+
+/// <summary>
+/// The Editorial service's context, in the <c>editorial</c> schema (AD-01, RP.4.1): the CMS workflow — one row per
+/// piece of editorial content, whatever kind it is, with its state, its schedule and the editor's last words about
+/// it — and the outbox, inbox, idempotency, admin-audit and funnel tables every service has. Articles' blocks
+/// (RP.4.4), the test kitchen's notes (RP.4.2), curated menus, hub copy and newsletter issues arrive with their own
+/// prompts.
+/// </summary>
+/// <remarks>
+/// What Editorial holds about a person is who wrote each piece and who took each recorded action on it. Neither
+/// makes <see cref="EditorialItem"/> an <c>IAccountOwned</c> entity: an editor reviews every writer's work, which a
+/// query filter on the caller's own account would hide (the reason published content is not either, PC-88). The
+/// route's role policy decides who may open the desk, and the Business decides what each of them may do to a given
+/// piece. Every table is listed in <see cref="Managers.DataRights.EditorialAccountData.Tables"/> with what the
+/// deletion does to it (RP.0.8).
+/// </remarks>
+public sealed class EditorialDbContext(DbContextOptions<EditorialDbContext> options) : ServiceDbContext(options)
+{
+    public const string SchemaName = "editorial";
+
+    public override string Schema => SchemaName;
+
+    /// <summary>One piece of editorial content in the workflow (AD-01).</summary>
+    internal DbSet<EditorialItem> EditorialItems => Set<EditorialItem>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ApplyConfiguration(new EditorialItemConfiguration());
+    }
+}
+
+/// <summary>For <c>dotnet ef migrations add</c>: SQL Server, no connection, history in the schema.</summary>
+internal sealed class EditorialDesignTimeFactory : ServiceDesignTimeDbContextFactory<EditorialDbContext>;

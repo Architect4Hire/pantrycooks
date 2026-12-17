@@ -120,7 +120,7 @@ src/
 │   ├── PantryCooks.<Name>.Api/           # controllers, /internal/v1 endpoints, event consumers
 │   ├── PantryCooks.<Name>.Domain/        # Facade/Business/Data/Managers, <Name>DbContext (own schema), migrations
 │   ├── PantryCooks.<Name>.Contracts/     # integration events, internal API models, typed client
-│   ├── PantryCooks.<Name>.Worker/        # only AI, Media, Search, Notifications
+│   ├── PantryCooks.<Name>.Worker/        # only AI, Media, Search, Notifications, Editorial
 │   └── PantryCooks.<Name>.Tests/
 ├── Gateway/PantryCooks.Gateway/          # YARP BFF; routes each path to its owning service
 ├── Web/PantryCooks.Web/                  # signed-in Angular bundle host

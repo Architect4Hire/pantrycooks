@@ -60,6 +60,17 @@ public static class AdminAuditActions
     public const string ModerationRejected = "community.moderation-item.rejected";
     public const string ModerationChangesRequested = "community.moderation-item.changes-requested";
 
+    // --- Editorial (AD-01, RP.4.1) ---------------------------------------------------------------------------
+    public const string EditorialCreated = "editorial.item.created";
+    public const string EditorialSaved = "editorial.item.saved";
+    public const string EditorialSubmitted = "editorial.item.submitted";
+    public const string EditorialApproved = "editorial.item.approved";
+    public const string EditorialChangesRequested = "editorial.item.changes-requested";
+    public const string EditorialScheduled = "editorial.item.scheduled";
+    public const string EditorialUnscheduled = "editorial.item.unscheduled";
+    public const string EditorialPublished = "editorial.item.published";
+    public const string EditorialArchived = "editorial.item.archived";
+
     // --- Catalog (RP.0.9) ------------------------------------------------------------------------------------
     public const string IngredientCreated = "catalog.ingredient.created";
     public const string IngredientSaved = "catalog.ingredient.saved";
@@ -87,11 +98,24 @@ public static class AdminAuditActions
 
         /// <summary>One thing in the moderation queue (RP.3.2): a submission, a review, a photograph, a report.</summary>
         public const string ModerationItem = "moderation-item";
+
+        /// <summary>
+        /// One piece of editorial content in the CMS workflow (AD-01, RP.4.1): an article, a curated menu, a hub's
+        /// landing copy, a newsletter issue. One subject for all of them, because all of them move through one
+        /// workflow.
+        /// </summary>
+        public const string EditorialItem = "item";
     }
 
     private static readonly string[] Editor = [PlatformRoleNames.Editor];
     private static readonly string[] TestKitchen = [PlatformRoleNames.TestKitchen];
     private static readonly string[] Moderator = [PlatformRoleNames.Moderator];
+
+    // The editorial desk's own roles (AD-01, RP.4.1). Writing is a writer's or an editor's; reviewing is an
+    // editor's; scheduling, publishing and archiving are a publisher's. None implies another, which is what the
+    // separation of the four roles is for, so each action names exactly the roles that may take it.
+    private static readonly string[] WriterOrEditor = [PlatformRoleNames.Writer, PlatformRoleNames.Editor];
+    private static readonly string[] Publisher = [PlatformRoleNames.Publisher];
 
     /// <summary>Every declared action, by name.</summary>
     public static IReadOnlyDictionary<string, AdminAuditAction> All { get; } = new[]
@@ -121,6 +145,23 @@ public static class AdminAuditActions
         new AdminAuditAction("community", Subjects.ModerationItem, "approved", RequiresReason: false, Moderator),
         new AdminAuditAction("community", Subjects.ModerationItem, "rejected", RequiresReason: true, Moderator),
         new AdminAuditAction("community", Subjects.ModerationItem, "changes-requested", RequiresReason: true, Moderator),
+
+        // The editorial workflow (AD-01, RP.4.1): every transition is a person's and is written down, except the one
+        // nobody asks for — the Worker publishing a piece when its scheduled instant arrives, which is recorded under
+        // `published` as `service:editorial` with no actor, because the same thing happened to the piece and what
+        // differs is who did it.
+        //
+        // Only sending a piece back requires words, and for the same reason a refused submission does (PC-258): its
+        // writer reads them, and "changes requested" with no changes named is a piece nobody knows how to fix.
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "created", RequiresReason: false, WriterOrEditor),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "saved", RequiresReason: false, WriterOrEditor),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "submitted", RequiresReason: false, WriterOrEditor),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "approved", RequiresReason: false, Editor),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "changes-requested", RequiresReason: true, Editor),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "scheduled", RequiresReason: false, Publisher),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "unscheduled", RequiresReason: false, Publisher),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "published", RequiresReason: false, Publisher),
+        new AdminAuditAction("editorial", Subjects.EditorialItem, "archived", RequiresReason: false, Publisher),
 
         // Catalog's editor routes take no reason today, so none is required of them: RP.3.1 records who changed an
         // ingredient (PC-62), it does not change what those routes accept.

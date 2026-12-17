@@ -58,6 +58,7 @@ public sealed class IdentityHost : IAsyncDisposable
                 services.AddScoped<CatalogAccountDataErasedConsumer>();
                 services.AddScoped<CommunityAccountDataErasedConsumer>();
                 services.AddScoped<AiAccountDataErasedConsumer>();
+                services.AddScoped<EditorialAccountDataErasedConsumer>();
             },
 
             // Exactly what Identity's Program subscribes to: a participant whose answer is not subscribed here is a
@@ -67,7 +68,8 @@ public sealed class IdentityHost : IAsyncDisposable
                 .Subscribe<Recipes.Contracts.AccountDataErasedV1, RecipesAccountDataErasedConsumer>()
                 .Subscribe<Catalog.Contracts.AccountDataErasedV1, CatalogAccountDataErasedConsumer>()
                 .Subscribe<Community.Contracts.AccountDataErasedV1, CommunityAccountDataErasedConsumer>()
-                .Subscribe<Ai.Contracts.AccountDataErasedV1, AiAccountDataErasedConsumer>());
+                .Subscribe<Ai.Contracts.AccountDataErasedV1, AiAccountDataErasedConsumer>()
+                .Subscribe<Editorial.Contracts.AccountDataErasedV1, EditorialAccountDataErasedConsumer>());
 
         return new IdentityHost(host, messages, caller);
     }
@@ -107,6 +109,8 @@ public sealed class IdentityHost : IAsyncDisposable
                 Host.DeliverAsync(new Community.Contracts.AccountDataErasedV1(accountId, Host.Clock.UtcNow)),
             AccountDeletionParticipants.Ai =>
                 Host.DeliverAsync(new Ai.Contracts.AccountDataErasedV1(accountId, Host.Clock.UtcNow)),
+            AccountDeletionParticipants.Editorial =>
+                Host.DeliverAsync(new Editorial.Contracts.AccountDataErasedV1(accountId, Host.Clock.UtcNow)),
             _ => throw new ArgumentException($"{service} is not a participant in a deletion.", nameof(service)),
         };
 

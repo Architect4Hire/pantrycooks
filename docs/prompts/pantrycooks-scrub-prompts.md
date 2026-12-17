@@ -3694,7 +3694,7 @@ cell of the matrix; report anything that differs from what was asked.
 
 # Phase 4 — Editorial and ads
 
-## RP.4.1 Editorial CMS workflow — MVP
+## RP.4.1 Editorial CMS workflow — MVP — done
 
 ```text
 SCOPE: First prompt in the Editorial service: create it with the add-service skill (projects, schema, topology,
@@ -3708,6 +3708,82 @@ UTILIZATION: architecture-reviewer and design-review after implementation.
 BEHAVIOR: Inspect what exists; show the states and roles; wait for approval; implement; verify with tests per
 transition; report anything that differs from what was asked.
 ```
+
+- Delivered: the **Editorial** service, the eighth, and the CMS workflow every kind of editorial content moves
+  through. `Draft → InReview → Approved → Scheduled → Published → Archived` is **one table**,
+  `EditorialTransitions`, read by the route, the Business, the audit row and the desk's buttons alike; a verb it
+  does not hold cannot be taken. Scheduled publishing runs in Editorial's **Worker**, and every transition is one
+  append-only audit row written in the transaction that makes the change — the sweep's own publications as
+  `service:editorial`, because nobody was asking. The decisions are in
+  `docs/architecture-decisions/rp-4-1-editorial-workflow.md` (PC-362..PC-367). The owner was shown the states and
+  the roles before implementation and chose on two questions:
+  - **one row with a `kind`** (PC-362), so each later prompt adds a body and not a second workflow;
+  - **`Writer` and `Publisher` as platform roles** (PC-365), seeded by Identity, rather than desk roles of
+    Editorial's own.
+
+  The shape:
+
+  ```text
+  Editorial  editorial.EditorialItems (kind · state · title · slug · summary · writer · schedule · version)
+             GET/POST /api/v1/admin/cms/items  ·  GET/PUT …/{id}  ·  POST …/{id}/transitions
+             GET /api/v1/admin/editorial/audit (PlatformAdmin)
+             Worker: ScheduledPublishSweep — publishes what is due, a batch at a time
+             Editorial.AccountDataErased.v1 → identity   ·   Identity.AccountDeletionRequested.v1 → editorial
+  Shared     PlatformRoleNames + Writer, Publisher   ·   AdminAuditActions + nine editorial actions, subject `item`
+             Identity: PlatformRoles seeded (migration EditorialRoles) · AccountDeletionParticipants + editorial
+  Gateway    /api/v1/admin/cms · /api/v1/admin/editorial (account)
+  Web        /app/admin/cms — the desk as a library, a piece and every move in a drawer
+  ```
+
+- Differs from the prompt: **the desk is one page, not the two the plan showed** — a piece carries three fields
+  until RP.4.4 gives an article its blocks, and an edit that is not part of a page's own form belongs in a drawer
+  (`.claude/rules/frontend.md`), so the page a body needs arrives with the body; **no
+  `Editorial.ArticlePublished`**, which has no subscriber until RP.4.4 and so no topic entry (PC-18) — a
+  publication is Editorial's own business today; **the `TestKitchen` role has no transition**, which is RP.4.2's,
+  so a test-kitchen cook opens the desk and reads it and that is all, and Recipes keeps its interim route
+  meanwhile (PC-138); **nothing leaves `archived`**, there being no prompt that needs it; and **no
+  `[OperationLimit]`**, as every prompt since RP.0.8 has recorded.
+- Review: `@architecture-reviewer` and `@design-review`, the prompt's own `UTILIZATION`, ranked twenty findings
+  between them, of which **six were defects**, each now fixed with a test or a guard that fails without it:
+  - **two members of the desk could both act on one reading** (PC-364): the version was read and compared in
+    memory inside a transaction, which under READ COMMITTED holds nothing, so two editors could both commit
+    against version 3 and both audit rows claim the same transition — and two hosts' sweeps, or a sweep and a
+    publisher unscheduling, could publish one piece twice. `Version` is now a concurrency token, a lost race is
+    `editorial.item.stale.conflict`, and the duplicate-slug catch is narrowed so a lost race is never reported as
+    a URL problem. The migration was regenerated rather than stacked, being unshipped;
+  - **`Writer` + `Editor` on one account could approve its own piece** (PC-365), against what this change's own
+    role documentation claims. A move marked `RequiresAnotherPerson` is now refused to the piece's own writer
+    whatever roles they hold;
+  - **a created piece's audit row named no id**, so the one row saying a piece was created was the one row an
+    administrator could not find by asking for that piece's history. The data layer now rewrites the subject with
+    the id it alone knows;
+  - **an approval's words reached the append-only log** (PC-367), where an erasure clears the actor but never the
+    reason. A reason is recorded only for a move that takes one;
+  - **the desk discarded unsaved fields** when a drawer was closed by Escape, the scrim or Close, keeping only the
+    move's note. Every field now survives, per piece, as `.claude/rules/frontend.md` requires;
+  - **the moves were a hand-drawn radio row** redrawing `PcChoiceGroupComponent`, and **the page kept its own copy
+    of which moves need words and which need a time** (PC-363) — the second copy of the workflow this change's own
+    decision argues against. The server now carries each move's requirements beside its verb, and the desk draws
+    the library's choice group.
+
+  Four more were taken as improvements: a failed drawer read was silent, a `retry: reread` refusal was a dead end,
+  Cooks orange was used for a kind against the palette, and a reload after a move emptied the list. **Two findings
+  were rejected with the reason recorded**: the DataLayer's `Apply` stays where one copy keeps a publisher's
+  publication and the sweep's identical (PC-364), and the desk stays readable to all four roles, because an editor
+  reviews every writer's work (PC-367). **One was stale** — `Messaging__MaxConcurrentCalls` on the Worker, which
+  reads nothing because Editorial registers no consumer — and is removed.
+- Verification: Editorial **71**, Platform **235** (up from 227), BuildingBlocks 217, Identity 163, Community 238,
+  Recipes 910, Catalog 312, Media 141, Search 187 (33 skipped), AI 308 (1 skipped), and the web's **463 app specs**
+  (up from 448) and 624 library specs, page contract clean with no new exemption, Prettier clean, and
+  `npm run build` clean for the library, the signed-in bundle and SSR. `dotnet format --verify-no-changes` is clean
+  but for the pre-existing complaint in the AI service's data layer, which this change does not touch. Editorial's
+  OpenAPI and events snapshots were written and read: four paths, eleven schemas, one event. One migration in
+  `editorial` (one table, five indexes, the outbox, inbox, idempotency, audit and funnel tables, and the audit
+  log's append-only trigger) and one in `identity` (two seeded roles). **Not run:** the live AppHost — Docker was
+  not available on this machine, so `EditorialJourneyTests` compiles but has never executed, and the loop from a
+  browser through the real Worker to a published piece is unproven; no page was opened in a browser; and the desk's
+  cursor has never run against SQL Server, which is a question about Community's and Search's identical cursors as
+  much as this one.
 
 ## RP.4.2 Test-kitchen tested recipes — MVP
 

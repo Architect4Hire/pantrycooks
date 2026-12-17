@@ -199,6 +199,23 @@ public class GatewayRouteTableTests
     }
 
     [Theory]
+    [InlineData("editorial-cms", "/api/v1/admin/cms/{**catch-all}", "account")]
+    [InlineData("editorial-audit", "/api/v1/admin/editorial/{**catch-all}", "account")]
+    public void Editorials_routes_go_to_editorial_with_a_user_token_for_it(string routeName, string path, string limit)
+    {
+        // .claude/rules/gateway.md: `/api/v1/admin/cms` and `/api/v1/admin/editorial/audit` → Editorial (AD-01,
+        // RP.4.1). Both are the desk's own, so both are on the account limit; Editorial has no public read yet —
+        // an article's page is RP.4.4's.
+        var route = ReverseProxy["Routes"]![routeName]!;
+
+        Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
+        Assert.Equal("editorial", route["ClusterId"]!.GetValue<string>());
+        Assert.Equal("editorial", route["Metadata"]!["Service"]!.GetValue<string>());
+        Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
+        Assert.Equal("https+http://editorial-api", ReverseProxy["Clusters"]!["editorial"]!["Destinations"]!["editorial"]!["Address"]!.GetValue<string>());
+    }
+
+    [Theory]
     [InlineData("/api/v1/sitemaps/recipes")]
     [InlineData("/api/v1/sitemaps/recipes/3")]
     public void The_recipes_sitemap_route_takes_its_index_as_well_as_its_pages(string path)
