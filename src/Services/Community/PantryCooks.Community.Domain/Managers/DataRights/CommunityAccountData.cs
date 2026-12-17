@@ -121,6 +121,29 @@ public static class CommunityAccountData
         {
             NotExportedBecause = ExportPending,
         },
+        new("ContentReports", AccountErasure.Delete,
+            "One member's report of one review, check-in or cook (CM-13, RP.3.10): what they reported, which of the "
+            + "published categories they said was wrong with it, what they added in their own words, and when. One "
+            + "row per reporter per thing, so pressing the button again replaces what was said rather than reporting "
+            + "it twice. Deleted with the account, as every record of an account's having sent something is "
+            + "(ProfileEdits, PC-308's rule): a report is an act of the member's, not content. What outlives it is "
+            + "what moderation decided — the item's own decisions and the admin audit log — and the item's report "
+            + "count, which is a figure about the thing and not about a person. Deleted a second way too: every "
+            + "report *about* this cook goes with their profile, because those are strangers' words about a person "
+            + "and the profile they name is deleted outright (PC-350). A report about a review or a check-in stays, "
+            + "because the thing it is about stays.")
+        {
+            NotExportedBecause = ExportPending,
+        },
+        new("AccountBlocks", AccountErasure.Delete,
+            "That one cook will not be shown another's content, and vice versa (CM-13, RP.3.10): the two accounts and "
+            + "when. Deleted with the account on *either* side of it — a block is a setting of the blocker's, so it "
+            + "goes with them as every other setting does, and a block against an account that no longer exists would "
+            + "hide content that no longer has an author. Nothing of it is ever public: it is a filter the server "
+            + "applies, and no read says that a reader cannot see something.")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("AccountErasures", AccountErasure.Retain,
             "The tombstone: the opaque account id and when its pictures went, nothing personal and nothing about the "
             + "pictures. Kept because it is what refuses a Media.MediaReady already in flight when the erasure ran, "

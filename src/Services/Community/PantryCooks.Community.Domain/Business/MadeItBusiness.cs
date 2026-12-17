@@ -16,8 +16,16 @@ namespace PantryCooks.Community.Domain.Business;
 internal interface IMadeItBusiness
 {
     /// <summary>A recipe's made-it figures and one page of its gallery, for any visitor.</summary>
+    /// <param name="recipeId">The recipe.</param>
+    /// <param name="cursor">Where the last page ended.</param>
+    /// <param name="limit">How many rows.</param>
+    /// <param name="viewerAccountId">
+    /// The signed-in reader, or null for an anonymous one (CM-13, RP.3.10). A blocked cook's card is not in their
+    /// gallery; both of the recipe's figures are the same for everybody.
+    /// </param>
+    /// <param name="cancellationToken">The token.</param>
     Task<OperationResult<RecipeMadeItsServiceModel>> ReadAsync(
-        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken);
+        Guid recipeId, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken);
 
     /// <summary>One account's own check-in of one recipe for today, with the recipe's figures beside it.</summary>
     Task<OperationResult<MyMadeItServiceModel>> ReadForAccountAsync(
@@ -49,7 +57,7 @@ internal sealed class MadeItBusiness(
     IMadeItDataLayer madeIts, IOptions<CommunityMadeItOptions> options) : IMadeItBusiness
 {
     public async Task<OperationResult<RecipeMadeItsServiceModel>> ReadAsync(
-        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken)
+        Guid recipeId, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         if (recipeId == Guid.Empty)
         {
@@ -86,7 +94,7 @@ internal sealed class MadeItBusiness(
         // recipe Recipes has already published, and "nobody has made this" is the true answer whether the copy has
         // caught up or not (RP.3.7's rule for ratings).
         var (summary, found, pictures, bylines) = await madeIts
-            .ReadGalleryAsync(recipeId, after, take + 1, cancellationToken)
+            .ReadGalleryAsync(recipeId, after, take + 1, viewerAccountId, cancellationToken)
             .ConfigureAwait(false);
 
         var page = found.Take(take).ToList();

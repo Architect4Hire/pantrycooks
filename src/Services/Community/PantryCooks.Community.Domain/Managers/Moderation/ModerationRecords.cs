@@ -220,7 +220,8 @@ internal static class ModerationMapping
         item.DecidedAt,
         item.Version,
         item.DuplicateOfItemId,
-        ToScore(item.Score));
+        ToScore(item.Score),
+        item.ReportCount);
 
     /// <summary>
     /// What a model found, as a moderator reads it — with the words its label uses, so no page chooses them.
@@ -282,7 +283,8 @@ internal static class ModerationMapping
         ModerationItem item,
         Reviews.ReviewSubject? review = null,
         MadeIts.MadeItSubject? madeIt = null,
-        Profiles.ProfileSubject? profile = null) => new(
+        Profiles.ProfileSubject? profile = null,
+        IReadOnlyList<Reports.ContentReport>? reports = null) => new(
         ToModel(item),
         [.. item.Decisions
             .OrderBy(decision => decision.DecidedAt)
@@ -327,5 +329,9 @@ internal static class ModerationMapping
                         new Dictionary<Guid, MadeIts.CommunityPictureRecord>
                         {
                             [profile.Picture.AssetId] = profile.Picture,
-                        })[0]));
+                        })[0]),
+
+        // And what members said is wrong with it (CM-13, RP.3.10), newest first: a report reopens the thing, and a
+        // moderator who could not read why would be looking at an item that came back for no reason they can see.
+        [.. (reports ?? []).Select(Reports.ReportMapping.ToModerationModel)]);
 }

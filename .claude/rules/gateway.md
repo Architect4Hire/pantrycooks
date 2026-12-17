@@ -28,7 +28,9 @@ directly.
   `/api/v1/me/made-its` (RP.3.8, the account's own check-in of a recipe for today, on the account limit) and
   `/api/v1/profiles` (RP.3.9, a cook's public profile and each of its three sections, anonymous and on the
   public-read limit, which the profile page renders from), `/api/v1/me/profile` (RP.3.9, the account's own profile,
-  on the account limit) and
+  on the account limit), `/api/v1/me/reports` and `/api/v1/me/blocks` (RP.3.10, what this account has reported and
+  the cooks it has blocked, both on the account limit; a report reopens the thing's own queue item and a block is
+  applied to every public read where the reader is known) and
   `/api/v1/admin/community/audit` (RP.3.2, `PlatformAdmin`'s read of this service's admin audit log) → Community;
   `/api/v1/articles`, `/api/v1/admin/cms` → Editorial; `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;

@@ -14,8 +14,16 @@ namespace PantryCooks.Community.Domain.Business;
 internal interface IReviewBusiness
 {
     /// <summary>A recipe's figures and one page of its published reviews, for any visitor.</summary>
+    /// <param name="recipeId">The recipe.</param>
+    /// <param name="cursor">Where the last page ended.</param>
+    /// <param name="limit">How many rows.</param>
+    /// <param name="viewerAccountId">
+    /// The signed-in reader, or null for an anonymous one (CM-13, RP.3.10). A reader who has blocked a cook, or whom
+    /// a cook has blocked, is not shown their words; the recipe's figures are the same for everybody.
+    /// </param>
+    /// <param name="cancellationToken">The token.</param>
     Task<OperationResult<RecipeReviewsServiceModel>> ReadAsync(
-        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken);
+        Guid recipeId, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken);
 
     /// <summary>One account's own rating of one recipe, with the recipe's figures beside it.</summary>
     Task<OperationResult<MyReviewServiceModel>> ReadForAccountAsync(
@@ -34,7 +42,7 @@ internal sealed class ReviewBusiness(
     IReviewDataLayer reviews, IOptions<CommunityReviewOptions> options) : IReviewBusiness
 {
     public async Task<OperationResult<RecipeReviewsServiceModel>> ReadAsync(
-        Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken)
+        Guid recipeId, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         if (recipeId == Guid.Empty)
         {
@@ -71,7 +79,7 @@ internal sealed class ReviewBusiness(
         // recipe Recipes has already published, and "nobody has rated this" is the true answer whether the copy has
         // caught up or not. Nothing about who else exists is disclosed either way.
         var (summary, found, bylines) = await reviews
-            .ReadPublishedAsync(recipeId, after, take + 1, cancellationToken)
+            .ReadPublishedAsync(recipeId, after, take + 1, viewerAccountId, cancellationToken)
             .ConfigureAwait(false);
 
         var page = found.Take(take).ToList();

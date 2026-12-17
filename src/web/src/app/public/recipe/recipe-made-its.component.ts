@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { afterNextRender, computed, inject, input, signal, ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   PcAvatarComponent,
@@ -12,6 +12,7 @@ import {
 
 import { MadeIt, MadeItPicture, RecipeMadeIts } from '../../models/made-it.models';
 import { MadeItsApiService } from '../../services/made-its-api.service';
+import { SessionService } from '../../services/session.service';
 import { RecipePictureComponent } from './recipe-picture.component';
 import { madeItWords, madeOnWords } from './recipe-words';
 
@@ -54,11 +55,25 @@ export class RecipeMadeItsComponent {
   readonly read = input.required<RecipeMadeIts | null>();
 
   private readonly api = inject(MadeItsApiService);
+  private readonly session = inject(SessionService);
 
   /** The pages read in the browser since, in order; the first page is always the server's. */
   private readonly more = signal<readonly MadeIt[]>([]);
   private readonly cursor = signal<string | null>(null);
   private readonly started = signal(false);
+
+  /**
+   * The same first page, read again in the browser for a signed-in visitor (CM-13, RP.3.10).
+   *
+   * **Why there are two reads.** The server renders this page without a session, which is what keeps a public page
+   * identical for every visitor and cacheable at a shared layer (`.claude/rules/gateway.md`); a block is a reader's
+   * own setting, so the server cannot apply it while it renders. The browser asks again once it knows there is a
+   * session, and that answer — which has the block applied — replaces the server's list. A signed-out visitor, a
+   * crawler and the server HTML all read the public page, as they did before.
+   *
+   * Only before "Show more" has been pressed: replacing page one under pages already read would show a row twice.
+   */
+  private readonly reread = signal<RecipeMadeIts | null>(null);
 
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
@@ -69,13 +84,29 @@ export class RecipeMadeItsComponent {
   /** A day written as a date, in UTC in both renders, so a cook east of UTC is not told the wrong day. */
   protected readonly madeOnWords = madeOnWords;
 
-  protected readonly figures = computed(() => this.read()?.figures ?? null);
+  /** The server's page, or the browser's own read of it where one has landed. */
+  private readonly page = computed(() => this.reread() ?? this.read());
+
+  protected readonly figures = computed(() => this.page()?.figures ?? null);
   protected readonly countWords = computed(() => madeItWords(this.figures()?.madeItCount ?? 0));
 
-  protected readonly madeIts = computed(() => [...(this.read()?.madeIts ?? []), ...this.more()]);
+  protected readonly madeIts = computed(() => [...(this.page()?.madeIts ?? []), ...this.more()]);
 
   /** Whether there is another page: the server's cursor until the page has read one of its own. */
-  protected readonly nextCursor = computed(() => (this.started() ? this.cursor() : (this.read()?.nextCursor ?? null)));
+  protected readonly nextCursor = computed(() => (this.started() ? this.cursor() : (this.page()?.nextCursor ?? null)));
+
+  constructor() {
+    // Only in the browser, and only once: the server has no session to ask about.
+    afterNextRender(async () => {
+      await this.session.ensureChecked();
+      if (this.session.session().status !== 'signed-in' || this.started()) return;
+
+      const answer = await this.api.getMadeIts(this.recipeId());
+      if (!answer.ok || this.started()) return;
+
+      this.reread.set(answer.value);
+    });
+  }
 
   /**
    * Whether the count is larger than the gallery, so the card says why rather than reading as a gallery that lost

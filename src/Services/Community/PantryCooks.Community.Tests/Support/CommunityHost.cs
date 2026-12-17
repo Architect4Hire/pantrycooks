@@ -14,6 +14,7 @@ using PantryCooks.Community.Domain.Gateways;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Profiles;
+using PantryCooks.Community.Domain.Managers.Reports;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Media.Contracts;
@@ -57,11 +58,22 @@ public sealed class CommunityHost : IAsyncDisposable
     /// <param name="madeIts">
     /// What this deployment decides about check-ins (RP.3.8). Left alone it is what the service ships.
     /// </param>
+    /// <param name="profiles">
+    /// What this deployment decides about profiles (RP.3.9). Left alone it is what the service ships.
+    /// </param>
+    /// <param name="reports">
+    /// What this deployment decides about reports (CM-13, RP.3.10): how many things one account may report in a day.
+    /// </param>
+    /// <param name="blocks">
+    /// What this deployment decides about blocks (CM-13, RP.3.10): how many cooks one account may block.
+    /// </param>
     public static async Task<CommunityHost> CreateAsync(
         Action<CommunityModerationOptions>? moderation = null,
         Action<CommunityReviewOptions>? reviews = null,
         Action<CommunityMadeItOptions>? madeIts = null,
-        Action<CommunityProfileOptions>? profiles = null)
+        Action<CommunityProfileOptions>? profiles = null,
+        Action<CommunityReportOptions>? reports = null,
+        Action<CommunityBlockOptions>? blocks = null)
     {
         var caller = new TestCaller();
         var recipes = new FakeRecipesPublication();
@@ -77,6 +89,8 @@ public sealed class CommunityHost : IAsyncDisposable
                     services.Configure<CommunityReviewOptions>(options => reviews?.Invoke(options));
                     services.Configure<CommunityMadeItOptions>(options => madeIts?.Invoke(options));
                     services.Configure<CommunityProfileOptions>(options => profiles?.Invoke(options));
+                    services.Configure<CommunityReportOptions>(options => reports?.Invoke(options));
+                    services.Configure<CommunityBlockOptions>(options => blocks?.Invoke(options));
                     services.Replace(ServiceDescriptor.Scoped<IRecipesPublicationGateway>(_ => recipes));
                     services.AddScoped<RecipeSubmittedConsumer>();
                     services.AddScoped<RecipePublishedConsumer>();
@@ -427,10 +441,11 @@ public sealed class CommunityHost : IAsyncDisposable
         string handle = "sam-cooks",
         string displayName = "Sam",
         string? bio = null,
-        Guid? pictureAssetId = null)
+        Guid? pictureAssetId = null,
+        string? visibility = null)
     {
         var written = await MyProfileAs(accountId, profiles => profiles.WriteAsync(
-            new WriteProfileViewModel(handle, displayName, bio, pictureAssetId), CancellationToken.None));
+            new WriteProfileViewModel(handle, displayName, bio, pictureAssetId, visibility), CancellationToken.None));
 
         Assert.True(written.Succeeded, written.Error?.Code);
         return written.Value!;
@@ -479,6 +494,112 @@ public sealed class CommunityHost : IAsyncDisposable
         Assert.True(read.Succeeded, read.Error?.Code);
         return read.Value!;
     }
+
+    /// <summary>One call to this account's own reports (CM-13, RP.3.10).</summary>
+    public async Task<T> MyReportAs<T>(Guid accountId, Func<IMyReportFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+
+        try
+        {
+            return await Host.InScopeAsync(provider => call(provider.GetRequiredService<IMyReportFacade>()));
+        }
+        finally
+        {
+            Caller.SignedIn(ModeratorAccountId, PlatformRoleNames.Moderator);
+        }
+    }
+
+    /// <summary>One call to this account's own blocks (CM-13, RP.3.10).</summary>
+    public async Task<T> MyBlockAs<T>(Guid accountId, Func<IMyBlockFacade, Task<T>> call)
+    {
+        Caller.SignedIn(accountId);
+
+        try
+        {
+            return await Host.InScopeAsync(provider => call(provider.GetRequiredService<IMyBlockFacade>()));
+        }
+        finally
+        {
+            Caller.SignedIn(ModeratorAccountId, PlatformRoleNames.Moderator);
+        }
+    }
+
+    /// <summary>Reports one thing as <paramref name="accountId"/>, which must succeed.</summary>
+    public async Task<MyReportServiceModel> ReportedAsync(
+        Guid accountId,
+        string kind,
+        Guid? subjectId = null,
+        string? handle = null,
+        string category = ReportCategories.Abuse,
+        string? note = null)
+    {
+        var written = await MyReportAs(accountId, reports => reports.WriteAsync(
+            new WriteReportViewModel(kind, subjectId, handle, category, note), CancellationToken.None));
+
+        Assert.True(written.Succeeded, written.Error?.Code);
+        return written.Value!;
+    }
+
+    /// <summary>Blocks one cook as <paramref name="accountId"/>, which must succeed.</summary>
+    public async Task BlockedAsync(Guid accountId, string handle)
+    {
+        var written = await MyBlockAs(accountId, blocks => blocks.BlockAsync(handle, CancellationToken.None));
+        Assert.True(written.Succeeded, written.Error?.Code);
+    }
+
+    /// <summary>
+    /// Runs one public read as <paramref name="accountId"/>, or anonymously when it is null — which is how the SSR
+    /// host reads every public page (CM-13, RP.3.10).
+    /// </summary>
+    public async Task<T> ReadingAs<T>(Guid? accountId, Func<IServiceProvider, Task<T>> call)
+    {
+        if (accountId is { } reader)
+        {
+            Caller.SignedIn(reader);
+        }
+        else
+        {
+            Caller.Anonymous();
+        }
+
+        try
+        {
+            return await Host.InScopeAsync(call);
+        }
+        finally
+        {
+            Caller.SignedIn(ModeratorAccountId, PlatformRoleNames.Moderator);
+        }
+    }
+
+    /// <summary>A recipe's ratings and published reviews as <paramref name="reader"/> reads them.</summary>
+    public async Task<RecipeReviewsServiceModel> ReviewsAs(Guid? reader, Guid recipeId)
+    {
+        var read = await ReadingAs(reader, provider => provider
+            .GetRequiredService<IRecipeReviewFacade>()
+            .ReadAsync(recipeId, null, null, CancellationToken.None));
+
+        Assert.True(read.Succeeded, read.Error?.Code);
+        return read.Value!;
+    }
+
+    /// <summary>A recipe's made-it figures and gallery as <paramref name="reader"/> reads them.</summary>
+    public async Task<RecipeMadeItsServiceModel> GalleryAs(Guid? reader, Guid recipeId)
+    {
+        var read = await ReadingAs(reader, provider => provider
+            .GetRequiredService<IRecipeMadeItFacade>()
+            .ReadAsync(recipeId, null, null, CancellationToken.None));
+
+        Assert.True(read.Succeeded, read.Error?.Code);
+        return read.Value!;
+    }
+
+    /// <summary>A cook's profile as <paramref name="reader"/> reads it, answer and all.</summary>
+    public Task<OperationResult<PublicProfileServiceModel>> ProfileAs(Guid? reader, string handle) =>
+        ReadingAs(reader, provider => provider
+            .GetRequiredService<IPublicProfileFacade>()
+            .ReadAsync(handle, CancellationToken.None));
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
 }

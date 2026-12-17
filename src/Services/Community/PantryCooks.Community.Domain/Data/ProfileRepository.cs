@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Profiles;
+using PantryCooks.Community.Domain.Managers.Reports;
 using PantryCooks.Community.Domain.Managers.Reviews;
 
 namespace PantryCooks.Community.Domain.Data;
@@ -66,6 +67,18 @@ internal interface IProfileRepository
 
     /// <summary>Deletes every record of that account's having sent a reading of its profile.</summary>
     Task<int> EraseEditsAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes every report other members sent <b>about this cook</b> (CM-13, RP.3.10), by the id of the profile they
+    /// named. Answers how many rows went.
+    /// </summary>
+    /// <remarks>
+    /// A report about a review or a check-in stays, because the thing it is about stays and only loses whom it names
+    /// (PC-137's rule). A report about a <em>cook</em> is strangers' words about a person, naming a profile that this
+    /// erasure deletes outright — and a profile *is* the person (PC-350). Keeping those rows would leave the one
+    /// thing PC-350 exists to remove, written by somebody else.
+    /// </remarks>
+    Task<int> EraseCookReportsAsync(Guid profileId, CancellationToken cancellationToken);
 
     /// <summary>Clears the account from every recipe in Community's copy of the publications.</summary>
     Task<int> EraseRecipeAuthorAsync(Guid accountId, CancellationToken cancellationToken);
@@ -144,19 +157,29 @@ internal sealed class ProfileRepository(CommunityDbContext context) : IProfileRe
 
         var profile = await FindByIdAsync(decision.ProfileId, cancellationToken).ConfigureAwait(false);
 
-        if (profile is null || profile.ContentVersion != decision.ContentVersion)
+        // The decision is about one reading of the card: the one in hand, or the one the page is showing, which a
+        // report puts in front of a moderator again (CM-13, RP.3.10). Usually they are the same reading.
+        var isCurrent = profile is not null && profile.ContentVersion == decision.ContentVersion;
+        var isPublished = profile?.PublishedContentVersion == decision.ContentVersion;
+
+        if (profile is null || (!isCurrent && !isPublished))
         {
             // Its owner has changed the name, the bio or the picture since: the decision was about a reading that is
-            // no longer the one in hand, and the new one is already waiting for a decision of its own.
+            // no longer either the one in hand or the one on the page, and the new one is already waiting for a
+            // decision of its own.
             return false;
         }
 
-        profile.ContentState = decision.ContentState;
-        profile.ContentReason = decision.Reason;
+        if (isCurrent)
+        {
+            profile.ContentState = decision.ContentState;
+            profile.ContentReason = decision.Reason;
+        }
+
         profile.UpdatedAt = now;
         profile.Version++;
 
-        if (decision.Publish)
+        if (decision.Publish && isCurrent)
         {
             profile.PublishedDisplayName = profile.DisplayName;
             profile.PublishedBio = profile.Bio;
@@ -168,8 +191,18 @@ internal sealed class ProfileRepository(CommunityDbContext context) : IProfileRe
             profile.PublishedAt ??= now;
         }
 
-        // A refusal and a request for changes leave what was already published alone: the decision was about the
-        // card waiting, and taking down an earlier reading nobody judged would be a second decision (RC-11's rule).
+        // Anything but an approval takes down the reading it was taken about, and only that reading: deciding about
+        // an edit leaves the passed card on the page (RC-11's rule, PC-325), and deciding against the reading the page
+        // is showing — which only a report brings about — leaves no page at all (PC-358, PC-362). Every byline of
+        // theirs goes with it, because a byline is read from the published name and from nowhere else (PC-348).
+        if (decision.Withdraw && isPublished)
+        {
+            profile.PublishedDisplayName = null;
+            profile.PublishedBio = null;
+            profile.PublishedPictureAssetId = null;
+            profile.PublishedContentVersion = null;
+        }
+
         return true;
     }
 
@@ -200,6 +233,11 @@ internal sealed class ProfileRepository(CommunityDbContext context) : IProfileRe
         // deleted, is not content a recipe keeps — it is the person, and there is nobody left to correct it,
         // answer for it or take it down.
         context.Profiles.Where(profile => profile.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
+
+    public Task<int> EraseCookReportsAsync(Guid profileId, CancellationToken cancellationToken) =>
+        context.ContentReports
+            .Where(report => report.SubjectKind == ReportSubjectKinds.Cook && report.SubjectId == profileId)
+            .ExecuteDeleteAsync(cancellationToken);
 
     public Task<int> EraseEditsAsync(Guid accountId, CancellationToken cancellationToken) =>
         // The record of having sent a reading goes with the profile, as every record of an account's having sent a

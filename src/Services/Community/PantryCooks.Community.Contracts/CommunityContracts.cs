@@ -18,10 +18,11 @@ public static class CommunityService
 /// One queue holds all six (<c>.claude/rules/community.md</c>, "Moderation"). <see cref="RecipeSubmission"/> is
 /// Recipes', queued by event; <see cref="Review"/> (RP.3.7), <see cref="MadeIt"/> (RP.3.8) and
 /// <see cref="Profile"/> (RP.3.9) are Community's own, queued in the transaction that writes the thing.
-/// <see cref="Photo"/> and <see cref="Report"/> have no producer yet: reports arrive with RP.3.10, and a photograph
-/// is judged with the check-in it is on rather than one item per picture (RP.3.8, PC-337), so <see cref="Photo"/>
-/// awaits a prompt that needs a decision about one picture alone — a profile's picture is judged with the name and
-/// the bio beside it, for the same reason.
+/// <see cref="Photo"/> and <see cref="Report"/> have no producer: a photograph is judged with the check-in it is on
+/// rather than one item per picture (RP.3.8, PC-337), so <see cref="Photo"/> awaits a prompt that needs a decision
+/// about one picture alone — a profile's picture is judged with the name and the bio beside it, for the same reason
+/// — and a report puts the thing it is about <em>back in the queue</em> rather than becoming an item of its own
+/// (CM-13, RP.3.10, PC-357), so ten reports of one review are one item with ten reasons.
 /// </remarks>
 public static class ModerationKinds
 {
@@ -49,7 +50,16 @@ public static class ModerationKinds
     /// <summary>A photograph judged on its own. No producer yet (RP.3.8, PC-337).</summary>
     public const string Photo = "photo";
 
-    /// <summary>Something a member reported (RP.3.10).</summary>
+    /// <summary>
+    /// A report judged on its own. <b>No producer</b> (CM-13, RP.3.10, PC-357).
+    /// </summary>
+    /// <remarks>
+    /// A member's report re-queues the thing it is about — the review, the check-in or the profile keeps its own
+    /// kind, its own author and its own apply path, and the reports are rows beside it. An item of this kind would
+    /// have to invert what <see cref="ModerationDecisions.Approved"/> means, because approving a report is refusing
+    /// the content; and it would make ten reports of one review ten things to judge. Kept in the vocabulary because
+    /// a consumer reads it off <see cref="ModerationDecidedV1"/> and must ignore a kind it does not handle.
+    /// </remarks>
     public const string Report = "report";
 
     public static IReadOnlyList<string> All { get; } = [RecipeSubmission, Review, MadeIt, Profile, Photo, Report];

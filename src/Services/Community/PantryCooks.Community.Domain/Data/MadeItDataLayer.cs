@@ -28,7 +28,8 @@ internal interface IMadeItDataLayer
     Task<(RecipeRatingSummary? Summary, List<RecipeMadeIt> MadeIts,
         Dictionary<Guid, CommunityPictureRecord> Pictures,
         Dictionary<Guid, CommunityProfile> Bylines)> ReadGalleryAsync(
-            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken);
+            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, Guid? viewerAccountId,
+            CancellationToken cancellationToken);
 
     /// <summary>One account's own check-in of one recipe for a day, with the recipe's figures beside it.</summary>
     Task<(RecipeMadeIt? MadeIt, int TimesMade, RecipeRatingSummary? Summary,
@@ -67,6 +68,7 @@ internal sealed class MadeItDataLayer(
     IMadeItRepository madeIts,
     IReviewRepository reviews,
     IProfileRepository profiles,
+    IBlockRepository blocks,
     IModerationRepository items,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -78,7 +80,8 @@ internal sealed class MadeItDataLayer(
     public async Task<(RecipeRatingSummary? Summary, List<RecipeMadeIt> MadeIts,
         Dictionary<Guid, CommunityPictureRecord> Pictures,
         Dictionary<Guid, CommunityProfile> Bylines)> ReadGalleryAsync(
-            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken)
+            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, Guid? viewerAccountId,
+            CancellationToken cancellationToken)
     {
         // A recipe that has left the public takes its gallery with it: hidden content answers nothing publicly
         // (.claude/rules/community.md), and its own page is a 404, so its photographs and its count are not a way
@@ -90,7 +93,16 @@ internal sealed class MadeItDataLayer(
         }
 
         var summary = await reviews.FindSummaryAsync(recipeId, cancellationToken).ConfigureAwait(false);
-        var page = await madeIts.GalleryPageAsync(recipeId, after, take, cancellationToken).ConfigureAwait(false);
+
+        // Whose cards this reader is not shown, asked once for the page (CM-13, RP.3.10); empty for an anonymous
+        // reader, which is every server-rendered page.
+        var hidden = viewerAccountId is { } viewer
+            ? await blocks.HiddenFromAsync(viewer, cancellationToken).ConfigureAwait(false)
+            : [];
+
+        var page = await madeIts
+            .GalleryPageAsync(recipeId, after, take, hidden, cancellationToken)
+            .ConfigureAwait(false);
 
         // One query for every picture on the page, rather than one per check-in.
         var pictures = await madeIts

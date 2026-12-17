@@ -43,6 +43,10 @@ public sealed record ModerationDecisionServiceModel(
 /// model's.
 /// </param>
 /// <param name="Score">What a model found in it, or null where none was ever asked for.</param>
+/// <param name="ReportCount">
+/// How many people have reported this reading of the thing (CM-13, RP.3.10). A report reopens an item a moderator
+/// had passed, and this is what says so on the row.
+/// </param>
 public sealed record ModerationItemServiceModel(
     Guid Id,
     string Kind,
@@ -60,7 +64,8 @@ public sealed record ModerationItemServiceModel(
     DateTimeOffset? DecidedAt,
     int Version,
     Guid? DuplicateOfItemId,
-    ModerationScoreServiceModel? Score);
+    ModerationScoreServiceModel? Score,
+    int ReportCount = 0);
 
 /// <summary>
 /// What a model found in one item (AI-07, RP.3.4), as a moderator reads it.
@@ -107,12 +112,20 @@ public sealed record ModerationScoreServiceModel(
 /// anything else. Community owns a review, so it reads one without calling another service — what PC-259 forbids is
 /// Community reading another service's content, and approving words nobody could read would be a rubber stamp.
 /// </param>
+/// <param name="MadeIt">A check-in's note and every photograph of the reading being judged (CM-04, RP.3.8).</param>
+/// <param name="Profile">A profile's handle, name, bio and picture (CM-08, RP.3.9).</param>
+/// <param name="Reports">
+/// What members said is wrong with it, newest first, and empty for an item nobody has reported (CM-13, RP.3.10). Each
+/// is a category from the published list, the reporter's own words, and who reported it — one account reporting
+/// everything is the thing a queue cannot see without that last part.
+/// </param>
 public sealed record ModerationItemDetailServiceModel(
     ModerationItemServiceModel Item,
     IReadOnlyList<ModerationDecisionServiceModel> Decisions,
     ModerationReviewServiceModel? Review = null,
     ModerationMadeItServiceModel? MadeIt = null,
-    ModerationProfileServiceModel? Profile = null);
+    ModerationProfileServiceModel? Profile = null,
+    IReadOnlyList<Reports.ModerationReportServiceModel>? Reports = null);
 
 /// <summary>
 /// A queued profile as a moderator reads it (CM-08, RP.3.9): the handle, the name, the whole of the bio and the
@@ -412,4 +425,57 @@ public static class CommunityErrorCodes
     /// carries the caller's own figures and nobody else's.
     /// </summary>
     public const string ProfileTooMany = "community.profile.too_many.unprocessable";
+
+    /// <summary>
+    /// The visibility sent is not one a profile has (CM-13, RP.3.10): anything but <c>public</c> or <c>private</c>.
+    /// </summary>
+    public const string ProfileVisibilityInvalid = "community.profile.visibility.invalid";
+
+    /// <summary>
+    /// The report itself is not one that can be written (CM-13, RP.3.10): an unknown kind or category, a note that
+    /// is missing where the category says nothing on its own, a note too long, an id where a handle belongs or a
+    /// handle where an id does, or a page asked for in a way the route cannot answer.
+    /// </summary>
+    public const string ReportInvalid = "community.report.invalid";
+
+    /// <summary>
+    /// There is no such thing to report. The same answer for a review, a check-in or a cook that never existed and
+    /// one whose account is gone; and every handle that <em>does</em> name a cook answers alike whatever a moderator
+    /// decided about their page, so the button is never a way to ask what exists or what was turned down
+    /// (<c>.claude/rules/api-contract.md</c>, "Shapes"; PC-361).
+    /// </summary>
+    public const string ReportSubjectNotFound = "community.report.subject.not_found";
+
+    /// <summary>
+    /// It is the caller's own. A member edits or deletes what they wrote; reporting it would ask a moderator to
+    /// decide something its author can settle themselves.
+    /// </summary>
+    public const string ReportOwn = "community.report.own.unprocessable";
+
+    /// <summary>
+    /// The account has reported as many things today as PantryCooks takes from one account. The answer carries the
+    /// caller's own figures and nobody else's.
+    /// </summary>
+    public const string ReportTooMany = "community.report.too_many.unprocessable";
+
+    /// <summary>
+    /// The block itself is not one that can be written (CM-13, RP.3.10): a handle that could never be one, or a page
+    /// asked for in a way the route cannot answer.
+    /// </summary>
+    public const string BlockInvalid = "community.block.invalid";
+
+    /// <summary>
+    /// No profile holds that handle. Every handle that names a cook answers alike — public, private, waiting and
+    /// refused — so a block never says what a moderator decided about somebody's page (PC-348's rule, PC-361).
+    /// </summary>
+    public const string BlockCookNotFound = "community.block.cook.not_found";
+
+    /// <summary>It is the caller's own handle. Nobody blocks themselves.</summary>
+    public const string BlockOwn = "community.block.own.unprocessable";
+
+    /// <summary>
+    /// The account has blocked as many cooks as PantryCooks holds for one account. The answer carries the caller's
+    /// own figures and nobody else's; their own list is what they prune.
+    /// </summary>
+    public const string BlockTooMany = "community.block.too_many.unprocessable";
 }

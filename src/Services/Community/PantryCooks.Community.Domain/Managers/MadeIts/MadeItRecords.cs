@@ -58,8 +58,15 @@ internal sealed record MadeItWriteResult(MadeItWriteOutcome Outcome, Guid? Asset
 /// <param name="ContentState">The state the content is left in: one of <c>MadeItContentStates</c>.</param>
 /// <param name="Publish">Whether that content becomes what the gallery shows.</param>
 /// <param name="Reason">The moderator's words, or null for an approval.</param>
+/// <param name="Withdraw">
+/// Whether this decision takes down a reading the public is already reading (CM-13, RP.3.10). True of anything but an
+/// approval, and it only ever bites when the reading decided about <em>is</em> the published one — which a report is
+/// what brings about (PC-358). An edit refused is a different reading from the published one, so what a moderator
+/// passed stays on the page, exactly as RC-11 says (PC-325, PC-341). Changes asked of a reading that is public take
+/// it down while its author fixes it (PC-362).
+/// </param>
 internal sealed record MadeItDecision(
-    Guid MadeItId, int ContentVersion, string ContentState, bool Publish, string? Reason);
+    Guid MadeItId, int ContentVersion, string ContentState, bool Publish, string? Reason, bool Withdraw = false);
 
 /// <summary>
 /// What Media said about one ready picture, as Community's projection applies it: the event's own fields and the
@@ -156,6 +163,12 @@ internal static class MadeItModeration
             subjectVersion,
             state,
             Publish: decision == PantryCooks.Community.Contracts.ModerationDecisions.Approved,
-            reason);
+            reason,
+
+            // Anything but an approval takes down the reading it was taken about, where that reading is the one the
+            // public reads — which is what a report brings about, and the only way a published reading is ever judged
+            // twice (CM-13, RP.3.10, PC-358). Changes asked of a reading that is *public* take it down while its
+            // author fixes it: "nothing becomes public" cannot mean "and what is public stays there" (PC-362).
+            Withdraw: decision != PantryCooks.Community.Contracts.ModerationDecisions.Approved);
     }
 }

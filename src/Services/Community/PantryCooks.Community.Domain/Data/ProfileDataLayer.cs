@@ -26,7 +26,7 @@ internal interface IProfileDataLayer
     /// The profile a handle names and the first page of each of its sections, or null when there is no public
     /// profile with that handle.
     /// </summary>
-    Task<ProfileRead?> ReadPublicAsync(string handle, CancellationToken cancellationToken);
+    Task<ProfileRead?> ReadPublicAsync(string handle, Guid? viewerAccountId, CancellationToken cancellationToken);
 
     /// <summary>One account's own profile, with its picture drawn, or the empty answer when it has none.</summary>
     Task<(CommunityProfile? Profile, CommunityPictureRecord? Picture)> ReadForAccountAsync(
@@ -40,16 +40,19 @@ internal interface IProfileDataLayer
 
     /// <summary>One page of a published profile's recipes, or null when there is no such public profile.</summary>
     Task<(IReadOnlyList<ProfileRecipeRecord> Recipes, bool More)?> ReadRecipesAsync(
-        string handle, (DateTimeOffset At, Guid Id)? after, int take, CancellationToken cancellationToken);
+        string handle, (DateTimeOffset At, Guid Id)? after, int take, Guid? viewerAccountId,
+        CancellationToken cancellationToken);
 
     /// <summary>One page of a published profile's reviews, or null likewise.</summary>
     Task<(IReadOnlyList<(RecipeReview Review, string Title, string Slug)> Reviews, bool More)?> ReadReviewsAsync(
-        string handle, (DateTimeOffset At, Guid Id)? after, int take, CancellationToken cancellationToken);
+        string handle, (DateTimeOffset At, Guid Id)? after, int take, Guid? viewerAccountId,
+        CancellationToken cancellationToken);
 
     /// <summary>One page of a published profile's check-ins, with their pictures, or null likewise.</summary>
     Task<(IReadOnlyList<(RecipeMadeIt MadeIt, string Title, string Slug)> MadeIts,
         Dictionary<Guid, CommunityPictureRecord> Pictures, bool More)?> ReadMadeItsAsync(
-            string handle, (DateTimeOffset At, Guid Id)? after, int take, CancellationToken cancellationToken);
+            string handle, (DateTimeOffset At, Guid Id)? after, int take, Guid? viewerAccountId,
+            CancellationToken cancellationToken);
 
     /// <summary>
     /// Community's part of an account's deletion for its profile and for whose recipes the copy says they are.
@@ -78,13 +81,15 @@ internal sealed class ProfileDataLayer(
     CommunityDbContext context,
     IProfileRepository profiles,
     IMadeItRepository madeIts,
+    IBlockRepository blocks,
     IModerationRepository items,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
     IOptions<CommunityProfileOptions> options,
     IClock clock) : IProfileDataLayer
 {
-    public async Task<ProfileRead?> ReadPublicAsync(string handle, CancellationToken cancellationToken)
+    public async Task<ProfileRead?> ReadPublicAsync(
+        string handle, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         var profile = await profiles.FindByHandleAsync(handle, cancellationToken).ConfigureAwait(false);
 
@@ -92,6 +97,11 @@ internal sealed class ProfileDataLayer(
         // a reading has been passed there is no public page, and a route that told the two apart would say which
         // handles exist (`.claude/rules/api-contract.md`, "Shapes").
         if (profile?.PublishedContentVersion is null)
+        {
+            return null;
+        }
+
+        if (!await ReadableAsync(profile, viewerAccountId, cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
@@ -142,9 +152,11 @@ internal sealed class ProfileDataLayer(
     }
 
     public async Task<(IReadOnlyList<ProfileRecipeRecord> Recipes, bool More)?> ReadRecipesAsync(
-        string handle, (DateTimeOffset At, Guid Id)? after, int take, CancellationToken cancellationToken)
+        string handle, (DateTimeOffset At, Guid Id)? after, int take, Guid? viewerAccountId,
+        CancellationToken cancellationToken)
     {
-        if (await PublishedAccountAsync(handle, cancellationToken).ConfigureAwait(false) is not { } accountId)
+        if (await PublishedAccountAsync(handle, viewerAccountId, cancellationToken).ConfigureAwait(false)
+            is not { } accountId)
         {
             return null;
         }
@@ -158,9 +170,11 @@ internal sealed class ProfileDataLayer(
 
     public async Task<(IReadOnlyList<(RecipeReview Review, string Title, string Slug)> Reviews, bool More)?>
         ReadReviewsAsync(
-            string handle, (DateTimeOffset At, Guid Id)? after, int take, CancellationToken cancellationToken)
+            string handle, (DateTimeOffset At, Guid Id)? after, int take, Guid? viewerAccountId,
+            CancellationToken cancellationToken)
     {
-        if (await PublishedAccountAsync(handle, cancellationToken).ConfigureAwait(false) is not { } accountId)
+        if (await PublishedAccountAsync(handle, viewerAccountId, cancellationToken).ConfigureAwait(false)
+            is not { } accountId)
         {
             return null;
         }
@@ -174,9 +188,11 @@ internal sealed class ProfileDataLayer(
 
     public async Task<(IReadOnlyList<(RecipeMadeIt MadeIt, string Title, string Slug)> MadeIts,
         Dictionary<Guid, CommunityPictureRecord> Pictures, bool More)?> ReadMadeItsAsync(
-            string handle, (DateTimeOffset At, Guid Id)? after, int take, CancellationToken cancellationToken)
+            string handle, (DateTimeOffset At, Guid Id)? after, int take, Guid? viewerAccountId,
+            CancellationToken cancellationToken)
     {
-        if (await PublishedAccountAsync(handle, cancellationToken).ConfigureAwait(false) is not { } accountId)
+        if (await PublishedAccountAsync(handle, viewerAccountId, cancellationToken).ConfigureAwait(false)
+            is not { } accountId)
         {
             return null;
         }
@@ -275,6 +291,10 @@ internal sealed class ProfileDataLayer(
                     PictureAssetId = write.PictureAssetId,
                     ContentVersion = 1,
                     ContentState = ProfileContentStates.Pending,
+
+                    // Public unless this first write asked otherwise, which is what every profile was before
+                    // RP.3.10 and what a cook writing one expects.
+                    Visibility = write.Visibility ?? ProfileVisibilities.Public,
                     CreatedAt = now,
                     UpdatedAt = now,
                     Version = 1,
@@ -286,6 +306,16 @@ internal sealed class ProfileDataLayer(
             {
                 profile.UpdatedAt = now;
                 profile.Version++;
+
+                // Beside the card, never part of it: a write that only turns the page off and on again writes no
+                // queue item and spends no allowance, because a moderator judged the name, the sentence and the
+                // face and none of them changed (CM-13, RP.3.10). Omitted, it keeps what it had — the one thing
+                // this replace does not replace, because what an omission would destroy is a deliberate choice to
+                // be private.
+                if (write.Visibility is { } visibility)
+                {
+                    profile.Visibility = visibility;
+                }
 
                 if (contentChanged)
                 {
@@ -331,7 +361,18 @@ internal sealed class ProfileDataLayer(
 
     public async Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken)
     {
+        // Read before the row goes: the reports other members sent about this cook name the profile, not the account
+        // (CM-13, RP.3.10), so the id has to be in hand to find them.
+        var held = await profiles.FindForAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+
         var erased = await profiles.EraseAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+
+        if (held is not null)
+        {
+            erased += await profiles
+                .EraseCookReportsAsync(held.Id, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         erased += await profiles.EraseEditsAsync(accountId, cancellationToken).ConfigureAwait(false);
         erased += await profiles.EraseRecipeAuthorAsync(accountId, cancellationToken).ConfigureAwait(false);
@@ -392,13 +433,40 @@ internal sealed class ProfileDataLayer(
             && ProfilePicturePurpose.IsAllowed(picture.Purpose);
     }
 
-    /// <summary>The account behind a published handle, or null when there is no public profile with it.</summary>
-    private async Task<Guid?> PublishedAccountAsync(string handle, CancellationToken cancellationToken)
+    /// <summary>
+    /// The account behind a handle this reader may read a page at, or null when there is none.
+    /// </summary>
+    private async Task<Guid?> PublishedAccountAsync(
+        string handle, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         var profile = await profiles.FindByHandleAsync(handle, cancellationToken).ConfigureAwait(false);
 
-        return profile?.PublishedContentVersion is null ? null : profile.AccountId;
+        return profile?.PublishedContentVersion is not null
+            && await ReadableAsync(profile, viewerAccountId, cancellationToken).ConfigureAwait(false)
+                ? profile.AccountId
+                : null;
     }
+
+    /// <summary>
+    /// Whether this reader may read that profile's page at all (CM-13, RP.3.10).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Private means there is no page</b>, for everybody including its owner, who reads their own at
+    /// <c>/api/v1/me/profile</c> (<c>.claude/rules/tenancy.md</c>, "Resolution", and <c>.claude/rules/auth.md</c>:
+    /// return 404 when disclosure of a private profile would leak its existence). What a private cook still shows is
+    /// their display name, beside the content they made public, without a link (PC-355).
+    /// </para>
+    /// <para>
+    /// And a block hides the page both ways. Every one of these answers the same 404 as a handle nobody has taken, so
+    /// the route never says which of the five it was.
+    /// </para>
+    /// </remarks>
+    private async Task<bool> ReadableAsync(
+        CommunityProfile profile, Guid? viewerAccountId, CancellationToken cancellationToken) =>
+        string.Equals(profile.Visibility, ProfileVisibilities.Public, StringComparison.Ordinal)
+        && (viewerAccountId is not { } viewer
+            || !await blocks.IsHiddenAsync(viewer, profile.AccountId, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Media's facts about every picture on a page of check-ins: one query, not one per check-in.</summary>
     private Task<Dictionary<Guid, CommunityPictureRecord>> PicturesOfAsync(

@@ -20,6 +20,7 @@ internal sealed class CommunityProfileConfiguration : IEntityTypeConfiguration<C
         builder.Property(profile => profile.Bio).HasMaxLength(ProfileLengths.Bio);
         builder.Property(profile => profile.PublishedBio).HasMaxLength(ProfileLengths.Bio);
         builder.Property(profile => profile.ContentState).IsRequired().HasMaxLength(ModerationLengths.Code);
+        builder.Property(profile => profile.Visibility).IsRequired().HasMaxLength(ModerationLengths.Code);
 
         // The moderator's words, bounded as the queue's reason is: the same sentence is written to both, and one the
         // queue would refuse must not be accepted here (RP.3.1, RP.3.2).

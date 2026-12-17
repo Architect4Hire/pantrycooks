@@ -150,6 +150,23 @@ internal sealed class ModerationItem
     /// <summary>When it was decided, or null while it is waiting.</summary>
     public DateTimeOffset? DecidedAt { get; set; }
 
+    /// <summary>
+    /// How many <b>people</b> have reported this reading of the thing (CM-13, RP.3.10).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One per reporter, which the reports' own unique index enforces: pressing the button again replaces what was
+    /// said rather than raising this. A report is not an item of its own (PC-357) — ten reports of one review are
+    /// this figure and ten rows beside it, and the thing stays one thing to judge.
+    /// </para>
+    /// <para>
+    /// It does not fall when a reporter's account is deleted. The reports themselves go with the account, as every
+    /// record of having sent something does, and the figure is a fact about the thing: nobody changed their mind
+    /// about having objected.
+    /// </para>
+    /// </remarks>
+    public int ReportCount { get; set; }
+
     /// <summary>Moved by every write; a decision names the version it was read at.</summary>
     public int Version { get; set; }
 

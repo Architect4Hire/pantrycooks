@@ -11,8 +11,17 @@ namespace PantryCooks.Community.Domain.Managers.Profiles;
 /// <param name="DisplayName">The name, trimmed.</param>
 /// <param name="Bio">The sentence under it, trimmed, or null.</param>
 /// <param name="PictureAssetId">The picture, or null.</param>
+/// <param name="Visibility">
+/// One of <c>ProfileVisibilities</c>, or null to keep what the profile has (CM-13, RP.3.10). Never part of the card:
+/// a change to it alone writes no queue item and spends no allowance.
+/// </param>
 internal sealed record ProfileWrite(
-    Guid AccountId, string Handle, string DisplayName, string? Bio, Guid? PictureAssetId);
+    Guid AccountId,
+    string Handle,
+    string DisplayName,
+    string? Bio,
+    Guid? PictureAssetId,
+    string? Visibility = null);
 
 /// <summary>What a profile write did.</summary>
 internal enum ProfileWriteOutcome
@@ -56,8 +65,15 @@ internal sealed record ProfileWriteResult(ProfileWriteOutcome Outcome);
 /// <param name="ContentState">The state the card is left in: one of <c>ProfileContentStates</c>.</param>
 /// <param name="Publish">Whether that card becomes what the public page shows.</param>
 /// <param name="Reason">The moderator's words, or null for an approval.</param>
+/// <param name="Withdraw">
+/// Whether this decision takes down a reading the public is already reading (CM-13, RP.3.10). True of anything but an
+/// approval, and it only ever bites when the reading decided about <em>is</em> the published one — which a report is
+/// what brings about (PC-358). An edit refused is a different reading from the published one, so what a moderator
+/// passed stays on the page, exactly as RC-11 says (PC-325, PC-341). Changes asked of a reading that is public take
+/// it down while its author fixes it (PC-362).
+/// </param>
 internal sealed record ProfileDecision(
-    Guid ProfileId, int ContentVersion, string ContentState, bool Publish, string? Reason);
+    Guid ProfileId, int ContentVersion, string ContentState, bool Publish, string? Reason, bool Withdraw = false);
 
 /// <summary>
 /// One profile as a moderator reads it (CM-08, RP.3.9): the name, the whole of the bio and the picture drawn, which

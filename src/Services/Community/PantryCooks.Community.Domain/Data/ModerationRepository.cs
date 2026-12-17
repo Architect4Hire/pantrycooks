@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.Moderation;
+using PantryCooks.Community.Domain.Managers.Reports;
 
 namespace PantryCooks.Community.Domain.Data;
 
@@ -59,6 +60,35 @@ internal interface IModerationRepository
     /// <param name="subjectId">Community's id for it.</param>
     /// <param name="cancellationToken">The token.</param>
     Task<bool> WithdrawPendingAsync(string kind, Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Puts the thing a member reported back in front of a moderator, and counts the report on it (CM-13, RP.3.10).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A report is not an item of its own (PC-357): what it does is reopen the thing's own item — the review's, the
+    /// check-in's, the profile's — so the decision keeps the meaning it has everywhere else and the apply path that
+    /// takes the thing down is the one already written for it.
+    /// </para>
+    /// <para>
+    /// An item still waiting keeps its place in the queue: a report must not push the oldest submissions behind it,
+    /// which is the same reason a score never reorders the queue on its own (PC-298). One already refused or sent
+    /// back is counted and left: the decision that refused it, or asked its author for changes, took down whatever
+    /// reading it was about (PC-358, PC-362), so nothing of it is public and there is nothing to take down. Only one
+    /// a moderator <em>passed</em> is reopened.
+    /// </para>
+    /// <para>
+    /// The score is left exactly as it is, unlike a resubmission's (which resets it): the words have not changed, so
+    /// a model asked again would read the same title and answer the same thing on the platform's allowance.
+    /// </para>
+    /// </remarks>
+    /// <param name="kind">One of <c>ModerationKinds</c>: the thing's own kind, never <c>report</c>.</param>
+    /// <param name="subjectId">Community's id for it.</param>
+    /// <param name="version">The reading reported: the one the public reads, or the one waiting.</param>
+    /// <param name="now">When the report arrived.</param>
+    /// <param name="cancellationToken">The token.</param>
+    Task<ReportRequeue> RequeueForReportAsync(
+        string kind, Guid subjectId, int version, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes what a model found onto the item it was asked about (AI-07, RP.3.4). It changes no item's state.
@@ -201,6 +231,46 @@ internal sealed class ModerationRepository(CommunityDbContext context) : IModera
 
     public Task<int> WaitingCountAsync(CancellationToken cancellationToken) =>
         context.ModerationItems.CountAsync(item => item.State == ModerationStates.Pending, cancellationToken);
+
+    public async Task<ReportRequeue> RequeueForReportAsync(
+        string kind, Guid subjectId, int version, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var item = await context.ModerationItems
+            .SingleOrDefaultAsync(
+                row => row.SubjectService == ModerationSubjectServices.Community
+                    && row.Kind == kind
+                    && row.SubjectId == subjectId
+                    && row.SubjectVersion == version,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (item is null)
+        {
+            return ReportRequeue.NoItem;
+        }
+
+        item.ReportCount++;
+        item.Version++;
+
+        if (item.State != ModerationStates.Approved)
+        {
+            // Waiting, refused or sent back. Counted, and left exactly where it is: a waiting item keeps its place in
+            // the oldest-first queue, and a refused one has nothing public left — the decision that refused it took
+            // down whatever reading it was about (PC-358, PC-362), so there is nothing a second look could remove.
+            return ReportRequeue.Counted;
+        }
+
+        // Passed, and reported. It waits again, and the decision in force is cleared so the queue's one state column
+        // cannot say both; every decision ever taken on it stays in its history (PC-256).
+        item.State = ModerationStates.Pending;
+        item.Decision = null;
+        item.Reason = null;
+        item.DecidedByAccountId = null;
+        item.DecidedAt = null;
+        item.QueuedAt = now;
+
+        return ReportRequeue.Requeued;
+    }
 
     public async Task<ModerationIntakeWrite> QueueAsync(
         ModerationIntake intake, Guid? scoringTaskId, DateTimeOffset now, CancellationToken cancellationToken)

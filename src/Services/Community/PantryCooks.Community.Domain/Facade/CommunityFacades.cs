@@ -9,6 +9,7 @@ using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Profiles;
+using PantryCooks.Community.Domain.Managers.Reports;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Contracts;
@@ -358,11 +359,11 @@ public interface IReviewReconcileFacade
     Task<ReconcilePass> ReconcileAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class RecipeReviewFacade(IReviewBusiness reviews) : IRecipeReviewFacade
+internal sealed class RecipeReviewFacade(IReviewBusiness reviews, ICurrentCaller caller) : IRecipeReviewFacade
 {
     public Task<OperationResult<RecipeReviewsServiceModel>> ReadAsync(
         Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        reviews.ReadAsync(recipeId, cursor, limit, cancellationToken);
+        reviews.ReadAsync(recipeId, cursor, limit, CommunityReaders.Of(caller), cancellationToken);
 }
 
 internal sealed class MyReviewFacade(
@@ -512,11 +513,11 @@ public interface ICommunityPictureFacade
         MediaReadyV1 picture, DateTimeOffset occurredAt, CancellationToken cancellationToken);
 }
 
-internal sealed class RecipeMadeItFacade(IMadeItBusiness madeIts) : IRecipeMadeItFacade
+internal sealed class RecipeMadeItFacade(IMadeItBusiness madeIts, ICurrentCaller caller) : IRecipeMadeItFacade
 {
     public Task<OperationResult<RecipeMadeItsServiceModel>> ReadAsync(
         Guid recipeId, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        madeIts.ReadAsync(recipeId, cursor, limit, cancellationToken);
+        madeIts.ReadAsync(recipeId, cursor, limit, CommunityReaders.Of(caller), cancellationToken);
 }
 
 internal sealed class MyMadeItFacade(
@@ -636,23 +637,48 @@ public interface IMyProfileFacade
         WriteProfileViewModel input, CancellationToken cancellationToken);
 }
 
-internal sealed class PublicProfileFacade(IProfileBusiness profiles) : IPublicProfileFacade
+internal sealed class PublicProfileFacade(IProfileBusiness profiles, ICurrentCaller caller) : IPublicProfileFacade
 {
     public Task<OperationResult<PublicProfileServiceModel>> ReadAsync(
         string? handle, CancellationToken cancellationToken) =>
-        profiles.ReadAsync(handle, cancellationToken);
+        profiles.ReadAsync(handle, CommunityReaders.Of(caller), cancellationToken);
 
     public Task<OperationResult<ProfileRecipesServiceModel>> ReadRecipesAsync(
         string? handle, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        profiles.ReadRecipesAsync(handle, cursor, limit, cancellationToken);
+        profiles.ReadRecipesAsync(handle, cursor, limit, CommunityReaders.Of(caller), cancellationToken);
 
     public Task<OperationResult<ProfileReviewsServiceModel>> ReadReviewsAsync(
         string? handle, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        profiles.ReadReviewsAsync(handle, cursor, limit, cancellationToken);
+        profiles.ReadReviewsAsync(handle, cursor, limit, CommunityReaders.Of(caller), cancellationToken);
 
     public Task<OperationResult<ProfileMadeItsServiceModel>> ReadMadeItsAsync(
         string? handle, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        profiles.ReadMadeItsAsync(handle, cursor, limit, cancellationToken);
+        profiles.ReadMadeItsAsync(handle, cursor, limit, CommunityReaders.Of(caller), cancellationToken);
+}
+
+/// <summary>
+/// Who is reading a public page (CM-13, RP.3.10): the session's account, or nobody.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The account is the gateway's user token's and never a request field (<c>.claude/rules/tenancy.md</c>,
+/// "Resolution"). An anonymous caller is nobody — and so is the <b>SSR host</b>, which renders every public page
+/// without a session, which is what keeps that page identical for every visitor and cacheable at a shared layer
+/// (<c>.claude/rules/gateway.md</c>). A block therefore shows its effect when the browser reads for itself: the
+/// signed-in recipe page re-reads its reviews and its gallery after it hydrates, as its personal panels already do.
+/// </para>
+/// <para>
+/// A service token is nobody too: no service is a reader, and a block is a person's setting.
+/// </para>
+/// </remarks>
+internal static class CommunityReaders
+{
+    public static Guid? Of(ICurrentCaller caller)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+
+        return caller.IsUser && Guid.TryParse(caller.AccountId, out var accountId) ? accountId : null;
+    }
 }
 
 internal sealed class MyProfileFacade(
@@ -682,9 +708,19 @@ internal sealed class MyProfileFacade(
         // (ErasesAnalyticsAccounts, PC-82).
         if (result.Succeeded)
         {
-            analytics.Record(AnalyticsEventNames.ProfileSaved, fields => fields
-                .Flag("hasText", !string.IsNullOrWhiteSpace(input.Bio))
-                .Flag("hasPicture", input.PictureAssetId is not null));
+            analytics.Record(AnalyticsEventNames.ProfileSaved, fields =>
+            {
+                fields
+                    .Flag("hasText", !string.IsNullOrWhiteSpace(input.Bio))
+                    .Flag("hasPicture", input.PictureAssetId is not null);
+
+                // Only where the write said so: a request that left it out kept what the profile had, and recording
+                // the kept value would read as a choice nobody made (CM-13, RP.3.10).
+                if (!string.IsNullOrWhiteSpace(input.Visibility))
+                {
+                    fields.Choice("visibility", input.Visibility.Trim());
+                }
+            });
         }
 
         return result;
@@ -700,4 +736,157 @@ internal sealed class MyProfileFacade(
     /// </summary>
     private static OperationError NoAccount() => OperationError.Of(
         CommunityErrorCodes.ProfileNotFound, "There is no such profile.");
+}
+
+/// <summary>
+/// The signed-in account's own reports (<c>/api/v1/me/reports</c>, CM-13, RP.3.10): send one, and read what it has
+/// sent.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The account is the session's, read from the gateway's user token and never from a body, a query string or a
+/// header (<c>.claude/rules/tenancy.md</c>, "Resolution"); a service token is refused, because no service reports
+/// anything.
+/// </para>
+/// <para>
+/// <b>Nothing here decides anything.</b> A report puts the thing it is about back in front of a moderator and says so
+/// to nobody else: the answer is the same whatever the queue already holds, so a reporter cannot learn from it that
+/// something was refused, that it was never public, or that somebody reported it first
+/// (<c>.claude/rules/community.md</c>, "Moderation": a person makes every decision).
+/// </para>
+/// </remarks>
+public interface IMyReportFacade
+{
+    /// <summary>Records this account's report of one thing.</summary>
+    Task<OperationResult<MyReportServiceModel>> WriteAsync(
+        WriteReportViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>One page of what this account has reported, newest first.</summary>
+    Task<OperationResult<MyReportsPageServiceModel>> ReadAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The cooks the signed-in account has blocked (<c>/api/v1/me/blocks</c>, CM-13, RP.3.10).
+/// </summary>
+/// <remarks>
+/// <para>
+/// Named by a handle, which is the only public name a cook has (PC-348): the account id is resolved from a published
+/// profile and never taken from the request. Blocking and unblocking are idempotent — the set is as asked, however
+/// many times the request arrives.
+/// </para>
+/// <para>
+/// <b>What a block does is hide, both ways</b> (<c>.claude/rules/community.md</c>). It moves no figure and hides no
+/// recipe (PC-359), and it is not a report: a cook who should not be on PantryCooks at all is reported, and a cook
+/// you would rather not read is blocked.
+/// </para>
+/// </remarks>
+public interface IMyBlockFacade
+{
+    /// <summary>Blocks the cook a handle names.</summary>
+    Task<OperationResult<bool>> BlockAsync(string? handle, CancellationToken cancellationToken);
+
+    /// <summary>Unblocks them.</summary>
+    Task<OperationResult<bool>> UnblockAsync(string? handle, CancellationToken cancellationToken);
+
+    /// <summary>One page of the cooks this account blocks, newest first.</summary>
+    Task<OperationResult<MyBlocksPageServiceModel>> ReadAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken);
+}
+
+internal sealed class MyReportFacade(
+    IReportBusiness reports, ICurrentCaller caller, IAnalyticsLog analytics) : IMyReportFacade
+{
+    public async Task<OperationResult<MyReportServiceModel>> WriteAsync(
+        WriteReportViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        if (Account() is not { } accountId)
+        {
+            return NoAccount();
+        }
+
+        var result = await reports.WriteAsync(accountId, input, cancellationToken).ConfigureAwait(false);
+
+        // One report sent, and only when it was: a refused request did nothing worth measuring
+        // (.claude/rules/analytics.md). What sort of thing and which category, both from closed lists — never the
+        // note, which no field of any kind could hold, and never who was reported. Anonymous, because Community has
+        // not declared that it erases its funnel rows (ErasesAnalyticsAccounts, PC-82).
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.ContentReported, fields => fields
+                .Choice("subjectKind", result.Value!.SubjectKind)
+                .Choice("category", result.Value!.Category));
+        }
+
+        return result;
+    }
+
+    public async Task<OperationResult<MyReportsPageServiceModel>> ReadAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken) =>
+        Account() is { } accountId
+            ? await reports.ReadAsync(accountId, cursor, limit, cancellationToken).ConfigureAwait(false)
+            : NoAccount();
+
+    /// <summary>The session's account, or null for an anonymous caller or a service token.</summary>
+    private Guid? Account() =>
+        caller.IsUser && Guid.TryParse(caller.AccountId, out var accountId) ? accountId : null;
+
+    /// <summary>
+    /// No session, or a service token — which the route's own policy has already refused, so this is the belt the
+    /// facade wears anyway. A 404, because a report of nobody's is a record that does not exist.
+    /// </summary>
+    private static OperationError NoAccount() => OperationError.Of(
+        CommunityErrorCodes.ReportSubjectNotFound, "There is no such thing to report.");
+}
+
+internal sealed class MyBlockFacade(
+    IBlockBusiness blocks, ICurrentCaller caller, IAnalyticsLog analytics) : IMyBlockFacade
+{
+    public async Task<OperationResult<bool>> BlockAsync(string? handle, CancellationToken cancellationToken)
+    {
+        if (Account() is not { } accountId)
+        {
+            return NoAccount();
+        }
+
+        var result = await blocks.BlockAsync(accountId, handle, cancellationToken).ConfigureAwait(false);
+
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.CookBlocked, fields => fields.Choice("action", "blocked"));
+        }
+
+        return result;
+    }
+
+    public async Task<OperationResult<bool>> UnblockAsync(string? handle, CancellationToken cancellationToken)
+    {
+        if (Account() is not { } accountId)
+        {
+            return NoAccount();
+        }
+
+        var result = await blocks.UnblockAsync(accountId, handle, cancellationToken).ConfigureAwait(false);
+
+        if (result.Succeeded)
+        {
+            analytics.Record(AnalyticsEventNames.CookBlocked, fields => fields.Choice("action", "unblocked"));
+        }
+
+        return result;
+    }
+
+    public async Task<OperationResult<MyBlocksPageServiceModel>> ReadAsync(
+        string? cursor, int? limit, CancellationToken cancellationToken) =>
+        Account() is { } accountId
+            ? await blocks.ReadAsync(accountId, cursor, limit, cancellationToken).ConfigureAwait(false)
+            : NoAccount();
+
+    private Guid? Account() =>
+        caller.IsUser && Guid.TryParse(caller.AccountId, out var accountId) ? accountId : null;
+
+    private static OperationError NoAccount() => OperationError.Of(
+        CommunityErrorCodes.BlockCookNotFound, "There is no such cook.");
 }

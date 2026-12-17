@@ -68,14 +68,18 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   decision is applied there too (RP.3.7, PC-326): the owner of a thing writes its own item and has nobody to tell,
   and a service subscribing to its own topic would leave a window in which a review exists and nothing is queued for
   it.
-- One queue for submissions, reviews, check-ins, profiles, photos, comments and reports, with approve, reject and
+- One queue for submissions, reviews, check-ins, profiles, photos and comments, with approve, reject and
   request-changes actions. A **check-in** is one item, `made-it`, judging its note and every photograph together in
   one decision, because that is what a moderator reads and because a check-in with a note and no photograph must be
   judged too; `photo` therefore has no producer and awaits a prompt that needs a decision about one picture alone
-  (RP.3.8, PC-337).
+  (RP.3.8, PC-337). A **report** is not an item of its own: it puts the thing it is about back in front of a
+  moderator, so ten reports of one review are one thing to judge with ten reasons on it, and `report` has no producer
+  either (RP.3.10, PC-357).
   A refusal and a request for changes are refused without a reason, because the author is shown it; an approval needs
   none (PC-258). Every decision is a person's and is written to the append-only admin audit log in the transaction
-  that records it.
+  that records it. A refusal takes down **the reading it was taken about**, and only that reading: refusing an edit
+  leaves what a moderator passed on the page (RC-11's rule), and refusing the reading the public is reading — which
+  only a report brings about — is the takedown (RP.3.10, PC-358).
 - An item is one version of one thing — `(service, subject, version)` is unique, which is what makes intake
   idempotent in the database — and is judged once per time it is queued. Changes asked for and sent back put it back
   in the queue and keep every decision ever taken on it (PC-256).
@@ -115,9 +119,32 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   profile's on `/api/v1/me/profile` (RP.3.9), because Community holds both the thing and the decision and that is one
   read rather than two (RP.3.7, RP.3.8). A recipe that
   has left the public takes its reviews and its gallery with it, figures included (PC-333).
-- Blocking: a blocked account sees none of the blocker's content and cannot reply to or mention them.
-- A private profile shows nothing beyond the display name. **Not yet true:** RP.3.9 ships public profiles only, and
-  every profile a moderator has passed is public to everyone; the private-profile setting is RP.3.10's.
+- **Reporting is Community's** (CM-13, RP.3.10, `rp-3-10-report-block-private-profiles.md`): a member reports a
+  review, an "I made it" check-in or a cook — the last by the handle their profile is read at, which is the only
+  public name a cook has (PC-348) — at `POST /api/v1/me/reports`, with a category from a closed list and their own
+  words. One row per reporter per thing, which the database enforces, so pressing the button again replaces what was
+  said and the figure a moderator reads is how many **people** objected. The report reopens the thing's own queue
+  item at the reading the public can see (or the reading waiting, where none is public), raises its `ReportCount`,
+  and leaves a waiting item where it is in the queue; an item already refused is counted and left, because nothing of
+  it is public. The answer is the same whatever moderation has already decided, so the button is never a way to ask
+  what the queue holds, and reporting your own content is refused. A report publishes nothing and records nothing in
+  the admin audit log (PC-309's rule), and a reported recipe waits for the prompt that gives Recipes a report route
+  (PC-356). The allowance is `Community:Reports:MaxReportsADay`, counted from the account's own rows.
+- **Blocking is Community's too** (CM-13, RP.3.10): a blocked account sees none of the blocker's content and cannot
+  reply to or mention them. The row is directional — `PUT`/`DELETE /api/v1/me/blocks/{handle}`, the blocker's own to
+  undo — and mutual in effect: neither cook is shown the other's reviews, gallery cards or profile page, and all of
+  them answer the same 404 as a handle nobody has taken. A block **moves no figure** (a recipe's average, its rating
+  count and both its made-it counts are facts about the recipe, PC-323, PC-340) and **hides no recipe**, because
+  Search and Recipes keep no block — so nobody silences a critic by blocking them (PC-359). It is applied where the
+  reader is known: the SSR host renders every public page without a session, which is what keeps that page identical
+  for every visitor, so the signed-in recipe page re-reads its reviews and its gallery after it hydrates
+  (`.claude/rules/gateway.md`, PC-360).
+- A private profile shows nothing beyond the display name (CM-13, RP.3.10): `visibility` on the account's own profile
+  write, beside the card rather than part of it, so turning the page off and on again writes no queue item and spends
+  no allowance — a moderator judged the name, the sentence and the face, and none of them changed. **Private means
+  there is no page**: the handle answers 404 to everybody, its owner included, who reads theirs at
+  `/api/v1/me/profile` (`.claude/rules/tenancy.md`, "Resolution"). What a private cook still shows is the display
+  name on the reviews and check-ins they made public, **without a link**, which the byline's `linked` says (PC-355).
 
 ## Editorial
 

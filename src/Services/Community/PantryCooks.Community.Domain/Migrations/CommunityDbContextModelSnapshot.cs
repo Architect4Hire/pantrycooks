@@ -575,6 +575,9 @@ namespace PantryCooks.Community.Domain.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("ReportCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -765,6 +768,11 @@ namespace PantryCooks.Community.Domain.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("int");
 
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId")
@@ -798,6 +806,74 @@ namespace PantryCooks.Community.Domain.Migrations
                         .HasDatabaseName("IX_ProfileEdits_Account");
 
                     b.ToTable("ProfileEdits", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reports.AccountBlock", b =>
+                {
+                    b.Property<Guid>("BlockerAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BlockedAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("BlockedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("BlockerAccountId", "BlockedAccountId");
+
+                    b.HasIndex("BlockedAccountId")
+                        .HasDatabaseName("IX_AccountBlocks_Blocked");
+
+                    b.HasIndex("BlockerAccountId", "BlockedAt")
+                        .HasDatabaseName("IX_AccountBlocks_Blocker");
+
+                    b.ToTable("AccountBlocks", "community");
+                });
+
+            modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reports.ContentReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ReporterAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SubjectKind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReporterAccountId", "ReportedAt")
+                        .HasDatabaseName("IX_ContentReports_Reporter");
+
+                    b.HasIndex("ReporterAccountId", "SubjectKind", "SubjectId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ContentReports_Reporter_Subject");
+
+                    b.HasIndex("SubjectKind", "SubjectId", "ReportedAt")
+                        .HasDatabaseName("IX_ContentReports_Subject");
+
+                    b.ToTable("ContentReports", "community");
                 });
 
             modelBuilder.Entity("PantryCooks.Community.Domain.Managers.Reviews.CommunityBackfill", b =>

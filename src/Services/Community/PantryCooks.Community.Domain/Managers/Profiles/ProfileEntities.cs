@@ -104,6 +104,18 @@ internal sealed class CommunityProfile
     /// <summary>One of <c>ProfileContentStates</c>: where the card is.</summary>
     public required string ContentState { get; set; }
 
+    /// <summary>
+    /// One of <c>ProfileVisibilities</c>: whether there is a public page at all (CM-13, RP.3.10).
+    /// </summary>
+    /// <remarks>
+    /// <b>Beside the card rather than part of it.</b> It is not in <see cref="ContentVersion"/>, so turning a
+    /// profile private and public again writes no queue item and spends nothing: a moderator judged the name, the
+    /// sentence and the face, and none of them changed. Private means there is no page — the handle answers 404 —
+    /// and what a private cook still shows is their display name beside the content they made public
+    /// (<c>.claude/rules/community.md</c>, PC-355).
+    /// </remarks>
+    public required string Visibility { get; set; }
+
     /// <summary>The moderator's words for the state in force, or null.</summary>
     public string? ContentReason { get; set; }
 

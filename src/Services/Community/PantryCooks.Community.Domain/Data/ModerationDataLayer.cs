@@ -10,6 +10,7 @@ using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Profiles;
+using PantryCooks.Community.Domain.Managers.Reports;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
@@ -75,6 +76,13 @@ internal interface IModerationDataLayer
     Task<ProfileSubject?> FindProfileSubjectAsync(Guid profileId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// What members said is wrong with one queued thing, newest first (CM-13, RP.3.10); empty for a kind nobody can
+    /// report and for a thing nobody has.
+    /// </summary>
+    Task<IReadOnlyList<ContentReport>> ReportsForAsync(
+        string kind, Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Clears the account from the queue and from Community's transport rows, and publishes Community's answer in the
     /// same transaction, so Identity is told only if the erasure committed.
     /// </summary>
@@ -90,6 +98,8 @@ internal sealed class ModerationDataLayer(
     IMadeItDataLayer madeItData,
     IProfileRepository profiles,
     IProfileDataLayer profileData,
+    IReportDataLayer reports,
+    IBlockDataLayer blocks,
     IAdminAuditLog audit,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -97,6 +107,20 @@ internal sealed class ModerationDataLayer(
 {
     public Task<ModerationItem?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         items.FindAsync(id, cancellationToken);
+
+    public async Task<IReadOnlyList<ContentReport>> ReportsForAsync(
+        string kind, Guid subjectId, CancellationToken cancellationToken)
+    {
+        // Only the three things a member can report. A submitted recipe is Recipes' content and has no report
+        // surface at all yet (PC-356), so asking for its reports would be a query that can only answer nothing.
+        var reported = ReportSubjectKinds.All
+            .FirstOrDefault(subject => string.Equals(
+                ReportSubjectKinds.ItemKind(subject), kind, StringComparison.Ordinal));
+
+        return reported is null
+            ? []
+            : await reports.ForSubjectAsync(reported, subjectId, cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<IReadOnlyList<ModerationItem>> ListForAuthorAsync(
         Guid accountId, string? subjectService, Guid? subjectId, (DateTimeOffset QueuedAt, Guid Id)? after, int take,
@@ -360,6 +384,17 @@ internal sealed class ModerationDataLayer(
             // itself forgets (PC-137). Every byline of theirs goes with the profile, because a byline is read from
             // it and from nowhere else.
             cleared += await profileData.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
+
+            // And every report it sent, deleted as every record of an account's having sent something is (PC-308's
+            // rule): a report is an act of the member's rather than content, and what moderation decided about it
+            // stays in the item's own decisions and in the admin audit log. The item's report count does not fall:
+            // nobody changed their mind about having objected (CM-13, RP.3.10).
+            cleared += await reports.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
+
+            // And every block naming it, whichever side of it: a block is a setting of the blocker's, so it goes
+            // with them; and a block against an account that no longer exists would hide content that no longer has
+            // an author.
+            cleared += await blocks.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
 
             await AdminAuditDataErasure.EraseAccountAsync(context, accountId, ct).ConfigureAwait(false);
             await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), ct).ConfigureAwait(false);

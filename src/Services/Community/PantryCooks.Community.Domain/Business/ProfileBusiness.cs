@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Community.Contracts;
 using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
@@ -13,20 +14,29 @@ namespace PantryCooks.Community.Domain.Business;
 /// </summary>
 internal interface IProfileBusiness
 {
-    /// <summary>A cook's public profile and the first page of each of its sections, for any visitor.</summary>
-    Task<OperationResult<PublicProfileServiceModel>> ReadAsync(string? handle, CancellationToken cancellationToken);
+    /// <summary>
+    /// A cook's public profile and the first page of each of its sections, for any visitor.
+    /// </summary>
+    /// <param name="handle">The handle its page is read at.</param>
+    /// <param name="viewerAccountId">
+    /// The signed-in reader, or null for an anonymous one (CM-13, RP.3.10): a private profile and a block either way
+    /// answer the same 404 as a handle nobody has taken.
+    /// </param>
+    /// <param name="cancellationToken">The token.</param>
+    Task<OperationResult<PublicProfileServiceModel>> ReadAsync(
+        string? handle, Guid? viewerAccountId, CancellationToken cancellationToken);
 
     /// <summary>One page of a public profile's recipes.</summary>
     Task<OperationResult<ProfileRecipesServiceModel>> ReadRecipesAsync(
-        string? handle, string? cursor, int? limit, CancellationToken cancellationToken);
+        string? handle, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken);
 
     /// <summary>One page of a public profile's published reviews.</summary>
     Task<OperationResult<ProfileReviewsServiceModel>> ReadReviewsAsync(
-        string? handle, string? cursor, int? limit, CancellationToken cancellationToken);
+        string? handle, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken);
 
     /// <summary>One page of a public profile's published check-ins.</summary>
     Task<OperationResult<ProfileMadeItsServiceModel>> ReadMadeItsAsync(
-        string? handle, string? cursor, int? limit, CancellationToken cancellationToken);
+        string? handle, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken);
 
     /// <summary>One account's own profile, in whatever state it is in.</summary>
     Task<OperationResult<MyProfileServiceModel>> ReadForAccountAsync(
@@ -43,7 +53,7 @@ internal interface IProfileBusiness
 internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusiness
 {
     public async Task<OperationResult<PublicProfileServiceModel>> ReadAsync(
-        string? handle, CancellationToken cancellationToken)
+        string? handle, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         if (ProfileHandles.Read(handle) is not { } folded)
         {
@@ -52,7 +62,8 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
             return NotFound();
         }
 
-        if (await profiles.ReadPublicAsync(folded, cancellationToken).ConfigureAwait(false) is not { } read)
+        if (await profiles.ReadPublicAsync(folded, viewerAccountId, cancellationToken).ConfigureAwait(false)
+            is not { } read)
         {
             return NotFound();
         }
@@ -80,7 +91,7 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
     }
 
     public async Task<OperationResult<ProfileRecipesServiceModel>> ReadRecipesAsync(
-        string? handle, string? cursor, int? limit, CancellationToken cancellationToken)
+        string? handle, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         if (Page(handle, cursor, limit, ProfilePaging.DefaultPageSize) is not { } asked)
         {
@@ -88,7 +99,7 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
         }
 
         var read = await profiles
-            .ReadRecipesAsync(asked.Handle, asked.After, asked.Take, cancellationToken)
+            .ReadRecipesAsync(asked.Handle, asked.After, asked.Take, viewerAccountId, cancellationToken)
             .ConfigureAwait(false);
 
         if (read is not { } page)
@@ -102,7 +113,7 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
     }
 
     public async Task<OperationResult<ProfileReviewsServiceModel>> ReadReviewsAsync(
-        string? handle, string? cursor, int? limit, CancellationToken cancellationToken)
+        string? handle, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         if (Page(handle, cursor, limit, ProfilePaging.DefaultReviewPageSize) is not { } asked)
         {
@@ -110,7 +121,7 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
         }
 
         var read = await profiles
-            .ReadReviewsAsync(asked.Handle, asked.After, asked.Take, cancellationToken)
+            .ReadReviewsAsync(asked.Handle, asked.After, asked.Take, viewerAccountId, cancellationToken)
             .ConfigureAwait(false);
 
         if (read is not { } page)
@@ -124,7 +135,7 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
     }
 
     public async Task<OperationResult<ProfileMadeItsServiceModel>> ReadMadeItsAsync(
-        string? handle, string? cursor, int? limit, CancellationToken cancellationToken)
+        string? handle, string? cursor, int? limit, Guid? viewerAccountId, CancellationToken cancellationToken)
     {
         if (Page(handle, cursor, limit, ProfilePaging.DefaultPageSize) is not { } asked)
         {
@@ -132,7 +143,7 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
         }
 
         var read = await profiles
-            .ReadMadeItsAsync(asked.Handle, asked.After, asked.Take, cancellationToken)
+            .ReadMadeItsAsync(asked.Handle, asked.After, asked.Take, viewerAccountId, cancellationToken)
             .ConfigureAwait(false);
 
         if (read is not { } page)
@@ -224,6 +235,18 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
                 "Send the id of a picture you uploaded here, or leave it out.");
         }
 
+        // Omitted, it keeps what the profile has; sent, it is one of the two (CM-13, RP.3.10).
+        var visibility = string.IsNullOrWhiteSpace(input.Visibility) ? null : input.Visibility.Trim();
+
+        if (visibility is not null && !ProfileVisibilities.IsKnown(visibility))
+        {
+            return OperationError.ForField(
+                CommunityErrorCodes.ProfileVisibilityInvalid,
+                "That is not something a profile can be.",
+                "visibility",
+                $"Send one of {string.Join(", ", ProfileVisibilities.All)}, or leave it out to keep what you have.");
+        }
+
         if (handle is null)
         {
             // No handle sent. It is read on the first write only, so this is a write to a profile that must already
@@ -244,7 +267,8 @@ internal sealed class ProfileBusiness(IProfileDataLayer profiles) : IProfileBusi
 
         var written = await profiles
             .WriteAsync(
-                new ProfileWrite(accountId, handle, displayName, bio, input.PictureAssetId), cancellationToken)
+                new ProfileWrite(accountId, handle, displayName, bio, input.PictureAssetId, visibility),
+                cancellationToken)
             .ConfigureAwait(false);
 
         return written.Outcome switch

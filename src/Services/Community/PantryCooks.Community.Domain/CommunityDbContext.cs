@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Profiles;
+using PantryCooks.Community.Domain.Managers.Reports;
 using PantryCooks.Community.Domain.Managers.Reviews;
 
 namespace PantryCooks.Community.Domain;
@@ -70,6 +71,12 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     /// <summary>One send of a profile's card to the moderators: what the daily allowance is counted from.</summary>
     internal DbSet<ProfileEdit> ProfileEdits => Set<ProfileEdit>();
 
+    /// <summary>One member's report of one thing, which reopens it for a moderator (CM-13, RP.3.10).</summary>
+    internal DbSet<ContentReport> ContentReports => Set<ContentReport>();
+
+    /// <summary>That one cook will not be shown another's content, and vice versa (CM-13, RP.3.10).</summary>
+    internal DbSet<AccountBlock> AccountBlocks => Set<AccountBlock>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -89,6 +96,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
         modelBuilder.ApplyConfiguration(new CommunityAccountErasureConfiguration());
         modelBuilder.ApplyConfiguration(new CommunityProfileConfiguration());
         modelBuilder.ApplyConfiguration(new ProfileEditConfiguration());
+        modelBuilder.ApplyConfiguration(new ContentReportConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountBlockConfiguration());
     }
 }
 

@@ -3601,7 +3601,7 @@ anything that differs from what was asked.
   moderator's decision, the page — has never executed end to end; the pages were never opened in a browser, and no
   Lighthouse figures were taken for the profile page.
 
-## RP.3.10 Report, block and private profiles — MVP
+## RP.3.10 Report, block and private profiles — MVP — done
 
 ```text
 SCOPE: Report content and users, block a user, and a private-profile setting.
@@ -3613,6 +3613,82 @@ UTILIZATION: workspace-isolation-auditor (adapted for accounts) after implementa
 BEHAVIOR: Inspect what exists; show the visibility matrix; wait for approval; implement; verify with a test per
 cell of the matrix; report anything that differs from what was asked.
 ```
+
+- Delivered: reporting, blocking and private profiles in **Community**. A member reports a review, an "I made it"
+  check-in or a cook at `POST /api/v1/me/reports`, with a category from a closed list and their own words; the
+  report **reopens the thing's own queue item** rather than becoming an item of its own, and a moderator's refusal
+  now **takes the reading down** — the first time anything on PantryCooks has left the public. A block
+  (`PUT`/`DELETE /api/v1/me/blocks/{handle}`) hides each cook's reviews, gallery cards and profile page from the
+  other and moves no figure. A profile gains `visibility`: private means there is no page, and the display name
+  lives on as an unlinked byline. The decisions are in
+  `docs/architecture-decisions/rp-3-10-report-block-private-profiles.md` (PC-355..PC-362). The owner was shown the
+  visibility matrix before implementation and chose on four questions:
+  - **the signed-in recipe page re-reads its reviews and its gallery** (PC-360), because the SSR host renders
+    without a session and a block is the reader's own setting;
+  - **reporting covers Community's own content and cooks** (PC-356) — a recipe's queue item is keyed on a version
+    Recipes publishes nowhere;
+  - **service and API only**, no Report or Block control and no visibility switch;
+  - **a block is named by a handle** (PC-359), never by an account id from a request.
+
+  The shape:
+
+  ```text
+  Community  community.ContentReports (one per reporter per thing) · community.AccountBlocks (key: the pair)
+             community.Profiles + Visibility ('public' for every profile already written)
+             community.ModerationItems + ReportCount
+             POST/GET /api/v1/me/reports  ·  GET /api/v1/me/blocks  ·  PUT/DELETE …/blocks/{handle}
+             PUT /api/v1/me/profile + visibility   ·   the queue's row + reportCount, its detail + reports
+             a refusal takes down the reading it was taken about (review · check-in · profile)
+             the reviews, the gallery and the profile page filter by the reader's blocks
+  Gateway    /api/v1/me/reports · /api/v1/me/blocks (account)
+  Analytics  content_reported v1 (subjectKind, category) · cook_blocked v1 (action) · profile_saved + visibility
+  Web        the recipe page's reviews and gallery re-read their first page when there is a session
+  ```
+
+- Differs from the prompt: **a private profile is a 404, not a page carrying the name** (PC-355) — which is not the
+  matrix the owner approved, but is what `.claude/rules/tenancy.md`, `auth.md` and `community.md` say between them,
+  and the name survives as an unlinked byline; **a recipe cannot be reported** (PC-356), the gap that matters most
+  here and the same one `.claude/rules/recipes.md` records as "no route retires a recipe"; **`ModerationKinds.Report`
+  still has no producer** (PC-357), against its own doc comment, because an item of its own would invert what
+  `approved` means on one kind of six and make ten reports ten things to judge; **takedown is new behaviour in three
+  apply paths** (PC-358), which the scope implies without saying that nothing could be taken down before;
+  **"cannot reply to or mention them" has no surface**, there being no replies and no mentions yet (CM-14, CM-07);
+  **one web change** (PC-360) where the `CONSTRAINT` names no frontend rule, because without it a block would do
+  nothing on the page most people read; and **no `[OperationLimit]`**, as every prompt since RP.0.8 has recorded —
+  the allowances are `Community:Reports:MaxReportsADay` (20) and `Community:Blocks:MaxBlocks` (500), counted from
+  the account's own rows, and every write here is idempotent by shape.
+- Review: `@household-isolation-auditor`, the prompt's own `UTILIZATION` adapted for accounts, ranked twelve
+  findings, of which **three were defects**, each now fixed with a test that fails without it:
+  - **a private cook could be told from a refused one** (PC-361): the block and report routes resolved only a profile
+    a moderator had passed, so a signed-in stranger got 204 for a private cook and 404 for a refused or waiting one —
+    the distinction the public read's 404 withholds, and the one this change's own error-code documentation claimed
+    never to make. Every handle that names a cook now answers alike, and only a handle nobody has taken is not found;
+  - **changes asked of a reported, public reading left it up** (PC-362), and because a decided item is never reopened,
+    every later report of it was counted and ignored. `Withdraw` is now true of anything but an approval: "nothing
+    becomes public" cannot mean "and what is public stays there";
+  - **strangers' words about a deleted cook survived them**: the erasure took the reports an account *sent* and left
+    the ones other members had sent **about** it. Cook-kind reports now go with the profile, which PC-350 deletes
+    outright; a report about a review or a check-in stays, because the review stays.
+
+  **One finding was wrong** — the reviewer read the moderators' `ListAsync` as the author's own read and concluded a
+  reported author sees the report count; `ToAuthorModel` has no such field. Two are real and left with the reason in
+  the decision record (a report whose subject has nothing queued is recorded and moves nothing; the two new tables are
+  account-owned without `IAccountOwned`, as the queue and the reviews are). And one is **pre-existing and left for the
+  owner**: a `profile` queue item keeps its title, which is the deleted cook's name, since RP.3.9.
+- Verification: Community **238** (up from 198: 12 block tests, 20 report tests, 8 private-profile tests, one per
+  cell of the matrix and one per defect the reviewer found), Platform **227**, BuildingBlocks 217, Recipes 910, Identity 163, Catalog 312, Media 141,
+  Search 187 (33 skipped), AI 308 (1 skipped, the pre-existing live check), and the web's **448 app specs** (up from
+  445: three for the signed-in re-read) and 624 library specs, page contract clean with no new exemption, Prettier
+  clean, and `npm run build` clean for the library, the signed-in bundle and SSR. `dotnet format
+  --verify-no-changes` is clean but for the pre-existing complaint in the AI service's data layer, which this change
+  does not touch. Community's OpenAPI snapshot was regenerated and read field by field: **three new paths, six new
+  schemas, `reportCount` and `reports` on the moderators' reads, `visibility` on the profile write and read, and
+  `linked` on a byline — nothing removed and nothing changed**. The events snapshot is untouched, because a report,
+  a block and a visibility switch publish nothing. One migration: two `community` tables, two columns and five
+  indexes, with `Visibility` backfilled to `public`. **Not run:** the live AppHost, so the loop from a browser
+  through the emulator — a report, its queue item, a moderator's refusal, the content leaving the page — has never
+  executed end to end; no page was opened in a browser; and no Lighthouse figures were taken for the recipe page
+  with the extra signed-in read on it.
 
 ---
 

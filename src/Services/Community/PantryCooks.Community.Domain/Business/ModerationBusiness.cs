@@ -6,6 +6,7 @@ using PantryCooks.Community.Domain.Data;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Profiles;
+using PantryCooks.Community.Domain.Managers.Reports;
 using PantryCooks.Community.Domain.Managers.Reviews;
 using AiContracts = PantryCooks.Ai.Contracts;
 
@@ -261,7 +262,13 @@ internal sealed class ModerationBusiness(IModerationDataLayer moderation, ICurre
             ? await moderation.FindProfileSubjectAsync(item.SubjectId, cancellationToken).ConfigureAwait(false)
             : null;
 
-        return ModerationMapping.ToDetail(item, review, madeIt, profile);
+        // And what members said is wrong with it (CM-13, RP.3.10). A report reopens an item a moderator had passed,
+        // so the words that brought it back are beside it when they read it again.
+        var reports = await moderation
+            .ReportsForAsync(item.Kind, item.SubjectId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return ModerationMapping.ToDetail(item, review, madeIt, profile, [.. reports]);
     }
 
     public async Task<OperationResult<ModerationItemDetailServiceModel>> DecideAsync(

@@ -35,7 +35,7 @@ internal interface IReviewDataLayer
     /// </remarks>
     Task<(RecipeRatingSummary? Summary, List<RecipeReview> Reviews,
         Dictionary<Guid, CommunityProfile> Bylines)> ReadPublishedAsync(
-            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take,
+            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, Guid? viewerAccountId,
             CancellationToken cancellationToken);
 
     /// <summary>One account's own rating of one recipe, with the recipe's figures beside it.</summary>
@@ -77,6 +77,7 @@ internal sealed class ReviewDataLayer(
     IReviewRepository reviews,
     IMadeItRepository madeIts,
     IProfileRepository profiles,
+    IBlockRepository blocks,
     IModerationRepository items,
     IOutbox outbox,
     IOptions<CommunityModerationOptions> moderation,
@@ -88,7 +89,7 @@ internal sealed class ReviewDataLayer(
 
     public async Task<(RecipeRatingSummary? Summary, List<RecipeReview> Reviews,
         Dictionary<Guid, CommunityProfile> Bylines)> ReadPublishedAsync(
-            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take,
+            Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, Guid? viewerAccountId,
             CancellationToken cancellationToken)
     {
         // A recipe that has left the public takes its reviews with it: hidden content answers nothing publicly
@@ -100,7 +101,17 @@ internal sealed class ReviewDataLayer(
         }
 
         var summary = await reviews.FindSummaryAsync(recipeId, cancellationToken).ConfigureAwait(false);
-        var page = await reviews.PublishedPageAsync(recipeId, after, take, cancellationToken).ConfigureAwait(false);
+
+        // Whose words this reader is not shown, asked once for the page (CM-13, RP.3.10). Empty for an anonymous
+        // reader, which is every server-rendered page: the SSR host renders without a session, which is what keeps a
+        // public page identical for every visitor (.claude/rules/gateway.md). A signed-in browser re-reads it.
+        var hidden = viewerAccountId is { } viewer
+            ? await blocks.HiddenFromAsync(viewer, cancellationToken).ConfigureAwait(false)
+            : [];
+
+        var page = await reviews
+            .PublishedPageAsync(recipeId, after, take, hidden, cancellationToken)
+            .ConfigureAwait(false);
 
         // One query for every byline on the page, rather than one per review.
         var bylines = await profiles

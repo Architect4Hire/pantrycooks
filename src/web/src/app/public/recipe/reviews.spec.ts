@@ -161,6 +161,97 @@ describe('The recipe page’s reviews (RP.3.7)', () => {
     });
   });
 
+  describe('what a signed-in reader is shown (CM-13, RP.3.10)', () => {
+    @Component({
+      imports: [RecipeReviewsComponent],
+      template: '<pc-recipe-reviews recipeId="r1" [read]="read()" />',
+    })
+    class Host {
+      readonly read = signal<RecipeReviews | null>(reviews());
+    }
+
+    async function open(
+      status: SessionState['status'],
+      read: RecipeReviews | null = reviews({ nextCursor: 'cursor-1' }),
+    ): Promise<HTMLElement> {
+      const session = signal<SessionState>(
+        status === 'signed-in' ? { status: 'signed-in', displayName: 'Rob' } : { status },
+      );
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'recipes/soup', component: Host }]),
+          { provide: ReviewsApiService, useValue: api },
+          { provide: SessionService, useValue: { session, ensureChecked: () => Promise.resolve() } },
+        ],
+      });
+
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/recipes/soup');
+      harness.routeDebugElement!.componentInstance.read.set(read);
+      harness.fixture.detectChanges();
+      await settle();
+      return harness.routeNativeElement!;
+    }
+
+    it('reads its first page again for a signed-in visitor, because a block is theirs alone', async () => {
+      // The server renders this page without a session, so it cannot leave out a cook this reader has blocked
+      // (`.claude/rules/gateway.md`). The browser asks again and shows that answer instead.
+      api.getReviews.and.resolveTo({
+        ok: true,
+        value: reviews({ reviews: [reviews().reviews[1]], nextCursor: null }),
+      });
+
+      const el = await open('signed-in');
+
+      expect(api.getReviews).toHaveBeenCalledOnceWith('r1');
+      expect(text(el)).not.toContain('Made it twice this week.');
+      expect(el.querySelectorAll('li').length).toBe(1);
+
+      // The server's cursor goes with its page: the browser's answer says whether there is more.
+      expect(el.querySelector('button[pcButton]')).toBeNull();
+    });
+
+    it('asks nothing for a signed-out visitor, whose page is the public one', async () => {
+      const el = await open('signed-out');
+
+      expect(api.getReviews).not.toHaveBeenCalled();
+      expect(el.querySelectorAll('li').length).toBe(2);
+    });
+
+    it('keeps what a cook has already read past', async () => {
+      // "Show more" first, then the re-read lands. Replacing page one under pages already read would show a row
+      // twice, so the later answer is dropped.
+      type Answer = Awaited<ReturnType<typeof api.getReviews>>;
+      let resolveReread: ((value: Answer) => void) | null = null;
+
+      api.getReviews.and.callFake((_recipeId: string, cursor: string | null = null) =>
+        cursor === null
+          ? new Promise<Answer>((resolve) => (resolveReread = resolve))
+          : Promise.resolve<Answer>({
+              ok: true,
+              value: reviews({
+                reviews: [
+                  { id: 'v3', stars: 3, body: 'A bit salty.', publishedAt: '2026-11-30T12:00:00Z', author: null },
+                ],
+                nextCursor: null,
+              }),
+            }),
+      );
+
+      const el = await open('signed-in');
+      el.querySelector<HTMLButtonElement>('button[pcButton]')!.click();
+      await settle();
+
+      expect(el.querySelectorAll('li').length).toBe(3);
+
+      resolveReread!({ ok: true, value: reviews({ reviews: [], nextCursor: null }) });
+      await settle();
+
+      expect(el.querySelectorAll('li').length).toBe(3);
+    });
+  });
+
   describe('your rating', () => {
     let session: ReturnType<typeof signal<SessionState>>;
 

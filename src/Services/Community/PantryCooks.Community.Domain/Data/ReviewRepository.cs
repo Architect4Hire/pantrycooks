@@ -29,8 +29,20 @@ internal interface IReviewRepository
     /// One page of a recipe's published reviews, most recently published first and then by id; one more than asked
     /// for, so the next cursor is written only when there really is a next page.
     /// </summary>
+    /// <param name="recipeId">The recipe.</param>
+    /// <param name="after">Where the last page ended.</param>
+    /// <param name="take">How many rows.</param>
+    /// <param name="hiddenAuthors">
+    /// Accounts whose content this reader is not shown, from <c>IBlockRepository.HiddenFromAsync</c> (CM-13,
+    /// RP.3.10); empty for an anonymous reader, which is every server-rendered page.
+    /// </param>
+    /// <param name="cancellationToken">The token.</param>
     Task<List<RecipeReview>> PublishedPageAsync(
-        Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken);
+        Guid recipeId,
+        (DateTimeOffset PublishedAt, Guid Id)? after,
+        int take,
+        IReadOnlyCollection<Guid> hiddenAuthors,
+        CancellationToken cancellationToken);
 
     /// <summary>Adds a rating this account did not have. The unique index is what refuses a second one.</summary>
     void Add(RecipeReview review);
@@ -128,12 +140,28 @@ internal sealed class ReviewRepository(CommunityDbContext context) : IReviewRepo
         context.RecipeRatingSummaries.SingleOrDefaultAsync(summary => summary.RecipeId == recipeId, cancellationToken);
 
     public Task<List<RecipeReview>> PublishedPageAsync(
-        Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken)
+        Guid recipeId,
+        (DateTimeOffset PublishedAt, Guid Id)? after,
+        int take,
+        IReadOnlyCollection<Guid> hiddenAuthors,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(hiddenAuthors);
+
         // Published words only: a review waiting for a moderator, one refused and one whose author has never
         // written any are none of the public's business (.claude/rules/community.md).
         var rows = context.RecipeReviews.AsNoTracking()
             .Where(review => review.RecipeId == recipeId && review.PublishedBody != null);
+
+        if (hiddenAuthors.Count > 0)
+        {
+            // A block hides a cook's words from the reader, and the reader's from them (CM-13, RP.3.10). It is the
+            // rows that go and never the recipe's figures: an average, a rating count and a made-it count are facts
+            // about the recipe, and a figure that differed per reader would be a different number on every screen
+            // (PC-359). A review whose author has been deleted names nobody and stays.
+            rows = rows.Where(review =>
+                review.AuthorAccountId == null || !hiddenAuthors.Contains(review.AuthorAccountId.Value));
+        }
 
         if (after is { } cursor)
         {
@@ -320,29 +348,47 @@ internal sealed class ReviewRepository(CommunityDbContext context) : IReviewRepo
             .SingleOrDefaultAsync(row => row.Id == decision.ReviewId, cancellationToken)
             .ConfigureAwait(false);
 
-        if (review is null || review.BodyVersion != decision.BodyVersion)
+        // The decision is about one reading of the words: the one in hand, or the one the public is reading, which a
+        // report puts in front of a moderator again (CM-13, RP.3.10). Usually they are the same reading.
+        var isCurrent = review is not null && review.BodyVersion == decision.BodyVersion;
+        var isPublished = review?.PublishedBodyVersion == decision.BodyVersion;
+
+        if (review is null || (!isCurrent && !isPublished))
         {
             // The author has rewritten the words since: the decision was about a reading of them that is no longer
-            // the one in hand, and the new one is already waiting for a moderator of its own.
+            // either the one in hand or the one on the page, and the new one is already waiting for a moderator of
+            // its own.
             return null;
         }
 
         var publishedBefore = review.PublishedBody is not null;
 
-        review.BodyState = decision.BodyState;
-        review.BodyReason = decision.Reason;
+        if (isCurrent)
+        {
+            review.BodyState = decision.BodyState;
+            review.BodyReason = decision.Reason;
+        }
+
         review.UpdatedAt = now;
         review.Version++;
 
-        if (decision.Publish)
+        if (decision.Publish && isCurrent)
         {
             review.PublishedBody = review.Body;
             review.PublishedBodyVersion = review.BodyVersion;
             review.PublishedAt = now;
         }
 
-        // A refusal and a request for changes leave what was already published alone: the decision was about the
-        // words waiting, and taking down an earlier reading nobody judged would be a second decision (RC-11's rule).
+        // Anything but an approval takes down the reading it was taken about, and only that reading. Deciding about
+        // an *edit* leaves what a moderator already passed on the page, because the decision was about the words
+        // waiting (RC-11's rule, PC-325); deciding against the reading the public is reading — which only a report
+        // brings about — is the takedown RP.3.10 is for (PC-358, PC-362). One rule, and the version tells them apart.
+        if (decision.Withdraw && isPublished)
+        {
+            review.PublishedBody = null;
+            review.PublishedBodyVersion = null;
+        }
+
         var publishedAfter = review.PublishedBody is not null;
 
         return (review.RecipeId, (publishedAfter ? 1 : 0) - (publishedBefore ? 1 : 0));

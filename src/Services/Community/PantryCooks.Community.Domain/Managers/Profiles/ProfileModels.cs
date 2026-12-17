@@ -31,7 +31,12 @@ namespace PantryCooks.Community.Domain.Managers.Profiles;
 /// A Media asset this account uploaded as a <c>profile-photo</c> and that Media has finished, or null for none
 /// (PC-310's rule).
 /// </param>
-public sealed record WriteProfileViewModel(string? Handle, string? DisplayName, string? Bio, Guid? PictureAssetId);
+/// <param name="Visibility">
+/// One of <c>ProfileVisibilities</c>, or null to keep what the profile has — the one thing this replace does not
+/// replace (CM-13, RP.3.10). A new profile with none sent is <c>public</c>.
+/// </param>
+public sealed record WriteProfileViewModel(
+    string? Handle, string? DisplayName, string? Bio, Guid? PictureAssetId, string? Visibility = null);
 
 /// <summary>
 /// Who wrote a review or a check-in, where they have a public profile (CM-08, RP.3.9): the byline PC-329 left to
@@ -50,9 +55,14 @@ public sealed record WriteProfileViewModel(string? Handle, string? DisplayName, 
 /// the page once per review, for a 36-pixel circle. The picture is on the profile page, which is one picture.
 /// </para>
 /// </remarks>
-/// <param name="Handle">Its public address, which the page links to.</param>
+/// <param name="Handle">Its public address.</param>
 /// <param name="DisplayName">The name as a moderator passed it.</param>
-public sealed record ProfileBylineServiceModel(string Handle, string DisplayName);
+/// <param name="Linked">
+/// Whether the name is a link to that page (CM-13, RP.3.10). False for a cook whose profile is private: a private
+/// profile shows nothing beyond the display name, so the name stays and there is nothing to visit. The server says
+/// so, rather than a page working it out (<c>.claude/rules/frontend.md</c>).
+/// </param>
+public sealed record ProfileBylineServiceModel(string Handle, string DisplayName, bool Linked = true);
 
 /// <summary>
 /// What a profile has to show, in figures (CM-08, RP.3.9). Each is a count of what is <b>public</b>: a recipe nobody
@@ -196,6 +206,11 @@ public sealed record PublicProfileServiceModel(
 /// Whether the handle may still be chosen — true only before the first write. The server says so, rather than a page
 /// working it out from a null (<c>.claude/rules/frontend.md</c>).
 /// </param>
+/// <param name="Visibility">
+/// One of <c>ProfileVisibilities</c>, or null when there is no profile yet (CM-13, RP.3.10). A profile that is
+/// <c>private</c> and <c>published</c> is a card a moderator passed with no page on it, which is a state its owner
+/// chose and the editor says in those words.
+/// </param>
 public sealed record MyProfileServiceModel(
     string? Handle,
     string? DisplayName,
@@ -206,7 +221,8 @@ public sealed record MyProfileServiceModel(
     string? PublishedDisplayName,
     DateTimeOffset? PublishedAt,
     DateTimeOffset? UpdatedAt,
-    bool HandleEditable);
+    bool HandleEditable,
+    string? Visibility = null);
 
 /// <summary>What the profiles' own module decides about a deployment (CM-08, RP.3.9).</summary>
 public sealed class CommunityProfileOptions
@@ -251,10 +267,19 @@ internal static class ModerationProfileTitles
 /// <summary>How a profile's rows become what a reader reads (CM-08, RP.3.9).</summary>
 internal static class ProfileMapping
 {
-    /// <summary>The byline for an author with a published profile, or null for one without.</summary>
+    /// <summary>
+    /// The byline for an author with a published profile, or null for one without.
+    /// </summary>
+    /// <remarks>
+    /// A private profile still has a byline — the name a moderator passed, with nothing to visit, which is the whole
+    /// of what "a private profile shows nothing beyond the display name" leaves (CM-13, RP.3.10, PC-355).
+    /// </remarks>
     public static ProfileBylineServiceModel? Byline(CommunityProfile? profile) =>
         profile is { PublishedDisplayName: { } name }
-            ? new ProfileBylineServiceModel(profile.Handle, name)
+            ? new ProfileBylineServiceModel(
+                profile.Handle,
+                name,
+                Linked: string.Equals(profile.Visibility, ProfileVisibilities.Public, StringComparison.Ordinal))
             : null;
 
     /// <summary>The account's own profile, or the empty answer when it has none.</summary>
@@ -269,7 +294,8 @@ internal static class ProfileMapping
         profile?.PublishedDisplayName,
         profile?.PublishedAt,
         profile?.UpdatedAt,
-        HandleEditable: profile is null);
+        HandleEditable: profile is null,
+        profile?.Visibility);
 
     /// <summary>
     /// Whether a write changes what a moderator would read: the name, the bio or the picture.
@@ -322,6 +348,12 @@ internal static class ProfileModeration
             subjectVersion,
             state,
             Publish: decision == ModerationDecisions.Approved,
-            reason);
+            reason,
+
+            // Anything but an approval takes down the reading it was taken about, where that reading is the one the
+            // public reads — which is what a report brings about, and the only way a published reading is ever judged
+            // twice (CM-13, RP.3.10, PC-358). Changes asked of a reading that is *public* take it down while its
+            // author fixes it: "nothing becomes public" cannot mean "and what is public stays there" (PC-362).
+            Withdraw: decision != ModerationDecisions.Approved);
     }
 }

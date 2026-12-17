@@ -31,8 +31,19 @@ internal interface IMadeItRepository
     /// One page of a recipe's published check-ins, most recently published first and then by id; one more than
     /// asked for, so the next cursor is written only when there really is a next page.
     /// </summary>
+    /// <param name="recipeId">The recipe.</param>
+    /// <param name="after">Where the last page ended.</param>
+    /// <param name="take">How many rows.</param>
+    /// <param name="hiddenAuthors">
+    /// Accounts whose content this reader is not shown (CM-13, RP.3.10); empty for an anonymous reader.
+    /// </param>
+    /// <param name="cancellationToken">The token.</param>
     Task<List<RecipeMadeIt>> GalleryPageAsync(
-        Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken);
+        Guid recipeId,
+        (DateTimeOffset PublishedAt, Guid Id)? after,
+        int take,
+        IReadOnlyCollection<Guid> hiddenAuthors,
+        CancellationToken cancellationToken);
 
     /// <summary>Adds a check-in this account did not have for the day. The unique index refuses a second.</summary>
     void Add(RecipeMadeIt madeIt);
@@ -146,13 +157,28 @@ internal sealed class MadeItRepository(CommunityDbContext context) : IMadeItRepo
                 madeIt => madeIt.RecipeId == recipeId && madeIt.AuthorAccountId == accountId, cancellationToken);
 
     public Task<List<RecipeMadeIt>> GalleryPageAsync(
-        Guid recipeId, (DateTimeOffset PublishedAt, Guid Id)? after, int take, CancellationToken cancellationToken)
+        Guid recipeId,
+        (DateTimeOffset PublishedAt, Guid Id)? after,
+        int take,
+        IReadOnlyCollection<Guid> hiddenAuthors,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(hiddenAuthors);
+
         // Published content only: a check-in waiting for a moderator, one refused and a bare check-in with nothing
         // to show are none of the public's business (.claude/rules/community.md).
         var rows = context.RecipeMadeIts.AsNoTracking()
             .Include(madeIt => madeIt.Photos)
             .Where(madeIt => madeIt.RecipeId == recipeId && madeIt.PublishedContentVersion != null);
+
+        if (hiddenAuthors.Count > 0)
+        {
+            // A block takes the card out of this reader's gallery, and leaves both of the recipe's made-it figures
+            // alone: they are facts about the recipe (PC-340, PC-359). A card whose author has been deleted names
+            // nobody and stays.
+            rows = rows.Where(madeIt =>
+                madeIt.AuthorAccountId == null || !hiddenAuthors.Contains(madeIt.AuthorAccountId.Value));
+        }
 
         if (after is { } cursor)
         {
@@ -224,21 +250,31 @@ internal sealed class MadeItRepository(CommunityDbContext context) : IMadeItRepo
             .SingleOrDefaultAsync(row => row.Id == decision.MadeItId, cancellationToken)
             .ConfigureAwait(false);
 
-        if (madeIt is null || madeIt.ContentVersion != decision.ContentVersion)
+        // The decision is about one reading of the content: the one in hand, or the one the gallery is showing, which
+        // a report puts in front of a moderator again (CM-13, RP.3.10). Usually they are the same reading.
+        var isCurrent = madeIt is not null && madeIt.ContentVersion == decision.ContentVersion;
+        var isPublished = madeIt?.PublishedContentVersion == decision.ContentVersion;
+
+        if (madeIt is null || (!isCurrent && !isPublished))
         {
             // The author has changed the note or the photographs since: the decision was about a reading that is no
-            // longer the one in hand, and the new one is already waiting for a decision of its own.
+            // longer either the one in hand or the one in the gallery, and the new one is already waiting for a
+            // decision of its own.
             return null;
         }
 
         var publishedBefore = madeIt.PublishedContentVersion is not null;
 
-        madeIt.ContentState = decision.ContentState;
-        madeIt.ContentReason = decision.Reason;
+        if (isCurrent)
+        {
+            madeIt.ContentState = decision.ContentState;
+            madeIt.ContentReason = decision.Reason;
+        }
+
         madeIt.UpdatedAt = now;
         madeIt.Version++;
 
-        if (decision.Publish)
+        if (decision.Publish && isCurrent)
         {
             madeIt.PublishedNote = madeIt.Note;
             madeIt.PublishedContentVersion = madeIt.ContentVersion;
@@ -252,8 +288,24 @@ internal sealed class MadeItRepository(CommunityDbContext context) : IMadeItRepo
             }
         }
 
-        // A refusal and a request for changes leave what was already published alone: the decision was about the
-        // content waiting, and taking down an earlier reading nobody judged would be a second decision (RC-11's rule).
+        // Anything but an approval takes down the reading it was taken about, and only that reading: deciding about
+        // an edit leaves the passed card in the gallery (RC-11's rule, PC-341), and deciding against the reading the
+        // gallery is showing — which only a report brings about — takes the note and every photograph of it off the
+        // page (PC-358, PC-362). The rows stay: the check-in is still in MadeItCount, because the cook did make it.
+        if (decision.Withdraw && isPublished)
+        {
+            madeIt.PublishedNote = null;
+            madeIt.PublishedContentVersion = null;
+
+            foreach (var photo in madeIt.Photos)
+            {
+                if (photo.PublishedContentVersion == decision.ContentVersion)
+                {
+                    photo.PublishedContentVersion = null;
+                }
+            }
+        }
+
         var publishedAfter = madeIt.PublishedContentVersion is not null;
 
         return (madeIt.RecipeId, (publishedAfter ? 1 : 0) - (publishedBefore ? 1 : 0));

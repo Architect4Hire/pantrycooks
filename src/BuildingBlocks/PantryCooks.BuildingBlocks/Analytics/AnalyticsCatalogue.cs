@@ -82,6 +82,8 @@ public static class AnalyticsEventNames
     public const string ReviewSubmitted = "review_submitted";
     public const string MadeItRecorded = "made_it_recorded";
     public const string ProfileSaved = "profile_saved";
+    public const string ContentReported = "content_reported";
+    public const string CookBlocked = "cook_blocked";
     public const string ExperimentExposed = "experiment_exposed";
 }
 
@@ -141,6 +143,21 @@ public static class AnalyticsChoices
     /// other assembly's constants.
     /// </remarks>
     public static readonly IReadOnlyList<string> AssistKinds = ["tags", "line-parse", "nutrition"];
+
+    /// <summary>What a member reported (CM-13, RP.3.10): the thing, not who wrote it.</summary>
+    public static readonly IReadOnlyList<string> ReportSubjects = ["review", "made-it", "cook"];
+
+    /// <summary>
+    /// What they said was wrong with it (CM-13, RP.3.10). A closed list, which is the whole reason a report can be
+    /// counted at all: the note a member writes is their own words and no field of any kind could hold it.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ReportCategories = ["spam", "abuse", "unsafe", "stolen", "other"];
+
+    /// <summary>Which way a block went (CM-13, RP.3.10).</summary>
+    public static readonly IReadOnlyList<string> BlockActions = ["blocked", "unblocked"];
+
+    /// <summary>Whether a cook's profile has a public page (CM-13, RP.3.10).</summary>
+    public static readonly IReadOnlyList<string> ProfileVisibilities = ["public", "private"];
 }
 
 /// <summary>
@@ -270,6 +287,31 @@ public static class AnalyticsCatalogue
         [
             new("hasText", AnalyticsFieldKind.Flag),
             new("hasPicture", AnalyticsFieldKind.Flag),
+
+            // Whether they asked for a public page or no page at all (CM-13, RP.3.10), where the write said so.
+            // Optional, which is what makes it an additive change to a shipped event rather than a second version.
+            new("visibility", AnalyticsFieldKind.Choice) { Values = AnalyticsChoices.ProfileVisibilities },
+        ]),
+        new(AnalyticsEventNames.ContentReported, 1,
+            "A member reports a review, a check-in or a cook (CM-13, RP.3.10), which puts it back in front of a "
+            + "moderator. What sort of thing and which category, both from closed lists; never the note they wrote, "
+            + "never which thing it was, and never whose it was.",
+        [
+            new("subjectKind", AnalyticsFieldKind.Choice)
+            {
+                Required = true, Values = AnalyticsChoices.ReportSubjects,
+            },
+            new("category", AnalyticsFieldKind.Choice)
+            {
+                Required = true, Values = AnalyticsChoices.ReportCategories,
+            },
+        ]),
+        new(AnalyticsEventNames.CookBlocked, 1,
+            "A member blocks or unblocks a cook (CM-13, RP.3.10). Which way it went, and nothing else: not who was "
+            + "blocked and not who did it beyond the subject every row already carries, because a block is a "
+            + "statement about two people and only one of them asked for it.",
+        [
+            new("action", AnalyticsFieldKind.Choice) { Required = true, Values = AnalyticsChoices.BlockActions },
         ]),
         new(AnalyticsEventNames.ExperimentExposed, 1, "A running experiment's variant is read for a subject.",
         [

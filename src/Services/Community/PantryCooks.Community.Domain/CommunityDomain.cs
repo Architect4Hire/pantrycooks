@@ -11,6 +11,7 @@ using PantryCooks.Community.Domain.Gateways;
 using PantryCooks.Community.Domain.Managers.MadeIts;
 using PantryCooks.Community.Domain.Managers.Moderation;
 using PantryCooks.Community.Domain.Managers.Profiles;
+using PantryCooks.Community.Domain.Managers.Reports;
 using PantryCooks.Community.Domain.Managers.Reviews;
 
 namespace PantryCooks.Community.Domain;
@@ -41,6 +42,16 @@ public static class CommunityDomain
             .Validate(options => options.MaxEditsADay > 0, "Community:Profiles:MaxEditsADay must be positive.")
             .ValidateOnStart();
 
+        builder.Services.AddOptions<CommunityReportOptions>()
+            .Bind(builder.Configuration.GetSection(CommunityReportOptions.SectionName))
+            .Validate(options => options.MaxReportsADay > 0, "Community:Reports:MaxReportsADay must be positive.")
+            .ValidateOnStart();
+
+        builder.Services.AddOptions<CommunityBlockOptions>()
+            .Bind(builder.Configuration.GetSection(CommunityBlockOptions.SectionName))
+            .Validate(options => options.MaxBlocks > 0, "Community:Blocks:MaxBlocks must be positive.")
+            .ValidateOnStart();
+
         builder.Services.AddOptions<CommunityReviewOptions>()
             .Bind(builder.Configuration.GetSection(CommunityReviewOptions.SectionName))
             .Validate(options => options.MaxReviewsADay > 0, "Community:Reviews:MaxReviewsADay must be positive.")
@@ -64,6 +75,8 @@ public static class CommunityDomain
         services.AddOptions<CommunityReviewOptions>();
         services.AddOptions<CommunityMadeItOptions>();
         services.AddOptions<CommunityProfileOptions>();
+        services.AddOptions<CommunityReportOptions>();
+        services.AddOptions<CommunityBlockOptions>();
 
         services.AddScoped<IModerationFacade, ModerationFacade>();
         services.AddScoped<IAuthorModerationFacade, AuthorModerationFacade>();
@@ -80,6 +93,8 @@ public static class CommunityDomain
         services.AddScoped<ICommunityPictureFacade, CommunityPictureFacade>();
         services.AddScoped<IPublicProfileFacade, PublicProfileFacade>();
         services.AddScoped<IMyProfileFacade, MyProfileFacade>();
+        services.AddScoped<IMyReportFacade, MyReportFacade>();
+        services.AddScoped<IMyBlockFacade, MyBlockFacade>();
 
         services.AddScoped<IModerationBusiness, ModerationBusiness>();
         services.AddScoped<IReviewBusiness, ReviewBusiness>();
@@ -87,6 +102,8 @@ public static class CommunityDomain
         services.AddScoped<IMadeItBusiness, MadeItBusiness>();
         services.AddScoped<ICommunityPictureProjectionBusiness, CommunityPictureProjectionBusiness>();
         services.AddScoped<IProfileBusiness, ProfileBusiness>();
+        services.AddScoped<IReportBusiness, ReportBusiness>();
+        services.AddScoped<IBlockBusiness, BlockBusiness>();
 
         services.AddScoped<IModerationDataLayer, ModerationDataLayer>();
         services.AddScoped<IModerationRepository, ModerationRepository>();
@@ -96,6 +113,10 @@ public static class CommunityDomain
         services.AddScoped<IMadeItRepository, MadeItRepository>();
         services.AddScoped<IProfileDataLayer, ProfileDataLayer>();
         services.AddScoped<IProfileRepository, ProfileRepository>();
+        services.AddScoped<IReportDataLayer, ReportDataLayer>();
+        services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IBlockDataLayer, BlockDataLayer>();
+        services.AddScoped<IBlockRepository, BlockRepository>();
 
         // Another PantryCooks service is an external system: Recipes' typed internal client is called from a Gateway
         // class (.claude/rules/backend.md). The client itself is registered by the Api, which owns the credential.
