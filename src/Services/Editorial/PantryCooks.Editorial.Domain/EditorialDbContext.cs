@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.Editorial.Domain.Managers.Articles;
+using PantryCooks.Editorial.Domain.Managers.Contributors;
 using PantryCooks.Editorial.Domain.Managers.TestKitchen;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 
@@ -8,7 +10,7 @@ namespace PantryCooks.Editorial.Domain;
 /// <summary>
 /// The Editorial service's context, in the <c>editorial</c> schema (AD-01, RP.4.1): the CMS workflow — one row per
 /// piece of editorial content, whatever kind it is, with its state, its schedule and the editor's last words about
-/// it — the test kitchen's verdict on a recipe (ED-01, RP.4.2), and the outbox, inbox, idempotency, admin-audit and
+/// it — the test kitchen's verdict on a recipe (ED-01, RP.4.2), the contributors whose names go under a piece's title (ED-09, RP.4.3), and the outbox, inbox, idempotency, admin-audit and
 /// funnel tables every service has. Articles' blocks (RP.4.4), curated menus, hub copy and newsletter issues arrive
 /// with their own prompts.
 /// </summary>
@@ -36,12 +38,30 @@ public sealed class EditorialDbContext(DbContextOptions<EditorialDbContext> opti
     /// </summary>
     internal DbSet<RecipeTest> RecipeTests => Set<RecipeTest>();
 
+    /// <summary>
+    /// What only a contributor has (ED-09, RP.4.3), hanging off the editorial item that is their page: the account
+    /// whose byline it is where there is one, where they come from, and their own site.
+    /// </summary>
+    internal DbSet<EditorialContributor> Contributors => Set<EditorialContributor>();
+
+    /// <summary>Whose names go under each piece's title, in the order a reader reads them (ED-09, RP.4.3).</summary>
+    internal DbSet<EditorialByline> Bylines => Set<EditorialByline>();
+
+    /// <summary>
+    /// What an article is built from (ED-02, RP.4.4): its headings, its prose, its lists, its asides and the recipes
+    /// it embeds — a recipe by its id alone, so the card a reader sees is read when the page renders.
+    /// </summary>
+    internal DbSet<ArticleBlock> ArticleBlocks => Set<ArticleBlock>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfiguration(new EditorialItemConfiguration());
         modelBuilder.ApplyConfiguration(new RecipeTestConfiguration());
+        modelBuilder.ApplyConfiguration(new ContributorConfiguration());
+        modelBuilder.ApplyConfiguration(new BylineConfiguration());
+        modelBuilder.ApplyConfiguration(new ArticleBlockConfiguration());
     }
 }
 

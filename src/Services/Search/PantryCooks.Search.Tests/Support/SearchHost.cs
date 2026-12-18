@@ -194,6 +194,11 @@ public sealed class SearchHost : IAsyncDisposable
         Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeSearchFacade>()
             .SearchAsync(asked, CancellationToken.None));
 
+    /// <summary>The cards for a named set of recipes, as the route answers them (ED-02, RP.4.4).</summary>
+    public Task<OperationResult<RecipeCardsServiceModel>> CardsAsync(string? ids) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeSearchFacade>()
+            .CardsAsync(ids, CancellationToken.None));
+
     /// <summary>The home feed as the route answers it (RP.1.17).</summary>
     public Task<OperationResult<HomeFeedServiceModel>> HomeAsync(bool? forYou = null) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IHomeFeedFacade>()

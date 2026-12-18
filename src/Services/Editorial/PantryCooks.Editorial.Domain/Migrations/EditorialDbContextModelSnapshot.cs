@@ -312,6 +312,90 @@ namespace PantryCooks.Editorial.Domain.Migrations
                     b.ToTable("OutboxMessages", "editorial");
                 });
 
+            modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.Articles.ArticleBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool?>("Ordered")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(15050)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId", "Position")
+                        .HasDatabaseName("IX_ArticleBlocks_Article");
+
+                    b.ToTable("ArticleBlocks", "editorial");
+                });
+
+            modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.Contributors.EditorialByline", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ContributorItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("ItemId", "ContributorItemId");
+
+                    b.HasIndex("ContributorItemId")
+                        .HasDatabaseName("IX_ItemBylines_Contributor");
+
+                    b.ToTable("ItemBylines", "editorial");
+                });
+
+            modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.Contributors.EditorialContributor", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("IX_Contributors_Account");
+
+                    b.ToTable("Contributors", "editorial");
+                });
+
             modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.TestKitchen.RecipeTest", b =>
                 {
                     b.Property<Guid>("RecipeId")
@@ -429,6 +513,39 @@ namespace PantryCooks.Editorial.Domain.Migrations
                         .HasDatabaseName("IX_EditorialItems_Writer");
 
                     b.ToTable("EditorialItems", "editorial");
+                });
+
+            modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.Articles.ArticleBlock", b =>
+                {
+                    b.HasOne("PantryCooks.Editorial.Domain.Managers.Workflow.EditorialItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.Contributors.EditorialByline", b =>
+                {
+                    b.HasOne("PantryCooks.Editorial.Domain.Managers.Workflow.EditorialItem", null)
+                        .WithMany()
+                        .HasForeignKey("ContributorItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Editorial.Domain.Managers.Workflow.EditorialItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.Contributors.EditorialContributor", b =>
+                {
+                    b.HasOne("PantryCooks.Editorial.Domain.Managers.Workflow.EditorialItem", null)
+                        .WithOne()
+                        .HasForeignKey("PantryCooks.Editorial.Domain.Managers.Contributors.EditorialContributor", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

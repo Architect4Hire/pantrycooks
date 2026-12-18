@@ -9,7 +9,7 @@ do with a household's private data; published content is public and owned by its
 | Zone | Key | Examples | Who reads it |
 |---|---|---|---|
 | **Platform reference** | none | `Ingredient`, `IngredientAlias`, `MeasurementUnit`, `MeasurementConversion`, `Cuisine`, `DietaryTag`, `Allergen`, `CookingTechnique`, `EquipmentType`, `FoodCategory`, `Aisle`, taxonomy terms | everyone |
-| **Published content** | `AuthorAccountId` (+ editorial ownership) | published `Recipe`, `RecipeVersion`, `EditorialItem` (nothing of it public until a publisher has published it, RP.4.1), `Article`, `RecipeReview` (its stars at once, its words once moderation has passed them, RP.3.7), `RecipeMadeIt` (its count at once, its note and photographs once moderation has passed them, RP.3.8), public `Collection`, public `PlanTemplate`, `CommunityProfile` (nothing of it until moderation has passed a reading of the name, the bio and the picture together, RP.3.9) | everyone, once published and not hidden by moderation |
+| **Published content** | `AuthorAccountId` (+ editorial ownership) | published `Recipe`, `RecipeVersion`, `EditorialItem` (nothing of it public until a publisher has published it, RP.4.1 — a contributor's page included, which is why a byline to one that is not published carries no link, RP.4.3 — with an article's own blocks hanging off it, RP.4.4), `Article`, `RecipeReview` (its stars at once, its words once moderation has passed them, RP.3.7), `RecipeMadeIt` (its count at once, its note and photographs once moderation has passed them, RP.3.8), public `Collection`, public `PlanTemplate`, `CommunityProfile` (nothing of it until moderation has passed a reading of the name, the bio and the picture together, RP.3.9) | everyone, once published and not hidden by moderation |
 | **Household-owned** | `HouseholdId` | `PantryItem`, `ShoppingList`, `ShoppingListLine`, `MealPlan`, `MealPlanSlot`, `HouseholdProfile`, `HouseholdMember` preferences, `GroceryConnection`, product choices | members of that household only |
 | **Account-owned** | `AccountId` | `RecipeBoxSave`, `RecipeBoxFolder`, `RecipeSubmission`, `ContentReport` and `AccountBlock` (CM-13, RP.3.10), private notes and personal edits, imported recipes, AI-adapted variants, drafts and submissions before publication, preferences, consent, notification settings, saved searches | that account only |
 
@@ -49,7 +49,10 @@ moderation, not a copy into a public table.
   account's own and is therefore all deleted, `rp-3-3-ai-gateway.md`, PC-282; and by Editorial in RP.4.1, whose every
   piece of content names the writer who wrote it, `rp-4-1-editorial-workflow.md`, PC-362, widened in RP.4.2 to clear
   the tester from every verdict the test kitchen recorded while keeping what it found, because a verdict deleted with
-  its tester would take a badge off a published recipe, `rp-4-2-test-kitchen.md`). A service holding **published** content
+  its tester would take a badge off a published recipe, `rp-4-2-test-kitchen.md`, and again in RP.4.3 to clear the
+  account from every contributor's page that named it as its own byline while keeping the page — the desk wrote,
+  passed and published that page and answers for it, which is the opposite of a cook's own profile and is stated with
+  its cost in the account-data list, `rp-4-3-bylines-contributors.md`, PC-379). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
   author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's

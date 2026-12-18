@@ -45,4 +45,28 @@ public sealed class SearchController(IRecipeSearchFacade search) : ControllerBas
         var result = await search.SearchAsync(asked, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);
     }
+
+    /// <summary>
+    /// The cards for the recipes named by <c>ids</c>, comma separated, in the order they were given (ED-02, RP.4.4).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// For a page that already knows which recipes it is showing: an article's embedded recipe cards, whose blocks
+    /// hold a recipe's id and nothing else, so the title, the rating and the picture a reader sees are read when the
+    /// page renders and there is no copy of them anywhere to go stale.
+    /// </para>
+    /// <para>
+    /// A recipe Search's copy does not hold — never published, or hidden since — is left out of the answer, so a
+    /// public page cannot draw a card for a recipe nobody may read. Reading the engine is not involved: this is a
+    /// read of Search's own tables, which is why it answers while the index is being rebuilt.
+    /// </para>
+    /// </remarks>
+    [HttpGet("cards")]
+    [ProducesResponseType<RecipeCardsServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> Cards([FromQuery] string? ids, CancellationToken cancellationToken)
+    {
+        var result = await search.CardsAsync(ids, cancellationToken);
+        return result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);
+    }
 }

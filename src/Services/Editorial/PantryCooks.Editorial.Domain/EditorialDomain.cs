@@ -43,14 +43,24 @@ public static class EditorialDomain
         services.AddScoped<IEditorialScheduleFacade, EditorialScheduleFacade>();
         services.AddScoped<IEditorialErasureFacade, EditorialErasureFacade>();
         services.AddScoped<IRecipeTestFacade, RecipeTestFacade>();
+        services.AddScoped<IContributorDeskFacade, ContributorDeskFacade>();
+        services.AddScoped<IContributorPageFacade, ContributorPageFacade>();
+        services.AddScoped<IArticleDeskFacade, ArticleDeskFacade>();
+        services.AddScoped<IArticlePageFacade, ArticlePageFacade>();
 
         services.AddScoped<IEditorialItemBusiness, EditorialItemBusiness>();
         services.AddScoped<IRecipeTestBusiness, RecipeTestBusiness>();
+        services.AddScoped<IContributorBusiness, ContributorBusiness>();
+        services.AddScoped<IArticleBusiness, ArticleBusiness>();
 
         services.AddScoped<IEditorialItemDataLayer, EditorialItemDataLayer>();
         services.AddScoped<IEditorialItemRepository, EditorialItemRepository>();
         services.AddScoped<IRecipeTestDataLayer, RecipeTestDataLayer>();
         services.AddScoped<IRecipeTestRepository, RecipeTestRepository>();
+        services.AddScoped<IContributorDataLayer, ContributorDataLayer>();
+        services.AddScoped<IContributorRepository, ContributorRepository>();
+        services.AddScoped<IArticleDataLayer, ArticleDataLayer>();
+        services.AddScoped<IArticleRepository, ArticleRepository>();
 
         // Over Recipes' typed internal client, which the Api registers with its service token and discovery
         // (AddInternalServiceClient); a test host gives the gateway a stand-in instead.

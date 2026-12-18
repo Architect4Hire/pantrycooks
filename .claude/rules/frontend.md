@@ -21,7 +21,7 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 
 - `src/app/core/`: session, interceptors, guards, real-time connection, singleton infrastructure.
 - `src/app/shared/`: application-level compositions built from `@pantry-cooks/ui`; not a second primitive library.
-- `src/app/public/`: server-rendered pages — home, recipe, article, hub, search, profile, collection.
+- `src/app/public/`: server-rendered pages — home, recipe, article, hub, search, profile, contributor, collection.
 - `src/app/features/`: lazy signed-in workflows — pantry, lists, plans, recipe box, submissions, settings,
   moderation, editorial CMS.
 - `src/app/models/`: API models aligned with ServiceModels, decoded at the boundary.
@@ -73,6 +73,22 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   content that is already public elsewhere.
 - **Meal plan** is a library of days; plan generation is a flow.
 - **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
+- **An article** (`/articles/:slug`, RP.4.4) is a detail page at reading width: the page head with the title and the
+  standfirst, the names under it (each a link only where that contributor's page is published), then the blocks the
+  desk built it out of — a heading, prose, a list, an aside, and a `pc-recipe-card` for each recipe it embeds, whose
+  title, rating and picture are read from Search when the page renders and never copied into the article. A card
+  Search did not answer for is left out rather than drawn as a gap.
+- **One article on the desk** (`/app/admin/cms/articles/:id`, RP.4.4) is a flow at reading width: its head, then its
+  blocks, each added, written, moved and removed in place, and a recipe picked from Search's own search. Its byline
+  and every move through the workflow are the desk's own (`/app/admin/cms`), because there is one state machine and
+  one place each is set.
+- **A contributor's page** (`/contributors/:slug`, RP.4.3) is a detail page about one person the editorial desk
+  credits: the page head with their name and the sentence under it, `pc-avatar`'s initials beside where they come
+  from, their own site where they have one, and an area their articles will fill. It exists only while the desk has
+  published it; every byline to a page that is not published carries the name without a link, which the server says.
+- **The desk's contributors** (`/app/admin/cms/contributors`, RP.4.3) are a library: the pages whose names go under a
+  piece's title, with a page in a drawer. A piece's byline is picked in the desk's own drawer — a `pc-combobox` of
+  contributors and the chosen names as removable `pc-token-chip`s — and sent with that piece's Save.
 - **The test kitchen** (`/app/admin/cms/test-kitchen`, RP.4.2) is a library of verdicts: the recipes our own kitchen
   has cooked, with the date and what it found. Finding a recipe by the address on its page, and recording the notes,
   open a drawer. A verdict has no page of its own, being a fact about a recipe's page.

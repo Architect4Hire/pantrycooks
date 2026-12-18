@@ -1,0 +1,42 @@
+:host {
+  display: block;
+}
+
+/* The page's one section, framed from the public tokens (DESIGN-SYSTEM.md, "The public page"); its blocks are the
+   same stack apart as a signed-in page's. */
+.contributor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-page-stack);
+  max-inline-size: var(--pc-public-width-narrow);
+  margin-inline: auto;
+  padding-inline: var(--pc-public-gutter);
+  padding-block: var(--pc-page-top) var(--pc-page-bottom);
+}
+
+.contributor > pc-page-head {
+  margin-block-end: 0;
+}
+
+/* Who this is: the initials beside where they come from and when their page went live. */
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-4);
+}
+
+.said > p {
+  margin: 0;
+}
+
+.origin {
+  font-weight: 600;
+}
+
+.since {
+  color: var(--pc-text-muted);
+}
+
+.again {
+  margin: 0;
+}

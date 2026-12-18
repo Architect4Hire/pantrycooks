@@ -8,6 +8,7 @@ using PantryCooks.BuildingBlocks.Persistence.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Editorial.Contracts;
+using PantryCooks.Editorial.Domain.Managers.Contributors;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 
 namespace PantryCooks.Editorial.Domain.Data;
@@ -32,6 +33,12 @@ internal enum EditorialWriteOutcome
 
     /// <summary>Another piece of the same kind already holds that slug.</summary>
     SlugTaken,
+
+    /// <summary>
+    /// The byline named something that is not a contributor's page: an id of another kind, or one the desk does not
+    /// hold at all. Nothing was written (ED-09, RP.4.3).
+    /// </summary>
+    BylineUnknown,
 }
 
 /// <summary>A write, and the piece as it stands afterwards.</summary>
@@ -68,9 +75,23 @@ internal interface IEditorialItemDataLayer
     /// Saves a draft's fields from the version the caller read, with its audit row. Writes nothing unless the answer
     /// is <see cref="EditorialWriteOutcome.Written"/>.
     /// </summary>
+    /// <param name="writeBody">
+    /// Each kind's own body, written <b>inside this save's transaction</b> once the version, the state and the slug
+    /// have all been settled (ED-02, RP.4.4), or null for a piece whose head is all there is. It is here rather than
+    /// in a save of its own so that there is one answer to what saving a piece does: one version check, one
+    /// draft-only rule, one slug rule, and a body that cannot be written without them.
+    /// </param>
     Task<EditorialWrite> SaveAsync(
-        Guid id, int version, string title, string? slug, string? summary, AdminAuditEntryDraft audit,
+        Guid id, int version, string title, string? slug, string? summary, IReadOnlyList<Guid>? byline,
+        AdminAuditEntryDraft audit, Func<EditorialItem, CancellationToken, Task>? writeBody,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The bylines of <paramref name="itemIds"/>, in reading order (ED-09, RP.4.3). One query for a whole page of
+    /// pieces, never one per piece.
+    /// </summary>
+    Task<IReadOnlyList<BylineRow>> BylinesAsync(
+        IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken);
 
     /// <summary>
     /// Takes one move through the workflow from the version the caller read, with its audit row. Writes nothing
@@ -98,6 +119,7 @@ internal sealed partial class EditorialItemDataLayer(
     EditorialDbContext context,
     IEditorialItemRepository items,
     IRecipeTestRepository tests,
+    IContributorRepository contributors,
     IAdminAuditLog audit,
     IOutbox outbox,
     IOptions<EditorialScheduleOptions> schedule,
@@ -178,8 +200,15 @@ internal sealed partial class EditorialItemDataLayer(
         return write;
     }
 
+    public async Task<IReadOnlyList<BylineRow>> BylinesAsync(
+        IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken) =>
+        itemIds.Count == 0
+            ? []
+            : await contributors.BylinesAsync(itemIds, cancellationToken).ConfigureAwait(false);
+
     public async Task<EditorialWrite> SaveAsync(
-        Guid id, int version, string title, string? slug, string? summary, AdminAuditEntryDraft recorded,
+        Guid id, int version, string title, string? slug, string? summary, IReadOnlyList<Guid>? byline,
+        AdminAuditEntryDraft recorded, Func<EditorialItem, CancellationToken, Task>? writeBody,
         CancellationToken cancellationToken)
     {
         var write = EditorialWrite.Refused(EditorialWriteOutcome.NotFound);
@@ -220,6 +249,22 @@ internal sealed partial class EditorialItemDataLayer(
             {
                 write = EditorialWrite.Refused(EditorialWriteOutcome.SlugTaken);
                 return false;
+            }
+
+            // An omitted byline leaves the names exactly as they are, and an explicit empty list clears them: an
+            // omission must not destroy what cannot be put back (PC-116's rule), and a save that is only about the
+            // standfirst must not silently un-credit anybody.
+            if (byline is not null && !await SetBylineAsync(item, byline, ct).ConfigureAwait(false))
+            {
+                write = EditorialWrite.Refused(EditorialWriteOutcome.BylineUnknown);
+                return false;
+            }
+
+            // The kind's own body, in this transaction: a body written without the version's own check beside it
+            // would be a body that outlived the save it belonged to.
+            if (writeBody is not null)
+            {
+                await writeBody(item, ct).ConfigureAwait(false);
             }
 
             item.Title = title;
@@ -375,6 +420,11 @@ internal sealed partial class EditorialItemDataLayer(
             // must not arrive while a table still names the account.
             cleared += await tests.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
 
+            // And every contributor page this account said was its own byline (ED-09, RP.4.3), which keeps the page
+            // and loses the account: the desk published it and the desk answers for it, unlike a cook's own profile,
+            // which is the person and goes with them (PC-350).
+            cleared += await contributors.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
+
             await AdminAuditDataErasure.EraseAccountAsync(Context, accountId, ct).ConfigureAwait(false);
             await TransportDataErasure.EraseAccountAsync(Context, accountId.ToString(), ct).ConfigureAwait(false);
 
@@ -389,6 +439,43 @@ internal sealed partial class EditorialItemDataLayer(
         }, cancellationToken).ConfigureAwait(false);
 
         return cleared;
+    }
+
+    /// <summary>
+    /// Replaces a piece's byline with <paramref name="wanted"/>, in the caller's transaction, or answers false when
+    /// one of the ids is not a contributor's page.
+    /// </summary>
+    /// <remarks>
+    /// The ids are checked against what the desk holds <b>here</b>, inside the transaction, rather than above it:
+    /// the Business checked the shape of the list — how many, and no name twice — and whether a thing exists is the
+    /// database's answer, as a taken slug is.
+    /// </remarks>
+    private async Task<bool> SetBylineAsync(
+        EditorialItem item, IReadOnlyList<Guid> wanted, CancellationToken cancellationToken)
+    {
+        if (wanted.Count > 0)
+        {
+            var known = await contributors.ContributorIdsAsync(wanted, cancellationToken).ConfigureAwait(false);
+
+            if (known.Count != wanted.Count)
+            {
+                return false;
+            }
+        }
+
+        var held = await contributors.FindBylineAsync(item.Id, cancellationToken).ConfigureAwait(false);
+
+        // Replaced wholesale rather than reconciled: the order is part of the byline, so a save that kept a row and
+        // moved another would have to renumber them anyway.
+        contributors.RemoveByline(held);
+        contributors.AddByline(wanted.Select((contributorItemId, position) => new EditorialByline
+        {
+            ItemId = item.Id,
+            ContributorItemId = contributorItemId,
+            Position = position,
+        }));
+
+        return true;
     }
 
     /// <summary>

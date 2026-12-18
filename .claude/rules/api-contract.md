@@ -10,8 +10,11 @@ where `.claude/rules/services.md` allows a synchronous read, and are versioned a
 
 ## Resource conventions
 
-- Public content: `/api/v1/recipes/...`, `/api/v1/articles/...`, `/api/v1/profiles/...` (RP.3.9, a cook's profile
-  and one page of each of its sections), `/api/v1/search/...`.
+- Public content: `/api/v1/recipes/...`, `/api/v1/articles/{slug}` (RP.4.4, an article and the blocks it is built
+  from, each embedded recipe by its id alone), `/api/v1/profiles/...` (RP.3.9, a cook's profile
+  and one page of each of its sections), `/api/v1/contributors/{slug}` (RP.4.3, a contributor's page on the editorial
+  desk, which a byline links to only while the desk has published it), `/api/v1/search/...` (RP.4.4's
+  `…/recipes/cards?ids=` among them, which a page that already knows its recipes reads its cards from).
 - Household data: `/api/v1/households/{householdSlug}/...` (pantry, lists, plans, grocery).
 - Account data: `/api/v1/me/...` (recipe box, notes, preferences, notifications, submissions, saved searches,
   reports and blocks).

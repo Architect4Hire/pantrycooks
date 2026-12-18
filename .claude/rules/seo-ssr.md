@@ -4,10 +4,12 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
 
 ## Rendering
 
-- Public routes (home, recipe, article, hub, search, profile, collection) render in the Angular SSR host
+- Public routes (home, recipe, article, hub, search, profile, contributor, collection) render in the Angular SSR host
   (`PantryCooks.Ssr`) behind the gateway, which forwards no cookie or identity header (`.claude/rules/gateway.md`).
 - The SSR host reads public data from the owning services' anonymous public APIs by service discovery (Recipes,
-  Community, Editorial, Search), in parallel, with a timeout each. A section whose service is slow renders a
+  Community, Editorial, Search), in parallel, with a timeout each. An article's page is two reads: Editorial's for the
+  article, and Search's for the card of every recipe it embeds, in one request (ED-02, RP.4.4). A Search that did not
+  answer costs the cards and not the article. A section whose service is slow renders a
   placeholder rather than failing the page; the recipe itself (Recipes) is the one required read.
 - SSR renders **only public content**. Anything personal — pantry match, saved state, plan and list panels, "for you"
   — renders as a signed-out placeholder on the server and hydrates in the browser from BFF calls.
@@ -20,16 +22,21 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
 - Every recipe page carries schema.org `Recipe` JSON-LD (with `aggregateRating`, `recipeIngredient`,
   `recipeInstructions`, times, yield, nutrition when present); articles carry `Article`, videos `VideoObject`, and a
   cook's profile carries `ProfilePage` whose `mainEntity` is the `Person` it is about — the name, the sentence and
-  the picture a moderator passed, and nothing a reader of the page is not told (RP.3.9).
+  the picture a moderator passed, and nothing a reader of the page is not told (RP.3.9) — and a contributor's page
+  carries the same, with their own site as the `Person`'s `sameAs` and no picture, because a contributor's page has
+  none (ED-09, RP.4.3).
   Validate with Google's Rich Results test in the change that alters them.
 - Slugs are stable; renames redirect (301). Every page has one canonical URL; syndicated recipes point at the source.
   A canonical URL is `canonicalUrl()`'s (`src/app/core/seo/`): the page's path on `Seo:CanonicalOrigin`, with no
   query string or fragment, or the source's URL when the owning service answers one (RP.1.12).
-- A public URL has one clean form: the SSR host 301s a trailing slash and a recipe slug in capitals to it.
+- A public URL has one clean form: the SSR host 301s a trailing slash, and a recipe slug, a hub key, a contributor's
+  address or an article's in capitals, to it.
 - Sitemaps list published, visible content only. Drafts, hidden items, private recipes, imported and AI-adapted
-  recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all. **Not yet true for
-  profiles:** RP.3.9 ships the page and its canonical URL, and no sitemap route lists profiles; the prompt that adds
-  one answers it from Community, as each owning service answers its own part. A sitemap lists only
+  recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all. Articles are listed in
+  `/sitemaps/articles.xml`, which Editorial answers (ED-02, RP.4.4). **Not yet true for
+  profiles or contributors:** RP.3.9 and RP.4.3 ship those pages and their canonical URLs, and no sitemap route lists
+  either; the prompt that adds one answers profiles from Community and contributors from Editorial, as each owning
+  service answers its own part. A sitemap lists only
   URLs that are their own canonical, so a syndicated recipe is not in ours. Each owning service answers its part of
   the sitemap anonymously (`/api/v1/sitemaps/<content>`), and the SSR host writes the files (RP.1.12). The pages
   sitemap holds the home page, the browse page and every category hub that has recipes, read from Search's own hub

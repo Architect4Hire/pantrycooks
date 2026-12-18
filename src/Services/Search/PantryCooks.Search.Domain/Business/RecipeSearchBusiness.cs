@@ -1,6 +1,7 @@
 using System.Globalization;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Search.Domain.Data;
+using PantryCooks.Search.Domain.Managers.Documents;
 using PantryCooks.Search.Domain.Managers.Querying;
 
 namespace PantryCooks.Search.Domain.Business;
@@ -15,10 +16,65 @@ internal interface IRecipeSearchBusiness
 {
     Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
         RecipeSearchViewModel asked, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The cards for a named set of recipes, in the order they were given (ED-02, RP.4.4): what a page that already
+    /// knows which recipes it shows asks for.
+    /// </summary>
+    Task<OperationResult<RecipeCardsServiceModel>> CardsAsync(string? ids, CancellationToken cancellationToken);
 }
 
 internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSearchBusiness
 {
+    public async Task<OperationResult<RecipeCardsServiceModel>> CardsAsync(
+        string? ids, CancellationToken cancellationToken)
+    {
+        var asked = new List<Guid>();
+
+        foreach (var part in (ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries
+            | StringSplitOptions.TrimEntries))
+        {
+            // A value that is not an id is refused rather than skipped: a caller that mistyped one would otherwise
+            // be shown a page with a card quietly missing from it.
+            if (!Guid.TryParse(part, out var recipeId))
+            {
+                return OperationError.ForField(
+                    SearchErrorCodes.QueryInvalid,
+                    "That is not a recipe.",
+                    "ids",
+                    "Each value is a recipe's id, separated by commas.");
+            }
+
+            if (!asked.Contains(recipeId))
+            {
+                asked.Add(recipeId);
+            }
+        }
+
+        if (asked.Count > SearchLimits.MaxCards)
+        {
+            return OperationError.ForField(
+                SearchErrorCodes.QueryInvalid,
+                "That is more recipes than one read answers for.",
+                "ids",
+                $"Ask for at most {SearchLimits.MaxCards}.");
+        }
+
+        if (asked.Count == 0)
+        {
+            // Nothing asked for is nothing to answer, not a refusal: a page whose article embeds no recipe reads
+            // this and draws no cards.
+            return new RecipeCardsServiceModel([]);
+        }
+
+        var sources = await search.DocumentSourcesAsync(asked, cancellationToken).ConfigureAwait(false);
+        var cards = sources.ToDictionary(source => source.Recipe.RecipeId, SearchCards.From);
+
+        // In the order they were asked for, and a recipe the copy does not hold — never published, or hidden since
+        // — is left out rather than answered empty.
+        return new RecipeCardsServiceModel([.. asked.Where(cards.ContainsKey).Select(recipeId => cards[recipeId])]);
+    }
+
     public async Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
         RecipeSearchViewModel asked, CancellationToken cancellationToken)
     {

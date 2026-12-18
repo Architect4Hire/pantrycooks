@@ -201,11 +201,16 @@ public class GatewayRouteTableTests
     [Theory]
     [InlineData("editorial-cms", "/api/v1/admin/cms/{**catch-all}", "account")]
     [InlineData("editorial-audit", "/api/v1/admin/editorial/{**catch-all}", "account")]
+    [InlineData("editorial-contributors", "/api/v1/contributors/{**catch-all}", "public-read")]
+    [InlineData("editorial-articles", "/api/v1/articles/{**catch-all}", "public-read")]
+    [InlineData("editorial-sitemaps", "/api/v1/sitemaps/articles/{**catch-all}", "public-read")]
     public void Editorials_routes_go_to_editorial_with_a_user_token_for_it(string routeName, string path, string limit)
     {
         // .claude/rules/gateway.md: `/api/v1/admin/cms` and `/api/v1/admin/editorial/audit` → Editorial (AD-01,
-        // RP.4.1). Both are the desk's own, so both are on the account limit; Editorial has no public read yet —
-        // an article's page is RP.4.4's.
+        // RP.4.1), both the desk's own and both on the account limit; `/api/v1/contributors` (ED-09, RP.4.3),
+        // `/api/v1/articles` and `/api/v1/sitemaps/articles` (ED-02, RP.4.4) are its public reads — a contributor's
+        // page is what a byline links to and an article's page is what the desk publishes — so anyone reads them, on
+        // the public-read limit.
         var route = ReverseProxy["Routes"]![routeName]!;
 
         Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
@@ -213,6 +218,21 @@ public class GatewayRouteTableTests
         Assert.Equal("editorial", route["Metadata"]!["Service"]!.GetValue<string>());
         Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
         Assert.Equal("https+http://editorial-api", ReverseProxy["Clusters"]!["editorial"]!["Destinations"]!["editorial"]!["Address"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("editorial-sitemaps", "/api/v1/sitemaps/articles")]
+    [InlineData("recipes-sitemaps", "/api/v1/sitemaps/recipes")]
+    public void A_sitemap_route_takes_the_bare_path_a_crawler_file_is_built_from(string routeName, string path)
+    {
+        // A catch-all matches no segment at all, so the bare path is the owning service's and never falls through to
+        // the SSR host's catch-all. Articles answer one file (ED-02, RP.4.4); recipes page theirs (RP.1.12).
+        var template = ReverseProxy["Routes"]![routeName]!["Match"]!["Path"]!.GetValue<string>();
+        var matcher = new Microsoft.AspNetCore.Routing.Template.TemplateMatcher(
+            Microsoft.AspNetCore.Routing.Template.TemplateParser.Parse(template),
+            new Microsoft.AspNetCore.Routing.RouteValueDictionary());
+
+        Assert.True(matcher.TryMatch(path, new Microsoft.AspNetCore.Routing.RouteValueDictionary()));
     }
 
     [Theory]

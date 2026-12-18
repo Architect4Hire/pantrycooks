@@ -21,7 +21,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  *
  * `admin/cms` (AD-01, RP.4.1) is the editorial desk: every piece the desk is working on, and the moves through the
  * workflow — written, reviewed, approved, scheduled, published, archived — and `admin/cms/test-kitchen` (ED-01,
- * RP.4.2) the recipes our own kitchen has cooked, with the date and what it found.
+ * RP.4.2) the recipes our own kitchen has cooked, with the date and what it found, and `admin/cms/contributors`
+ * (ED-09, RP.4.3) the pages whose names go under a piece's title, and `admin/cms/articles/:id` (ED-02, RP.4.4) one
+ * article's own head and body.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
@@ -163,6 +165,26 @@ const pages: Routes = [
     title: 'Editorial desk · PantryCooks',
     canActivate: [signedInGuard],
     loadComponent: () => import('./features/admin/cms/desk/cms-desk.component').then((m) => m.CmsDeskComponent),
+  },
+  {
+    // One article on the desk (ED-02, RP.4.4): its head and the blocks it is built from, at reading width, because a
+    // body does not fit a drawer. Its moves and its byline stay on the desk, where every piece's are.
+    path: 'admin/cms/articles/:id',
+    title: 'Article · PantryCooks',
+    canActivate: [signedInGuard],
+    data: { pageWidth: 'reading' },
+    loadComponent: () => import('./features/admin/cms/articles/article.component').then((m) => m.ArticleComponent),
+  },
+  {
+    // The desk's contributors (ED-09, RP.4.3): readable to the four editorial roles and writable by a writer or an
+    // editor, which the server decides on every request; the page says so when it refuses. A library at the standard
+    // width, with a contributor's page in a drawer. Every move through the workflow is taken on the desk itself,
+    // because there is one workflow and one place to take a move through it.
+    path: 'admin/cms/contributors',
+    title: 'Contributors · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/admin/cms/contributors/contributors.component').then((m) => m.ContributorsComponent),
   },
   {
     // The test kitchen (ED-01, RP.4.2): readable to the four editorial roles and writable by the test kitchen alone,

@@ -92,6 +92,27 @@ public sealed record RecipeSearchResultServiceModel(
     decimal? Rating = null,
     int RatingCount = 0);
 
+/// <summary>
+/// The cards for a named set of recipes (ED-02, RP.4.4): what a page that already knows which recipes it is showing
+/// asks for, rather than searching for them.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Built for the **embedded recipe cards in an article** (`.claude/rules/community.md`, "Editorial"). An article
+/// stores a recipe's id and nothing else — not its title, not its rating, not its picture — so the card a reader
+/// sees is read when the page renders, and there is no column in the <c>editorial</c> schema a stale copy could
+/// live in. It is the same card the home feed, the search page and every hub draw, so a recipe looks the same
+/// wherever it appears.
+/// </para>
+/// <para>
+/// <b>In the order they were asked for</b>, and a recipe Search's copy does not hold is simply not in the answer:
+/// an article naming a recipe that has since left the public draws no card for it, which is what a public page has
+/// to do.
+/// </para>
+/// </remarks>
+/// <param name="Recipes">The cards, in the order the ids were given.</param>
+public sealed record RecipeCardsServiceModel(IReadOnlyList<RecipeSearchResultServiceModel> Recipes);
+
 /// <summary>A card's picture: its intrinsic size, its alt text and its renditions grouped by format.</summary>
 /// <param name="AssetId">Media's asset id.</param>
 /// <param name="Width">The intrinsic width a card lays out against.</param>
@@ -148,6 +169,12 @@ public static class SearchLimits
     /// more matches than this is narrowed by its words, its ingredients (RP.1.15) or its facets (RP.1.16).
     /// </summary>
     public const int MaxReachable = 1000;
+
+    /// <summary>
+    /// How many recipes one cards read may name (ED-02, RP.4.4). An article's roundup is a dozen or two; a request
+    /// for more than this is a caller using the route for something it is not, and is refused rather than clamped.
+    /// </summary>
+    public const int MaxCards = 50;
 }
 
 /// <summary>What a request asks a recipe search for: the HTTP shape, bound from the query string.</summary>

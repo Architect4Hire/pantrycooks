@@ -20,6 +20,9 @@ import {
   recipesSitemapXml,
   robotsTxt,
   sitemapIndexXml,
+  ArticleSitemap,
+  articlesSitemapXml,
+  decodeArticleSitemap,
 } from './app/core/seo/sitemap';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
@@ -83,6 +86,7 @@ function serviceOrigin(resource: string): string | null {
 const recipesApiOrigin = serviceOrigin('recipes-api');
 const searchApiOrigin = serviceOrigin('search-api');
 const communityApiOrigin = serviceOrigin('community-api');
+const editorialApiOrigin = serviceOrigin('editorial-api');
 
 /**
  * The one origin every canonical URL is written on (RP.1.12, PC-171): `SSR_CANONICAL_ORIGIN`, which the AppHost sets
@@ -226,6 +230,32 @@ async function readHubs(): Promise<SitemapHub[] | null> {
 }
 
 /**
+ * Every published article, read from Editorial for the articles sitemap (ED-02, RP.4.4), kept for the same ten
+ * minutes as Recipes' answers. A failure is never kept.
+ */
+async function readArticles(): Promise<ArticleSitemap | null> {
+  const path = '/api/v1/sitemaps/articles';
+  const kept = sitemapCache.get(path);
+  if (kept && kept.until > Date.now()) return kept.value as ArticleSitemap;
+  if (!editorialApiOrigin) return null;
+  try {
+    const answer = await fetch(`${editorialApiOrigin}${path}`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(SITEMAP_READ_TIMEOUT_MS),
+    });
+    if (!answer.ok) return null;
+    const articles = decodeArticleSitemap(await answer.json());
+    if (articles !== null) {
+      if (sitemapCache.size >= SITEMAP_CACHE_MAX) sitemapCache.clear();
+      sitemapCache.set(path, { until: Date.now() + SITEMAP_CACHE_MS, value: articles });
+    }
+    return articles;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A crawler file Recipes could not answer for is a 503 with `Retry-After`, never an empty sitemap: an empty one would
  * tell a crawler the site's recipes are gone.
  */
@@ -251,7 +281,10 @@ app.get('/sitemap.xml', async (request, response) => {
   if (!origin) return void response.status(400).type('text/plain').send('Unknown host.');
   const index = await readRecipesSitemap('/api/v1/sitemaps/recipes', decodeRecipeSitemapIndex);
   if (index === null || index === 'not-found') return unavailable(response);
-  sendXml(response, sitemapIndexXml(origin, index));
+
+  // Editorial not answering costs the articles file its place in the index, not the whole index: naming a file this
+  // host would then answer 503 for would send a crawler to a dead end, and the recipes are the bulk of the site.
+  sendXml(response, sitemapIndexXml(origin, index, await readArticles()));
 });
 
 app.get('/sitemaps/:file', async (request, response) => {
@@ -264,6 +297,13 @@ app.get('/sitemaps/:file', async (request, response) => {
     const hubs = await readHubs();
     if (hubs === null) return unavailable(response);
     return sendXml(response, pagesSitemapXml(origin, hubs));
+  }
+  if (request.params.file === 'articles.xml') {
+    // The articles are Editorial's (ED-02, RP.4.4). An Editorial that did not answer is a 503 like Recipes': an
+    // empty articles sitemap would tell a crawler the site's articles are gone.
+    const articles = await readArticles();
+    if (articles === null) return unavailable(response);
+    return sendXml(response, articlesSitemapXml(origin, articles));
   }
   // Any other name under /sitemaps/ is a sitemap that does not exist, not a page for Angular to render.
   const page = recipeSitemapPageOf(request.params.file);
@@ -308,6 +348,7 @@ app.use((req, res, next) => {
     recipesApiOrigin,
     searchApiOrigin,
     communityApiOrigin,
+    editorialApiOrigin,
     canonicalOrigin,
   };
   angularApp

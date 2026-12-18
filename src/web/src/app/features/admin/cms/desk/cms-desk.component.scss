@@ -41,3 +41,22 @@
   color: var(--pc-text-muted);
   margin: 0;
 }
+
+/* The byline: the names under a piece's title, as removable tokens while it is a draft and as plain names after. */
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.byline-none,
+.byline-link {
+  margin: 0;
+}
+
+.byline-none {
+  color: var(--pc-text-muted);
+}

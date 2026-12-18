@@ -7,8 +7,14 @@
  * page that decided for itself which buttons a state allows would be a second copy of the workflow.
  */
 
-/** What the desk publishes. An article's body is RP.4.4's; menus, hubs and newsletters follow. */
-export type EditorialKind = 'article' | 'menu' | 'hub' | 'newsletter';
+import { ContributorByline, decodeContributorBylines } from './byline.models';
+
+/**
+ * What the desk publishes. An article's body is RP.4.4's; menus, hubs and newsletters follow. A `contributor` is a
+ * page too (ED-09, RP.4.3) — the name a byline points at — and is made at its own route, not the desk's generic
+ * create.
+ */
+export type EditorialKind = 'article' | 'menu' | 'hub' | 'newsletter' | 'contributor';
 
 /** Where a piece is: `Draft → InReview → Approved → Scheduled → Published → Archived`. */
 export type EditorialState = 'draft' | 'in-review' | 'approved' | 'scheduled' | 'published' | 'archived';
@@ -27,7 +33,13 @@ export interface EditorialMove {
   readonly needsInstant: boolean;
 }
 
-export const EDITORIAL_KINDS: readonly EditorialKind[] = ['article', 'menu', 'hub', 'newsletter'];
+export const EDITORIAL_KINDS: readonly EditorialKind[] = ['article', 'menu', 'hub', 'newsletter', 'contributor'];
+
+/**
+ * The kinds the desk's own list and its generic create work in. A contributor's page is written and read on the
+ * contributors' page of the desk, because what only a contributor has does not fit a piece's own form.
+ */
+export const EDITORIAL_PIECE_KINDS: readonly EditorialKind[] = ['article', 'menu', 'hub', 'newsletter'];
 
 export const EDITORIAL_STATES: readonly EditorialState[] = [
   'draft',
@@ -59,8 +71,16 @@ export interface EditorialItem {
   readonly title: string;
   readonly slug: string;
   readonly summary: string | null;
-  /** Who wrote it, or null once that account has been deleted — which is what leaves a piece with no byline. */
+  /**
+   * Who worked on it at the desk, or null once that account has been deleted. **Not the byline**: this is whose
+   * piece it is in the workflow, and `byline` is whose name a reader sees (ED-09, RP.4.3).
+   */
   readonly writerAccountId: string | null;
+  /**
+   * The names under the title, in order, and whether each is a link — which it is only where the desk has published
+   * that contributor's page. Empty where the desk has named nobody.
+   */
+  readonly byline: readonly ContributorByline[];
   readonly createdAt: string;
   readonly updatedAt: string;
   /** When it goes live, while it is scheduled; null in every other state. */
@@ -127,7 +147,11 @@ function moves(value: unknown): EditorialMove[] | null {
   return offered;
 }
 
-function item(value: unknown): EditorialItem | null {
+/**
+ * One piece as the desk answers it. Exported because a contributor's page is a piece too, and its own answer carries
+ * this inside it (`contributor.models.ts`) — one decoder, so the two cannot drift.
+ */
+export function decodeEditorialItemFields(value: unknown): EditorialItem | null {
   const body = record(value);
   if (!body) return null;
 
@@ -137,6 +161,7 @@ function item(value: unknown): EditorialItem | null {
   const scheduledFor = orNull(body['scheduledFor']);
   const publishedAt = orNull(body['publishedAt']);
   const available = moves(body['available']);
+  const byline = decodeContributorBylines(body['byline']);
 
   return text(id) &&
     kind(body['kind']) &&
@@ -151,6 +176,7 @@ function item(value: unknown): EditorialItem | null {
     textOrNull(publishedAt) &&
     whole(version) &&
     available !== null &&
+    byline !== null &&
     flag(body['editable'])
     ? {
         id,
@@ -160,6 +186,7 @@ function item(value: unknown): EditorialItem | null {
         slug,
         summary,
         writerAccountId,
+        byline,
         createdAt,
         updatedAt,
         scheduledFor,
@@ -177,7 +204,7 @@ export function decodeEditorialDesk(value: unknown): EditorialDesk | null {
 
   const items: EditorialItem[] = [];
   for (const row of body['items']) {
-    const decoded = item(row);
+    const decoded = decodeEditorialItemFields(row);
     if (decoded === null) return null;
     items.push(decoded);
   }
@@ -191,7 +218,7 @@ export function decodeEditorialItem(value: unknown): EditorialItemDetail | null 
   const body = record(value);
   if (!body) return null;
 
-  const piece = item(body['item']);
+  const piece = decodeEditorialItemFields(body['item']);
   const reviewNote = orNull(body['reviewNote']);
 
   return piece && textOrNull(reviewNote) ? { item: piece, reviewNote } : null;

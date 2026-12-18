@@ -1,0 +1,262 @@
+<pc-page-head
+  heading="Contributors"
+  lede="The pages whose names go under a piece's title. A page is written here and goes public the way everything else on the desk does: an editor passes it, a publisher publishes it. Until then a byline shows the name and no link."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/app/admin/cms">Editorial desk</a>
+  <button pcPageHeadActions pcButton type="button" (click)="write()">New contributor</button>
+</pc-page-head>
+
+@if (notice(); as said) {
+  <pc-notice tone="success" role="status">{{ said }}</pc-notice>
+}
+
+<pc-toolbar ariaLabel="Filter the contributors" [loading]="listState() === 'loading'">
+  <div pcToolbarFilters pcChipGroup label="Show">
+    <button pcChip type="button" [pressed]="state() === null" (click)="show(null)">Everything</button>
+    @for (option of states; track option) {
+      <button pcChip type="button" [pressed]="state() === option" (click)="show(option)">
+        {{ stateWords[option] }}
+      </button>
+    }
+  </div>
+</pc-toolbar>
+
+<pc-list-shell heading="Contributors" loadingLayout="cards" [state]="listState()" [errorMessage]="errorMessage()">
+  <!-- A refusal that a second try cannot change (no desk role) offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid minColumn="20rem">
+    @for (contributor of contributors(); track contributor.item.id) {
+      <li>
+        <pc-card>
+          <article class="person">
+            <div class="person-marks">
+              <pc-status-pill [tone]="stateTone(contributor.item.state)">
+                {{ stateWords[contributor.item.state] }}
+              </pc-status-pill>
+              <pc-badge [tone]="originTone(contributor.origin)">{{ originWords[contributor.origin] }}</pc-badge>
+            </div>
+            <h3 class="person-name">{{ contributor.item.title }}</h3>
+            <p class="person-slug">/contributors/{{ contributor.item.slug }}</p>
+            @if (contributor.item.summary; as bio) {
+              <p class="person-bio">{{ bio }}</p>
+            }
+            <dl pcFacts layout="inline">
+              <div pcFact label="Byline">
+                {{ contributor.mine ? 'Yours' : contributor.claimed ? 'Somebody’s account' : 'Nobody’s account' }}
+              </div>
+              <div pcFact label="Changed">{{ contributor.item.updatedAt | date: 'medium' }}</div>
+            </dl>
+            <div class="person-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="openContributor(contributor)">
+                {{ contributor.item.editable ? 'Open' : 'Read' }}
+              </button>
+              @if (contributor.item.state === 'published') {
+                <a pcButton variant="text" size="sm" [routerLink]="['/contributors', contributor.item.slug]">
+                  See the page
+                </a>
+              }
+            </div>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  <div pcListShellEmpty>
+    @if (state() !== null) {
+      <pc-empty-state
+        variant="no-results"
+        illustration="search"
+        title="Nothing here"
+        description="No contributor's page is in that state just now."
+      >
+        <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="show(null)">
+          Show everything
+        </button>
+      </pc-empty-state>
+    } @else {
+      <pc-empty-state
+        illustration="article"
+        title="Nobody is credited yet"
+        description="Write a page for the first contributor, and their name can go under a piece."
+      >
+        <button pcEmptyStateActions pcButton type="button" (click)="write()">New contributor</button>
+      </pc-empty-state>
+    }
+  </div>
+
+  <div pcListShellPagination class="pager">
+    <p class="pager-summary" role="status">{{ summary() }}</p>
+    @if (moreProblem()) {
+      <pc-notice tone="error" role="alert">{{ moreMessage() }}</pc-notice>
+    }
+    @if (nextCursor()) {
+      <button
+        pcButton
+        variant="secondary"
+        type="button"
+        [busy]="loadingMore()"
+        [attr.aria-disabled]="loadingMore() || null"
+        (click)="loadMore()"
+      >
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>
+
+@if (writing() || open(); as _drawer) {
+  <pc-drawer
+    [open]="true"
+    [heading]="writing() ? 'New contributor' : (open()?.item?.title ?? 'Contributor')"
+    description="The name a reader sees, the address a byline links to, and the sentence under it. Every move through the workflow is taken on the editorial desk."
+    (closeRequested)="closeDrawer()"
+  >
+    @if (open(); as contributor) {
+      <dl pcFacts layout="stacked">
+        <div pcFact label="State">{{ stateWords[contributor.item.state] }}</div>
+        <div pcFact label="Address">/contributors/{{ contributor.item.slug }}</div>
+        @if (contributor.item.publishedAt; as at) {
+          <div pcFact label="Public since">{{ at | date: 'medium' }}</div>
+        }
+      </dl>
+
+      @if (contributor.item.state !== 'published') {
+        <pc-notice>
+          Nothing is at this address while the page is not published, and a byline to it shows the name without a link.
+          <a routerLink="/app/admin/cms">Take it through the workflow on the desk</a>.
+        </pc-notice>
+      }
+    }
+
+    @if (writeProblem()) {
+      <pc-notice tone="error" role="alert">{{ writeMessage() }}</pc-notice>
+    }
+
+    @if (editable()) {
+      <pc-form-section heading="Who this is" [headingLevel]="3">
+        <pc-field
+          forId="contributor-name"
+          label="Name"
+          hint="The name a reader sees, under a piece's title and at the top of their page."
+          [required]="true"
+          [error]="fieldError()('name')"
+        >
+          <input
+            id="contributor-name"
+            type="text"
+            maxlength="200"
+            [value]="name()"
+            (input)="name.set($any($event.target).value)"
+          />
+        </pc-field>
+
+        <pc-field
+          forId="contributor-slug"
+          label="Address"
+          hint="Lower-case letters, digits and single hyphens. Their page is read at /contributors/<address>."
+          [required]="true"
+          [error]="fieldError()('slug')"
+        >
+          <input
+            id="contributor-slug"
+            type="text"
+            maxlength="120"
+            [value]="slug()"
+            (input)="slug.set($any($event.target).value)"
+          />
+        </pc-field>
+
+        <pc-field
+          forId="contributor-bio"
+          label="The sentence under the name"
+          hint="A sentence or two about them, in their own words where you have them. Optional."
+          [error]="fieldError()('bio')"
+        >
+          <textarea
+            id="contributor-bio"
+            rows="4"
+            maxlength="400"
+            [value]="bio()"
+            (input)="bio.set($any($event.target).value)"
+          ></textarea>
+        </pc-field>
+      </pc-form-section>
+
+      <pc-form-section heading="Where they come from" [headingLevel]="3">
+        <pc-choice-group
+          label="Where they come from"
+          [legend]="true"
+          [options]="originOptions"
+          [value]="chosenOrigin()"
+          (valueChange)="chooseOrigin($event)"
+        />
+
+        <pc-field
+          forId="contributor-site"
+          label="Their own site"
+          hint="An http or https address, linked on their page and credited as theirs. Optional."
+          [error]="fieldError()('externalUrl')"
+        >
+          <input
+            id="contributor-site"
+            type="url"
+            maxlength="300"
+            placeholder="https://example.com/about"
+            [value]="externalUrl()"
+            (input)="externalUrl.set($any($event.target).value)"
+          />
+        </pc-field>
+
+        <!-- The one way an account ever reaches this row, and it is the session's: a request never carries an
+             account id, so this page cannot point a profile at somebody else's. And whose byline a page is, is that
+             account's own to set and to let go, so a page somebody else holds is said rather than offered. -->
+        @if (mayClaim()) {
+          <pc-checkbox
+            label="This is my own byline"
+            hint="Links this page to your account, so the desk can offer it as your byline. Shown to nobody."
+            [checked]="mine()"
+            (checkedChange)="mine.set($event)"
+          />
+        } @else {
+          <p class="claimed">
+            This page is somebody else’s own byline. Only they can claim it or let it go; saving here leaves that
+            exactly as it is.
+          </p>
+        }
+      </pc-form-section>
+    } @else if (open(); as contributor) {
+      <!-- Readable to the whole desk, writable while it is a draft: an editor placing a byline wants to read the
+           page they are crediting. -->
+      <dl pcFacts layout="stacked">
+        <div pcFact label="Where they come from">{{ originWords[contributor.origin] }}</div>
+        @if (contributor.externalUrl; as site) {
+          <div pcFact label="Their own site">{{ site }}</div>
+        }
+        <div pcFact label="The sentence under the name" prose>
+          {{ contributor.item.summary ?? 'Nothing written yet.' }}
+        </div>
+      </dl>
+    }
+
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Close</button>
+      @if (editable()) {
+        @if (writing()) {
+          <button pcButton type="button" [busy]="working()" [attr.aria-disabled]="working() || null" (click)="create()">
+            Write the page
+          </button>
+        } @else {
+          <button pcButton type="button" [busy]="working()" [attr.aria-disabled]="working() || null" (click)="save()">
+            Save
+          </button>
+        }
+      }
+    </div>
+  </pc-drawer>
+}

@@ -2,7 +2,9 @@ import { Routes } from '@angular/router';
 
 import { SiteFrameComponent } from './core/frame/site-frame.component';
 import { HUB_KINDS } from './models/hub.models';
+import { articlePageResolver } from './public/article/article-page.resolver';
 import { browsePageResolver } from './public/browse/browse-page.resolver';
+import { contributorPageResolver } from './public/contributor/contributor-page.resolver';
 import { homePageResolver } from './public/home/home-page.resolver';
 import { hubPageResolver } from './public/hub/hub-page.resolver';
 import { profilePageResolver } from './public/profile/profile-page.resolver';
@@ -79,6 +81,24 @@ const pages: Routes = [
     resolve: { profile: profilePageResolver },
     runGuardsAndResolvers: 'paramsChange',
     loadComponent: () => import('./public/profile/profile-page.component').then((m) => m.ProfilePageComponent),
+  },
+  {
+    // An article (ED-02, RP.4.4): read before the page renders, which also sets the response's 404 or 503, and with
+    // it the card for every recipe it embeds — read from Search in one request, so the title, the rating and the
+    // picture a reader sees are live rather than a copy.
+    path: 'articles/:slug',
+    resolve: { article: articlePageResolver },
+    runGuardsAndResolvers: 'paramsChange',
+    loadComponent: () => import('./public/article/article-page.component').then((m) => m.ArticlePageComponent),
+  },
+  {
+    // A contributor's page (ED-09, RP.4.3): what a byline links to, read before the page renders, which also sets
+    // the response's 404 or 503. The address and the API route say the same word, as a hub's and a profile's do.
+    path: 'contributors/:slug',
+    resolve: { contributor: contributorPageResolver },
+    runGuardsAndResolvers: 'paramsChange',
+    loadComponent: () =>
+      import('./public/contributor/contributor-page.component').then((m) => m.ContributorPageComponent),
   },
   {
     // The design-system showcase (RP.0.4): every part of @pantry-cooks/ui, server-rendered so each is proven safe

@@ -182,10 +182,40 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   account's deletion clears the writer and keeps the piece, as a recipe keeps its place and loses its byline
   (PC-137's rule); the editor's last words go with the writer they were written to, because there is nobody left to
   read them.
-- Articles embed **live** recipe cards (title, rating, image read at render), never a stale copy.
+- **An article is its head and the blocks it is built from** (ED-02, RP.4.4,
+  `rp-4-4-articles-recipe-cards.md`): `editorial.ArticleBlocks`, one row per block, with a kind from a published
+  closed list — `heading`, `paragraph`, `list`, `recipe`, `note` — and a position renumbered from 0 on every save.
+  A save replaces the whole body and an omitted `blocks` leaves it exactly as it is (PC-116's rule); a list's items
+  are its text one per line, and the read answers them as items so no page splits anything (PC-383). It is written on
+  the article's own page, because a body does not fit a drawer, while its byline and every move stay on the desk —
+  one state machine, one place each (PC-385).
+- Articles embed **live** recipe cards (title, rating, image read at render), never a stale copy: a `recipe` block
+  holds the recipe's **id and nothing else**, so there is no column in the `editorial` schema a copy could live in,
+  and every card on a page is read from **Search** in one request when the page renders —
+  `GET /api/v1/search/recipes/cards?ids=` — which is the same card the home feed, the search page and every hub draw
+  (PC-384). A recipe that has left the public is not in Search's answer, so the page draws no card for it; a Search
+  that did not answer costs the cards and not the article.
 - Curated menus and seasonal hubs are scheduled content; adding a menu to a plan is idempotent.
 - Every video publishes with captions.
-- Bylines link to a profile only when it is public.
+- **A piece's byline is the contributors the desk credits** (ED-09, RP.4.3, `rp-4-3-bylines-contributors.md`): one
+  row per name per piece, in reading order, each naming a contributor's own page — `editorial.EditorialItems` of kind
+  `contributor`, whose title is the name, whose slug is the address and whose standfirst is the sentence under it,
+  with `editorial.Contributors` beside it for where they come from, their own site, and the account whose byline it is
+  where there is one (PC-375, PC-376). A contributor is **Editorial's row and not a cook's profile**, because a
+  PantryPress creator can be bylined and has no PantryCooks account at all; neither byline is read from the other.
+  A byline is **not** the piece's writer: `WriterAccountId` is who worked on it at the desk, and a byline is whose
+  name a reader sees (PC-377).
+- **Bylines link to a profile only when it is public**, which here means the desk has published that contributor's
+  page: a draft, one in review, one approved and one archived all carry the name with **no link**, and
+  `/api/v1/contributors/{slug}` answers them the same 404 as an address nobody has taken. The server says whether a
+  name is a link (`linked`), so no page reads a state to decide (PC-378, PC-381). A page becomes public the way
+  everything else on this desk does, which is also what stops anybody publishing their own bio: `approve` is refused
+  to a piece's own writer. A contributor's page carries no byline of its own — it is what a byline points at — and no
+  picture at all, as a cook's byline carries none (PC-348's rule).
+- A contributor's page names **the session's account or none**, never an account id from a request, and an account's
+  deletion clears the link and keeps the page (`AccountErasure.Anonymize`, PC-379) — unlike a cook's profile, which
+  goes with them (PC-350), because the desk wrote this one and answers for it. A kind whose body is its own is made at
+  its own route, not the desk's generic create (PC-380).
 
 ## Sponsored and affiliate
 

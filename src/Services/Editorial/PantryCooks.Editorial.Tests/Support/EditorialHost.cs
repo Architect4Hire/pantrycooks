@@ -10,6 +10,8 @@ using PantryCooks.Editorial.Contracts;
 using PantryCooks.Editorial.Domain;
 using PantryCooks.Editorial.Domain.Facade;
 using PantryCooks.Editorial.Domain.Gateways.Recipes;
+using PantryCooks.Editorial.Domain.Managers.Articles;
+using PantryCooks.Editorial.Domain.Managers.Contributors;
 using PantryCooks.Editorial.Domain.Managers.TestKitchen;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 using PantryCooks.Identity.Contracts;
@@ -143,6 +145,142 @@ public sealed class EditorialHost : IAsyncDisposable
             var test = await context.Set<RecipeTest>().AsNoTracking().SingleAsync(row => row.RecipeId == recipeId);
             return (test.TestedAt, test.Notes, test.TesterAccountId, test.RecipeTitle, test.RecipeSlug, test.Version);
         });
+
+    /// <summary>One call to the desk's articles (ED-02, RP.4.4).</summary>
+    public Task<T> Articles<T>(Func<IArticleDeskFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IArticleDeskFacade>()));
+
+    /// <summary>One call to an article's public page, as a visitor makes it.</summary>
+    public Task<OperationResult<ArticlePageServiceModel>> PublicArticleAsync(string? slug) =>
+        Host.InScopeAsync(provider =>
+            provider.GetRequiredService<IArticlePageFacade>().ReadAsync(slug, CancellationToken.None));
+
+    /// <summary>Every published article, as the sitemap reads them.</summary>
+    public Task<ArticleSitemapServiceModel> ArticleSitemapAsync() =>
+        Host.InScopeAsync(provider =>
+            provider.GetRequiredService<IArticlePageFacade>().SitemapAsync(CancellationToken.None));
+
+    /// <summary>One article as the desk reads it, which must be there.</summary>
+    public async Task<ArticleDeskServiceModel> ReadArticleAsync(Guid itemId)
+    {
+        var read = await Articles(desk => desk.GetAsync(itemId, CancellationToken.None));
+        Assert.True(read.Succeeded, read.Error?.Code);
+        return read.Value!;
+    }
+
+    /// <summary>Saves an article's head and body, which must succeed.</summary>
+    public async Task<ArticleDeskServiceModel> SavedArticleAsync(
+        Guid itemId,
+        int version,
+        string title,
+        string? slug = null,
+        string? summary = null,
+        IReadOnlyList<ArticleBlockViewModel>? blocks = null)
+    {
+        var saved = await Articles(desk => desk.SaveAsync(
+            itemId, new SaveArticleViewModel(version, title, slug, summary, blocks), CancellationToken.None));
+
+        Assert.True(saved.Succeeded, saved.Error?.Code);
+        return saved.Value!;
+    }
+
+    /// <summary>
+    /// An article the desk has published, with the body given: drafted by a writer, passed by an editor and
+    /// published by a publisher, which is the only way a page becomes public.
+    /// </summary>
+    public async Task<ArticleDeskServiceModel> ArticlePublishedAsync(
+        string slug = "braising-explained",
+        string title = "Braising, explained",
+        string? summary = "Low, slow and covered.",
+        IReadOnlyList<ArticleBlockViewModel>? blocks = null)
+    {
+        var draft = await AsWriter().DraftedAsync(title: title, slug: slug, summary: summary);
+        var written = await SavedArticleAsync(draft.Id, draft.Version, title, slug, summary, blocks);
+        var submitted = await MovedAsync(written.Item.Id, written.Item.Version, EditorialTransitions.Submit);
+        var approved = await AsEditor().MovedAsync(submitted.Id, submitted.Version, EditorialTransitions.Approve);
+        await AsPublisher().MovedAsync(approved.Id, approved.Version, EditorialTransitions.Publish);
+
+        return await ReadArticleAsync(draft.Id);
+    }
+
+    /// <summary>One article's block rows straight from the database, in reading order.</summary>
+    public Task<List<(string Kind, int Position, string? Text, bool? Ordered, Guid? RecipeId)>> BlockRowsAsync(
+        Guid itemId) =>
+        Host.QueryAsync(async context => await context.Set<ArticleBlock>()
+            .AsNoTracking()
+            .Where(row => row.ItemId == itemId)
+            .OrderBy(row => row.Position)
+            .Select(row => new ValueTuple<string, int, string?, bool?, Guid?>(
+                row.Kind, row.Position, row.Text, row.Ordered, row.RecipeId))
+            .ToListAsync());
+
+    /// <summary>One call to the desk's contributors (ED-09, RP.4.3).</summary>
+    public Task<T> Contributors<T>(Func<IContributorDeskFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IContributorDeskFacade>()));
+
+    /// <summary>One call to a contributor's public page, as a visitor makes it.</summary>
+    public Task<OperationResult<ContributorPageServiceModel>> PublicContributorAsync(string? slug) =>
+        Host.InScopeAsync(provider =>
+            provider.GetRequiredService<IContributorPageFacade>().ReadAsync(slug, CancellationToken.None));
+
+    /// <summary>Creates a contributor's page as a draft, which must succeed.</summary>
+    public async Task<ContributorServiceModel> ContributorDraftedAsync(
+        string name = "Ana Reyes",
+        string slug = "ana-reyes",
+        string? bio = "Ana writes about bread.",
+        string origin = ContributorOrigins.Staff,
+        string? externalUrl = null,
+        bool? mine = null)
+    {
+        var created = await Contributors(desk => desk.CreateAsync(
+            new CreateContributorViewModel(name, slug, bio, origin, externalUrl, mine), CancellationToken.None));
+
+        Assert.True(created.Succeeded, created.Error?.Code);
+        return created.Value!;
+    }
+
+    /// <summary>
+    /// A contributor's page the desk has published: drafted by a writer, passed by an editor and published by a
+    /// publisher, which is the only way a name becomes public (the prompt's restriction).
+    /// </summary>
+    public async Task<ContributorServiceModel> ContributorPublishedAsync(
+        string name = "Ana Reyes", string slug = "ana-reyes", string origin = ContributorOrigins.Staff)
+    {
+        var draft = await AsWriter().ContributorDraftedAsync(name, slug, origin: origin);
+        var submitted = await MovedAsync(draft.Item.Id, draft.Item.Version, EditorialTransitions.Submit);
+        var approved = await AsEditor().MovedAsync(submitted.Id, submitted.Version, EditorialTransitions.Approve);
+        var published = await AsPublisher().MovedAsync(approved.Id, approved.Version, EditorialTransitions.Publish);
+
+        return await ReadContributorAsync(published.Id);
+    }
+
+    /// <summary>One contributor as the desk reads them, which must be there.</summary>
+    public async Task<ContributorServiceModel> ReadContributorAsync(Guid itemId)
+    {
+        var read = await Contributors(desk => desk.GetAsync(itemId, CancellationToken.None));
+        Assert.True(read.Succeeded, read.Error?.Code);
+        return read.Value!;
+    }
+
+    /// <summary>One contributor's body straight from the database, for a test about what was written.</summary>
+    public Task<(Guid? Account, string Origin, string? ExternalUrl)> ContributorRowAsync(Guid itemId) =>
+        Host.QueryAsync(async context =>
+        {
+            var body = await context.Set<EditorialContributor>()
+                .AsNoTracking()
+                .SingleAsync(row => row.ItemId == itemId);
+
+            return (body.AccountId, body.Origin, body.ExternalUrl);
+        });
+
+    /// <summary>One piece's byline rows straight from the database, in reading order.</summary>
+    public Task<List<(Guid ContributorItemId, int Position)>> BylineRowsAsync(Guid itemId) =>
+        Host.QueryAsync(async context => await context.Set<EditorialByline>()
+            .AsNoTracking()
+            .Where(row => row.ItemId == itemId)
+            .OrderBy(row => row.Position)
+            .Select(row => new ValueTuple<Guid, int>(row.ContributorItemId, row.Position))
+            .ToListAsync());
 
     /// <summary>One call to the desk.</summary>
     public Task<T> Desk<T>(Func<IEditorialDeskFacade, Task<T>> call) =>

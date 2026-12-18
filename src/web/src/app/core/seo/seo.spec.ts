@@ -12,6 +12,8 @@ import {
   decodeRecipeSitemapPage,
   escapeXml,
   decodeSitemapHubs,
+  articlesSitemapXml,
+  decodeArticleSitemap,
   pagesSitemapXml,
   recipeSitemapPageOf,
   recipesSitemapXml,
@@ -73,6 +75,44 @@ describe('sitemaps', () => {
     );
     // A site with no recipes yet still has its pages' sitemap, and says nothing false about recipes.
     expect(sitemapIndexXml(ORIGIN, { pageSize: 50000, pages: [] })).not.toContain('recipes-');
+  });
+
+  it('names the articles’ file only where there are articles to list (ED-02, RP.4.4)', () => {
+    const recipes = { pageSize: 50000, pages: [] };
+    const articles = { entries: [{ slug: 'braising-explained', lastModified: '2026-12-11T09:00:00.000Z' }] };
+
+    expect(sitemapIndexXml(ORIGIN, recipes, articles)).toContain(
+      `<sitemap><loc>${ORIGIN}/sitemaps/articles.xml</loc><lastmod>2026-12-11T09:00:00.000Z</lastmod></sitemap>`,
+    );
+
+    // A site with no articles has no empty file in its index, and an Editorial that did not answer costs the file
+    // its place rather than sending a crawler to a dead end.
+    expect(sitemapIndexXml(ORIGIN, recipes, { entries: [] })).not.toContain('articles.xml');
+    expect(sitemapIndexXml(ORIGIN, recipes, null)).not.toContain('articles.xml');
+  });
+
+  it('lists each article at its canonical URL with its last change', () => {
+    const xml = articlesSitemapXml(ORIGIN, {
+      entries: [{ slug: 'braising-explained', lastModified: '2026-12-11T09:00:00.000Z' }],
+    });
+
+    expect(xml).toContain(
+      `<url><loc>${ORIGIN}/articles/braising-explained</loc><lastmod>2026-12-11T09:00:00.000Z</lastmod></url>`,
+    );
+  });
+
+  it('reads Editorial’s articles and leaves out a row it cannot read', () => {
+    const read = decodeArticleSitemap({
+      entries: [
+        { slug: 'braising-explained', lastModified: '2026-12-11T09:00:00Z' },
+        { slug: 'Not A Slug', lastModified: '2026-12-11T09:00:00Z' },
+        { slug: 'no-instant', lastModified: 'whenever' },
+      ],
+    });
+
+    // One unreadable row must not take every article out of the index.
+    expect(read?.entries.map((entry) => entry.slug)).toEqual(['braising-explained']);
+    expect(decodeArticleSitemap({})).toBeNull();
   });
 
   it('lists each recipe at its canonical URL with its last change, and the home page in the pages’ sitemap', () => {
@@ -195,6 +235,20 @@ describe('cleanPublicPath', () => {
     expect(cleanPublicPath('/ingredients/Tofu-Tempeh/')).toBe('/ingredients/tofu-tempeh');
     expect(cleanPublicPath('/occasions/thanksgiving')).toBeNull();
     expect(cleanPublicPath('/browse/')).toBe('/browse');
+  });
+
+  it('puts a contributor’s address in lower case, so a byline’s page has one address (ED-09, RP.4.3)', () => {
+    // Editorial holds every slug lower case and refuses a capital outright, so without this a capitalised link to a
+    // byline's page would 404 where a capitalised link to a recipe redirects.
+    expect(cleanPublicPath('/contributors/Ana-Reyes')).toBe('/contributors/ana-reyes');
+    expect(cleanPublicPath('/contributors/jo-fenwick/')).toBe('/contributors/jo-fenwick');
+    expect(cleanPublicPath('/contributors/ana-reyes')).toBeNull();
+  });
+
+  it('puts an article’s address in lower case, so an article has one address (ED-02, RP.4.4)', () => {
+    expect(cleanPublicPath('/articles/Braising-Explained')).toBe('/articles/braising-explained');
+    expect(cleanPublicPath('/articles/braising-explained/')).toBe('/articles/braising-explained');
+    expect(cleanPublicPath('/articles/braising-explained')).toBeNull();
   });
 
   it('never sends a visitor to another host', () => {

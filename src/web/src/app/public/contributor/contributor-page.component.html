@@ -1,0 +1,56 @@
+<section class="contributor">
+  <!-- One head for every state: nobody at this address and could-not-load change its heading rather than adding a
+       second one. -->
+  <pc-page-head [heading]="heading()" [lede]="contributor()?.bio ?? ''">
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">Home</a>
+  </pc-page-head>
+
+  @switch (outcome().kind) {
+    @case ('not-found') {
+      <pc-notice>
+        Nobody writes for PantryCooks at this address. It may have a typo, or the page may not be published.
+        <a routerLink="/">Go to the home page</a>.
+      </pc-notice>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error">
+        PantryCooks couldn’t load this page just now. Nothing is wrong with it; try again in a moment.
+      </pc-notice>
+      <p class="again"><a pcButton variant="secondary" [href]="here">Try again</a></p>
+    }
+  }
+
+  @if (contributor(); as contributor) {
+    <!-- Who this is: the avatar draws their initials, because a contributor's page carries no picture yet. -->
+    <div class="who">
+      <pc-avatar size="lg" [name]="contributor.name" [decorative]="true" />
+      <div class="said">
+        <p class="origin">{{ originWords[contributor.origin] }}</p>
+        @if (sinceWords(contributor.publishedAt); as since) {
+          <p class="since">{{ since }}</p>
+        }
+      </div>
+    </div>
+
+    @if (contributor.externalUrl; as site) {
+      <dl pcFacts layout="across" aria-label="Elsewhere">
+        <div pcFact [label]="siteWords[contributor.origin]">
+          <!-- Somebody else's site, linked and not vouched for: `nofollow` says this page does not pass its standing
+               on, and `noopener` keeps the new tab out of this one. -->
+          <a [href]="site" rel="nofollow noopener" target="_blank">{{ site }}</a>
+        </div>
+      </dl>
+    }
+
+    <pc-topic-card heading="Their work">
+      <pc-empty-state
+        variant="first-use"
+        illustration="article"
+        title="Nothing to read here yet"
+        [description]="
+          contributor.name + '’s articles will be listed here once PantryCooks publishes pages for them to sit on.'
+        "
+      />
+    </pc-topic-card>
+  }
+</section>

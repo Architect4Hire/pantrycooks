@@ -24,6 +24,12 @@ public interface IRecipeSearchFacade
     /// included and none excluded (RP.1.15) and carry every facet value chosen (RP.1.16) — with the facets' counts
     /// beside it on the first page.
     /// </summary>
+    /// <summary>
+    /// The cards for a named set of recipes, in the order they were given (ED-02, RP.4.4): read out of Search's own
+    /// copy, which is the same card the home feed, the search page and every hub draw.
+    /// </summary>
+    Task<OperationResult<RecipeCardsServiceModel>> CardsAsync(string? ids, CancellationToken cancellationToken);
+
     Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
         RecipeSearchViewModel asked, CancellationToken cancellationToken);
 }
@@ -106,6 +112,13 @@ public interface ISearchIndexingFacade
 
 internal sealed class RecipeSearchFacade(IRecipeSearchBusiness search, IAnalyticsLog analytics) : IRecipeSearchFacade
 {
+    /// <summary>
+    /// Nothing is recorded in the funnel: a page drawing the cards it was already going to draw is not a search
+    /// somebody made, and a count of them would be a count of renders (`.claude/rules/analytics.md`).
+    /// </summary>
+    public Task<OperationResult<RecipeCardsServiceModel>> CardsAsync(string? ids, CancellationToken cancellationToken) =>
+        search.CardsAsync(ids, cancellationToken);
+
     public async Task<OperationResult<RecipeSearchServiceModel>> SearchAsync(
         RecipeSearchViewModel asked, CancellationToken cancellationToken)
     {

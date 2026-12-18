@@ -9,6 +9,7 @@ export const KIND_WORDS: Readonly<Record<EditorialKind, string>> = {
   menu: 'Menu',
   hub: 'Hub',
   newsletter: 'Newsletter',
+  contributor: 'Contributor',
 };
 
 export const STATE_WORDS: Readonly<Record<EditorialState, string>> = {

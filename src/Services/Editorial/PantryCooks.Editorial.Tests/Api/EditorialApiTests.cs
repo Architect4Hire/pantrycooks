@@ -4,6 +4,8 @@ using System.Text.Json;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Editorial.Contracts;
+using PantryCooks.Editorial.Domain.Managers.Articles;
+using PantryCooks.Editorial.Domain.Managers.Contributors;
 using PantryCooks.Editorial.Domain.Managers.TestKitchen;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 using PantryCooks.Editorial.Tests.Support;
@@ -21,6 +23,14 @@ public sealed class EditorialApiTests(EditorialApiFactory api) : IClassFixture<E
     private const string Kitchen = "/api/v1/admin/cms/recipe-tests";
 
     private const string Audit = "/api/v1/admin/editorial/audit";
+
+    private const string Desk = "/api/v1/admin/cms/contributors";
+
+    private const string Contributors = "/api/v1/contributors";
+
+    private const string Articles = "/api/v1/articles";
+
+    private const string ArticleSitemap = "/api/v1/sitemaps/articles";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -58,6 +68,10 @@ public sealed class EditorialApiTests(EditorialApiFactory api) : IClassFixture<E
         // its verdicts (ED-01, RP.4.2), which the whole desk reads as well.
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Cms, Cancel)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Kitchen, Cancel)).StatusCode);
+
+        // And the contributors, whose names go under a piece's title (ED-09, RP.4.3): the desk is a shared
+        // workspace, so every role reads them.
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Desk, Cancel)).StatusCode);
     }
 
     [Fact]
@@ -282,6 +296,139 @@ public sealed class EditorialApiTests(EditorialApiFactory api) : IClassFixture<E
         // A publisher's own actions are not a publisher's to review (.claude/rules/auth.md, "Authorization").
         Assert.Equal(HttpStatusCode.Forbidden, (await publisher.GetAsync(Audit, Cancel)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(Audit, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_desks_contributors_are_refused_to_a_visitor_a_cook_and_a_service()
+    {
+        using var visitor = api.Anonymous();
+        using var cook = api.AsUser();
+        using var service = api.AsService("recipes");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(Desk, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cook.GetAsync(Desk, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync(Desk, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_writer_makes_a_contributors_page_over_http_and_the_answer_says_where_to_read_it()
+    {
+        using var writer = api.AsWriter();
+        var slug = $"ana-{Guid.NewGuid():N}";
+
+        using var created = await writer.PostAsJsonAsync(
+            Desk,
+            new CreateContributorViewModel(
+                "Ana Reyes", slug, "Ana writes about bread.", ContributorOrigins.Staff, null, true),
+            Json,
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var contributor = (await created.Content.ReadFromJsonAsync<ContributorServiceModel>(Json, Cancel))!;
+
+        Assert.Equal(EditorialKinds.Contributor, contributor.Item.Kind);
+        Assert.Equal(EditorialStates.Draft, contributor.Item.State);
+        Assert.Equal(ContributorOrigins.Staff, contributor.Origin);
+        Assert.True(contributor.Mine);
+        Assert.Equal($"{Desk}/{contributor.Item.Id}", created.Headers.Location?.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task A_contributors_public_page_is_anonymous_and_is_a_404_until_the_desk_publishes_it()
+    {
+        using var writer = api.AsWriter();
+        using var visitor = api.Anonymous();
+        var slug = $"sam-{Guid.NewGuid():N}";
+
+        using var created = await writer.PostAsJsonAsync(
+            Desk,
+            new CreateContributorViewModel("Sam Okafor", slug, null, ContributorOrigins.PantryPress, null, null),
+            Json,
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var waiting = await visitor.GetAsync($"{Contributors}/{slug}", Cancel);
+        var problem = JsonDocument.Parse(await waiting.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        // A byline links to a profile only when it is public, so until then there is nothing at the address — the
+        // same 404 as an address nobody has taken.
+        Assert.Equal(HttpStatusCode.NotFound, waiting.StatusCode);
+        Assert.Equal(ContributorErrorCodes.NotFound, problem.GetProperty("code").GetString());
+        Assert.Equal("none", problem.GetProperty("retry").GetString());
+    }
+
+    [Fact]
+    public async Task An_articles_public_page_is_anonymous_and_is_a_404_until_the_desk_publishes_it()
+    {
+        using var writer = api.AsWriter();
+        using var visitor = api.Anonymous();
+        var slug = $"braising-{Guid.NewGuid():N}";
+
+        using var created = await writer.PostAsJsonAsync(
+            Cms,
+            new CreateEditorialItemViewModel(EditorialKinds.Article, "Braising, explained", slug, null),
+            Json,
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var piece = (await created.Content.ReadFromJsonAsync<EditorialItemDetailServiceModel>(Json, Cancel))!.Item;
+
+        using var written = await writer.PutAsJsonAsync(
+            $"/api/v1/admin/cms/articles/{piece.Id}",
+            new SaveArticleViewModel(
+                piece.Version,
+                "Braising, explained",
+                slug,
+                null,
+                [new ArticleBlockViewModel("paragraph", "Low, slow and covered.", null, null, null)]),
+            Json,
+            Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, written.StatusCode);
+        var article = (await written.Content.ReadFromJsonAsync<ArticleDeskServiceModel>(Json, Cancel))!;
+        Assert.Equal(["paragraph"], article.Blocks.Select(block => block.Kind));
+
+        using var waiting = await visitor.GetAsync($"{Articles}/{slug}", Cancel);
+        var problem = JsonDocument.Parse(await waiting.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        // The page is what a reader reads, and it exists only once the desk has published the article.
+        Assert.Equal(HttpStatusCode.NotFound, waiting.StatusCode);
+        Assert.Equal(ArticleErrorCodes.NotFound, problem.GetProperty("code").GetString());
+        Assert.Equal("none", problem.GetProperty("retry").GetString());
+    }
+
+    [Fact]
+    public async Task The_desks_articles_are_refused_to_a_visitor_a_cook_and_a_service()
+    {
+        using var visitor = api.Anonymous();
+        using var cook = api.AsUser();
+        using var service = api.AsService("search");
+        var id = Guid.CreateVersion7();
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await visitor.GetAsync($"/api/v1/admin/cms/articles/{id}", Cancel)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await cook.GetAsync($"/api/v1/admin/cms/articles/{id}", Cancel)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await service.GetAsync($"/api/v1/admin/cms/articles/{id}", Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_articles_sitemap_is_anonymous_and_answers_a_list_a_crawler_file_is_built_from()
+    {
+        using var visitor = api.Anonymous();
+
+        using var read = await visitor.GetAsync(ArticleSitemap, Cancel);
+
+        // Each owning service answers its own part of the sitemap, anonymously, as Recipes' does (RP.1.12).
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        Assert.NotNull(await read.Content.ReadFromJsonAsync<ArticleSitemapServiceModel>(Json, Cancel));
     }
 
     [Fact]

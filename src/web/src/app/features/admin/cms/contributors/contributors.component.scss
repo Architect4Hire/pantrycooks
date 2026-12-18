@@ -1,0 +1,55 @@
+:host {
+  display: contents;
+}
+
+/* One contributor's card: its marks, the name, the address, the sentence, its facts and its actions. */
+.person {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.person-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  align-items: center;
+}
+
+.person-name {
+  margin: 0;
+  font-size: var(--pc-font-size-lg);
+}
+
+.person-slug {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.person-bio {
+  margin: 0;
+}
+
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  align-items: center;
+}
+
+.pager {
+  display: grid;
+  gap: var(--pc-space-3);
+  justify-items: start;
+}
+
+.pager-summary {
+  margin: 0;
+  color: var(--pc-text-muted);
+}
+
+.claimed {
+  margin: 0;
+  color: var(--pc-text-muted);
+}

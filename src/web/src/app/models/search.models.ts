@@ -137,6 +137,26 @@ export function decodeSearchResult(value: unknown): SearchResult | null {
   };
 }
 
+/**
+ * The cards for a named set of recipes (`GET /api/v1/search/recipes/cards`, ED-02, RP.4.4), in the order they were
+ * asked for. A recipe Search's copy does not hold is not in the answer, so an article naming one that has left the
+ * public simply has one card fewer — which is why the page matches each card to its block by id rather than by
+ * position.
+ */
+export function decodeSearchCards(value: unknown): SearchResult[] | null {
+  const r = record(value);
+  if (!r || !Array.isArray(r['recipes'])) return null;
+
+  const cards: SearchResult[] = [];
+  for (const row of r['recipes']) {
+    const card = decodeSearchResult(row);
+    if (card === null) return null;
+    cards.push(card);
+  }
+
+  return cards;
+}
+
 /** A list of words, or null when it is not one. An absent list is none: a server before RP.1.15 sends none. */
 function words(value: unknown): string[] | null {
   if (value === undefined || value === null) return [];

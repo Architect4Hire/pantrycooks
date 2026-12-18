@@ -8,6 +8,8 @@ import {
   PcCardComponent,
   PcCardGridComponent,
   PcChipComponent,
+  PcComboboxComponent,
+  PcComboboxOption,
   PcChipGroupComponent,
   PcChoiceGroupComponent,
   PcChoiceOption,
@@ -23,12 +25,16 @@ import {
   PcPageHeadComponent,
   PcSelectFieldComponent,
   PcStatusPillComponent,
+  PcTokenChipComponent,
   PcToolbarComponent,
 } from '@pantry-cooks/ui';
 
 import { Problem } from '../../../../models/account.models';
+import { ContributorByline } from '../../../../models/byline.models';
+import { DeskContributor } from '../../../../models/contributor.models';
 import {
   EDITORIAL_KINDS,
+  EDITORIAL_PIECE_KINDS,
   EDITORIAL_STATES,
   EditorialItem,
   EditorialItemDetail,
@@ -49,7 +55,9 @@ import { KIND_WORDS, STATE_WORDS, VERB_SENTENCES, VERB_WORDS, deskRefusal, kindT
  * a page that worked out for itself which moves a state allows would be a second copy of the workflow, and the second
  * copy is the one a writer would be judged by.
  *
- * A piece's own page arrives with its body: an article's blocks are RP.4.4's, and three fields do not need a page.
+ * A piece's own page arrives with its body. An article has one (ED-02, RP.4.4) and a contributor's page is one
+ * (ED-09, RP.4.3), so the drawer sends each of those to it and keeps what is every piece's: its byline, and every
+ * move through the workflow.
  */
 @Component({
   selector: 'pc-cms-desk',
@@ -65,6 +73,7 @@ import { KIND_WORDS, STATE_WORDS, VERB_SENTENCES, VERB_WORDS, deskRefusal, kindT
     PcChipComponent,
     PcChipGroupComponent,
     PcChoiceGroupComponent,
+    PcComboboxComponent,
     PcDrawerComponent,
     PcEmptyStateComponent,
     PcFactComponent,
@@ -76,6 +85,7 @@ import { KIND_WORDS, STATE_WORDS, VERB_SENTENCES, VERB_WORDS, deskRefusal, kindT
     PcPageHeadComponent,
     PcSelectFieldComponent,
     PcStatusPillComponent,
+    PcTokenChipComponent,
     PcToolbarComponent,
   ],
   templateUrl: './cms-desk.component.html',
@@ -85,7 +95,13 @@ export class CmsDeskComponent {
   private readonly api = inject(EditorialApiService);
 
   protected readonly states = EDITORIAL_STATES;
+  /** Every kind, for the filter: a contributor's page is on this desk like everything else. */
   protected readonly kinds = EDITORIAL_KINDS;
+  /**
+   * The kinds this drawer writes. A contributor's page is made on the contributors' page, which takes what only a
+   * contributor has; the server refuses one made here, and offering it would be a button that cannot work.
+   */
+  protected readonly writableKinds = EDITORIAL_PIECE_KINDS;
   protected readonly kindWords = KIND_WORDS;
   protected readonly stateWords = STATE_WORDS;
   protected readonly verbWords = VERB_WORDS;
@@ -130,6 +146,24 @@ export class CmsDeskComponent {
   protected readonly standfirst = signal('');
 
   /**
+   * The names under the open piece's title, in reading order (ED-09, RP.4.3). Changed here and sent with the piece's
+   * own Save, because a byline is one of a piece's fields.
+   */
+  protected readonly byline = signal<readonly ContributorByline[]>([]);
+  /**
+   * Whether the byline has been changed since the drawer opened. A save sends the names **only then**: an untouched
+   * byline is left out, which the server reads as "leave the names alone", and an empty list is what clears them
+   * (PC-116's rule). Without it a save about the standfirst would send whatever the drawer happened to hold — and an
+   * answer that carried no `byline` at all reads as none, so one malformed read would un-credit everybody. Found by
+   * @test-gap-analyzer.
+   */
+  private readonly bylineTouched = signal(false);
+  /** The contributors the desk holds, read once a drawer that can change a byline is opened. */
+  private readonly contributors = signal<readonly DeskContributor[]>([]);
+  private contributorsRead = false;
+  protected readonly bylineProblem = signal<Problem | null>(null);
+
+  /**
    * What has been typed about a piece and not yet sent, by piece id: the editor's words, and the fields of a draft
    * being changed. Kept so that closing the drawer — by Escape, by the scrim or by Close — destroys nothing the
    * server cannot answer again (`.claude/rules/frontend.md`: unsaved edits survive a recoverable error).
@@ -137,7 +171,10 @@ export class CmsDeskComponent {
    * The drawer does not yet *ask* before discarding, which `DESIGN-SYSTEM.md` wants through `ConfirmService`; that
    * service does not exist in this workspace, so no page can, and the prompt that builds it takes this over.
    */
-  private readonly typed = new Map<string, { title: string; slug: string; standfirst: string; note: string }>();
+  private readonly typed = new Map<
+    string,
+    { title: string; slug: string; standfirst: string; note: string; byline: readonly ContributorByline[] }
+  >();
 
   /** The new piece's own fields, kept while its drawer is shut so a cancelled draft is not retyped. */
   private newPiece: { title: string; slug: string; standfirst: string } | null = null;
@@ -165,6 +202,35 @@ export class CmsDeskComponent {
     return move ? [move.verb] : [];
   });
   protected readonly fieldError = computed(() => (field: string) => this.moveProblem()?.fieldErrors[field]?.[0] ?? '');
+
+  /** Whether the piece in the drawer is a contributor's own page, whose fields are written on their own page. */
+  protected readonly isContributor = computed(() => this.open()?.item.kind === 'contributor');
+
+  /**
+   * Whether it is an article, whose head and body are written on its own page (ED-02, RP.4.4): a body does not fit a
+   * drawer, and two places to retitle one piece would be two answers to one question (PC-385). Its byline is set
+   * here, because every piece's is.
+   */
+  protected readonly isArticle = computed(() => this.open()?.item.kind === 'article');
+
+  /** The contributors not already named, as the combobox takes them, with where each page stands beside the name. */
+  protected readonly bylineOptions = computed<readonly PcComboboxOption[]>(() => {
+    const named = new Set(this.byline().map((name) => name.id));
+    return this.contributors()
+      .filter((contributor) => !named.has(contributor.item.id))
+      .map((contributor) => ({
+        id: contributor.item.id,
+        label: contributor.item.title,
+        detail:
+          contributor.item.state === 'published'
+            ? `/contributors/${contributor.item.slug}`
+            : `${this.stateWords[contributor.item.state]} — the name will show without a link`,
+      }));
+  });
+
+  protected readonly bylineMessage = computed(() =>
+    deskRefusal(this.bylineProblem(), 'The contributors could not be read.'),
+  );
 
   /**
    * What is wrong with the fields as a whole, where the server refused the piece itself rather than one field — and
@@ -252,6 +318,59 @@ export class CmsDeskComponent {
     void this.load();
   }
 
+  /**
+   * Reads the desk's contributors once, for the byline picker. Said rather than left blank where it could not be
+   * read: a picker with no names in it and no explanation reads as "there are no contributors".
+   */
+  private async readContributors(): Promise<void> {
+    if (this.contributorsRead) return;
+
+    // As many names as the server answers at once (`EditorialPaging.MaxPageSize`), rather than one screen of them: a
+    // picker holding only the 25 most recently changed contributors cannot byline the twenty-sixth. Past that it
+    // wants a type-ahead the server answers, which is a prompt of its own.
+    const page = await this.api.listContributors(null, null, CONTRIBUTOR_PICKER_LIMIT);
+    if (!page.ok) {
+      this.bylineProblem.set(page.problem);
+      return;
+    }
+
+    this.contributorsRead = true;
+    this.bylineProblem.set(null);
+    this.contributors.set(page.value.contributors);
+  }
+
+  protected retryContributors(): void {
+    void this.readContributors();
+  }
+
+  /** The combobox chose a contributor; the name goes last, because a byline is read in order. */
+  protected addToByline(option: PcComboboxOption | null): void {
+    if (!option) return;
+
+    const contributor = this.contributors().find((row) => row.item.id === option.id);
+    if (!contributor || this.byline().some((name) => name.id === option.id)) return;
+
+    this.bylineTouched.set(true);
+    this.byline.update((names) => [
+      ...names,
+      {
+        id: contributor.item.id,
+        slug: contributor.item.slug,
+        name: contributor.item.title,
+
+        // What the server will answer once this is saved: a name links only where the desk has published the page.
+        linked: contributor.item.state === 'published',
+      },
+    ]);
+    this.moveProblem.set(null);
+  }
+
+  protected removeFromByline(id: string): void {
+    this.bylineTouched.set(true);
+    this.byline.update((names) => names.filter((name) => name.id !== id));
+    this.moveProblem.set(null);
+  }
+
   protected async show(item: EditorialItem): Promise<void> {
     this.move.set(null);
     this.moveProblem.set(null);
@@ -267,6 +386,12 @@ export class CmsDeskComponent {
     this.title.set(kept?.title ?? item.title);
     this.slug.set(kept?.slug ?? item.slug);
     this.standfirst.set(kept?.standfirst ?? item.summary ?? '');
+    this.byline.set(kept?.byline ?? item.byline);
+    this.bylineTouched.set(kept !== undefined && !sameByline(kept.byline, item.byline));
+
+    // Only where a byline can be changed: a page nobody may write needs no picker, and a contributor's own page
+    // carries no byline at all.
+    if (item.editable && item.kind !== 'contributor') void this.readContributors();
 
     // Opened with what the list already holds, so the drawer draws at once; the editor's note arrives beside it.
     this.open.set({ item, reviewNote: null });
@@ -300,7 +425,8 @@ export class CmsDeskComponent {
         this.note().trim().length > 0 ||
         this.title() !== open.item.title ||
         this.slug() !== open.item.slug ||
-        this.standfirst() !== (open.item.summary ?? '');
+        this.standfirst() !== (open.item.summary ?? '') ||
+        !sameByline(this.byline(), open.item.byline);
 
       if (changed) {
         this.typed.set(open.item.id, {
@@ -308,6 +434,7 @@ export class CmsDeskComponent {
           slug: this.slug(),
           standfirst: this.standfirst(),
           note: this.note(),
+          byline: this.byline(),
         });
       } else {
         this.typed.delete(open.item.id);
@@ -406,6 +533,11 @@ export class CmsDeskComponent {
       this.title().trim(),
       this.slug().trim(),
       standfirst === '' ? null : standfirst,
+
+      // The names on screen only where they have been changed: an emptied picker is an empty list, and a save that
+      // never touched the byline leaves it out, so the names the piece carries are never destroyed by a save about
+      // something else.
+      this.bylineTouched() ? this.byline().map((name) => name.id) : null,
     );
 
     this.working.set(false);
@@ -417,6 +549,8 @@ export class CmsDeskComponent {
 
     this.typed.delete(saved.value.item.id);
     this.open.set(saved.value);
+    this.byline.set(saved.value.item.byline);
+    this.bylineTouched.set(false);
     this.notice.set(`Saved: ${saved.value.item.title}.`);
     this.items.update((items) => items.map((row) => (row.id === saved.value.item.id ? saved.value.item : row)));
   }
@@ -474,3 +608,11 @@ export class CmsDeskComponent {
     this.summary.set(this.nextCursor() ? `Showing the first ${count} ${noun}.` : `Showing ${count} ${noun}.`);
   }
 }
+
+/** Whether two bylines are the same names in the same order. */
+function sameByline(one: readonly ContributorByline[], two: readonly ContributorByline[]): boolean {
+  return one.length === two.length && one.every((name, at) => name.id === two[at]?.id);
+}
+
+/** How many contributors the byline picker asks for: the server's own ceiling on one page. */
+const CONTRIBUTOR_PICKER_LIMIT = 100;

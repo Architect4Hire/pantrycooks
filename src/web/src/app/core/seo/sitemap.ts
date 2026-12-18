@@ -5,8 +5,9 @@
  *
  * ```text
  * /robots.txt                 indexing on: what a crawler may fetch, and where the sitemap is; off: nothing
- * /sitemap.xml                index → /sitemaps/pages.xml, /sitemaps/recipes-1.xml … recipes-N.xml
+ * /sitemap.xml                index → pages.xml, articles.xml, /sitemaps/recipes-1.xml … recipes-N.xml
  * /sitemaps/pages.xml         the home page, the browse page and every category hub that has recipes
+ * /sitemaps/articles.xml      every published article (ED-02, RP.4.4)
  * /sitemaps/recipes-{n}.xml   up to 50,000 recipes, each its canonical URL and its last change
  * ```
  */
@@ -33,6 +34,11 @@ export interface RecipeSitemapPage {
 
 /** The most URLs one sitemap file may hold (sitemaps.org); Recipes never pages wider. */
 export const SITEMAP_URL_LIMIT = 50_000;
+
+/** Editorial's answer for `GET /api/v1/sitemaps/articles` (`ArticleSitemapServiceModel`). */
+export interface ArticleSitemap {
+  readonly entries: readonly { readonly slug: string; readonly lastModified: string }[];
+}
 
 /** One category hub in the pages sitemap (RP.1.18): its address and when its recipes last changed. */
 export interface SitemapHub {
@@ -63,9 +69,25 @@ export function robotsTxt(indexing: boolean, origin: string): string {
 }
 
 /** The sitemap index: every sitemap file the site has, the pages' first. */
-export function sitemapIndexXml(origin: string, recipes: RecipeSitemapIndex): string {
+export function sitemapIndexXml(
+  origin: string,
+  recipes: RecipeSitemapIndex,
+  articles: ArticleSitemap | null = null,
+): string {
   const files: SitemapLocation[] = [
     { loc: new URL('/sitemaps/pages.xml', `${origin}/`).href },
+
+    // Articles are one file: the desk publishes articles, not a million of them (ED-02, RP.4.4). It is named only
+    // when Editorial answered at all — naming a file this host would then answer 503 for would send a crawler to a
+    // dead end — and only when there is something in it, so a site with no articles has no empty file in its index.
+    ...(articles && articles.entries.length > 0
+      ? [
+          {
+            loc: new URL('/sitemaps/articles.xml', `${origin}/`).href,
+            lastmod: articles.entries[0].lastModified,
+          },
+        ]
+      : []),
     ...recipes.pages.map((page) => ({
       loc: new URL(`/sitemaps/recipes-${page.page}.xml`, `${origin}/`).href,
       lastmod: page.lastModified,
@@ -78,8 +100,21 @@ export function sitemapIndexXml(origin: string, recipes: RecipeSitemapIndex): st
 }
 
 /**
- * The sitemap of pages that are not records: the home page, the browse page and every category hub (RP.1.18), until
- * articles have a sitemap of their own.
+ * Every published article (ED-02, RP.4.4, NF-06), each its canonical URL and when it last changed. An article the
+ * desk has not published, or has archived, is not in Editorial's answer at all, so a sitemap lists published,
+ * visible content only (`.claude/rules/seo-ssr.md`).
+ */
+export function articlesSitemapXml(origin: string, articles: ArticleSitemap): string {
+  return urlSetXml(
+    articles.entries.map((entry) => ({
+      loc: canonicalUrl(`/articles/${entry.slug}`, origin),
+      lastmod: entry.lastModified,
+    })),
+  );
+}
+
+/**
+ * The sitemap of pages that are not records: the home page, the browse page and every category hub (RP.1.18).
  *
  * A hub with **no recipes** is left out: it is a page of its own copy and nothing else, which the hub itself asks
  * crawlers not to keep (PC-215). A sitemap lists what is worth indexing and nothing else
@@ -109,6 +144,24 @@ export function pagesSitemapXml(origin: string, hubs: readonly SitemapHub[] = []
  * Only a body that is not a hub list is null, which is what tells `server.ts` to answer 503 rather than write a
  * sitemap saying this site has no pages.
  */
+/**
+ * Editorial's answer for the articles sitemap (ED-02, RP.4.4). An entry whose address or instant this host cannot
+ * read is left out rather than refusing the file: one unreadable row must not take every article out of the index.
+ */
+export function decodeArticleSitemap(body: unknown): ArticleSitemap | null {
+  if (!isRecord(body) || !Array.isArray(body['entries'])) return null;
+
+  const entries: { slug: string; lastModified: string }[] = [];
+  for (const row of body['entries'] as unknown[]) {
+    if (!isRecord(row) || typeof row['slug'] !== 'string' || !WELL_FORMED_SLUG.test(row['slug'])) continue;
+    const lastModified = instant(row['lastModified']);
+    if (!lastModified) continue;
+    entries.push({ slug: row['slug'], lastModified });
+  }
+
+  return { entries };
+}
+
 export function decodeSitemapHubs(body: unknown): SitemapHub[] | null {
   if (!isRecord(body) || !Array.isArray(body['groups'])) return null;
   const hubs: SitemapHub[] = [];
@@ -194,7 +247,8 @@ export function decodeRecipeSitemapPage(body: unknown, asked: number): RecipeSit
  *
  * - a trailing slash comes off (`/recipes/traybake/` → `/recipes/traybake`), except on the home page;
  * - a recipe's slug is lower case, so `/recipes/Traybake` → `/recipes/traybake`, which then answers or 404s as any
- *   slug does, and a hub's key the same way (RP.1.18);
+ *   slug does, and a hub's key (RP.1.18), a contributor's address (ED-09, RP.4.3) and an article's (ED-02, RP.4.4)
+ *   the same way;
  * - the query string is kept, so a redirect loses nothing the visitor sent.
  *
  * The answer is always a path on this site. A browser reads a backslash in a URL as a slash, so every backslash
@@ -212,6 +266,20 @@ export function cleanPublicPath(path: string, search = ''): string | null {
     const prefix = `/${kind}/`;
     if (clean.startsWith(prefix)) clean = `${prefix}${clean.slice(prefix.length).toLowerCase()}`;
   }
+
+  // And a contributor's address (ED-09, RP.4.3), for the same reason: Editorial holds every slug lower case and
+  // refuses a capital outright, so without this a capitalised link to a byline's page would 404 where a capitalised
+  // link to a recipe redirects.
+  if (clean.startsWith('/contributors/')) {
+    clean = `/contributors/${clean.slice('/contributors/'.length).toLowerCase()}`;
+  }
+
+  // And an article's (ED-02, RP.4.4), for the same reason: one address per article, so a capitalised link is never a
+  // second page of the same words.
+  if (clean.startsWith('/articles/')) {
+    clean = `/articles/${clean.slice('/articles/'.length).toLowerCase()}`;
+  }
+
   return clean === path ? null : `${clean}${search}`;
 }
 

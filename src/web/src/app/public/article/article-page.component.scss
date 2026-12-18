@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+
+/* The page's one section, framed from the public tokens (DESIGN-SYSTEM.md, "The public page"). An article is read
+   down the page, so it is the reading width and its blocks are a stack. */
+.article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-page-stack);
+  max-inline-size: var(--pc-public-width-narrow);
+  margin-inline: auto;
+  padding-inline: var(--pc-public-gutter);
+  padding-block: var(--pc-page-top) var(--pc-page-bottom);
+}
+
+.article > pc-page-head {
+  margin-block-end: 0;
+}
+
+/* Who wrote it and when, under the head. */
+.byline {
+  margin: 0;
+  color: var(--pc-text-muted);
+}
+
+.byline .by {
+  color: inherit;
+}
+
+/* A section heading inside the article: a step down from the page's own title. */
+.block-heading {
+  margin: var(--pc-space-3) 0 0;
+  font-size: var(--pc-font-size-xl);
+}
+
+.block-prose,
+.block-list {
+  margin: 0;
+}
+
+.block-list {
+  padding-inline-start: var(--pc-space-5);
+  display: grid;
+  gap: var(--pc-space-2);
+}
+
+/* A run of cards shares one grid, so a roundup reads across the columns. */
+.block-recipes {
+  margin: var(--pc-space-2) 0;
+}
+
+/* An editorial aside: the author's words on a sheet beside the prose, not a status message. */
+.block-note {
+  margin: 0;
+}
+
+/* A long URL or an unbroken word must not push the page sideways at 320px or 200% zoom. */
+.block-heading,
+.block-prose,
+.block-list li {
+  overflow-wrap: anywhere;
+}

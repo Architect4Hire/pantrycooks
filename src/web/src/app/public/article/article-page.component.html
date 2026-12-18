@@ -1,0 +1,124 @@
+<article class="article">
+  <!-- One head for every state: nothing at this address and could-not-load change its heading rather than adding a
+       second one. -->
+  <pc-page-head [heading]="heading()" [lede]="article()?.summary ?? ''">
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/">Home</a>
+  </pc-page-head>
+
+  @switch (outcome().kind) {
+    @case ('not-found') {
+      <pc-notice>
+        PantryCooks has nothing at this address. It may have a typo, or the article may not be published.
+        <a routerLink="/">Go to the home page</a>.
+      </pc-notice>
+    }
+    @case ('unavailable') {
+      <pc-notice tone="error">
+        PantryCooks couldn’t load this article just now. Nothing is wrong with it; try again in a moment.
+      </pc-notice>
+      <p class="again"><a pcButton variant="secondary" [href]="here">Try again</a></p>
+    }
+  }
+
+  @if (article(); as article) {
+    @if (article.byline.length > 0 || publishedWords(article.publishedAt)) {
+      <p class="byline">
+        @if (article.byline.length > 0) {
+          <span class="by">By </span>
+          @for (name of article.byline; track name.slug; let last = $last) {
+            <!-- A byline links to a profile only when it is public, which the server says (ED-09, RP.4.3). -->
+            @if (name.linked) {
+              <a [routerLink]="contributorPath(name.slug)">{{ name.name }}</a>
+            } @else {
+              <span>{{ name.name }}</span>
+            }
+            @if (!last) {
+              <span>, </span>
+            }
+          }
+        }
+        @if (publishedWords(article.publishedAt); as when) {
+          <span class="when">{{ article.byline.length > 0 ? ' · ' : '' }}{{ when }}</span>
+        }
+      </p>
+    }
+
+    @if (cardsMissing()) {
+      <pc-notice tone="warning" role="status">
+        Some of the recipe cards in this article couldn’t be loaded just now, or are not on PantryCooks any more.
+        Everything else is here.
+      </pc-notice>
+    }
+
+    <!-- The blocks the desk built it out of, drawn from each one's own kind. A run of recipe cards shares one grid,
+         so a roundup reads across the columns rather than as a column of half-width cards. -->
+    @for (group of groups(); track $index) {
+      @if (group.kind === 'recipes') {
+        <ul pcCardGrid class="block-recipes" minColumn="16rem">
+          @for (block of group.blocks; track $index) {
+            @if (card(block); as recipe) {
+              <li>
+                <!-- The recipe's live title, rating and picture, read from Search when this page rendered: the
+                     article holds its id and nothing else. -->
+                <pc-recipe-card
+                  [title]="recipe.title"
+                  [tested]="recipe.tested"
+                  [rating]="recipe.rating ?? 0"
+                  [ratingCount]="ratingCountWords(recipe.ratingCount)"
+                  [time]="recipe.totalMinutes === null ? '' : minutesWords(recipe.totalMinutes)"
+                  [level]="recipe.difficulty ? difficultyWords[recipe.difficulty] : ''"
+                  [saved]="box.saved(recipe.id)"
+                  (saveToggled)="box.toggle(recipe.id)"
+                >
+                  @if (recipe.picture; as picture) {
+                    <pc-recipe-picture
+                      pcRecipeCardPicture
+                      [picture]="picture"
+                      sizes="(min-width: 48rem) 20rem, 100vw"
+                    />
+                  }
+                  <a pcRecipeCardTitle [routerLink]="['/recipes', recipe.slug]">{{ recipe.title }}</a>
+                </pc-recipe-card>
+              </li>
+            }
+          }
+        </ul>
+      } @else {
+        @for (block of group.blocks; track $index) {
+          @switch (block.kind) {
+            @case ('heading') {
+              <h2 class="block-heading">{{ block.text }}</h2>
+            }
+            @case ('paragraph') {
+              <p class="block-prose">{{ block.text }}</p>
+            }
+            @case ('note') {
+              <!-- An editorial aside, not a system message: `pc-notice` is one sentence about the thing on screen,
+                   with a status glyph, which an author's "Tip:" is not. -->
+              <aside class="block-note" aria-label="Aside">
+                <pc-card>
+                  <p class="block-prose">{{ block.text }}</p>
+                </pc-card>
+              </aside>
+            }
+            @case ('list') {
+              @if (block.ordered) {
+                <ol class="block-list">
+                  @for (item of block.items; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ol>
+              } @else {
+                <ul class="block-list">
+                  @for (item of block.items; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+</article>

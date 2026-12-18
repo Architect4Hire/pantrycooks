@@ -155,10 +155,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // credential, so the host never mints or holds a token, and no wait, because a page whose service is down
         // is a 503 rather than a host that will not start (.claude/rules/services.md, "Operation"). A page that
         // renders another service's read adds that service here in its own prompt: the search page (RP.1.13) reads
-        // Search's, and the recipe page reads Community's ratings and published reviews (CM-03, RP.3.7).
+        // Search's, the recipe page reads Community's ratings and published reviews (CM-03, RP.3.7), and a
+        // contributor's page reads Editorial's (ED-09, RP.4.3).
         var parameters = model.NamesOf<ParameterResource>();
         Assert.Equal(
-            ["community-api", "recipes-api", "search-api"],
+            ["community-api", "editorial-api", "recipes-api", "search-api"],
             model.ReferencesOf("ssr").Except(parameters, StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(
             model.ReferencesOf("ssr"),
@@ -167,6 +168,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.DoesNotContain("recipes-api", waits);
         Assert.DoesNotContain("search-api", waits);
         Assert.DoesNotContain("community-api", waits);
+        Assert.DoesNotContain("editorial-api", waits);
     }
 
     [Fact]

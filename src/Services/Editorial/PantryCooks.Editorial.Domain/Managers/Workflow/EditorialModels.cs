@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Problems;
+using PantryCooks.Editorial.Domain.Managers.Contributors;
 
 namespace PantryCooks.Editorial.Domain.Managers.Workflow;
 
@@ -20,7 +21,14 @@ public sealed record CreateEditorialItemViewModel(string? Kind, string? Title, s
 /// (<c>.claude/rules/recipes.md</c>, the rule RP.1.4 set for the editors' <c>PUT</c>).
 /// </param>
 /// <param name="Summary">One paragraph under the title, or null to clear it.</param>
-public sealed record SaveEditorialItemViewModel(int Version, string? Title, string? Slug, string? Summary);
+/// <param name="Byline">
+/// Whose names go under the title, in the order a reader reads them, as contributors' own ids (ED-09, RP.4.3):
+/// <b>null leaves the byline exactly as it is</b> and an explicit empty list clears it, which is the rule every
+/// replace on this desk follows (PC-116). A name is a contributor's page, which may be a draft — the desk writes a
+/// byline before the profile behind it is published, and the byline simply does not link until it is.
+/// </param>
+public sealed record SaveEditorialItemViewModel(
+    int Version, string? Title, string? Slug, string? Summary, IReadOnlyList<Guid>? Byline = null);
 
 /// <summary>
 /// One move through the workflow, asked for by name (AD-01, RP.4.1).
@@ -58,7 +66,14 @@ public sealed record EditorialMoveServiceModel(string Verb, bool NeedsNote, bool
 /// <param name="Title">The title as its writer typed it. Untrusted text.</param>
 /// <param name="Slug">The slug its page is read at.</param>
 /// <param name="Summary">One paragraph under the title, or null.</param>
-/// <param name="WriterAccountId">Who wrote it, or null once that account is gone.</param>
+/// <param name="WriterAccountId">
+/// Who worked on it at the desk, or null once that account is gone. <b>Not the byline</b>: this is whose piece it is
+/// in the workflow, and <paramref name="Byline"/> is whose name a reader sees (ED-09, RP.4.3).
+/// </param>
+/// <param name="Byline">
+/// The names under the title, in order, and whether each is a link — which it is only where the desk has published
+/// that contributor's page (the prompt's restriction). Empty where the desk has named nobody.
+/// </param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
 /// <param name="ScheduledFor">When it goes live, while it is scheduled.</param>
@@ -77,6 +92,7 @@ public sealed record EditorialItemServiceModel(
     string Slug,
     string? Summary,
     Guid? WriterAccountId,
+    IReadOnlyList<ContributorBylineServiceModel> Byline,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ScheduledFor,

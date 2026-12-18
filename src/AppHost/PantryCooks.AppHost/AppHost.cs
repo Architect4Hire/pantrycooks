@@ -298,6 +298,12 @@ var editorialWorker = builder.AddPantryWorker(
 // consumer — Editorial accepts no commands. What keeps two hosts from publishing one piece twice is the version's
 // own concurrency token, which refuses the losing pass's whole batch (PC-364).
 
+// A contributor's public page renders from Editorial's anonymous read (ED-09, RP.4.3) — the page a byline links to,
+// and Editorial's first public read of any kind. A reference and nothing else, as Recipes', Search's and Community's
+// are: no credential, so the host never mints or holds a token, and no WaitFor, so an Editorial that is down is a
+// 503 page rather than a host that will not start.
+ssr.WithReference(editorial.Api);
+
 // Search (RP.1.13, SR-01): full-text search over the published recipes. Its Api answers a search and keeps Search's
 // copy of the recipes and of Catalog's words; its Worker writes the engine from that copy, from the commands on
 // `search-indexing`, so an index update never runs on a request thread. Both are given the engine and nothing else

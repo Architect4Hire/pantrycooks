@@ -5,7 +5,7 @@ import { timeout } from 'rxjs';
 
 import { PageRequestContext } from '../core/csp-nonce';
 import { NO_ANSWER, Outcome } from '../models/account.models';
-import { SearchPage, SearchSort, decodeSearchPage } from '../models/search.models';
+import { SearchPage, SearchResult, SearchSort, decodeSearchCards, decodeSearchPage } from '../models/search.models';
 import { BROWSER_READ_TIMEOUT_MS, SERVER_READ_TIMEOUT_MS } from './recipes-api.service';
 import { call } from './gateway-call';
 
@@ -87,6 +87,39 @@ export class SearchApiService {
         .get<unknown>(`${origin}${path}`, { params, transferCache: false })
         .pipe(timeout(SERVER_READ_TIMEOUT_MS)),
       decodeSearchPage,
+    );
+  }
+
+  /**
+   * The cards for the recipes an article embeds (ED-02, RP.4.4), in the order they were asked for.
+   *
+   * **One read for a whole article**, made when the page renders — on the server while it is server-rendered, and in
+   * the browser for a navigation within the app — so the title, the rating and the picture a reader sees are what
+   * they are at that moment. An article stores only each recipe's id, so there is no copy of any of this to go
+   * stale. A recipe Search's copy does not hold is not in the answer, so the page draws no card for a recipe that
+   * has left the public.
+   */
+  cards(recipeIds: readonly string[]): Promise<Outcome<readonly SearchResult[]>> {
+    if (recipeIds.length === 0) return Promise.resolve({ ok: true, value: [] });
+
+    const params = new HttpParams().set('ids', recipeIds.join(','));
+    const path = '/api/v1/search/recipes/cards';
+
+    if (!this.server) {
+      return call(
+        this.http.get<unknown>(path, { params, transferCache: false }).pipe(timeout(BROWSER_READ_TIMEOUT_MS)),
+        decodeSearchCards,
+      );
+    }
+
+    const origin = this.context?.searchApiOrigin;
+    if (!origin) return Promise.resolve({ ok: false, problem: NO_ANSWER });
+
+    return call(
+      this.http
+        .get<unknown>(`${origin}${path}`, { params, transferCache: false })
+        .pipe(timeout(SERVER_READ_TIMEOUT_MS)),
+      decodeSearchCards,
     );
   }
 }

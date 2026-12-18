@@ -1,0 +1,297 @@
+<pc-page-head
+  [heading]="article()?.item?.title || 'Article'"
+  lede="An article is its head and the blocks it is built from. Every move through the workflow, and the names under the title, are the desk's."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/app/admin/cms">Editorial desk</a>
+  @if (article(); as article) {
+    <pc-status-pill pcPageHeadBadges [tone]="stateTone(article.item.state)">
+      {{ stateWords[article.item.state] }}
+    </pc-status-pill>
+  }
+  @if (article()?.item?.state === 'published') {
+    <a pcPageHeadActions pcButton variant="secondary" [routerLink]="['/articles', article()!.item.slug]">
+      See the page
+    </a>
+  }
+</pc-page-head>
+
+@if (notice(); as said) {
+  <pc-notice tone="success" role="status">{{ said }}</pc-notice>
+}
+
+<!-- What the page last did to the body: a move and a removal are invisible without it. -->
+<p class="pc-sr-only" role="status">{{ said() }}</p>
+
+@if (loading()) {
+  <div class="loading" aria-busy="true">
+    <p class="pc-sr-only" role="status">Reading the article…</p>
+    <pc-skeleton shape="line" [count]="3" />
+    <pc-skeleton shape="card" [count]="2" />
+  </div>
+}
+
+@if (problem()) {
+  <pc-notice tone="error" role="alert">{{ errorMessage() }}</pc-notice>
+  @if (problem()?.retry !== 'none') {
+    <p class="again"><a pcButton variant="secondary" [href]="here">Try again</a></p>
+  }
+}
+
+@if (article(); as article) {
+  <dl pcFacts layout="across" aria-label="At a glance">
+    <div pcFact label="Address">/articles/{{ article.item.slug }}</div>
+    <div pcFact label="Byline">
+      {{ article.item.byline.length === 0 ? 'Nobody credited' : bylineNames(article.item.byline) }}
+    </div>
+    <div pcFact label="Blocks">{{ blocks().length }}</div>
+  </dl>
+
+  @if (article.reviewNote; as asked) {
+    <pc-notice tone="warning">{{ asked }}</pc-notice>
+  }
+
+  <pc-notice>
+    The names under the title and every move through the workflow are set on the
+    <a routerLink="/app/admin/cms">editorial desk</a>, where every piece's are.
+  </pc-notice>
+
+  @if (saveProblem()) {
+    <pc-notice tone="error" role="alert">{{ saveMessage() }}</pc-notice>
+  }
+
+  @if (editable()) {
+    <pc-form-section heading="The article" [headingLevel]="2">
+      <pc-field forId="article-title" label="Title" [required]="true" [error]="fieldError()('title')">
+        <input
+          id="article-title"
+          type="text"
+          maxlength="200"
+          [value]="title()"
+          (input)="title.set($any($event.target).value)"
+        />
+      </pc-field>
+
+      <pc-field
+        forId="article-slug"
+        label="Address"
+        [required]="true"
+        hint="Lower-case letters, digits and single hyphens. Its page is read at /articles/<address>."
+        [error]="fieldError()('slug')"
+      >
+        <input
+          id="article-slug"
+          type="text"
+          maxlength="120"
+          [value]="slug()"
+          (input)="slug.set($any($event.target).value)"
+        />
+      </pc-field>
+
+      <pc-field
+        forId="article-standfirst"
+        label="Standfirst"
+        hint="One paragraph under the title, on the card and in the page's description. Optional."
+        [error]="fieldError()('summary')"
+      >
+        <textarea
+          id="article-standfirst"
+          rows="3"
+          maxlength="400"
+          [value]="standfirst()"
+          (input)="standfirst.set($any($event.target).value)"
+        ></textarea>
+      </pc-field>
+    </pc-form-section>
+  } @else {
+    <p class="fixed"> This article is fixed in this state. An editor sends a piece back to its writer to change it. </p>
+  }
+
+  <section class="body" aria-label="The article's blocks">
+    <h2 class="body-heading">The body</h2>
+
+    @if (blocks().length === 0) {
+      <pc-empty-state
+        illustration="article"
+        title="Nothing written yet"
+        description="Add a heading, a paragraph, a list, an aside, or a recipe card."
+      />
+    }
+
+    @for (block of blocks(); track block.key; let at = $index, first = $first, last = $last) {
+      <pc-card>
+        <div class="block" [attr.data-block]="block.key">
+          <div class="block-head">
+            <h3 class="block-kind">{{ blockWords[block.kind] }} {{ at + 1 }}</h3>
+            @if (editable()) {
+              <div class="block-actions">
+                <!-- Named with the block they move, as Remove is: three pairs of arrows on a page say nothing on
+                     their own. At an end the button stays focusable and does nothing, which is the library's own
+                     pattern for an action that is not on offer. -->
+                <button
+                  pcButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  data-move="up"
+                  [attr.aria-label]="'Move ' + blockWords[block.kind] + ' ' + (at + 1) + ' up'"
+                  [attr.aria-disabled]="first || null"
+                  (click)="move(at, -1)"
+                >
+                  <pc-icon name="chevron-up" />
+                </button>
+                <button
+                  pcButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  data-move="down"
+                  [attr.aria-label]="'Move ' + blockWords[block.kind] + ' ' + (at + 1) + ' down'"
+                  [attr.aria-disabled]="last || null"
+                  (click)="move(at, 1)"
+                >
+                  <pc-icon name="chevron-down" />
+                </button>
+                <button
+                  pcButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  [attr.aria-label]="'Remove ' + blockWords[block.kind] + ' ' + (at + 1)"
+                  (click)="remove(at)"
+                >
+                  <pc-icon name="trash" />
+                </button>
+              </div>
+            }
+          </div>
+
+          @switch (block.kind) {
+            @case ('recipe') {
+              @if (recipeOf(block); as recipe) {
+                <p class="block-recipe">
+                  {{ recipe.title }} <span class="block-recipe-slug">/recipes/{{ recipe.slug }}</span>
+                </p>
+              } @else if (block.recipeId) {
+                <p class="block-recipe block-recipe-unread">
+                  This recipe could not be read just now. Its card will be drawn from whatever the recipe says when the
+                  page renders.
+                </p>
+              } @else {
+                <p class="block-recipe block-recipe-unread">No recipe chosen yet.</p>
+              }
+
+              @if (editable()) {
+                @if (picking() === at) {
+                  <pc-field
+                    [forId]="'article-recipe-' + at"
+                    label="Find a recipe"
+                    hint="Type two letters or more. The card shows the recipe's own title, rating and picture when the page renders."
+                    [error]="fieldError()('blocks[' + at + '].recipeId')"
+                  >
+                    <pc-combobox
+                      [inputId]="'article-recipe-' + at"
+                      placeholder="Braised short ribs"
+                      [options]="recipeOptions()"
+                      [filterLocally]="false"
+                      [value]="recipeQuery()"
+                      (valueChange)="findRecipes($event)"
+                      (selectedChange)="choose($event)"
+                    />
+                  </pc-field>
+                  @if (searchFailed()) {
+                    <pc-notice tone="warning" role="status">
+                      The recipes could not be searched just now. Nothing is wrong with what you typed; try again in a
+                      moment.
+                    </pc-notice>
+                  }
+                  <button pcButton variant="text" size="sm" type="button" (click)="closePicker()">Cancel</button>
+                } @else {
+                  <button pcButton variant="secondary" size="sm" type="button" (click)="openPicker(at)">
+                    {{ block.recipeId ? 'Choose another recipe' : 'Choose a recipe' }}
+                  </button>
+                }
+              }
+            }
+            @case ('list') {
+              @if (editable()) {
+                <pc-switch
+                  label="Numbered"
+                  description="A numbered list reads as steps; an unnumbered one reads as a set."
+                  [checked]="block.ordered === true"
+                  (checkedChange)="setOrdered(at, $event)"
+                />
+                <pc-field
+                  [forId]="'article-items-' + at"
+                  label="Items"
+                  hint="One per line. Up to 50 items, each up to 300 characters."
+                  [required]="true"
+                  [error]="fieldError()('blocks[' + at + '].items')"
+                >
+                  <textarea
+                    [id]="'article-items-' + at"
+                    rows="5"
+                    [value]="itemLines(block)"
+                    (input)="setItems(at, $any($event.target).value)"
+                  ></textarea>
+                </pc-field>
+              } @else {
+                <ul class="block-read-list">
+                  @for (item of block.items; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              }
+            }
+            @default {
+              @if (editable()) {
+                <pc-field
+                  [forId]="'article-text-' + at"
+                  [label]="blockWords[block.kind]"
+                  [hint]="blockHints[block.kind]"
+                  [required]="true"
+                  [error]="fieldError()('blocks[' + at + '].text')"
+                >
+                  @if (block.kind === 'heading') {
+                    <input
+                      [id]="'article-text-' + at"
+                      type="text"
+                      maxlength="200"
+                      [value]="block.text ?? ''"
+                      (input)="setText(at, $any($event.target).value)"
+                    />
+                  } @else {
+                    <textarea
+                      [id]="'article-text-' + at"
+                      [rows]="block.kind === 'note' ? 3 : 6"
+                      [attr.maxlength]="block.kind === 'note' ? 500 : 4000"
+                      [value]="block.text ?? ''"
+                      (input)="setText(at, $any($event.target).value)"
+                    ></textarea>
+                  }
+                </pc-field>
+              } @else {
+                <p class="block-read">{{ block.text }}</p>
+              }
+            }
+          }
+        </div>
+      </pc-card>
+    }
+
+    @if (editable()) {
+      <div class="body-actions">
+        <!-- One button per kind, rather than a menu: there are five, and each says exactly what it does. -->
+        <div class="body-add" role="group" aria-label="Add a block">
+          @for (kind of kinds; track kind) {
+            <button pcButton variant="secondary" size="sm" type="button" (click)="add(kind)">
+              {{ addWords[kind] }}
+            </button>
+          }
+        </div>
+        <button pcButton type="button" [busy]="working()" [attr.aria-disabled]="working() || null" (click)="save()">
+          Save the article
+        </button>
+      </div>
+    }
+  </section>
+}

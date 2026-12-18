@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Editorial.Contracts;
 using PantryCooks.Editorial.Domain.Data;
+using PantryCooks.Editorial.Domain.Managers.Contributors;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 
 namespace PantryCooks.Editorial.Domain.Business;
@@ -117,8 +118,12 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
             .PageAsync(state, kind, after, take, cancellationToken)
             .ConfigureAwait(false);
 
+        // One query for the whole page's names, never one per piece (PC-348's rule).
+        var bylines = await BylinesOfAsync([.. page.Select(item => item.Id)], cancellationToken)
+            .ConfigureAwait(false);
+
         return new EditorialDeskServiceModel(
-            [.. page.Select(item => Describe(item, actor))],
+            [.. page.Select(item => EditorialAvailability.Describe(item, actor, EditorialAvailability.Named(bylines, item.Id)))],
             more ? EditorialCursor.Write(page[^1].UpdatedAt, page[^1].Id) : null);
     }
 
@@ -128,7 +133,7 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
         ArgumentNullException.ThrowIfNull(actor);
 
         return await items.ReadAsync(id, cancellationToken).ConfigureAwait(false) is { } item
-            ? Detail(item, actor)
+            ? await DetailAsync(item, actor, cancellationToken).ConfigureAwait(false)
             : NotFound();
     }
 
@@ -154,6 +159,18 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
                 $"Choose one of: {string.Join(", ", EditorialKinds.All)}.");
         }
 
+        // A kind whose body is written at a route of its own is not made here (ED-09, RP.4.3): a contributor created
+        // through the generic route would be a page with nobody's name attached to it and no origin — a body
+        // belonging to nothing, which is the defect an unchangeable kind exists to prevent.
+        if (EditorialKinds.HasItsOwnRoute(input.Kind))
+        {
+            return OperationError.ForField(
+                EditorialErrorCodes.ItemInvalid,
+                "That kind of page is made at its own route.",
+                "kind",
+                $"A {input.Kind} is created at /api/v1/admin/cms/{input.Kind}s, which takes what only a {input.Kind} has.");
+        }
+
         if (ReadTitle(input.Title) is not { } title)
         {
             return BadTitle();
@@ -161,7 +178,7 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
 
         var summary = Trimmed(input.Summary);
 
-        if (summary is { Length: > EditorialLengths.Summary })
+        if (EditorialFields.TooLong(summary))
         {
             return BadSummary();
         }
@@ -183,8 +200,10 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
                 To: EditorialStates.Draft),
             cancellationToken).ConfigureAwait(false);
 
+        // A new draft carries nobody's name yet: a byline is set by a save, where its ids can be checked against the
+        // contributors the desk holds.
         return written.Outcome is EditorialWriteOutcome.Written
-            ? Detail(written.Item!, actor)
+            ? Detail(written.Item!, actor, [])
             : Refused(written.Outcome);
     }
 
@@ -199,7 +218,7 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
             return NotFound();
         }
 
-        if (MayWrite(item, actor) is { } refusal)
+        if (EditorialAvailability.MayWrite(item, actor) is { } refusal)
         {
             return refusal;
         }
@@ -221,7 +240,7 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
 
         var summary = Trimmed(input.Summary);
 
-        if (summary is { Length: > EditorialLengths.Summary })
+        if (EditorialFields.TooLong(summary))
         {
             return BadSummary();
         }
@@ -231,21 +250,31 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
             return BadSlug();
         }
 
+        if (ReadByline(item, input.Byline) is { } badByline)
+        {
+            return badByline;
+        }
+
         var written = await items.SaveAsync(
             id,
             input.Version,
             title,
             input.Slug,
             summary,
+            input.Byline,
             new AdminAuditEntryDraft(
                 AdminAuditActions.EditorialSaved,
                 AdminAuditSubject.Of(item.Id, input.Slug ?? item.Slug),
                 From: item.State,
                 To: item.State),
+
+            // The desk's own save is of a piece's head: each kind's body is written on the page that has it (an
+            // article's blocks, ED-02, RP.4.4).
+            writeBody: null,
             cancellationToken).ConfigureAwait(false);
 
         return written.Outcome is EditorialWriteOutcome.Written
-            ? Detail(written.Item!, actor)
+            ? await DetailAsync(written.Item!, actor, cancellationToken).ConfigureAwait(false)
             : Refused(written.Outcome);
     }
 
@@ -269,7 +298,7 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
             return NotFound();
         }
 
-        if (MayTake(item, actor, move) is { } refusal)
+        if (EditorialAvailability.MayTake(item, actor, move) is { } refusal)
         {
             return refusal;
         }
@@ -327,7 +356,7 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
             cancellationToken).ConfigureAwait(false);
 
         return written.Outcome is EditorialWriteOutcome.Written
-            ? Detail(written.Item!, actor)
+            ? await DetailAsync(written.Item!, actor, cancellationToken).ConfigureAwait(false)
             : Refused(written.Outcome);
     }
 
@@ -336,59 +365,6 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
 
     public Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
         items.EraseAccountAsync(accountId, cancellationToken);
-
-    /// <summary>
-    /// Whether this caller may take <paramref name="move"/> on this piece, or the refusal.
-    /// </summary>
-    /// <remarks>
-    /// <b>One answer, read twice</b>: by the transition itself, and by the <c>available</c> every read carries. A
-    /// desk that offered a move the next request would refuse would be a button that does nothing, and one that
-    /// hid a move the caller may take would be a workflow nobody could get through.
-    /// </remarks>
-    private static OperationError? MayTake(EditorialItem item, EditorialActor actor, EditorialTransition move)
-    {
-        if (!actor.HoldsAny(move.Roles))
-        {
-            return NotTheirs($"That move is {string.Join(" or ", move.Roles)}'s.");
-        }
-
-        // A writer moves their own piece and nobody else's. An editor and a publisher act on the desk's work,
-        // whoever wrote it — that is what the separation of the four roles is for.
-        if (move.Roles.Contains(EditorialRoles.Writer, StringComparer.Ordinal)
-            && !actor.Holds(EditorialRoles.Editor)
-            && item.WriterAccountId != actor.AccountId)
-        {
-            return NotTheirs("That piece is somebody else's to send.");
-        }
-
-        // And the other way round: a move that needs another person is refused to the piece's own writer, whatever
-        // roles they hold. "A writer cannot approve their own piece" is the separation the four roles exist for, and
-        // it would mean nothing if one account holding Writer and Editor could pass its own work.
-        return move.RequiresAnotherPerson && item.WriterAccountId == actor.AccountId
-            ? NotTheirs("A piece is read by somebody other than the person who wrote it.")
-            : null;
-    }
-
-    /// <summary>
-    /// Whether this caller may change the piece's own fields, or the refusal. A writer's own piece, or any piece if
-    /// they are an editor.
-    /// </summary>
-    private static OperationError? MayWrite(EditorialItem item, EditorialActor actor)
-    {
-        if (actor.Holds(EditorialRoles.Editor))
-        {
-            return null;
-        }
-
-        if (!actor.Holds(EditorialRoles.Writer))
-        {
-            return NotTheirs("Changing a piece is a writer's or an editor's.");
-        }
-
-        return item.WriterAccountId == actor.AccountId
-            ? null
-            : NotTheirs("That piece is somebody else's to change.");
-    }
 
     private OperationError? ReadSchedule(DateTimeOffset? publishAt)
     {
@@ -426,43 +402,84 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
         return null;
     }
 
-    private static string? ReadTitle(string? title) =>
-        Trimmed(title) is { } read && read.Length <= EditorialLengths.Title ? read : null;
+    /// <summary>
+    /// The shape rules a piece's head is held to, which a contributor's own route asks as well (ED-09, RP.4.3): one
+    /// answer to "what may a title be", not one per route.
+    /// </summary>
+    private static string? ReadTitle(string? title) => EditorialFields.ReadTitle(title);
 
-    private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static EditorialItemDetailServiceModel Detail(EditorialItem item, EditorialActor actor) =>
-        new(Describe(item, actor), item.ReviewNote);
+    private static string? Trimmed(string? value) => EditorialFields.Trimmed(value);
 
     /// <summary>
-    /// One piece as the desk reads it, with what this caller may do to it next. <b>The server works that out</b>,
-    /// from the workflow table and the caller's own roles, so no page reasons about states
-    /// (<c>.claude/rules/frontend.md</c>).
+    /// One piece and the names under its title, read back after a write so an answer says what the desk now holds
+    /// rather than what the request asked for.
     /// </summary>
-    private static EditorialItemServiceModel Describe(EditorialItem item, EditorialActor actor) => new(
-        item.Id,
-        item.Kind,
-        item.State,
-        item.Title,
-        item.Slug,
-        item.Summary,
-        item.WriterAccountId,
-        item.CreatedAt,
-        item.UpdatedAt,
-        item.ScheduledFor,
-        item.PublishedAt,
-        item.Version,
-        [.. EditorialTransitions.From(item.State)
-            .Where(move => MayTake(item, actor, move) is null)
-            .Select(move => new EditorialMoveServiceModel(move.Verb, move.RequiresNote, move.RequiresInstant))],
-        Editable: string.Equals(item.State, EditorialStates.Draft, StringComparison.Ordinal)
-            && MayWrite(item, actor) is null);
+    private async Task<EditorialItemDetailServiceModel> DetailAsync(
+        EditorialItem item, EditorialActor actor, CancellationToken cancellationToken)
+    {
+        var bylines = await BylinesOfAsync([item.Id], cancellationToken).ConfigureAwait(false);
+        return Detail(item, actor, EditorialAvailability.Named(bylines, item.Id));
+    }
+
+    private static EditorialItemDetailServiceModel Detail(
+        EditorialItem item, EditorialActor actor, IReadOnlyList<ContributorBylineServiceModel> byline) =>
+        new(EditorialAvailability.Describe(item, actor, byline), item.ReviewNote);
+
+    /// <summary>
+    /// The byline rows of these pieces, in reading order, grouped by the piece they are on.
+    /// </summary>
+    private async Task<ILookup<Guid, BylineRow>> BylinesOfAsync(
+        IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
+    {
+        var rows = await items.BylinesAsync(itemIds, cancellationToken).ConfigureAwait(false);
+        return rows.ToLookup(row => row.ItemId);
+    }
+
+    /// <summary>
+    /// Whether the byline a save asks for is one the desk can print, or the refusal. How many and whether any name
+    /// is repeated are answered here; whether each id <em>is</em> a contributor's page is the database's, inside the
+    /// write's own transaction, as a taken slug is.
+    /// </summary>
+    private static OperationError? ReadByline(EditorialItem item, IReadOnlyList<Guid>? byline)
+    {
+        if (byline is null || byline.Count == 0)
+        {
+            // A contributor's page may be sent an empty byline: that is what clearing one looks like, and clearing
+            // nothing changes nothing.
+            return null;
+        }
+
+        if (string.Equals(item.Kind, EditorialKinds.Contributor, StringComparison.Ordinal))
+        {
+            return OperationError.ForField(
+                EditorialErrorCodes.ItemInvalid,
+                "A contributor's page carries no byline of its own.",
+                "byline",
+                "It is the name a byline points at.");
+        }
+
+        if (byline.Count > BylinePolicy.MaxContributors)
+        {
+            return OperationError.ForField(
+                EditorialErrorCodes.ItemInvalid,
+                "That is more names than a byline holds.",
+                "byline",
+                $"Up to {BylinePolicy.MaxContributors}. A longer list of credits belongs in the piece itself.");
+        }
+
+        return byline.Distinct().Count() != byline.Count
+            ? OperationError.ForField(
+                EditorialErrorCodes.ItemInvalid,
+                "That byline names somebody twice.",
+                "byline",
+                "Each contributor appears once, in the order a reader reads them.")
+            : null;
+    }
 
     private static OperationError NotFound() => OperationError.Of(
         EditorialErrorCodes.ItemNotFound, "There is no such piece.");
 
-    private static OperationError NotTheirs(string message) => OperationError.Of(
-        EditorialErrorCodes.NotTheirs, message);
+    private static OperationError NotTheirs(string message) => EditorialAvailability.NotTheirs(message);
 
     private static OperationError BadTitle() => OperationError.ForField(
         EditorialErrorCodes.ItemInvalid,
@@ -497,6 +514,12 @@ internal sealed class EditorialItemBusiness(IEditorialItemDataLayer items, ICloc
             "Another piece of the same kind already has that slug.",
             "slug",
             "Choose another."),
+
+        EditorialWriteOutcome.BylineUnknown => OperationError.ForField(
+            EditorialErrorCodes.ItemInvalid,
+            "That byline names somebody the desk does not hold a page for.",
+            "byline",
+            "Every name in a byline is a contributor's own page, which the desk makes first."),
 
         _ => OperationError.Of(
             EditorialErrorCodes.StateConflict,

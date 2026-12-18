@@ -32,11 +32,18 @@ directly.
   the cooks it has blocked, both on the account limit; a report reopens the thing's own queue item and a block is
   applied to every public read where the reader is known) and
   `/api/v1/admin/community/audit` (RP.3.2, `PlatformAdmin`'s read of this service's admin audit log) → Community;
-  `/api/v1/articles` → Editorial, with `/api/v1/admin/cms` (RP.4.1, the editorial desk: the pieces the desk is working
+  `/api/v1/contributors` (RP.4.3, a contributor's public page — the page a byline links to — anonymous and on the
+  public-read limit, and **Editorial's first public read of any kind**) and
+  `/api/v1/articles` (RP.4.4, an article's public page, which the SSR host renders) and
+  `/api/v1/sitemaps/articles` (RP.4.4, every published article, which the SSR host writes `/sitemaps/articles.xml`
+  from) → Editorial, with `/api/v1/admin/cms` (RP.4.1, the editorial desk: the pieces the desk is working
   on and the moves through the workflow, and RP.4.2's `…/recipe-tests`, where the test kitchen records what it found
-  about a recipe and finds that recipe by the address on its page) and `/api/v1/admin/editorial/audit` (RP.3.1, `PlatformAdmin`'s read of this
-  service's admin audit log), both on the account limit — Editorial has no public read until an article's page
-  (RP.4.4); `/api/v1/households/{slug}/grocery` → Commerce;
+  about a recipe and finds that recipe by the address on its page, RP.4.3's `…/contributors`, where the desk
+  writes the pages whose names go under a piece's title, and RP.4.4's `…/articles/{id}`, where one article's head and
+  the blocks it is built from are written — every move through the workflow stays on `…/items`, because
+  there is one state machine and one route to take a piece along it) and `/api/v1/admin/editorial/audit` (RP.3.1, `PlatformAdmin`'s read of this
+  service's admin audit log), both on the account limit — Editorial's public reads are a contributor's page (RP.4.3),
+  an article's (RP.4.4) and the articles' part of the sitemap (RP.4.4); `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity
   (`/api/v1/account/consent-policy`, which every visitor's banner reads, on the public-read limit);

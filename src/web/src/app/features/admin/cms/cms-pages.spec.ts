@@ -3,18 +3,22 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { Outcome, Problem } from '../../../models/account.models';
+import { DeskContributor } from '../../../models/contributor.models';
 import { EditorialDesk, EditorialItem, EditorialItemDetail, EditorialVerb } from '../../../models/editorial.models';
 import { EditorialApiService } from '../../../services/editorial-api.service';
 import { CmsDeskComponent } from './desk/cms-desk.component';
 
+// A menu, not an article: the desk's own drawer writes the head of every kind whose body is not its own page, and
+// an article's head is written on its page (ED-02, RP.4.4, PC-385). The tests about an article say so themselves.
 const DRAFT: EditorialItem = {
   id: 'p1',
-  kind: 'article',
+  kind: 'menu',
   state: 'draft',
   title: 'Braising, explained',
   slug: 'braising-explained',
   summary: 'Low, slow and covered.',
   writerAccountId: 'a1',
+  byline: [],
   createdAt: '2026-12-10T09:00:00Z',
   updatedAt: '2026-12-10T09:00:00Z',
   scheduledFor: null,
@@ -90,8 +94,19 @@ describe('the editorial desk (AD-01, RP.4.1)', () => {
   const move = (verb: EditorialVerb, needsNote = false, needsInstant = false) => ({ verb, needsNote, needsInstant });
 
   beforeEach(async () => {
-    api = jasmine.createSpyObj<EditorialApiService>('EditorialApiService', ['list', 'get', 'create', 'save', 'move']);
+    api = jasmine.createSpyObj<EditorialApiService>('EditorialApiService', [
+      'list',
+      'get',
+      'create',
+      'save',
+      'move',
+      'listContributors',
+      'getContributor',
+      'createContributor',
+      'saveContributor',
+    ]);
     api.list.and.resolveTo(ok(DESK));
+    api.listContributors.and.resolveTo(ok({ contributors: [], nextCursor: null }));
 
     // Answered per piece, as the server answers it: the drawer reads the piece it was opened on.
     api.get.and.callFake((id: string) =>
@@ -114,7 +129,7 @@ describe('the editorial desk (AD-01, RP.4.1)', () => {
     expect([...page().querySelectorAll<HTMLElement>('.entry-title')].map((entry) => entry.textContent?.trim())).toEqual(
       ['Braising, explained', 'Winter stews'],
     );
-    expect(text()).toContain('Article');
+    expect(text()).toContain('Menu');
     expect(text()).toContain('Draft');
     expect(text()).toContain('Published');
     expect(text()).toContain('Showing the first 2 pieces.');
@@ -338,5 +353,246 @@ describe('the editorial desk (AD-01, RP.4.1)', () => {
 
     expect(document.querySelector('#cms-title')).toBeNull();
     expect(everywhere()).toContain('Its fields are fixed in this state');
+  });
+});
+
+describe('a piece’s byline (ED-09, RP.4.3)', () => {
+  let api: jasmine.SpyObj<EditorialApiService>;
+  let harness: RouterTestingHarness;
+
+  const published: DeskContributor = {
+    item: {
+      ...DRAFT,
+      id: 'c1',
+      kind: 'contributor',
+      state: 'published',
+      title: 'Ana Reyes',
+      slug: 'ana-reyes',
+      summary: 'Ana writes about bread.',
+      available: [],
+      editable: false,
+    },
+    origin: 'staff',
+    externalUrl: null,
+    mine: false,
+    claimed: false,
+  };
+
+  const waiting: DeskContributor = {
+    item: { ...published.item, id: 'c2', state: 'draft', title: 'Sam Okafor', slug: 'sam-okafor', editable: true },
+    origin: 'guest',
+    externalUrl: null,
+    mine: false,
+    claimed: false,
+  };
+
+  const page = () => harness.routeNativeElement as HTMLElement;
+  const everywhere = () => `${page().textContent ?? ''} ${document.body.textContent ?? ''}`.replace(/\s+/g, ' ');
+  const render = async () => {
+    await settle();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    await settle();
+    harness.detectChanges();
+  };
+  const button = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    )!;
+  const press = async (label: string) => {
+    button(label).click();
+    await render();
+  };
+  /**
+   * The combobox's own option rows. It chooses on `mousedown`, before the input loses focus, so that is what a
+   * pick is here too.
+   */
+  const options = () => [...document.querySelectorAll<HTMLElement>('pc-combobox [role="option"]')];
+  const pick = async (name: string) => {
+    options()
+      .find((row) => row.textContent?.includes(name))!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await render();
+  };
+
+  beforeEach(async () => {
+    api = jasmine.createSpyObj<EditorialApiService>('EditorialApiService', [
+      'list',
+      'get',
+      'create',
+      'save',
+      'move',
+      'listContributors',
+      'getContributor',
+      'createContributor',
+      'saveContributor',
+    ]);
+    api.list.and.resolveTo(ok(DESK));
+    api.get.and.resolveTo(ok(DETAIL));
+    api.listContributors.and.resolveTo(ok({ contributors: [published, waiting], nextCursor: null }));
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'admin/cms', component: CmsDeskComponent }]),
+        { provide: EditorialApiService, useValue: api },
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+  });
+
+  /** Opens the desk after a test has said what the server answers: one navigation, after the stubs are in place. */
+  const desk = async () => {
+    await harness.navigateByUrl('/admin/cms');
+    await render();
+  };
+
+  it('offers every contributor and says which have no page yet', async () => {
+    await desk();
+    await press('Open');
+    document.querySelector<HTMLInputElement>('#cms-byline')!.click();
+    await render();
+
+    const rows = options().map((row) => row.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+
+    expect(rows.some((row) => row.includes('Ana Reyes') && row.includes('/contributors/ana-reyes'))).toBeTrue();
+
+    // A byline links to a profile only when it is public, and the picker says so before a name is added.
+    expect(rows.some((row) => row.includes('Sam Okafor') && row.includes('without a link'))).toBeTrue();
+  });
+
+  it('sends the names in the order they were added, with the piece’s own save', async () => {
+    api.save.and.resolveTo(ok({ item: { ...DRAFT, byline: [] }, reviewNote: null }));
+
+    await desk();
+    await press('Open');
+    const box = document.querySelector<HTMLInputElement>('#cms-byline')!;
+    box.click();
+    await render();
+
+    await pick('Sam Okafor');
+    box.click();
+    await render();
+    await pick('Ana Reyes');
+
+    await press('Save the draft');
+
+    expect(api.save).toHaveBeenCalledWith(
+      'p1',
+      1,
+      'Braising, explained',
+      'braising-explained',
+      'Low, slow and covered.',
+      ['c2', 'c1'],
+    );
+  });
+
+  it('clears a byline with an empty list rather than by leaving it out', async () => {
+    const named: EditorialItem = {
+      ...DRAFT,
+      byline: [{ id: 'c1', slug: 'ana-reyes', name: 'Ana Reyes', linked: true }],
+    };
+    api.list.and.resolveTo(ok({ items: [named], nextCursor: null }));
+    api.get.and.resolveTo(ok({ item: named, reviewNote: null }));
+    api.save.and.resolveTo(ok({ item: { ...named, byline: [] }, reviewNote: null }));
+
+    await desk();
+    await press('Open');
+
+    // `pc-token-chip` names its remove button with `aria-label`, so it is found by its accessible name.
+    document.querySelector<HTMLButtonElement>('[aria-label="Remove from the byline: Ana Reyes"]')!.click();
+    await render();
+    await press('Save the draft');
+
+    expect(api.save).toHaveBeenCalledWith(
+      'p1',
+      1,
+      'Braising, explained',
+      'braising-explained',
+      'Low, slow and covered.',
+      [],
+    );
+  });
+
+  it('leaves the byline out of a save that never touched it', async () => {
+    const named: EditorialItem = {
+      ...DRAFT,
+      byline: [{ id: 'c1', slug: 'ana-reyes', name: 'Ana Reyes', linked: true }],
+    };
+    api.list.and.resolveTo(ok({ items: [named], nextCursor: null }));
+    api.get.and.resolveTo(ok({ item: named, reviewNote: null }));
+    api.save.and.resolveTo(ok({ item: named, reviewNote: null }));
+
+    await desk();
+    await press('Open');
+
+    const standfirst = document.querySelector<HTMLTextAreaElement>('#cms-summary')!;
+    standfirst.value = 'A new standfirst.';
+    standfirst.dispatchEvent(new Event('input'));
+    await render();
+    await press('Save the draft');
+
+    // A save about the standfirst must not send a byline at all: an empty list is what clears one, and an answer
+    // that carried no `byline` reads as none — so sending it unasked would un-credit everybody.
+    expect(api.save).toHaveBeenCalledWith(
+      'p1',
+      1,
+      'Braising, explained',
+      'braising-explained',
+      'A new standfirst.',
+      null,
+    );
+  });
+
+  it('draws a read-only byline as a link only where the server said it is one', async () => {
+    const named: EditorialItem = {
+      ...PUBLISHED,
+      byline: [
+        { id: 'c1', slug: 'ana-reyes', name: 'Ana Reyes', linked: true },
+        { id: 'c2', slug: 'sam-okafor', name: 'Sam Okafor', linked: false },
+      ],
+    };
+    api.list.and.resolveTo(ok({ items: [named], nextCursor: null }));
+    api.get.and.resolveTo(ok({ item: named, reviewNote: null }));
+
+    await desk();
+    await press('Open');
+
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('.byline a')];
+
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['Ana Reyes']);
+    expect(everywhere()).toContain('Sam Okafor');
+  });
+
+  it('sends an article to its own page for its head and its body, and keeps its byline here', async () => {
+    const articlePiece: EditorialItem = { ...DRAFT, kind: 'article', byline: [] };
+    api.list.and.resolveTo(ok({ items: [articlePiece], nextCursor: null }));
+    api.get.and.resolveTo(ok({ item: articlePiece, reviewNote: null }));
+
+    await desk();
+    await press('Open');
+
+    // One place to retitle one piece (PC-385); its byline and its moves stay here, because every piece's are.
+    expect(everywhere()).toContain('written on');
+    expect(document.querySelector('#cms-title')).toBeNull();
+    expect(document.querySelector('#cms-byline')).not.toBeNull();
+
+    // The one thing of an article's the drawer saves is its byline, which is what the button says.
+    expect(button('Save the byline')).not.toBeUndefined();
+    expect(button('Save the draft')).toBeUndefined();
+  });
+
+  it('sends a contributor’s own page to the contributors’ page for its fields', async () => {
+    const contributorPiece: EditorialItem = { ...published.item, editable: true, available: [] };
+    api.list.and.resolveTo(ok({ items: [contributorPiece], nextCursor: null }));
+    api.get.and.resolveTo(ok({ item: contributorPiece, reviewNote: null }));
+
+    await desk();
+    await press('Open');
+
+    // A contributor's page carries no byline of its own — it is what a byline points at — and its fields are
+    // written where what only a contributor has is written.
+    expect(everywhere()).toContain('This is a contributor’s own page.');
+    expect(document.querySelector('#cms-byline')).toBeNull();
+    expect(button('Save the draft')).toBeUndefined();
   });
 });

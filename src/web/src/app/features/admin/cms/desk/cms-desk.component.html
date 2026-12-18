@@ -3,6 +3,7 @@
   lede="Everything the desk publishes is written, reviewed, scheduled and published the same way. Every move is recorded with your name, your role and your words."
 >
   <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  <a pcPageHeadActions pcButton variant="secondary" routerLink="/app/admin/cms/contributors">Contributors</a>
   <a pcPageHeadActions pcButton variant="secondary" routerLink="/app/admin/cms/test-kitchen">Test kitchen</a>
   <button pcPageHeadActions pcButton type="button" (click)="write()">Write a piece</button>
 </pc-page-head>
@@ -120,7 +121,9 @@
     <pc-form-section heading="The piece" [headingLevel]="3" [problem]="sectionProblem()">
       <pc-field forId="cms-new-kind" label="Kind" hint="What it will become. This cannot be changed afterwards.">
         <select id="cms-new-kind" [value]="newKind()" (change)="newKind.set($any($event.target).value)">
-          @for (one of kinds; track one) {
+          <!-- A contributor's page is not written here: it takes what only a contributor has, and is made on the
+               contributors' page of the desk. The server refuses one made here. -->
+          @for (one of writableKinds; track one) {
             <option [value]="one">{{ kindWords[one] }}</option>
           }
         </select>
@@ -212,9 +215,80 @@
       </pc-notice>
     }
 
+    <!-- Whose names go under the title (ED-09, RP.4.3). A name links to its page only where the desk has published
+         it; the server says which, and this draws it. -->
+    @if (!isContributor()) {
+      <pc-form-section heading="Byline" [headingLevel]="3">
+        @if (byline().length === 0) {
+          <p class="byline-none">Nobody is credited. A piece with no byline carries no name under its title.</p>
+        } @else {
+          <ul class="byline">
+            @for (name of byline(); track name.id) {
+              <li>
+                @if (open.item.editable) {
+                  <pc-token-chip
+                    [label]="name.name + (name.linked ? '' : ' (no page yet)')"
+                    [removeLabel]="'Remove from the byline: ' + name.name"
+                    (removed)="removeFromByline(name.id)"
+                  />
+                } @else if (name.linked) {
+                  <a [routerLink]="['/contributors', name.slug]">{{ name.name }}</a>
+                } @else {
+                  <span>{{ name.name }}</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (open.item.editable) {
+          @if (bylineProblem(); as refused) {
+            <pc-notice tone="warning" role="status">
+              {{ bylineMessage() }}
+              @if (refused.retry !== 'none') {
+                <button pcButton variant="text" size="sm" type="button" (click)="retryContributors()">
+                  Try again
+                </button>
+              }
+            </pc-notice>
+          }
+
+          <pc-field
+            forId="cms-byline"
+            label="Add a name"
+            hint="The names are read in the order you add them. A name whose page is not published shows without a link."
+            [error]="fieldError()('byline')"
+          >
+            <pc-combobox
+              inputId="cms-byline"
+              placeholder="Start typing a contributor’s name"
+              [options]="bylineOptions()"
+              (selectedChange)="addToByline($event)"
+            />
+          </pc-field>
+
+          <p class="byline-link">
+            <a routerLink="/app/admin/cms/contributors">Write a contributor’s page</a>
+          </p>
+        }
+      </pc-form-section>
+    }
+
     <!-- Only a draft's fields may change, and only by somebody the server says may change them. `editable` is the
          server's answer, never this page's reading of the state. -->
-    @if (open.item.editable) {
+    @if (isContributor()) {
+      <pc-notice>
+        This is a contributor’s own page. Its name, its address and the sentence under it are written on the
+        <a routerLink="/app/admin/cms/contributors">contributors’ page</a>, which takes what only a contributor has; its
+        moves are taken here.
+      </pc-notice>
+    } @else if (isArticle()) {
+      <pc-notice>
+        An article’s title, address, standfirst and body are written on
+        <a [routerLink]="['/app/admin/cms/articles', open.item.id]">its own page</a>, which takes the blocks it is built
+        from; its byline and its moves are set here.
+      </pc-notice>
+    } @else if (open.item.editable) {
       <pc-form-section heading="The piece" [headingLevel]="3" [problem]="sectionProblem()">
         <pc-field forId="cms-title" label="Title" [required]="true" [error]="fieldError()('title')">
           <input
@@ -319,7 +393,9 @@
 
     <div pcDrawerActions>
       <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Close</button>
-      @if (open.item.editable && move() === null) {
+      <!-- For an article the drawer shows its byline and nothing else of its own, so this saves the byline and
+           sends the head exactly as the server holds it (PC-385). -->
+      @if (open.item.editable && !isContributor() && move() === null) {
         <button
           pcButton
           variant="secondary"
@@ -328,7 +404,7 @@
           [attr.aria-disabled]="working() || null"
           (click)="save()"
         >
-          Save the draft
+          {{ isArticle() ? 'Save the byline' : 'Save the draft' }}
         </button>
       }
       @if (move(); as verb) {

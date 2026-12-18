@@ -22,6 +22,11 @@ export interface PageRequestContext {
    */
   readonly communityApiOrigin?: string | null;
   /**
+   * Where the SSR host reaches Editorial's public read of a contributor's page — the page a byline links to (ED-09,
+   * RP.4.3) — or null (`services__editorial-api__http__0`).
+   */
+  readonly editorialApiOrigin?: string | null;
+  /**
    * The one origin every canonical URL is written on (`SSR_CANONICAL_ORIGIN`, from the AppHost's
    * `Seo:CanonicalOrigin`), or null where none is configured and a page uses the address it was asked on (RP.1.12,
    * PC-171).

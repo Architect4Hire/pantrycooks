@@ -141,10 +141,16 @@ export interface ProfilePageStructuredDataInput {
   readonly images: readonly string[];
   /** When the profile first became public, ISO 8601. */
   readonly dateCreated: string;
+  /**
+   * Other addresses that are the same person — a contributor's own site, where the desk named one (ED-09, RP.4.3).
+   * Never anything a reader of the page is not also shown.
+   */
+  readonly sameAs?: readonly string[];
 }
 
 /**
- * schema.org `ProfilePage` for one cook, whose `mainEntity` is the `Person` it is about.
+ * schema.org `ProfilePage` for one person, whose `mainEntity` is the `Person` it is about: a cook's own profile
+ * (CM-08, RP.3.9) or a contributor's page on the editorial desk (ED-09, RP.4.3).
  *
  * **Only what the account chose to make public**: the name, the sentence and the picture a moderator passed. No
  * email address, no account id and nothing a visitor cannot already read on the page — a crawler is told exactly
@@ -160,6 +166,7 @@ export function profilePageStructuredData(input: ProfilePageStructuredDataInput)
   };
   if (input.description) person['description'] = input.description;
   if (input.images.length > 0) person['image'] = [...input.images];
+  if (input.sameAs && input.sameAs.length > 0) person['sameAs'] = [...input.sameAs];
 
   return {
     '@context': 'https://schema.org',

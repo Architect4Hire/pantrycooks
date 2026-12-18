@@ -12,6 +12,8 @@ export const PC_ICON_NAMES = [
   'minus',
   'timer',
   'bookmark',
+  'chevron-up',
+  'chevron-down',
 ] as const;
 export type PcIconName = (typeof PC_ICON_NAMES)[number];
 
@@ -20,7 +22,8 @@ export type PcIconName = (typeof PC_ICON_NAMES)[number];
  * or a mark beside a line of text that needs a second look — `warning` for a line that carries an open question. `menu`
  * and `close` open and close a navigation panel on a narrow screen. `more` is three dots, the face of a menu
  * button that holds a few extras. `check` marks something confirmed (a test-kitchen badge), `plus` and `minus` step a
- * count, `timer` starts a step's timer and `bookmark` saves a recipe.
+ * count, `chevron-up` and `chevron-down` move a thing up and down an ordered list (an article's blocks, RP.4.4),
+ * `timer` starts a step's timer and `bookmark` saves a recipe.
  * Either way it only repeats what the words beside it say.
  *
  * **A control's picture, not a picture.** `1.25em` square — a line drawing reads at a little above the text it stands in for — in `currentColor`, stroked like the library's drawn set (`pc-illustration`), so

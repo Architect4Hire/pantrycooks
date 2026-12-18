@@ -1,0 +1,86 @@
+:host {
+  display: contents;
+}
+
+/* The body: its heading, then one card per block, then what to do next. */
+.body {
+  display: grid;
+  gap: var(--pc-space-4);
+}
+
+.body-heading {
+  margin: 0;
+  font-size: var(--pc-font-size-lg);
+}
+
+.body-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-3);
+  align-items: center;
+}
+
+/* One block: what it is and what to do with it, then what it says. */
+.body-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  align-items: center;
+}
+
+.block {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.block-kind {
+  margin: 0;
+  font-size: var(--pc-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--pc-text-muted);
+}
+
+.block-actions {
+  display: flex;
+  gap: var(--pc-space-1);
+  align-items: center;
+}
+
+.block-recipe,
+.block-read {
+  margin: 0;
+}
+
+.block-recipe-slug {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+.block-recipe-unread {
+  color: var(--pc-text-muted);
+}
+
+.block-read-list {
+  margin: 0;
+  padding-inline-start: var(--pc-space-5);
+}
+
+.fixed,
+.again {
+  margin: 0;
+}
+
+/* While the article is being read: the shape of what is coming, and no spinner. */
+.loading {
+  display: grid;
+  gap: var(--pc-space-4);
+}

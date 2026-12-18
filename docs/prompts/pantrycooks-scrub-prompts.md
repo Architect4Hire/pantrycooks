@@ -3872,7 +3872,7 @@ tests; report anything that differs from what was asked.
   figures were taken for the recipe page with the notes card on it; and the desk's cursor has still never run against
   SQL Server.
 
-## RP.4.3 Bylines and contributor profiles — MVP
+## RP.4.3 Bylines and contributor profiles — MVP — done
 
 ```text
 SCOPE: Editorial bylines and contributor profiles; PantryPress creators can be bylined.
@@ -3884,7 +3884,51 @@ BEHAVIOR: Inspect what exists; show the byline rules; wait for approval; impleme
 anything that differs from what was asked.
 ```
 
-## RP.4.4 Articles with embedded recipe cards — MVP
+- Delivered: the editorial desk's **bylines**, and the **contributor pages** they link to. The decisions are in
+  `docs/architecture-decisions/rp-4-3-bylines-contributors.md` (PC-375..PC-381). The owner was shown the byline rules
+  before implementation and chose on four questions:
+  - **a fifth kind on the one workflow** (PC-375) rather than a record of its own: a contributor's page *is* a page
+    the desk publishes at a URL, which is the opposite of RP.4.2's verdict (PC-368), so "is this name public?" is
+    `published` and nothing else — and because `approve` is refused to a piece's own writer, nobody publishes their
+    own bio;
+  - **the page names the session's account or none, and a deletion clears it and keeps the page** (PC-379), unlike a
+    cook's profile, which goes with them (PC-350): the desk wrote, passed and published this page and answers for it.
+    The cost is in the account-data list in those words — a departed writer's name stays on their masthead page until
+    the desk archives it;
+  - **no picture** (PC-378's "and no picture"): `pc-avatar` draws initials on the page and on every byline, and a face
+    would be a new Media purpose, Editorial's first `MediaReady` projection, a new subscription and a tombstone —
+    RP.3.9-sized work about Media rather than about bylines;
+  - **an editorial recipe's byline is left as the source's label** (PC-181): doing it would mean a contributor
+    reference in the `recipes` schema, Search re-indexing every card's byline and Search joining the account-deletion
+    workflow — three services for a prompt whose `CONSTRAINT` names one.
+- The rest: `editorial.Contributors` and `editorial.ItemBylines`; `EditorialKinds.Contributor` and
+  `ContributorOrigins` (`staff`, `pantrypress`, `guest`) as published vocabulary; `/api/v1/admin/cms/contributors` for
+  the pages and `byline` on the desk's own save, with **every move still taken on `…/items/{id}/transitions`** because
+  there is one state machine and one route along it (PC-380); `GET /api/v1/contributors/{slug}`, **Editorial's first
+  anonymous read of any kind**, which answers a published page and the same 404 for everything else (PC-381);
+  `ssr.WithReference(editorial.Api)` and the gateway's `/api/v1/contributors` on the public-read limit; a byline that
+  is **not** the piece's writer and carries `linked`, true only of a published page (PC-377, PC-378);
+  `/contributors/:slug` server-rendered with `ProfilePage`/`Person` and their own site as `sameAs`; and
+  `/app/admin/cms/contributors` with the byline picked in the desk's own drawer.
+- `@test-gap-analyzer` found **two defects**, both fixed with a test apiece: a save from the contributors' drawer
+  took a colleague's byline claim off their page silently (whose byline a page is, is now that account's own to set
+  and to let go, refused on the server and not offered by the form), and a save about the standfirst sent the byline
+  it happened to hold, so one malformed read would have un-credited everybody (the byline now travels only when it
+  has been changed). It also found the picker reading one page of contributors, now the server's own ceiling.
+- Verified: Editorial **165 tests** (up from 129), the platform's **238**, and the web's **508 app specs** (up from
+  480: the contributors' page, the public page, the byline, the decoders, and one for the clean form of a
+  contributor's address, which `cleanPublicPath` now lower-cases as it does a recipe's slug — without it a
+  capitalised link to a byline's page 404s where a capitalised link to a recipe redirects) and 624 library specs, page contract
+  clean with no new exemption, Prettier clean, and `npm run build` clean for the library, the signed-in bundle and
+  SSR. The OpenAPI snapshot was regenerated and read: **three paths and six schemas added, and `byline` on
+  `EditorialItemServiceModel` and `SaveEditorialItemViewModel`** — every change additive, nothing removed. One
+  migration: two `editorial` tables with two indexes and no backfill, so every piece the desk already holds carries an
+  empty byline. **Not run:** the live AppHost — Docker was not available on this machine, so the new
+  `EditorialJourneyTests` journey (two contributors written, one published through the workflow, a byline saved with
+  one linked name and one not, then archived) compiles and has never executed; no page was opened in a browser; and no
+  Lighthouse figures were taken for the contributor page.
+
+## RP.4.4 Articles with embedded recipe cards — MVP — done
 
 ```text
 SCOPE: Articles (guides, roundups, technique, ingredient deep dives) built from blocks that embed live recipe
@@ -3896,6 +3940,43 @@ UTILIZATION: design-review after implementation.
 BEHAVIOR: Inspect what exists; show the block set and page; wait for approval; implement; verify with specs;
 report anything that differs from what was asked.
 ```
+
+- Delivered: an article's **body** — the blocks the desk builds one out of — and the public page that reads it. The
+  decisions are in `docs/architecture-decisions/rp-4-4-articles-recipe-cards.md` (PC-382..PC-388). The owner was
+  shown the block set and the page before implementation and chose on four questions:
+  - **five kinds** (PC-382) — `heading`, `paragraph`, `list`, `recipe`, `note` — in one table and one template,
+    because three would mean writers putting dashes and "Tip:" into paragraphs and a later prompt migrating the prose
+    back out of them;
+  - **Search answers every card, in one read** (PC-384): a `recipe` block holds the recipe's **id and nothing else**,
+    so there is no column in the `editorial` schema a stale copy could live in, and the title, the rating and the
+    picture are read when the page renders — the same card the home feed, the search page and every hub draw. A
+    recipe that has left the public is not in the answer, so the page draws no card for it;
+  - **no picture of its own** (PC-387): an article's pictures are its recipe cards', and a lead picture is the Media
+    work RP.4.3 deferred — the cost to the `Article` rich result is stated rather than discovered;
+  - **the articles' sitemap now** (PC-386), answered by Editorial and written by the SSR host, because the prompt
+    names RP.1.12 and recipes already have one.
+- The rest: `editorial.ArticleBlocks` with the body replaced whole and an omitted `blocks` leaving it alone
+  (PC-383); the article's own page on the desk writing its head **and** body, with its byline and every move left to
+  the desk, one place for each job (PC-385); `GET /api/v1/search/recipes/cards?ids=`, Search's thin read over its own
+  copy; `/articles/:slug` server-rendered with `Article` JSON-LD whose authors are RP.4.3's byline, each linked only
+  where that contributor's page is published; `/sitemaps/articles.xml` named in the index only when there is
+  something in it (PC-386); and **no `Editorial.ArticlePublished`** — the page and the sitemap are both read from
+  Editorial, so it still has no subscriber (PC-388).
+- `@design-review` found **two blockers**, both fixed with a test apiece: the desk's drawer still drew an article's
+  head — PC-385's edit never landed and the record claimed otherwise — and a refused save threw away every block the
+  writer had typed. Eleven more findings are fixed, among them the public page silently dropping every card when
+  Search did not answer, each recipe block sitting in its own grid so a roundup read as half-width cards, an
+  editorial aside drawn as a system `pc-notice`, `minus`/`plus` standing in for up and down (the library gained
+  `chevron-up`/`chevron-down`), focus lost after a move, and the picker reading a failed search as "nothing found".
+- Verified: Editorial **195 tests** (up from 165), Search's cards read, the platform's **246**, and the web's **536
+  app specs** (up from 508) and 624 library specs, page contract clean with no new exemption, Prettier clean, and
+  `npm run build` clean for the library, the signed-in bundle and SSR. Both OpenAPI snapshots were regenerated and
+  read: **Editorial gains three paths and six schemas, Search one path and one schema** — every change additive,
+  nothing removed. One migration: one `editorial` table with one index and no backfill, so every piece the desk
+  already holds has an empty body. **Not run:** the live AppHost — Docker was not available on this machine, so the
+  new `EditorialJourneyTests` journey (a recipe published, its card in Search's copy, an article built around it,
+  published, and read with its card and its sitemap entry) compiles and has never executed; no page was opened in a
+  browser; and no Lighthouse figures were taken for the article page.
 
 ## RP.4.5 Taxonomy and hub manager — MVP
 
