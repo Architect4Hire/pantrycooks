@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.Editorial.Domain.Managers.TestKitchen;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 
 namespace PantryCooks.Editorial.Domain;
@@ -7,9 +8,9 @@ namespace PantryCooks.Editorial.Domain;
 /// <summary>
 /// The Editorial service's context, in the <c>editorial</c> schema (AD-01, RP.4.1): the CMS workflow — one row per
 /// piece of editorial content, whatever kind it is, with its state, its schedule and the editor's last words about
-/// it — and the outbox, inbox, idempotency, admin-audit and funnel tables every service has. Articles' blocks
-/// (RP.4.4), the test kitchen's notes (RP.4.2), curated menus, hub copy and newsletter issues arrive with their own
-/// prompts.
+/// it — the test kitchen's verdict on a recipe (ED-01, RP.4.2), and the outbox, inbox, idempotency, admin-audit and
+/// funnel tables every service has. Articles' blocks (RP.4.4), curated menus, hub copy and newsletter issues arrive
+/// with their own prompts.
 /// </summary>
 /// <remarks>
 /// What Editorial holds about a person is who wrote each piece and who took each recorded action on it. Neither
@@ -28,11 +29,19 @@ public sealed class EditorialDbContext(DbContextOptions<EditorialDbContext> opti
     /// <summary>One piece of editorial content in the workflow (AD-01).</summary>
     internal DbSet<EditorialItem> EditorialItems => Set<EditorialItem>();
 
+    /// <summary>
+    /// The test kitchen's verdict on one recipe (ED-01, RP.4.2). Not an item of the workflow: a verdict is a fact
+    /// about somebody else's page rather than content the desk publishes, so it has a role instead of a state
+    /// machine.
+    /// </summary>
+    internal DbSet<RecipeTest> RecipeTests => Set<RecipeTest>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfiguration(new EditorialItemConfiguration());
+        modelBuilder.ApplyConfiguration(new RecipeTestConfiguration());
     }
 }
 

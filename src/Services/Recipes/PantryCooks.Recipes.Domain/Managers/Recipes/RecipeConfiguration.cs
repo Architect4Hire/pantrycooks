@@ -29,6 +29,12 @@ public static class RecipeLengths
     public const int Credit = 200;
 
     public const int AltText = 500;
+
+    /// <summary>
+    /// What the test kitchen found, as Editorial holds it (ED-01, RP.4.2). The same bound Editorial's own column
+    /// has, so a note that fits there fits here.
+    /// </summary>
+    public const int TesterNotes = 2000;
 }
 
 internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
@@ -48,6 +54,7 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
         builder.Property(recipe => recipe.YieldBatchUnitKey).HasMaxLength(RecipeParseLengths.UnitKey);
         builder.Property(recipe => recipe.YieldBatchUnitText).HasMaxLength(RecipeParseLengths.UnitText);
         builder.Property(recipe => recipe.Difficulty).HasMaxLength(RecipeLengths.Code);
+        builder.Property(recipe => recipe.TesterNotes).HasMaxLength(RecipeLengths.TesterNotes);
 
         // Every recipe has a source. The default is what the migration backfills: until RP.1.7 only the editors'
         // route created recipes, and an editor's recipe is editorial.

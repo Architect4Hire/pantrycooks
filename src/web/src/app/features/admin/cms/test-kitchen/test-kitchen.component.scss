@@ -1,0 +1,57 @@
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}
+
+.verdict-title {
+  font-size: var(--pc-font-size-lg);
+  margin: 0;
+}
+
+.verdict-slug {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The kitchen's own words on the card, kept to a few lines: the whole of them is in the drawer. */
+.verdict-notes {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: pre-line;
+}
+
+.verdict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin-block-start: auto;
+}
+
+/* The whole of them, for a member of the desk who may read but not write: their line breaks kept, as every other
+   piece of somebody's writing is. */
+.read-notes {
+  margin: 0;
+  max-inline-size: var(--pc-measure-prose);
+  white-space: pre-line;
+}
+
+.read-notes.none {
+  color: var(--pc-text-muted);
+}
+
+.pager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-space-2);
+}
+
+.pager-summary {
+  color: var(--pc-text-muted);
+  margin: 0;
+}

@@ -6,6 +6,7 @@ using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.Editorial.Domain.Business;
 using PantryCooks.Editorial.Domain.Data;
 using PantryCooks.Editorial.Domain.Facade;
+using PantryCooks.Editorial.Domain.Gateways.Recipes;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 
 namespace PantryCooks.Editorial.Domain;
@@ -41,11 +42,19 @@ public static class EditorialDomain
         services.AddScoped<IEditorialDeskFacade, EditorialDeskFacade>();
         services.AddScoped<IEditorialScheduleFacade, EditorialScheduleFacade>();
         services.AddScoped<IEditorialErasureFacade, EditorialErasureFacade>();
+        services.AddScoped<IRecipeTestFacade, RecipeTestFacade>();
 
         services.AddScoped<IEditorialItemBusiness, EditorialItemBusiness>();
+        services.AddScoped<IRecipeTestBusiness, RecipeTestBusiness>();
 
         services.AddScoped<IEditorialItemDataLayer, EditorialItemDataLayer>();
         services.AddScoped<IEditorialItemRepository, EditorialItemRepository>();
+        services.AddScoped<IRecipeTestDataLayer, RecipeTestDataLayer>();
+        services.AddScoped<IRecipeTestRepository, RecipeTestRepository>();
+
+        // Over Recipes' typed internal client, which the Api registers with its service token and discovery
+        // (AddInternalServiceClient); a test host gives the gateway a stand-in instead.
+        services.AddScoped<IRecipeSubjectGateway, RecipeSubjectGateway>();
 
         ProblemResults.RegisterCodes(typeof(EditorialErrorCodes).Assembly);
         return services;

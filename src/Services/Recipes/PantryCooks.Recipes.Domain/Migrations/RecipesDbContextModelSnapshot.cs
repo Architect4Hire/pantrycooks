@@ -863,8 +863,15 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<long>("TestRevision")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTimeOffset?>("TestedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TesterNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("Title")
                         .IsRequired()

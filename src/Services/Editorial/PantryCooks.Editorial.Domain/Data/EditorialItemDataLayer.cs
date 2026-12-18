@@ -97,11 +97,12 @@ internal interface IEditorialItemDataLayer
 internal sealed partial class EditorialItemDataLayer(
     EditorialDbContext context,
     IEditorialItemRepository items,
+    IRecipeTestRepository tests,
     IAdminAuditLog audit,
     IOutbox outbox,
     IOptions<EditorialScheduleOptions> schedule,
     IClock clock,
-    ILogger<EditorialItemDataLayer> logger) : IEditorialItemDataLayer
+    ILogger<EditorialItemDataLayer> logger) : EditorialWrites(context, audit), IEditorialItemDataLayer
 {
     [LoggerMessage(
         Level = LogLevel.Information,
@@ -153,13 +154,13 @@ internal sealed partial class EditorialItemDataLayer(
             // The Business decided the action, and the id is this layer's to decide — so the subject it keyed by the
             // slug is rewritten here with the piece's own id. Without it, the one row that says a piece was created
             // would be the one row an administrator could not find by asking for that piece's history.
-            audit.Record(recorded with { Subject = AdminAuditSubject.Of(item.Id, slug) });
+            Audit.Record(recorded with { Subject = AdminAuditSubject.Of(item.Id, slug) });
 
             items.Add(item);
 
             try
             {
-                await context.SaveChangesAsync(ct).ConfigureAwait(false);
+                await Context.SaveChangesAsync(ct).ConfigureAwait(false);
             }
             catch (DbUpdateException exception) when (IsDuplicate(exception))
             {
@@ -185,7 +186,7 @@ internal sealed partial class EditorialItemDataLayer(
 
         await InTransactionAsync(async ct =>
         {
-            audit.Record(recorded);
+            Audit.Record(recorded);
 
             var item = await items.FindAsync(id, ct).ConfigureAwait(false);
 
@@ -229,7 +230,7 @@ internal sealed partial class EditorialItemDataLayer(
 
             try
             {
-                await context.SaveChangesAsync(ct).ConfigureAwait(false);
+                await Context.SaveChangesAsync(ct).ConfigureAwait(false);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -260,7 +261,7 @@ internal sealed partial class EditorialItemDataLayer(
 
         await InTransactionAsync(async ct =>
         {
-            audit.Record(recorded);
+            Audit.Record(recorded);
 
             var item = await items.FindAsync(id, ct).ConfigureAwait(false);
 
@@ -286,7 +287,7 @@ internal sealed partial class EditorialItemDataLayer(
 
             try
             {
-                await context.SaveChangesAsync(ct).ConfigureAwait(false);
+                await Context.SaveChangesAsync(ct).ConfigureAwait(false);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -327,7 +328,7 @@ internal sealed partial class EditorialItemDataLayer(
                 // One row per piece, recorded as the service, because nobody was asking: ICurrentCaller carries no
                 // account here, so the log writes `service:editorial` with no actor (RP.3.1). The same action a
                 // publisher's own `publish` records, because the same thing happened to the piece.
-                audit.Record(new AdminAuditEntryDraft(
+                Audit.Record(new AdminAuditEntryDraft(
                     EditorialTransitions.ScheduledPublish.AuditAction,
                     AdminAuditSubject.Of(item.Id, item.Slug),
                     From: item.State,
@@ -339,7 +340,7 @@ internal sealed partial class EditorialItemDataLayer(
 
             try
             {
-                await context.SaveChangesAsync(ct).ConfigureAwait(false);
+                await Context.SaveChangesAsync(ct).ConfigureAwait(false);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -368,16 +369,22 @@ internal sealed partial class EditorialItemDataLayer(
             // under an editor's review would be a URL that stopped working because somebody closed their account.
             cleared += await items.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
 
-            await AdminAuditDataErasure.EraseAccountAsync(context, accountId, ct).ConfigureAwait(false);
-            await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), ct).ConfigureAwait(false);
+            // And every verdict this account recorded in the test kitchen (ED-01, RP.4.2), which loses the tester
+            // and keeps what the kitchen found: the notes are about the recipe, and whose hand wrote them is the
+            // person's. Cleared here rather than in its own data layer, because Identity is owed one answer and it
+            // must not arrive while a table still names the account.
+            cleared += await tests.EraseAccountAsync(accountId, ct).ConfigureAwait(false);
+
+            await AdminAuditDataErasure.EraseAccountAsync(Context, accountId, ct).ConfigureAwait(false);
+            await TransportDataErasure.EraseAccountAsync(Context, accountId.ToString(), ct).ConfigureAwait(false);
 
             // Editorial records anonymous counts only, having never declared ErasesAnalyticsAccounts (PC-82), so
             // there is nothing of the account's in its funnel. Called all the same: the day it does declare it, this
             // is already here.
-            await AnalyticsDataErasure.EraseAccountAsync(context, accountId, ct).ConfigureAwait(false);
+            await AnalyticsDataErasure.EraseAccountAsync(Context, accountId, ct).ConfigureAwait(false);
 
             outbox.Enqueue(new AccountDataErasedV1(accountId.ToString(), clock.UtcNow));
-            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            await Context.SaveChangesAsync(ct).ConfigureAwait(false);
             return true;
         }, cancellationToken).ConfigureAwait(false);
 
@@ -436,50 +443,4 @@ internal sealed partial class EditorialItemDataLayer(
     /// "that slug is taken" to a lost race would send an editor to change a URL that was never the problem.
     /// </summary>
     private static bool IsDuplicate(DbUpdateException exception) => exception is not DbUpdateConcurrencyException;
-
-    private Task<bool> InTransactionAsync(Func<CancellationToken, Task<bool>> work, CancellationToken cancellationToken)
-    {
-        if (context.Database.CurrentTransaction is not null)
-        {
-            // Already inside one — a consumer host's, which also writes the inbox row in it. The tracker cannot be
-            // cleared and the transaction cannot be rolled back here, both of which belong to whoever opened it, so a
-            // refused write takes back only what this call added: the audit row it recorded before trying
-            // (RP.3.2, PC-266).
-            return WithoutRecordingARefusalAsync(work, cancellationToken);
-        }
-
-        var strategy = context.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async ct =>
-        {
-            // A retried attempt starts from what the database holds, not from what the failed one left tracked.
-            context.ChangeTracker.Clear();
-            await using var transaction = await context.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-
-            if (!await work(ct).ConfigureAwait(false))
-            {
-                await transaction.RollbackAsync(ct).ConfigureAwait(false);
-                context.ChangeTracker.Clear();
-                return false;
-            }
-
-            await transaction.CommitAsync(ct).ConfigureAwait(false);
-            return true;
-        }, cancellationToken);
-    }
-
-    /// <summary>
-    /// Runs <paramref name="work"/> in the transaction already open and, when it refuses, detaches every admin audit
-    /// row it added, so a change that did not happen is not recorded (RP.3.2, PC-266).
-    /// </summary>
-    private async Task<bool> WithoutRecordingARefusalAsync(
-        Func<CancellationToken, Task<bool>> work, CancellationToken cancellationToken)
-    {
-        if (await work(cancellationToken).ConfigureAwait(false))
-        {
-            return true;
-        }
-
-        audit.Forget();
-        return false;
-    }
 }

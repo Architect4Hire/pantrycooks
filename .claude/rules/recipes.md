@@ -23,10 +23,17 @@ structured, traceable and stable.
   transaction; only a draft is sent, and sending one that is already with the moderators changes nothing and makes
   no second queue row. **Not yet true:** `InReview` is still unreached, because RP.3.2's queue claims nothing, and
   no route retires a recipe.
-- `TestKitchen` status is decided in Editorial's workflow; Recipes stores it on Editorial's `RecipeTested` event.
-  **Not yet true:** until RP.4.2 builds that workflow, the `TestKitchen` platform role alone marks an **editorial**
-  recipe tested on Recipes' interim route `PUT /api/v1/admin/recipes/{id}/test-kitchen`, which RP.4.2 retires
-  (PC-138). Only editorial recipes are ever tested.
+- `TestKitchen` status is **Editorial's** (ED-01, RP.4.2, `rp-4-2-test-kitchen.md`): the test kitchen records a
+  verdict on the editorial desk — a date and its notes, keyed by the recipe — and Recipes stores the mark, the date
+  and the notes on `Editorial.RecipeTested`, which is the only thing that sets them. RP.1.7's interim route is
+  retired (PC-138, PC-374), and the `TestKitchen` role still reads the editors' recipe routes, because the recipe a
+  tester is about to cook is read there. Only editorial recipes are ever tested, which Editorial refuses to a
+  tester's face and Recipes checks again when the verdict arrives (PC-370). A verdict carries a **revision**, and a
+  verdict no newer than the one in effect writes nothing, so a withdrawal and a fresh test delivered out of order
+  cannot leave a badge where the kitchen has not put it (PC-372). The notes are **public, on the recipe's page**,
+  drawn only where the mark is, and are cooking advice: never a claim about safety, a diet or an allergen (PC-373).
+  Applying a verdict restages the recipe's publication, so Search's card carries the badge the page carries; the
+  notes do not travel on that event, having no consumer.
 - An author's account deletion keeps every recipe they wrote and clears its author, so it shows no byline
   (`AccountErasure.Anonymize`, PC-137) — with one exception, settled by RP.3.5: a **community** recipe that was
   never published goes with the account outright, and so does every record of its having been sent, because a draft

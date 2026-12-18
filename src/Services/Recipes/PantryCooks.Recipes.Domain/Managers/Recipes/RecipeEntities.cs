@@ -181,10 +181,25 @@ public sealed class Recipe
     public string Source { get; set; } = RecipeSources.Editorial;
 
     /// <summary>
-    /// When the test kitchen marked it tested, or null when it is not (RC-10). Only the <c>TestKitchen</c> role sets it
-    /// (PC-138); ED-01's workflow in Editorial takes it over (RP.4.2).
+    /// When the test kitchen marked it tested, or null when it is not (RC-10). Written only by Editorial's
+    /// <c>RecipeTested</c> since RP.4.2, which is where the test kitchen records a verdict (ED-01); no route of
+    /// Recipes' own sets it, RP.1.7's interim one having been retired with that change (PC-138).
     /// </summary>
     public DateTimeOffset? TestedAt { get; set; }
+
+    /// <summary>
+    /// What the kitchen found, in the tester's own words, or null (ED-01, RP.4.2). Shown on the recipe's own page
+    /// beside the badge, so a reader can see what the mark rests on. Editorial's words, kept here because the page
+    /// that draws them is Recipes'; untrusted text wherever it is shown.
+    /// </summary>
+    public string? TesterNotes { get; set; }
+
+    /// <summary>
+    /// Which of Editorial's verdicts about this recipe is the one in effect (ED-01, RP.4.2); 0 before any has
+    /// arrived. A message older than this is ignored, so a withdrawal and a fresh test delivered out of order cannot
+    /// leave a badge up that the kitchen has taken down (<c>.claude/rules/messaging.md</c>, "Consuming").
+    /// </summary>
+    public long TestRevision { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

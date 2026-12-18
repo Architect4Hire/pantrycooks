@@ -291,11 +291,12 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // Search reads Catalog's for the same reason, and Recipes' published recipes while its copy is empty (RP.1.13,
         // PC-179); the AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4) and the
         // member's own draft it was asked to read over from Recipes (AI-04, RP.3.6); and Community reads Recipes'
-        // published recipes to fill the copy a rating is allowed against (CM-03, RP.3.7).
+        // published recipes to fill the copy a rating is allowed against (CM-03, RP.3.7); and Editorial reads which
+        // recipe a slug names, for the test kitchen's desk (ED-01, RP.4.2).
         Assert.Equal(
             [
-                "ai->community", "ai->recipes", "community->recipes", "recipes->catalog", "search->catalog",
-                "search->recipes",
+                "ai->community", "ai->recipes", "community->recipes", "editorial->recipes", "recipes->catalog",
+                "search->catalog", "search->recipes",
             ],
             allowed);
 
@@ -397,8 +398,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // whose every row is one account's own (RP.3.3)); Recipes reads a
         // finished picture (RP.1.2) and Catalog's taxonomy terms (RP.1.6) into its own projections, and acts on
         // Community's decisions (RP.3.2); and Editorial answers the deletion too, because it holds who wrote each piece
-        // of editorial content (AD-01, RP.4.1). No topic exists without a subscriber (PC-18), and no subscription
-        // receives an event its consumer does not handle.
+        // of editorial content (AD-01, RP.4.1) and Recipes reads the test kitchen's verdict on a recipe from it
+        // (ED-01, RP.4.2). No topic exists without a subscriber (PC-18), and no subscription receives an event its
+        // consumer does not handle.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>()
             .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}")
             .Order(StringComparer.Ordinal)
@@ -409,7 +411,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
                 "ai-events/community", "ai-events/identity", "ai-events/recipes",
                 "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
                 "community-events/identity", "community-events/recipes", "community-events/search",
-                "editorial-events/identity",
+                "editorial-events/identity", "editorial-events/recipes",
                 "identity-events/ai", "identity-events/catalog", "identity-events/community",
                 "identity-events/editorial", "identity-events/media", "identity-events/recipes",
                 "media-events/community", "media-events/identity", "media-events/recipes",
@@ -430,6 +432,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("media-events", "identity", ["Media.AccountDataErased.v1"]),
             ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
             ("editorial-events", "identity", ["Editorial.AccountDataErased.v1"]),
+
+            // And the test kitchen's verdict goes to Recipes alone, on its own subscription, so a deletion answer
+            // meant for Identity is not delivered to Recipes and a verdict is not delivered to Identity (ED-01,
+            // RP.4.2).
+            ("editorial-events", "recipes", ["Editorial.RecipeTested.v1"]),
 
             // Catalog's answer goes to Identity alone, on its own subscription, so Catalog's reference data is not
             // delivered to Identity and its erasure answers are not delivered to Recipes or Search (RP.3.1).
@@ -670,8 +677,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
             // And Editorial's own topic, with Identity as its first subscriber: it holds who wrote each piece, so it
             // answers an account's deletion (AD-01, RP.4.1). Editorial.ArticlePublished is RP.4.4's, with the public
-            // page that reads it.
-            "editorial-events", "editorial-events-identity", "identity-events-editorial",
+            // page that reads it. Recipes' own subscription carries the test kitchen's verdict on a recipe, which is
+            // the one way a recipe becomes tested (ED-01, RP.4.2).
+            "editorial-events", "editorial-events-identity", "editorial-events-recipes", "identity-events-editorial",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

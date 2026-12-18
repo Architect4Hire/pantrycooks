@@ -10,9 +10,10 @@ using PantryCooks.Recipes.Tests.Support;
 namespace PantryCooks.Recipes.Tests.Api;
 
 /// <summary>
-/// Who may do what to a recipe over HTTP (RP.1.7, RC-10): an editor writes recipes and cannot mark one tested; the test
-/// kitchen marks one tested and cannot write one; no platform role implies another; and nothing in a request names
-/// the author, the source or the mark (PC-134, PC-135, PC-138).
+/// Who may do what to a recipe over HTTP (RP.1.7, RC-10): the editors write recipes, the test kitchen reads them and
+/// writes none, no platform role implies another, and nothing in a request names the author, the source or the mark
+/// (PC-134, PC-135). <b>No route of this service marks a recipe tested</b>: RP.4.2 retired the interim one and the
+/// verdict is recorded on the editorial desk (ED-01, PC-138).
 /// </summary>
 public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<RecipesApiFactory>
 {
@@ -23,26 +24,24 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_test_kitchen_marks_a_recipe_tested_and_an_editor_cannot()
+    public async Task The_route_that_marked_a_recipe_tested_is_gone_and_the_test_kitchen_still_reads()
     {
+        // RP.4.2 retired it (PC-138): a verdict is recorded on the editorial desk and reaches this service as
+        // Editorial.RecipeTested. The route answers nobody — not an editor, and not the test kitchen itself.
         var recipe = await CreatedAsync();
 
         using var editor = api.AsEditor();
         using var byEditor = await editor.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
-        Assert.Equal(HttpStatusCode.Forbidden, byEditor.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, byEditor.StatusCode);
 
         using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
+        using var byTester = await tester.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, byTester.StatusCode);
 
-        // A tester reads the recipe for its version: reading is the test kitchen's as well as the editors'.
+        // Reading is still the test kitchen's: the recipe they are about to cook is read here.
         var read = await tester.GetFromJsonAsync<AdminRecipeServiceModel>($"{Admin}/{recipe.Id}", Json, Cancel);
         Assert.False(read!.TestKitchen.Tested);
-
-        using var byTester = await tester.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = read.Version, tested = true }, Cancel);
-        Assert.Equal(HttpStatusCode.OK, byTester.StatusCode);
-
-        var marked = await byTester.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel);
-        Assert.True(marked!.TestKitchen.Tested);
-        Assert.NotNull(marked.TestKitchen.TestedAt);
+        Assert.Null(read.TestKitchen.Notes);
     }
 
     [Fact]
@@ -73,7 +72,6 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
         using var create = await moderator.PostAsJsonAsync(Admin, new { title = "Not mine to write", slug = Slug() }, Cancel);
         using var save = await moderator.PutAsJsonAsync($"{Admin}/{recipe.Id}", new { version = recipe.Version, title = "Retitled" }, Cancel);
         using var publish = await moderator.PostAsJsonAsync($"{Admin}/{recipe.Id}/publish", new { version = recipe.Version }, Cancel);
-        using var mark = await moderator.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
         using var confirm = await moderator.PutAsJsonAsync(
             $"{Admin}/{recipe.Id}/ingredient-lines/{Guid.NewGuid()}/parse", new { version = recipe.Version }, Cancel);
         using var queue = await moderator.GetAsync($"{Admin}/ingredient-lines/needs-review", Cancel);
@@ -84,21 +82,18 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
         Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, save.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, publish.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, mark.StatusCode);
     }
 
     [Theory]
     [InlineData(PlatformRoleNames.PlatformAdmin)]
-    public async Task No_other_role_reads_the_editors_routes_or_marks_a_recipe_tested(string role)
+    public async Task No_other_role_reads_the_editors_routes(string role)
     {
         var recipe = await CreatedAsync();
         using var other = api.AsUserWithRoles(role);
 
         using var read = await other.GetAsync($"{Admin}/{recipe.Id}", Cancel);
-        using var mark = await other.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
 
         Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, mark.StatusCode);
     }
 
     [Fact]
@@ -108,24 +103,11 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
         using var person = api.AsUser();
         using var visitor = api.Anonymous();
 
-        using var byPerson = await person.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
-        using var byVisitor = await visitor.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
+        using var byPerson = await person.GetAsync($"{Admin}/{recipe.Id}", Cancel);
+        using var byVisitor = await visitor.GetAsync($"{Admin}/{recipe.Id}", Cancel);
 
         Assert.Equal(HttpStatusCode.Forbidden, byPerson.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, byVisitor.StatusCode);
-    }
-
-    [Fact]
-    public async Task One_person_holding_both_roles_does_both()
-    {
-        using var both = api.AsUserWithRoles(PlatformRoleNames.Editor, PlatformRoleNames.TestKitchen);
-
-        using var created = await both.PostAsJsonAsync(Admin, new { title = "Both hats", slug = Slug() }, Cancel);
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var recipe = (await created.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!;
-
-        using var marked = await both.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
-        Assert.Equal(HttpStatusCode.OK, marked.StatusCode);
     }
 
     [Fact]
@@ -171,12 +153,11 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
     public async Task A_visitor_reads_the_source_and_the_mark_under_the_names_a_page_binds_to_and_no_author()
     {
         var recipe = await CreatedAsync();
-        using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
-        using var marked = await tester.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
-        var version = (await marked.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!.Version;
+        await MarkTestedAsync(recipe.Id, "Give it the full hour.");
 
         using var editor = api.AsEditor();
-        using var published = await editor.PostAsJsonAsync($"{Admin}/{recipe.Id}/publish", new { version }, Cancel);
+        var marked = await editor.GetFromJsonAsync<AdminRecipeServiceModel>($"{Admin}/{recipe.Id}", Json, Cancel);
+        using var published = await editor.PostAsJsonAsync($"{Admin}/{recipe.Id}/publish", new { version = marked!.Version }, Cancel);
         Assert.Equal(HttpStatusCode.OK, published.StatusCode);
 
         using var visitor = api.Anonymous();
@@ -185,41 +166,9 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
         Assert.Equal("editorial", read["source"]!.GetValue<string>());
         Assert.True(read["testKitchen"]!["tested"]!.GetValue<bool>());
         Assert.NotNull(read["testKitchen"]!["testedAt"]);
+        Assert.Equal("Give it the full hour.", read["testKitchen"]!["notes"]!.GetValue<string>());
         Assert.DoesNotContain(read, property => property.Key.Contains("author", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(recipe.AuthorAccountId!.Value.ToString(), read.ToJsonString(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task Marking_a_recipe_that_is_not_editorial_is_unprocessable_and_says_not_to_retry()
-    {
-        var recipe = await CreatedAsync();
-        await ForceSourceAsync(recipe.Id, RecipeSources.Community);
-
-        using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
-        using var refused = await tester.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
-
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
-        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
-        Assert.Equal(RecipeErrorCodes.NotTestable, problem.GetProperty("code").GetString());
-        Assert.Equal("none", problem.GetProperty("retry").GetString());
-    }
-
-    [Fact]
-    public async Task A_verdict_left_out_of_the_body_is_refused_and_the_mark_stays()
-    {
-        var recipe = await CreatedAsync();
-        using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
-        using var marked = await tester.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version = recipe.Version, tested = true }, Cancel);
-        var version = (await marked.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel))!.Version;
-
-        using var silent = await tester.PutAsJsonAsync($"{Admin}/{recipe.Id}/test-kitchen", new { version }, Cancel);
-
-        Assert.Equal(HttpStatusCode.BadRequest, silent.StatusCode);
-        var problem = JsonDocument.Parse(await silent.Content.ReadAsStringAsync(Cancel)).RootElement;
-        Assert.True(problem.GetProperty("errors").TryGetProperty("tested", out _));
-
-        var after = await tester.GetFromJsonAsync<AdminRecipeServiceModel>($"{Admin}/{recipe.Id}", Json, Cancel);
-        Assert.True(after!.TestKitchen.Tested);
     }
 
     [Theory]
@@ -240,6 +189,65 @@ public sealed class RecipeRolesApiTests(RecipesApiFactory api) : IClassFixture<R
             Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
             Assert.Empty(page!.Items);
         }
+    }
+
+    [Fact]
+    public async Task The_internal_read_the_test_kitchens_desk_makes_is_never_reachable_with_a_persons_token()
+    {
+        var recipe = await CreatedAsync();
+
+        foreach (var route in new[]
+        {
+            $"/internal/v1/recipes/test-kitchen/{recipe.Id}",
+            $"/internal/v1/recipes/test-kitchen/slugs/{recipe.Slug}",
+        })
+        {
+            using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
+            using var asUser = await tester.GetAsync(route, Cancel);
+
+            using var anonymous = api.Anonymous();
+            using var withNothing = await anonymous.GetAsync(route, Cancel);
+
+            // An internal route takes a service token only (`.claude/rules/auth.md`), so even the role the read was
+            // built for authenticates and the route still refuses it.
+            Assert.Equal(HttpStatusCode.Forbidden, asUser.StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, withNothing.StatusCode);
+
+            using var service = api.AsService("editorial");
+            using var asService = await service.GetAsync(route, Cancel);
+            Assert.Equal(HttpStatusCode.OK, asService.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData(RecipeSources.Imported)]
+    [InlineData(RecipeSources.AiAdapted)]
+    public async Task The_internal_read_answers_nothing_for_an_accounts_private_copy(string source)
+    {
+        var recipe = await CreatedAsync();
+        await ForceSourceAsync(recipe.Id, source);
+
+        using var service = api.AsService("editorial");
+        using var byId = await service.GetAsync($"/internal/v1/recipes/test-kitchen/{recipe.Id}", Cancel);
+        using var bySlug = await service.GetAsync($"/internal/v1/recipes/test-kitchen/slugs/{recipe.Slug}", Cancel);
+
+        // One account's own, and a recipe nobody has, answer alike (PC-136).
+        Assert.Equal(HttpStatusCode.NotFound, byId.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, bySlug.StatusCode);
+    }
+
+    /// <summary>
+    /// Marks a recipe tested the one way anything does now (ED-01, RP.4.2): the verdict Editorial publishes, applied
+    /// through the facade its consumer calls.
+    /// </summary>
+    private async Task MarkTestedAsync(Guid recipeId, string notes)
+    {
+        using var scope = api.Services.CreateScope();
+        var applied = await scope.ServiceProvider.GetRequiredService<Domain.Facade.IRecipeTestKitchenFacade>()
+            .ApplyAsync(
+                new Editorial.Contracts.RecipeTestedV1(recipeId, 1, DateTimeOffset.UtcNow, notes), Cancel);
+
+        Assert.Equal(TestKitchenApplication.Marked, applied);
     }
 
     private async Task ForceSourceAsync(Guid recipeId, string source)

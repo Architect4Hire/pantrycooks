@@ -144,8 +144,20 @@ internal interface IRecipeDataLayer
         AdminAuditEntryDraft audit, CancellationToken cancellationToken);
 
     /// <summary>Writes the test kitchen's verdict Business decided, from the version the tester read.</summary>
-    Task<bool> MarkTestedAsync(
-        Guid recipeId, int version, DateTimeOffset? testedAt, AdminAuditEntryDraft audit, CancellationToken cancellationToken);
+    /// <summary>
+    /// Applies the test kitchen's verdict (ED-01, RP.4.2): the mark, the date and the notes, with its audit row and
+    /// the recipe's publication restaged — <b>both only where what a reader sees actually changed</b>, which the
+    /// write itself decides from the row it loads. A verdict that only moves the revision is not something that
+    /// happened to the recipe: it is not audited, and no consumer is told a badge changed that did not.
+    /// </summary>
+    /// <param name="audit">
+    /// What to record, given what the row said before the write. The words and the action are the Business's; which
+    /// of them holds is the transaction's to see, because a reading taken before it could describe a state another
+    /// verdict has since left.
+    /// </param>
+    Task<TestKitchenWrite> ApplyTestKitchenAsync(
+        Guid recipeId, long revision, DateTimeOffset? testedAt, string? notes,
+        Func<TestKitchenWrite, AdminAuditEntryDraft> audit, CancellationToken cancellationToken);
 
     /// <summary>
     /// Applies Media's facts about one ready picture to the projection. False, having written nothing, when the
@@ -495,16 +507,38 @@ internal sealed class RecipeDataLayer(
             }, ct),
             cancellationToken);
 
-    public Task<bool> MarkTestedAsync(
-        Guid recipeId, int version, DateTimeOffset? testedAt, AdminAuditEntryDraft recorded,
-        CancellationToken cancellationToken) =>
-        InTransactionAsync(
-            ct => WriteThenStageAsync(recipeId, () =>
+    public async Task<TestKitchenWrite> ApplyTestKitchenAsync(
+        Guid recipeId, long revision, DateTimeOffset? testedAt, string? notes,
+        Func<TestKitchenWrite, AdminAuditEntryDraft> recorded, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(recorded);
+        var written = TestKitchenWrite.Ignored;
+
+        await InTransactionAsync(async ct =>
+        {
+            written = await recipes
+                .ApplyTestKitchenAsync(recipeId, revision, testedAt, notes, Now(), ct)
+                .ConfigureAwait(false);
+
+            if (written is TestKitchenWrite.Ignored)
             {
-                Record(recorded);
-                return recipes.MarkTestedAsync(recipeId, version, testedAt, Now(), ct);
-            }, ct),
-            cancellationToken);
+                return false;
+            }
+
+            if (written is not TestKitchenWrite.Unchanged)
+            {
+                // Recorded and published in the write's own transaction, once the row has said what it was: the audit
+                // row commits with the change it describes, as the staged publication does, and a write that changed
+                // nothing a reader sees records nothing and tells nobody.
+                Record(recorded(written));
+                await StagePublicationAsync([recipeId], ct).ConfigureAwait(false);
+            }
+
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return written;
+    }
 
     public Task<bool> ApplyModerationAsync(
         Guid recipeId, int version, string status, DateTimeOffset? publishedAt, bool leavingThePublic,

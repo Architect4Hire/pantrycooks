@@ -84,9 +84,7 @@ public class PublicationTests
             published.Id, new SaveRecipeViewModel(published.Version, Title: "Weeknight Chicken Traybake"), None));
         Assert.True(saved.Succeeded, saved.Error?.Code);
 
-        var tested = await recipes.Editor(facade => facade.MarkTestedAsync(
-            published.Id, new TestKitchenViewModel(saved.Value!.Version, true), None));
-        Assert.True(tested.Succeeded, tested.Error?.Code);
+        await recipes.MarkTestedAsync(published.Id);
 
         var events = await EventsAsync(recipes, published.Id);
         Assert.Equal([1L, 2L, 3L], events.Select(message => message.Revision));

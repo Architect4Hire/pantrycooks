@@ -91,7 +91,7 @@ internal static class RecipeMapping
         recipe.Facts.Difficulty,
         PublicTaxonomy(recipe.Terms),
         recipe.Source,
-        TestKitchen(recipe.TestedAt),
+        TestKitchen(recipe.TestedAt, recipe.TesterNotes),
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select((group, index) => new RecipeIngredientGroupServiceModel(
@@ -122,7 +122,7 @@ internal static class RecipeMapping
         AdminTaxonomy(recipe.Terms),
         recipe.AuthorAccountId,
         recipe.Source,
-        TestKitchen(recipe.TestedAt),
+        TestKitchen(recipe.TestedAt, recipe.TesterNotes),
         ToPicture(recipe.HeroPicture),
         [.. recipe.Gallery.Select(picture => ToPicture(picture)!)],
         [.. recipe.IngredientGroups.Select(group => new AdminRecipeIngredientGroupServiceModel(
@@ -385,7 +385,13 @@ internal static class RecipeMapping
             : new RecipeQuantityServiceModel(quantity.Kind, null, Of(quantity.Low), Of(quantity.High), quantity.ToDisplay());
     }
 
-    private static RecipeTestKitchenServiceModel TestKitchen(DateTimeOffset? testedAt) => new(testedAt is not null, testedAt);
+    /// <summary>
+    /// What the test kitchen says about the recipe, as Editorial last told Recipes (ED-01, RP.4.2). The notes are
+    /// drawn only where the mark is: a withdrawal clears both, and a note without a mark would be a verdict nobody
+    /// stands behind.
+    /// </summary>
+    private static RecipeTestKitchenServiceModel TestKitchen(DateTimeOffset? testedAt, string? notes) =>
+        new(testedAt is not null, testedAt, testedAt is null ? null : notes);
 
     /// <summary>
     /// The recipe's offered terms by facet, in its editor's order. A retired term is left out: a page does not show a

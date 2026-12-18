@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Community.Contracts;
+using PantryCooks.Editorial.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain.Business;
@@ -98,13 +99,6 @@ public interface IRecipeAdminFacade
 
     Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
         Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// The test kitchen's verdict on an editorial recipe. The route's policy admits the <c>TestKitchen</c> platform
-    /// role and no other (PC-138); ED-01's workflow in Editorial takes it over in RP.4.2.
-    /// </summary>
-    Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
-        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken);
 
     /// <summary>Makes the recipe public from the version the editor read.</summary>
     Task<OperationResult<AdminRecipeServiceModel>> PublishAsync(
@@ -210,6 +204,42 @@ public interface IRecipeModerationFacade
 }
 
 /// <summary>
+/// The test kitchen's verdict on a recipe (ED-01, RP.4.2): what Editorial's <c>RecipeTested</c> does to the recipe's
+/// own mark, and which recipe the desk is looking at.
+/// </summary>
+/// <remarks>
+/// No route of Recipes' own records a verdict any more: RP.1.7's interim <c>PUT …/test-kitchen</c> was retired with
+/// RP.4.2, which gave the <c>TestKitchen</c> role its own desk in Editorial (PC-138). What is left here is applying
+/// what that desk decided, and answering the one read it makes.
+/// </remarks>
+public interface IRecipeTestKitchenFacade
+{
+    /// <summary>
+    /// Applies one verdict and answers what it did. Idempotent: a verdict no newer than the one in effect, and one
+    /// about a recipe the kitchen does not test, both write nothing.
+    /// </summary>
+    Task<TestKitchenApplication> ApplyAsync(RecipeTestedV1 verdict, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Which recipe an id names, for the desk recording a verdict about it. Null for a recipe nobody has and for an
+    /// account's own private copy alike (PC-136).
+    /// </summary>
+    Task<RecipeTestSubjectV1?> DescribeAsync(Guid recipeId, CancellationToken cancellationToken);
+
+    /// <summary>The same, by a slug the recipe holds now or used to hold.</summary>
+    Task<RecipeTestSubjectV1?> DescribeBySlugAsync(string slug, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Marks a recipe tested with <b>no verdict behind it</b>: the development sample library's own mark (RP.1.17),
+    /// there being no route that sets one. Written at revision 0, which every verdict Editorial publishes then
+    /// supersedes — its own numbering starts at 1 — so a seeded badge never silently swallows the kitchen's first
+    /// real verdict about that recipe.
+    /// </summary>
+    Task<TestKitchenApplication> SeedTestedAsync(
+        Guid recipeId, string? notes, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Recipes' part of an account's deletion (PC-53, PC-101), called by its handler for
 /// <c>Identity.AccountDeletionRequested.v1</c>.
 /// </summary>
@@ -312,10 +342,6 @@ internal sealed class RecipeAdminFacade(IRecipeAdminBusiness recipes, ICurrentCa
             new RecipeOrigin(Guid.TryParse(caller.AccountId, out var author) ? author : null, RecipeSources.Editorial),
             cancellationToken);
 
-    public Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
-        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken) =>
-        recipes.MarkTestedAsync(recipeId, input, cancellationToken);
-
     public Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
         Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken) =>
         recipes.SaveAsync(recipeId, input, cancellationToken);
@@ -405,6 +431,22 @@ internal sealed class RecipeModerationFacade(IRecipeModerationBusiness moderatio
 {
     public Task<ModerationApplication> ApplyAsync(ModerationDecidedV1 decision, CancellationToken cancellationToken) =>
         moderation.ApplyAsync(decision, cancellationToken);
+}
+
+internal sealed class RecipeTestKitchenFacade(IRecipeTestKitchenBusiness kitchen) : IRecipeTestKitchenFacade
+{
+    public Task<TestKitchenApplication> ApplyAsync(RecipeTestedV1 verdict, CancellationToken cancellationToken) =>
+        kitchen.ApplyAsync(verdict, cancellationToken);
+
+    public Task<RecipeTestSubjectV1?> DescribeAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        kitchen.DescribeAsync(recipeId, cancellationToken);
+
+    public Task<RecipeTestSubjectV1?> DescribeBySlugAsync(string slug, CancellationToken cancellationToken) =>
+        kitchen.DescribeAsync(slug, cancellationToken);
+
+    public Task<TestKitchenApplication> SeedTestedAsync(
+        Guid recipeId, string? notes, CancellationToken cancellationToken) =>
+        kitchen.SeedTestedAsync(recipeId, notes, cancellationToken);
 }
 
 internal sealed class RecipeErasureFacade(IRecipeDataLayer recipes) : IRecipeErasureFacade

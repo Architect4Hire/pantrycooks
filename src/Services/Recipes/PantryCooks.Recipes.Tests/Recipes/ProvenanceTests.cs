@@ -24,7 +24,7 @@ public class ProvenanceTests
 
         Assert.Equal(recipes.EditorAccountId, created.AuthorAccountId);
         Assert.Equal(RecipeSources.Editorial, created.Source);
-        Assert.Equal(new RecipeTestKitchenServiceModel(false, null), created.TestKitchen);
+        Assert.Equal(new RecipeTestKitchenServiceModel(false, null, null), created.TestKitchen);
         Assert.Equal((recipes.EditorAccountId, RecipeSources.Editorial, (DateTimeOffset?)null), Trim(await recipes.ProvenanceRowAsync(created.Id)));
     }
 
@@ -78,103 +78,53 @@ public class ProvenanceTests
     }
 
     // ---- The test kitchen ----------------------------------------------------------------------------------
+    //
+    // The mark is Editorial's verdict since RP.4.2 (ED-01): there is no route of this service that sets it, and what
+    // these cover is what one verdict does to the recipe. Ordering, idempotence and the desk's own read are
+    // TestKitchenTests'.
 
     [Fact]
-    public async Task The_test_kitchen_marks_an_editorial_recipe_tested_and_a_visitor_sees_when()
+    public async Task The_test_kitchens_verdict_marks_an_editorial_recipe_and_a_visitor_sees_when_and_what_it_found()
     {
         await using var recipes = await RecipesHost.CreateAsync();
         var created = await CreateAsync(recipes, "focaccia");
         var published = await PublishAsync(recipes, created);
         var markedAt = recipes.Host.Clock.UtcNow;
 
-        var marked = await MarkAsync(recipes, published, tested: true);
-
-        Assert.True(marked.Succeeded, marked.Error?.Code);
-        Assert.Equal(new RecipeTestKitchenServiceModel(true, markedAt), marked.Value!.TestKitchen);
-        Assert.Equal(published.Version + 1, marked.Value.Version);
+        Assert.Equal(
+            TestKitchenApplication.Marked,
+            await recipes.ApplyTestedAsync(published.Id, 1, markedAt, "Use a hot tray and do not crowd it."));
 
         var read = await recipes.Public(facade => facade.GetBySlugAsync("focaccia", None));
-        Assert.Equal(new RecipeTestKitchenServiceModel(true, markedAt), read.Value!.TestKitchen);
+        Assert.Equal(
+            new RecipeTestKitchenServiceModel(true, markedAt, "Use a hot tray and do not crowd it."),
+            read.Value!.TestKitchen);
+
+        // The recipe changed, so an editor holding the old version reads again.
+        var editors = await recipes.Editor(facade => facade.GetAsync(published.Id, None));
+        Assert.Equal(published.Version + 1, editors.Value!.Version);
     }
 
     [Fact]
-    public async Task Marking_a_recipe_already_marked_changes_nothing_not_even_the_date_or_the_version()
+    public async Task A_withdrawn_verdict_takes_the_mark_the_date_and_the_notes_off()
     {
         await using var recipes = await RecipesHost.CreateAsync();
-        var marked = (await MarkAsync(recipes, await CreateAsync(recipes, "bagels"), tested: true)).Value!;
+        var created = await CreateAsync(recipes, "rye");
+        await recipes.MarkTestedAsync(created.Id, notes: "Two proves, not one.");
 
-        recipes.Host.Clock.Advance(TimeSpan.FromDays(3));
+        Assert.Equal(TestKitchenApplication.Cleared, await recipes.ApplyTestedAsync(created.Id, 2));
 
-        // A retry whose first answer was lost: the version it holds is the one before the mark, and the honest
-        // answer is the marked recipe, not "read it again".
-        var again = await recipes.Editor(facade => facade.MarkTestedAsync(marked.Id, new TestKitchenViewModel(marked.Version - 1, true), None));
-
-        Assert.True(again.Succeeded, again.Error?.Code);
-        Assert.Equal(marked.TestKitchen, again.Value!.TestKitchen);
-        Assert.Equal(marked.Version, again.Value.Version);
+        var read = await recipes.Editor(facade => facade.GetAsync(created.Id, None));
+        Assert.Equal(new RecipeTestKitchenServiceModel(false, null, null), read.Value!.TestKitchen);
+        Assert.Equal((null, null, 2L), await recipes.TestKitchenRowAsync(created.Id));
     }
 
     [Fact]
-    public async Task The_test_kitchen_takes_its_mark_off_and_the_date_goes_with_it()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var marked = (await MarkAsync(recipes, await CreateAsync(recipes, "rye"), tested: true)).Value!;
-
-        var unmarked = await MarkAsync(recipes, marked, tested: false);
-
-        Assert.True(unmarked.Succeeded, unmarked.Error?.Code);
-        Assert.Equal(new RecipeTestKitchenServiceModel(false, null), unmarked.Value!.TestKitchen);
-        Assert.Null((await recipes.ProvenanceRowAsync(marked.Id)).TestedAt);
-    }
-
-    [Fact]
-    public async Task A_mark_from_an_older_version_is_refused_and_writes_nothing()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var created = await CreateAsync(recipes, "brioche");
-        var renamed = (await recipes.RenameAsync(created, "brioche-loaf")).Value!;
-
-        var stale = await MarkAsync(recipes, created, tested: true);
-
-        Assert.Equal(RecipeErrorCodes.Stale, stale.Error?.Code);
-        Assert.Equal((null, renamed.Version), Pick(await recipes.ProvenanceRowAsync(created.Id)));
-    }
-
-    [Fact]
-    public async Task An_unmark_from_an_older_version_is_refused_and_the_mark_stays()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var created = await CreateAsync(recipes, "pretzels");
-        var marked = (await MarkAsync(recipes, created, tested: true)).Value!;
-
-        // The tester read it before it was marked.
-        var stale = await MarkAsync(recipes, created, tested: false);
-
-        Assert.Equal(RecipeErrorCodes.Stale, stale.Error?.Code);
-        Assert.Equal((marked.TestKitchen.TestedAt, marked.Version), Pick(await recipes.ProvenanceRowAsync(created.Id)));
-    }
-
-    [Fact]
-    public async Task A_verdict_that_does_not_say_is_refused_rather_than_read_as_untested()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var marked = (await MarkAsync(recipes, await CreateAsync(recipes, "challah"), tested: true)).Value!;
-
-        var silent = await recipes.Editor(facade => facade.MarkTestedAsync(marked.Id, new TestKitchenViewModel(marked.Version, null), None));
-
-        Assert.Equal(RecipeErrorCodes.RecipeInvalid, silent.Error?.Code);
-        Assert.True(silent.Error!.FieldErrors.ContainsKey("tested"));
-        Assert.Equal((marked.TestKitchen.TestedAt, marked.Version), Pick(await recipes.ProvenanceRowAsync(marked.Id)));
-    }
-
-    [Fact]
-    public async Task An_unknown_recipe_is_not_found()
+    public async Task A_verdict_about_an_unknown_recipe_writes_nothing()
     {
         await using var recipes = await RecipesHost.CreateAsync();
 
-        var missing = await recipes.Editor(facade => facade.MarkTestedAsync(Guid.CreateVersion7(), new TestKitchenViewModel(1, true), None));
-
-        Assert.Equal(RecipeErrorCodes.RecipeNotFound, missing.Error?.Code);
+        Assert.Equal(TestKitchenApplication.NothingToDo, await recipes.ApplyTestedAsync(Guid.CreateVersion7()));
     }
 
     [Theory]
@@ -187,9 +137,9 @@ public class ProvenanceTests
         var created = await CreateAsync(recipes, "not-ours");
         await recipes.ForceSourceAsync(created.Id, source);
 
-        var refused = await MarkAsync(recipes, created, tested: true);
-
-        Assert.Equal(RecipeErrorCodes.NotTestable, refused.Error?.Code);
+        // Editorial refuses this to the tester's face too, but the check that counts is the owner's: an id in a
+        // message is trusted only because the producer's outbox wrote it, and is still checked here.
+        Assert.Equal(TestKitchenApplication.NothingToDo, await recipes.ApplyTestedAsync(created.Id));
         Assert.Equal((null, created.Version), Pick(await recipes.ProvenanceRowAsync(created.Id)));
     }
 
@@ -208,7 +158,7 @@ public class ProvenanceTests
         // that does not exist gets, so staff cannot even learn it is there.
         Assert.Equal(RecipeErrorCodes.RecipeNotFound, (await recipes.Editor(facade => facade.GetAsync(created.Id, None))).Error?.Code);
         Assert.Equal(RecipeErrorCodes.RecipeNotFound, (await recipes.Editor(facade => facade.PublishAsync(created.Id, created.Version, None))).Error?.Code);
-        Assert.Equal(RecipeErrorCodes.RecipeNotFound, (await MarkAsync(recipes, created, tested: true)).Error?.Code);
+        Assert.Equal(TestKitchenApplication.NothingToDo, await recipes.ApplyTestedAsync(created.Id));
 
         var list = await recipes.Editor(facade => facade.ListAsync(null, null, null, null, None));
         Assert.DoesNotContain(list.Value!.Items, item => item.Id == created.Id);
@@ -273,7 +223,9 @@ public class ProvenanceTests
         await using var recipes = await RecipesHost.CreateAsync();
         var draft = await CreateAsync(recipes, "their-draft");
         var published = await PublishAsync(recipes, await CreateAsync(recipes, "their-published"));
-        var marked = (await MarkAsync(recipes, published, tested: true)).Value!;
+        var markedAt = recipes.Host.Clock.UtcNow;
+        await recipes.MarkTestedAsync(published.Id, notes: "Rest it before slicing.");
+        var marked = (await recipes.Editor(facade => facade.GetAsync(published.Id, None))).Value!;
 
         recipes.Caller.SignedIn(Guid.CreateVersion7(), PlatformRoleNames.Editor);
         var someoneElses = await CreateAsync(recipes, "someone-elses");
@@ -289,13 +241,14 @@ public class ProvenanceTests
         // Only who wrote it goes: the recipe, its source and the test kitchen's mark stay. Its version moves, so an
         // editor holding the old one reads again rather than saving a stale copy.
         Assert.Equal(RecipeSources.Editorial, publishedRow.Source);
-        Assert.Equal(marked.TestKitchen.TestedAt, publishedRow.TestedAt);
+        Assert.Equal(markedAt, publishedRow.TestedAt);
         Assert.Equal(draft.Version + 1, draftRow.Version);
         Assert.Equal(marked.Version + 1, publishedRow.Version);
 
         var read = await recipes.Public(facade => facade.GetBySlugAsync("their-published", None));
         Assert.True(read.Succeeded, read.Error?.Code);
         Assert.True(read.Value!.TestKitchen.Tested);
+        Assert.Equal("Rest it before slicing.", read.Value.TestKitchen.Notes);
 
         // Another account's recipe is not touched.
         Assert.Equal(someoneElses.AuthorAccountId, (await recipes.ProvenanceRowAsync(someoneElses.Id)).Author);
@@ -382,10 +335,6 @@ public class ProvenanceTests
         Assert.True(published.Succeeded, published.Error?.Code);
         return published.Value!;
     }
-
-    private static Task<OperationResult<AdminRecipeServiceModel>> MarkAsync(
-        RecipesHost recipes, AdminRecipeServiceModel recipe, bool tested) =>
-        recipes.Editor(facade => facade.MarkTestedAsync(recipe.Id, new TestKitchenViewModel(recipe.Version, tested), None));
 
     private static (Guid?, string, DateTimeOffset?) Trim((Guid? Author, string Source, DateTimeOffset? TestedAt, int Version) row) =>
         (row.Author, row.Source, row.TestedAt);

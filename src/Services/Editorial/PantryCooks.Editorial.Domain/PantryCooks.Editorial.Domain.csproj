@@ -3,8 +3,8 @@
   <!--
     The Editorial service's domain (AD-01, RP.4.1): the CMS workflow in the `editorial` schema — one row per piece of
     editorial content, whatever kind it is, with its state, its schedule, the editor's last words about it, and the
-    append-only record of every transition. Articles' blocks (RP.4.4), the test kitchen's notes (RP.4.2), curated
-    menus, seasonal hubs and newsletter issues arrive with their own prompts.
+    append-only record of every transition — and the test kitchen's verdict on a recipe (ED-01, RP.4.2). Articles'
+    blocks (RP.4.4), curated menus, seasonal hubs and newsletter issues arrive with their own prompts.
   -->
 
   <ItemGroup>
@@ -17,6 +17,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
     <ProjectReference Include="..\PantryCooks.Editorial.Contracts\PantryCooks.Editorial.Contracts.csproj" />
+
+    <!-- The test kitchen's desk reads which recipe a slug names from Recipes' internal API (ED-01, RP.4.2): one
+         synchronous hop, through a Gateway class. Only Recipes' Contracts crosses the boundary. -->
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

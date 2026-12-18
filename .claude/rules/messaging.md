@@ -9,7 +9,9 @@ by Aspire, so development uses the same topics, subscriptions, queues and filter
   `community-events`, `editorial-events`, `household-events`, `commerce-events`, `ai-events`, `media-events`,
   `notifications-events`.
 - **One subscription per consuming service** on each topic it reads, named for the consumer (`recipes-events/search`),
-  with a SQL or correlation filter on the event type so it receives only what it handles.
+  with a SQL or correlation filter on the event type so it receives only what it handles. Recipes is Editorial's first
+  subscriber beyond Identity: the test kitchen's verdict on a recipe reaches it as `Editorial.RecipeTested`, which is
+  the one thing that sets a recipe's mark (RP.4.2).
 - **One queue per service that accepts commands**: `ai-requests`, `media-requests`, `notifications-requests`,
   `search-indexing`. A command has exactly one handler. Community is the first producer on `ai-requests`: it asks for
   a moderation score when it queues an item (RP.3.4) — a submitted recipe, since RP.3.7 a review's own words, and

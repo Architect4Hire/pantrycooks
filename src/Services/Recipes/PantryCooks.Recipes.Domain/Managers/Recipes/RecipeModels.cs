@@ -187,23 +187,21 @@ public sealed record SaveRecipeViewModel(
 public sealed record PublishRecipeViewModel(int Version);
 
 /// <summary>
-/// The test kitchen's verdict on a recipe (<c>PUT /api/v1/admin/recipes/{recipeId}/test-kitchen</c>, RC-10): the
-/// <c>TestKitchen</c> role's alone (PC-138).
+/// What PantryCooks' own test kitchen says about a recipe (RC-10, ED-01): what a page's "Tested" badge
+/// (<c>pc-recipe-card</c>), the date beside it and the "From our test kitchen" notes are drawn from.
 /// </summary>
-/// <param name="Version">The version the recipe was read at.</param>
-/// <param name="Tested">
-/// True to mark it tested, false to take the mark off. Required: one left out is refused rather than read as false,
-/// which would take the mark off and lose its date.
-/// </param>
-public sealed record TestKitchenViewModel(int Version, bool? Tested);
-
-/// <summary>
-/// Whether the test kitchen has tested a recipe (RC-10): what a page's "Tested" badge (<c>pc-recipe-card</c>) is
-/// drawn from. Never set by a model and never by an editor (PC-138).
-/// </summary>
+/// <remarks>
+/// Editorial's answer, kept here because the page that draws it is Recipes'. No route of Recipes' own sets it: it
+/// arrives as <c>Editorial.RecipeTested</c>, recorded by the <c>TestKitchen</c> role on the editorial desk (RP.4.2,
+/// which retired RP.1.7's interim route, PC-138). Never set by a model, and never by an editor.
+/// </remarks>
 /// <param name="Tested">Whether it carries the test kitchen's mark.</param>
 /// <param name="TestedAt">When it was marked, or null when it is not tested.</param>
-public sealed record RecipeTestKitchenServiceModel(bool Tested, DateTimeOffset? TestedAt);
+/// <param name="Notes">
+/// What the kitchen found, in the tester's own words, or null — and always null where the mark is not. Cooking
+/// advice: never a claim that the dish is safe, suitable for a diet or free of an allergen.
+/// </param>
+public sealed record RecipeTestKitchenServiceModel(bool Tested, DateTimeOffset? TestedAt, string? Notes);
 
 /// <summary>One rendition a page may ask Media for.</summary>
 /// <param name="Id">Its id, which its URL is built from.</param>
@@ -565,10 +563,4 @@ public static class RecipeErrorCodes
     /// hidden, or an editor has retired, leaves that state by its own command and not by this route.
     /// </summary>
     public const string NotPublishable = "recipes.recipe.not_publishable.conflict";
-
-    /// <summary>
-    /// The test kitchen tests editorial recipes only (ED-01): a community, syndicated, imported or AI-adapted recipe
-    /// is never marked tested. A recipe's source never changes, so waiting changes nothing; not a conflict.
-    /// </summary>
-    public const string NotTestable = "recipes.recipe.not_testable.unprocessable";
 }

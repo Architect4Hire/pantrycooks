@@ -33,8 +33,13 @@ public static class SampleRecipes
     /// <param name="Slug">Its slug.</param>
     /// <param name="Summary">The sentence under the title.</param>
     /// <param name="Tested">Whether the test kitchen's mark is put on it after it is published.</param>
+    /// <param name="TesterNotes">
+    /// What the kitchen found, where it is tested (ED-01, RP.4.2), so a development library shows what the notes
+    /// beside the badge look like. Cooking advice and nothing else.
+    /// </param>
     /// <param name="Create">The draft, with everything a save would set.</param>
-    public sealed record Sample(string Title, string Slug, string Summary, bool Tested, CreateRecipeViewModel Create);
+    public sealed record Sample(
+        string Title, string Slug, string Summary, bool Tested, string? TesterNotes, CreateRecipeViewModel Create);
 
     public static IReadOnlyList<Sample> All { get; } =
     [
@@ -66,7 +71,11 @@ public static class SampleRecipes
                 ("Toss the roots and onions with the oil, mustard, honey and thyme, and season well.", null),
                 ("Tip onto the hot tray in one layer and roast for 45 minutes, turning once, until the edges catch.", 2700),
                 ("Taste, add more salt if it needs it, and serve straight from the tray.", null),
-            ]),
+            ],
+            testerNotes:
+                "We cooked this five times. The tray has to be hot before the vegetables go in, or they steam and "
+                + "never catch; cut everything to the same size and leave room between the pieces. Swede takes "
+                + "longest, so start it a few minutes ahead if your chunks are generous."),
 
         Build(
             "Weeknight Chicken Traybake",
@@ -96,7 +105,10 @@ public static class SampleRecipes
                 ("Toss the potatoes, peppers, lemon and garlic with the oil and paprika in a large tray.", null),
                 ("Sit the chicken on top, skin up, season the skin, and roast for 40 minutes until the skin is crisp.", 2400),
                 ("Rest for 5 minutes, then spoon the pan juices over everything.", 300),
-            ]),
+            ],
+            testerNotes:
+                "Skin-on thighs, and dry them before they go in: wet skin will not crisp whatever the oven is "
+                + "doing. Our tray needed the full forty minutes and the potatoes wanted turning once at twenty."),
 
         Build(
             "Lemon Garlic Butter Salmon",
@@ -238,11 +250,13 @@ public static class SampleRecipes
         IReadOnlyList<string> cuisines,
         IReadOnlyList<string> courses,
         IReadOnlyList<string> lines,
-        IReadOnlyList<(string Text, int? TimerSeconds)> steps) => new(
+        IReadOnlyList<(string Text, int? TimerSeconds)> steps,
+        string? testerNotes = null) => new(
             title,
             slug,
             summary,
             tested,
+            testerNotes,
             new CreateRecipeViewModel(
                 title,
                 slug,

@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Hosting;
 using PantryCooks.BuildingBlocks.Messaging;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Community.Contracts;
+using PantryCooks.Editorial.Contracts;
 using PantryCooks.Identity.Contracts;
 using PantryCooks.Media.Contracts;
 using PantryCooks.Recipes.Api.Consumers;
@@ -29,10 +30,16 @@ using PantryCooks.Recipes.Domain;
 // recipe as a proposal and nothing is on the recipe until its author accepts it. Its own internal read answers one
 // member's draft to the AI service, with the candidates Recipes' own matcher found for every unread line.
 //
-// It consumes nine: Media.MediaReady, into the projection a recipe page draws its photographs from;
+// RP.4.2 moves the test kitchen's mark where it belongs (ED-01): a verdict is recorded on the editorial desk, by the
+// TestKitchen role, and arrives here as Editorial.RecipeTested — the mark, the date and the kitchen's notes, which
+// the recipe page shows. No route of this service sets the mark any more; RP.1.7's interim one is retired (PC-138).
+// Its internal read answers which recipe a slug names, for the desk that is about to record a verdict about it.
+//
+// It consumes ten: Media.MediaReady, into the projection a recipe page draws its photographs from;
 // Catalog.TaxonomyTermChanged, into the projection a recipe's terms are checked against and drawn from;
 // Catalog.IngredientChanged, into the projection its ingredient line parser matches against (RP.1.8);
-// Community.ModerationDecided, which publishes a submitted recipe, hides it or sends it back (RP.3.2); and
+// Community.ModerationDecided, which publishes a submitted recipe, hides it or sends it back (RP.3.2);
+// Editorial.RecipeTested, which marks a recipe tested or takes the mark off (RP.4.2); and
 // Identity's deletion, which erases the pictures' projection.
 //
 // And it makes two synchronous reads of another service: Catalog's list of every taxonomy term (PC-130) and of every
@@ -47,6 +54,7 @@ builder.AddServiceMessaging(messaging => messaging
     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
     .Subscribe<ModerationDecidedV1, ModerationDecidedConsumer>()
+    .Subscribe<RecipeTestedV1, RecipeTestedConsumer>()
     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()
     .Subscribe<RecipeTagsProposedV1, RecipeTagsProposedConsumer>()
     .Subscribe<RecipeLineParsesProposedV1, RecipeLineParsesProposedConsumer>()

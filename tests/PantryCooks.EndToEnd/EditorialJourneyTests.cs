@@ -29,7 +29,11 @@ public sealed class EditorialJourneyTests(AppHostFixture app)
 
     private const string PublisherRoleId = "0193a6c0-0000-7000-8000-000000000006";
 
+    private const string TestKitchenRoleId = "0193a6c0-0000-7000-8000-000000000003";
+
     private const string Desk = "/api/v1/admin/cms/items";
+
+    private const string Kitchen = "/api/v1/admin/cms/recipe-tests";
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -126,6 +130,86 @@ public sealed class EditorialJourneyTests(AppHostFixture app)
         var byTheWorker = rows[0];
         Assert.Equal("service:editorial", byTheWorker.GetProperty("actorRole").GetString());
         Assert.Equal(JsonValueKind.Null, byTheWorker.GetProperty("actorAccountId").ValueKind);
+    }
+
+    [Fact]
+    public async Task The_test_kitchens_verdict_reaches_the_recipes_own_page()
+    {
+        // ED-01, RP.4.2, across three services: an editor publishes a recipe in Recipes; a test-kitchen cook finds it
+        // on Editorial's desk, which reads Recipes' internal API over the one hop the AppHost declares; the verdict is
+        // published to Recipes, which marks its own recipe; and a visitor reads the badge, the date and the kitchen's
+        // notes on the public page.
+        var editor = await DeskMemberAsync(EditorRoleId);
+        var tester = await DeskMemberAsync(TestKitchenRoleId);
+        var slug = $"kitchen-{Guid.CreateVersion7():N}";
+
+        using var created = await editor.PostAsync(
+            "/api/v1/admin/recipes",
+            new
+            {
+                title = "A recipe our kitchen cooked",
+                slug,
+                ingredientGroups = new[] { new { lines = new[] { new { text = "2 onions" } } } },
+                stepGroups = new[] { new { steps = new[] { new { text = "Cook them." } } } },
+            });
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recipe = JsonSerializer.Deserialize<JsonElement>(
+            await created.Content.ReadAsStringAsync(Cancel), Journeys.Json);
+        var recipeId = recipe.GetProperty("id").GetGuid();
+
+        using var madePublic = await editor.PostAsync(
+            $"/api/v1/admin/recipes/{recipeId}/publish",
+            new { version = recipe.GetProperty("version").GetInt32() });
+        Assert.Equal(HttpStatusCode.OK, madePublic.StatusCode);
+
+        // An editor reads the kitchen's verdicts and may not write one: the four roles read this desk, and the mark
+        // is the test kitchen's alone.
+        using var byEditor = await editor.SendAsync(
+            HttpMethod.Put, $"{Kitchen}/{recipeId}", new { version = 0, notes = "Not mine." });
+        Assert.Equal(HttpStatusCode.Forbidden, byEditor.StatusCode);
+
+        // The tester finds the recipe by the address on its page — Editorial's one synchronous hop to Recipes.
+        var subject = await tester.GetAsync<JsonElement>($"{Kitchen}/recipes/{slug}");
+        Assert.Equal(recipeId, subject.GetProperty("recipeId").GetGuid());
+        Assert.Equal("A recipe our kitchen cooked", subject.GetProperty("title").GetString());
+        Assert.Equal(JsonValueKind.Null, subject.GetProperty("test").ValueKind);
+        Assert.Equal(JsonValueKind.Null, subject.GetProperty("markedAt").ValueKind);
+
+        using var recorded = await tester.SendAsync(
+            HttpMethod.Put, $"{Kitchen}/{recipeId}", new { version = 0, notes = "Two onions, and give them the time." });
+        Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
+
+        // And Recipes marks its own recipe, on Editorial.RecipeTested and on nothing else.
+        using var visitor = new Browser(app);
+        var page = await EventuallyAsync(
+            async () =>
+            {
+                var read = await visitor.GetAsync<JsonElement>($"/api/v1/recipes/{slug}");
+                var kitchen = read.GetProperty("testKitchen");
+                return kitchen.GetProperty("tested").GetBoolean() ? kitchen : (JsonElement?)null;
+            },
+            "Recipes never marked the recipe tested from Editorial's verdict.");
+
+        Assert.NotEqual(JsonValueKind.Null, page.GetProperty("testedAt").ValueKind);
+        Assert.Equal("Two onions, and give them the time.", page.GetProperty("notes").GetString());
+
+        // And taking it back takes the badge and the notes off the page.
+        var standing = await tester.GetAsync<JsonElement>($"{Kitchen}/{recipeId}");
+        using var withdrawn = await tester.SendAsync(
+            HttpMethod.Delete, $"{Kitchen}/{recipeId}?version={standing.GetProperty("version").GetInt32()}", new { });
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+
+        var after = await EventuallyAsync(
+            async () =>
+            {
+                var read = await visitor.GetAsync<JsonElement>($"/api/v1/recipes/{slug}");
+                var kitchen = read.GetProperty("testKitchen");
+                return kitchen.GetProperty("tested").GetBoolean() ? (JsonElement?)null : kitchen;
+            },
+            "Recipes never took the mark off when the kitchen withdrew its verdict.");
+
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("notes").ValueKind);
     }
 
     /// <summary>A signed-in browser whose account holds one platform role.</summary>

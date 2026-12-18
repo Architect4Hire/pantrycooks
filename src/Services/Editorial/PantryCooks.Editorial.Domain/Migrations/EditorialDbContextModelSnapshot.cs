@@ -312,6 +312,52 @@ namespace PantryCooks.Editorial.Domain.Migrations
                     b.ToTable("OutboxMessages", "editorial");
                 });
 
+            modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.TestKitchen.RecipeTest", b =>
+                {
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RecipeSlug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("RecipeTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("TestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("TesterAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("RecipeId");
+
+                    b.HasIndex("TesterAccountId")
+                        .HasDatabaseName("IX_RecipeTests_Tester");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasDatabaseName("IX_RecipeTests_Updated");
+
+                    b.ToTable("RecipeTests", "editorial");
+                });
+
             modelBuilder.Entity("PantryCooks.Editorial.Domain.Managers.Workflow.EditorialItem", b =>
                 {
                     b.Property<Guid>("Id")

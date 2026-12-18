@@ -9,6 +9,8 @@ using PantryCooks.Editorial.Api.Consumers;
 using PantryCooks.Editorial.Contracts;
 using PantryCooks.Editorial.Domain;
 using PantryCooks.Editorial.Domain.Facade;
+using PantryCooks.Editorial.Domain.Gateways.Recipes;
+using PantryCooks.Editorial.Domain.Managers.TestKitchen;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 using PantryCooks.Identity.Contracts;
 
@@ -21,10 +23,11 @@ namespace PantryCooks.Editorial.Tests.Support;
 /// </summary>
 public sealed class EditorialHost : IAsyncDisposable
 {
-    private EditorialHost(ServiceTestHost<EditorialDbContext> host, TestCaller caller)
+    private EditorialHost(ServiceTestHost<EditorialDbContext> host, TestCaller caller, TestRecipes recipes)
     {
         Host = host;
         Caller = caller;
+        Recipes = recipes;
 
         // The desk's default voice: somebody who writes and edits, which is most of what a test does before it gets
         // to the part it is about. A test that cares which role acted says so with AsWriter/AsEditor/AsPublisher.
@@ -35,6 +38,9 @@ public sealed class EditorialHost : IAsyncDisposable
 
     /// <summary>Who is asking, as the gateway's token would say it.</summary>
     public TestCaller Caller { get; }
+
+    /// <summary>The recipe library, as the test kitchen's desk reads it (ED-01, RP.4.2).</summary>
+    internal TestRecipes Recipes { get; }
 
     /// <summary>The editor the host's requests come from unless a test says otherwise.</summary>
     public Guid EditorAccountId { get; } = Guid.CreateVersion7();
@@ -48,12 +54,19 @@ public sealed class EditorialHost : IAsyncDisposable
     /// <summary>A publisher.</summary>
     public Guid PublisherAccountId { get; } = Guid.CreateVersion7();
 
+    /// <summary>A test-kitchen cook.</summary>
+    public Guid TesterAccountId { get; } = Guid.CreateVersion7();
+
+    /// <summary>A second test-kitchen cook, for the test that two cannot both write one reading.</summary>
+    public Guid OtherTesterAccountId { get; } = Guid.CreateVersion7();
+
     /// <param name="schedule">
     /// What this deployment decides about scheduled publishing. Left alone it is what the service ships.
     /// </param>
     public static async Task<EditorialHost> CreateAsync(Action<EditorialScheduleOptions>? schedule = null)
     {
         var caller = new TestCaller();
+        var recipes = new TestRecipes();
 
         return new(
             await ServiceTestHost<EditorialDbContext>.CreateAsync(
@@ -62,12 +75,14 @@ public sealed class EditorialHost : IAsyncDisposable
                 {
                     EditorialDomain.AddEditorial(services);
                     services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
+                    services.Replace(ServiceDescriptor.Singleton<IRecipeSubjectGateway>(recipes));
                     services.Configure<EditorialScheduleOptions>(options => schedule?.Invoke(options));
                     services.AddScoped<AccountDeletionRequestedConsumer>();
                 },
                 messaging => messaging
                     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
-            caller);
+            caller,
+            recipes);
     }
 
     /// <summary>Signs in as the writer, with the writer role and nothing else.</summary>
@@ -91,12 +106,43 @@ public sealed class EditorialHost : IAsyncDisposable
         return this;
     }
 
+    /// <summary>Signs in as a test-kitchen cook.</summary>
+    public EditorialHost AsTester(Guid? accountId = null)
+    {
+        Caller.SignedIn(accountId ?? TesterAccountId, EditorialRoles.TestKitchen);
+        return this;
+    }
+
     /// <summary>Signs in as somebody holding <paramref name="roles"/>.</summary>
     public EditorialHost As(Guid accountId, params string[] roles)
     {
         Caller.SignedIn(accountId, roles);
         return this;
     }
+
+    /// <summary>One call to the test kitchen's verdicts (ED-01, RP.4.2).</summary>
+    public Task<T> Kitchen<T>(Func<IRecipeTestFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<IRecipeTestFacade>()));
+
+    /// <summary>Records a verdict, which must succeed, and answers it as it stands afterwards.</summary>
+    public async Task<RecipeTestServiceModel> RecordedAsync(
+        Guid recipeId, int version = 0, string? notes = null)
+    {
+        var recorded = await Kitchen(kitchen => kitchen.RecordAsync(
+            recipeId, new RecordRecipeTestViewModel(version, notes), CancellationToken.None));
+
+        Assert.True(recorded.Succeeded, recorded.Error?.Code);
+        return recorded.Value!;
+    }
+
+    /// <summary>One verdict straight from the database, for a test about what was written.</summary>
+    public Task<(DateTimeOffset? TestedAt, string? Notes, Guid? Tester, string Title, string Slug, int Version)>
+        TestRowAsync(Guid recipeId) =>
+        Host.QueryAsync(async context =>
+        {
+            var test = await context.Set<RecipeTest>().AsNoTracking().SingleAsync(row => row.RecipeId == recipeId);
+            return (test.TestedAt, test.Notes, test.TesterAccountId, test.RecipeTitle, test.RecipeSlug, test.Version);
+        });
 
     /// <summary>One call to the desk.</summary>
     public Task<T> Desk<T>(Func<IEditorialDeskFacade, Task<T>> call) =>

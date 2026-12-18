@@ -150,11 +150,19 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 
 - Roles: writer, editor, test kitchen, publisher — platform roles, assigned by Identity and read off the gateway's
   user token, and **none implies another** (AD-01, RP.4.1, `.claude/rules/auth.md`): a writer cannot approve their own
-  piece, an editor cannot publish one, and a publisher cannot write one. The test kitchen's own transition is RP.4.2's;
-  until then a test-kitchen cook opens the desk and reads it, and that is all.
+  piece, an editor cannot publish one, and a publisher cannot write one. The test kitchen's own work is **a verdict
+  on a recipe** rather than a move through the workflow (ED-01, RP.4.2, `rp-4-2-test-kitchen.md`): one row per recipe
+  in `editorial.RecipeTests`, recorded and withdrawn by the `TestKitchen` role alone and read by all four roles,
+  because an editor placing a recipe in an article wants to know whether the kitchen has cooked it (PC-369). A verdict
+  is not a piece of content the desk publishes — it has no page, no URL and no reader of its own — so it has no state
+  machine and PC-362's one workflow stays one workflow (PC-368). Which recipe a verdict is about is read from Recipes
+  by slug or by id, once, over the one synchronous hop the AppHost declares (PC-370); it reaches Recipes as
+  `Editorial.RecipeTested`, and the recipe's own mark is Recipes' to set.
 - Workflow: `Draft → InReview → Approved → Scheduled → Published → Archived`, one state machine for **everything the
   desk publishes** — an article, a curated menu, a hub's landing copy, a newsletter issue — so that each kind's own
-  prompt adds a body and not a second workflow (RP.4.1, `rp-4-1-editorial-workflow.md`). It is one table,
+  prompt adds a body and not a second workflow (RP.4.1, `rp-4-1-editorial-workflow.md`). What the desk records about
+  somebody else's page, rather than publishes itself, is not in it: the test kitchen's verdict is a row of its own
+  (RP.4.2, PC-368). It is one table,
   `EditorialTransitions`: the route's answer, the Business's refusal, the audit row's action and the desk's buttons all
   read it, and a move it does not hold cannot be taken. A piece's `available` is worked out by the server from that
   table, the caller's roles **and whose piece it is**, so no page reasons about states (PC-363). Only a draft's fields

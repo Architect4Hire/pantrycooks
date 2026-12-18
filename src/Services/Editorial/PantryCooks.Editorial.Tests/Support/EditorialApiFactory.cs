@@ -7,11 +7,13 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Editorial.Contracts;
 using PantryCooks.Editorial.Domain;
+using PantryCooks.Editorial.Domain.Gateways.Recipes;
 
 namespace PantryCooks.Editorial.Tests.Support;
 
@@ -25,6 +27,9 @@ public sealed class EditorialApiFactory : WebApplicationFactory<Program>
 
     public TestGatewayTokens Tokens { get; } = new();
 
+    /// <summary>The recipe library the desk reads, which a test fills.</summary>
+    internal TestRecipes Recipes { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         connection.Open();
@@ -35,6 +40,11 @@ public sealed class EditorialApiFactory : WebApplicationFactory<Program>
             "Endpoint=sb://unused.invalid;SharedAccessKeyName=unused;SharedAccessKey=unused;UseDevelopmentEmulator=true;");
         builder.UseSetting("GatewayToken:PublicKeyPem", Tokens.PublicKeyPem);
         builder.UseSetting("Idempotency:FingerprintKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+
+        // The credential the Api would ask the gateway for a token for Recipes with (ED-01, RP.4.2). Nothing here
+        // calls Recipes — the gateway is replaced below — but the identity has to resolve for the client to be
+        // registered at all.
+        builder.UseSetting("ServiceIdentity:Secret", Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)));
 
         builder.ConfigureTestServices(services =>
         {
@@ -53,6 +63,10 @@ public sealed class EditorialApiFactory : WebApplicationFactory<Program>
             }
 
             services.AddDbContext<EditorialDbContext>(options => options.UseSqlite(connection));
+
+            // Recipes, as the test kitchen's desk reads it: a stand-in, because these tests are about the routes and
+            // not about another service being up (ED-01, RP.4.2).
+            services.Replace(ServiceDescriptor.Singleton<IRecipeSubjectGateway>(Recipes));
         });
     }
 

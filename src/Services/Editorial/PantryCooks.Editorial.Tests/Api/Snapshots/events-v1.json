@@ -17,5 +17,34 @@
         "nullable": false
       }
     ]
+  },
+  {
+    "eventType": "Editorial.RecipeTested.v1",
+    "kind": "event",
+    "destination": "editorial-events",
+    "type": "PantryCooks.Editorial.Contracts.RecipeTestedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "recipeId",
+        "type": "Guid",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "Int64",
+        "nullable": false
+      },
+      {
+        "name": "testedAt",
+        "type": "DateTimeOffset",
+        "nullable": true
+      },
+      {
+        "name": "notes",
+        "type": "String",
+        "nullable": true
+      }
+    ]
   }
 ]

@@ -36,10 +36,13 @@ public sealed class SampleRecipeTests
 
             if (sample.Tested)
             {
-                var tested = await recipes.Editor(editors => editors.MarkTestedAsync(
-                    published.Value.Id, new TestKitchenViewModel(published.Value.Version, true), CancellationToken.None));
-                Assert.True(tested.Succeeded, $"{sample.Slug}: {tested.Error?.Code}");
-                Assert.True(tested.Value!.TestKitchen.Tested);
+                // The one path a mark takes now (ED-01, RP.4.2): the seeder applies the same verdict Editorial
+                // publishes, there being no route that sets it.
+                await recipes.MarkTestedAsync(published.Value.Id, notes: sample.TesterNotes);
+
+                var read = await recipes.Editor(editors => editors.GetAsync(published.Value.Id, CancellationToken.None));
+                Assert.True(read.Value!.TestKitchen.Tested);
+                Assert.Equal(sample.TesterNotes, read.Value.TestKitchen.Notes);
             }
         }
     }

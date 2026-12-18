@@ -151,7 +151,52 @@ public static class RecipesInternalRoutes
     /// <summary>That route for one recipe, read for one account.</summary>
     public static string AssistDraftFor(Guid recipeId, Guid accountId) =>
         $"{AssistDraft}/{recipeId:D}?account={accountId:D}";
+
+    /// <summary>
+    /// Which recipe a slug names, as the test kitchen's desk reads it before recording a verdict about it (ED-01,
+    /// RP.4.2). One synchronous read, made when a member of the desk asks and never on a list.
+    /// </summary>
+    /// <remarks>
+    /// It answers for a recipe in any state, because the kitchen cooks a recipe before it is published as well as
+    /// after, and for a <b>public source only</b>: an account's own imported or AI-adapted copy is 404 here, exactly
+    /// as it is to an editor (PC-136), and a slug nobody has looks the same, so no caller can tell an inaccessible
+    /// recipe from a missing one.
+    /// </remarks>
+    public const string TestSubject = "internal/v1/recipes/test-kitchen";
+
+    /// <summary>That route for one recipe, by the id a verdict is kept under.</summary>
+    public static string TestSubjectFor(Guid recipeId) => $"{TestSubject}/{recipeId:D}";
+
+    /// <summary>
+    /// That route for one slug, current or retired — how a member of the desk finds a recipe, by the address on its
+    /// page.
+    /// </summary>
+    public static string TestSubjectForSlug(string slug) => $"{TestSubject}/slugs/{Uri.EscapeDataString(slug)}";
 }
+
+/// <summary>
+/// Which recipe a slug names, for the service recording the test kitchen's verdict about it (ED-01, RP.4.2).
+/// </summary>
+/// <remarks>
+/// Facts a desk needs to name the recipe on screen and to refuse a verdict about one the kitchen does not test. It
+/// is not a copy of the recipe: nothing here is stored as an answer to a later question, and the recipe's own page
+/// reads its title from Recipes, which owns it.
+/// </remarks>
+/// <param name="RecipeId">The recipe.</param>
+/// <param name="Title">Its title, as its author wrote it.</param>
+/// <param name="Slug">The slug it is read at now, which may not be the one that was asked for.</param>
+/// <param name="Source">
+/// One of Recipes' public sources: <c>editorial</c>, <c>community</c>, <c>pantrypress</c>, <c>creatorpantry</c>.
+/// Only an editorial recipe is ever tested (ED-01), and a source never changes.
+/// </param>
+/// <param name="Status">Where it is: <c>draft</c>, <c>submitted</c>, <c>in-review</c>, <c>published</c>, <c>hidden</c>, <c>retired</c>.</param>
+/// <param name="TestedAt">
+/// When the recipe carries the test kitchen's mark, as Recipes holds it, or null. It is here so a desk can see a mark
+/// it has no verdict of its own behind — one RP.1.7's interim route left, or the development seeder's — rather than
+/// showing a recipe as untested that every reader sees a badge on.
+/// </param>
+public sealed record RecipeTestSubjectV1(
+    Guid RecipeId, string Title, string Slug, string Source, string Status, DateTimeOffset? TestedAt = null);
 
 /// <summary>
 /// The typed client for Recipes' internal API. Registered by the caller's Api with
@@ -201,6 +246,37 @@ public sealed class RecipesInternalClient(HttpClient http)
 
         return await answer.Content
             .ReadFromJsonAsync<RecipeAssistDraftV1>(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Which recipe <paramref name="recipeId"/> names, or null when Recipes holds none it will answer for — an
+    /// unknown recipe and an account's own private copy alike (ED-01, RP.4.2).
+    /// </summary>
+    /// <exception cref="HttpRequestException">Recipes could not be reached, or refused.</exception>
+    public Task<RecipeTestSubjectV1?> GetTestSubjectAsync(Guid recipeId, CancellationToken cancellationToken) =>
+        TestSubjectAsync(RecipesInternalRoutes.TestSubjectFor(recipeId), cancellationToken);
+
+    /// <summary>The same, by the slug on the recipe's page, current or retired.</summary>
+    /// <exception cref="HttpRequestException">Recipes could not be reached, or refused.</exception>
+    public Task<RecipeTestSubjectV1?> GetTestSubjectBySlugAsync(string slug, CancellationToken cancellationToken) =>
+        TestSubjectAsync(RecipesInternalRoutes.TestSubjectForSlug(slug), cancellationToken);
+
+    private async Task<RecipeTestSubjectV1?> TestSubjectAsync(string route, CancellationToken cancellationToken)
+    {
+        using var answer = await http
+            .GetAsync(new Uri(route, UriKind.Relative), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (answer.StatusCode is System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        answer.EnsureSuccessStatusCode();
+
+        return await answer.Content
+            .ReadFromJsonAsync<RecipeTestSubjectV1>(cancellationToken)
             .ConfigureAwait(false);
     }
 }

@@ -166,11 +166,21 @@ internal interface IRecipeRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Writes the test kitchen's verdict Business decided: the instant it was marked tested, or null to take the mark
-    /// off. False, having written nothing, when the recipe has gone or has moved on.
+    /// Writes the test kitchen's verdict as Editorial published it (ED-01, RP.4.2): the instant it was marked tested
+    /// — or null to take the mark off — and the tester's notes.
     /// </summary>
-    Task<bool> MarkTestedAsync(
-        Guid recipeId, int version, DateTimeOffset? testedAt, DateTimeOffset now, CancellationToken cancellationToken);
+    /// <param name="revision">
+    /// The verdict's place in the recipe's sequence; a verdict no newer than the one in effect writes nothing.
+    /// <b>0 means this service's own mark</b> — the development seeder's — which any verdict from Editorial then
+    /// supersedes, because Editorial's own first verdict is revision 1.
+    /// </param>
+    /// <returns>
+    /// What it did, <b>decided from the row this call itself loaded</b>: the caller audits and republishes only a
+    /// change, and a reading taken before this transaction could be of a state another verdict has since left.
+    /// </returns>
+    Task<TestKitchenWrite> ApplyTestKitchenAsync(
+        Guid recipeId, long revision, DateTimeOffset? testedAt, string? notes, DateTimeOffset now,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes a person's reading of one line (PC-145) from the version they read, and moves the recipe's version on.
@@ -675,22 +685,44 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
         return true;
     }
 
-    public async Task<bool> MarkTestedAsync(
-        Guid recipeId, int version, DateTimeOffset? testedAt, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<TestKitchenWrite> ApplyTestKitchenAsync(
+        Guid recipeId, long revision, DateTimeOffset? testedAt, string? notes, DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var recipe = await context.Recipes
             .SingleOrDefaultAsync(row => row.Id == recipeId, cancellationToken).ConfigureAwait(false);
 
-        if (recipe is null || recipe.Version != version)
+        // No version is named: this is not a caller acting on a reading but the owner of the verdict telling Recipes
+        // what it now says. What orders two verdicts is the revision, and one no newer than the one in effect writes
+        // nothing — a duplicate delivery, or one overtaken by a verdict already applied. Revision 0 is this service's
+        // own mark and is written whatever is there, Editorial's numbering starting at 1.
+        if (recipe is null || (revision > 0 && recipe.TestRevision >= revision))
         {
-            return false;
+            return TestKitchenWrite.Ignored;
         }
 
+        // What a reader of the recipe will see differently, read from **this** row inside this transaction. The
+        // Business read the recipe before the call, and a verdict applied meanwhile would have made that reading a
+        // description of a state the recipe has left — so a withdrawal and a re-test racing each other would leave
+        // Search's badge saying the opposite of the page's.
+        var was = recipe.TestedAt is not null;
+        var tested = testedAt is not null;
+        var changed = was != tested || (tested && !string.Equals(recipe.TesterNotes, notes, StringComparison.Ordinal));
+
         recipe.TestedAt = testedAt;
+        recipe.TesterNotes = notes;
+        recipe.TestRevision = revision;
         Touch(recipe, now);
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return true;
+
+        return (was, tested, changed) switch
+        {
+            (false, true, _) => TestKitchenWrite.Marked,
+            (true, false, _) => TestKitchenWrite.Cleared,
+            (true, true, true) => TestKitchenWrite.Rewritten,
+            _ => TestKitchenWrite.Unchanged,
+        };
     }
 
     public async Task<LineWrite> ConfirmLineAsync(
@@ -1735,6 +1767,7 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             recipe.AuthorAccountId,
             recipe.Source,
             recipe.TestedAt,
+            recipe.TesterNotes,
             recipe.CreatedAt,
             recipe.UpdatedAt,
             recipe.PublishedAt,

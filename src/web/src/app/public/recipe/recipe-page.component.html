@@ -5,8 +5,8 @@
          a block inside another. -->
     <!-- The head carries the Tested mark only. A diet badge here would read as a guarantee without the caveat
          the Diet and allergens card gives it (PC-160). -->
-    @if (tested()) {
-      <pc-badge pcPageHeadBadges tone="basil"><pc-icon name="check" />Tested</pc-badge>
+    @if (testedWords(); as tested) {
+      <pc-badge pcPageHeadBadges tone="basil"><pc-icon name="check" />{{ tested }}</pc-badge>
     }
     @if (recipe()?.heroPicture; as hero) {
       <pc-recipe-picture pcPageHeadMedia [picture]="hero" priority sizes="(min-width: 40rem) 12rem, 100vw" />
@@ -204,6 +204,15 @@
             </pc-sheet>
           </pc-topic-card>
         </div>
+
+        <!-- What our own kitchen found, where it has cooked this recipe (ED-01, RP.4.2). The tester's own words,
+             drawn where the badge is and nowhere else: a note without a mark would be a verdict nobody stands
+             behind. On paper, because a cook reads it beside the method. -->
+        @if (testerNotes(); as notes) {
+          <pc-topic-card class="on-paper" heading="From our test kitchen">
+            <p class="tester-notes">{{ notes }}</p>
+          </pc-topic-card>
+        }
 
         <!-- On paper the allergen rows print with the caveat, and the diets stay on screen (PC-167). -->
         <pc-topic-card class="on-paper" heading="Diet and allergens">

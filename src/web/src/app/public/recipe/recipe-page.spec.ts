@@ -80,7 +80,11 @@ function wire(overrides: Record<string, unknown> = {}): Record<string, unknown> 
       equipment: [term('sheet-pan', 'Sheet pan')],
     },
     source: 'editorial',
-    testKitchen: { tested: true, testedAt: '2026-12-01T00:00:00Z' },
+    testKitchen: {
+      tested: true,
+      testedAt: '2026-12-01T00:00:00Z',
+      notes: 'Dry the skin before it goes in.\nTwo batches, not one.',
+    },
     heroPicture: picture('hero'),
     gallery: [],
     ingredientGroups: [
@@ -150,6 +154,8 @@ describe('decodeRecipe', () => {
 
     expect(decoded.title).toBe('Weeknight Chicken Traybake');
     expect(decoded.tested).toBeTrue();
+    expect(decoded.testedAt).toBe('2026-12-01T00:00:00Z');
+    expect(decoded.testerNotes).toBe('Dry the skin before it goes in.\nTwo batches, not one.');
     expect(decoded.stepGroups.flatMap((g) => g.steps.map((s) => s.number))).toEqual([1, 2, 3]);
     expect(decoded.heroPicture?.sources.map((s) => s.format)).toEqual(['avif', 'webp', 'jpeg']);
     expect(decoded.allergens.map((a) => a.state)).toEqual(['does-not-contain', 'not-confirmed', 'contains']);
@@ -843,18 +849,29 @@ describe('RecipePageComponent', () => {
       () => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null }),
     );
 
-    it('opens with one page head: the title, the summary, the Tested badge alone and the picture', async () => {
+    it('opens with one page head: the title, the summary, the dated Tested badge alone and the picture', async () => {
       const el = await open();
 
       expect(el.querySelectorAll('h1').length).toBe(1);
       expect(text(el.querySelector('h1'))).toBe('Weeknight Chicken Traybake');
       expect(text(el.querySelector('pc-page-head .lede'))).toBe('One tray, one hour, no washing up.');
-      expect(Array.from(el.querySelectorAll('pc-page-head pc-badge')).map(text)).toEqual(['Tested']);
+      // The date is in the badge's own words, so the mark is never a colour and a glyph alone (ED-01, RP.4.2).
+      expect(Array.from(el.querySelectorAll('pc-page-head pc-badge')).map(text)).toEqual(['Tested · December 1, 2026']);
       const hero = el.querySelector<HTMLImageElement>('pc-page-head img')!;
       expect(hero.getAttribute('fetchpriority')).toBe('high');
       expect(hero.getAttribute('loading')).toBeNull();
       expect(hero.getAttribute('width')).toBe('1600');
       expect(hero.getAttribute('alt')).toBe('A tray of chicken and peppers');
+    });
+
+    it('draws what our kitchen found, in its own words, where there is a verdict (ED-01, RP.4.2)', async () => {
+      const el = await open();
+      const card = Array.from(el.querySelectorAll('pc-topic-card')).find(
+        (one) => text(one.querySelector('h2')) === 'From our test kitchen',
+      );
+
+      expect(card).toBeTruthy();
+      expect(text(card!.querySelector('.tester-notes'))).toContain('Dry the skin before it goes in.');
     });
 
     it('shows the facts the server gave, in words and with nothing added', async () => {

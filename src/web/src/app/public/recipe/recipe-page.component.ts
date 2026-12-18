@@ -1,4 +1,4 @@
-import { DOCUMENT, DatePipe } from '@angular/common';
+import { DOCUMENT, DatePipe, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -233,6 +233,22 @@ export class RecipePageComponent {
   private press = 0;
 
   protected readonly tested = computed(() => this.recipe()?.tested ?? false);
+
+  /**
+   * The badge's words: "Tested" with the date our kitchen marked it, where there is one (ED-01, RP.4.2). The date is
+   * in the badge's own text rather than beside it, so the mark is never a colour and a glyph alone, and null where
+   * the recipe carries no mark, so the head draws no badge.
+   */
+  protected readonly testedWords = computed(() => {
+    const recipe = this.recipe();
+    if (!recipe?.tested) return null;
+
+    const marked = recipe.testedAt === null ? null : formatDate(recipe.testedAt, 'longDate', 'en-US', 'UTC');
+    return marked === null ? 'Tested' : `Tested · ${marked}`;
+  });
+
+  /** What our kitchen found, where it has cooked this recipe. Its own words; the server says whether to show them. */
+  protected readonly testerNotes = computed(() => this.recipe()?.testerNotes ?? null);
   protected readonly allergenRows = computed(() =>
     tagRows(this.recipe()?.allergens ?? [], ALLERGEN_ORDER, ALLERGEN_STATE_WORDS),
   );

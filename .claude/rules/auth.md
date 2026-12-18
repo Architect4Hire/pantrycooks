@@ -12,6 +12,9 @@ does not receive or store bearer tokens. Anonymous visitors read public pages wi
   explicitly and audited; none implies another. `Writer` and `Publisher` arrived with the editorial workflow (AD-01,
   RP.4.1), which is the first thing that had four jobs to keep apart: a writer drafts and sends, an editor passes or
   sends back, a publisher schedules and publishes, and nobody does two of those unless somebody gave them both roles.
+  `TestKitchen` is the fourth, and what it does is record a verdict on a recipe — the mark, the date and the notes —
+  which no other role may write and all four may read (ED-01, RP.4.2); it writes nothing on Recipes' own routes, and
+  reads them because the recipe it is about to cook is read there.
 - Household authorization is always derived from `HouseholdMembership` (`.claude/rules/tenancy.md`).
 - Support impersonation or administrative access to private data requires a separate audited design; never infer it
   from a platform role.

@@ -159,6 +159,13 @@ export interface Recipe {
   readonly taxonomy: RecipeTaxonomy;
   readonly source: RecipeSource;
   readonly tested: boolean;
+  /** When the test kitchen marked it tested, or null when it carries no mark. */
+  readonly testedAt: string | null;
+  /**
+   * What the kitchen found, in the tester's own words, or null — and always null where the mark is not. Cooking
+   * advice: never a claim about safety, a diet or an allergen.
+   */
+  readonly testerNotes: string | null;
   readonly heroPicture: RecipePicture | null;
   readonly gallery: readonly RecipePicture[];
   readonly ingredientGroups: readonly RecipeIngredientGroup[];
@@ -402,7 +409,10 @@ export function decodeRecipe(value: unknown): Recipe | null {
   const decodedTimes = rawTimes === null ? null : times(rawTimes);
   const decodedYield = rawYield === null ? null : recipeYield(rawYield);
   const decodedTaxonomy = taxonomy(body['taxonomy']);
-  const tested = record(body['testKitchen'])?.['tested'];
+  const testKitchen = record(body['testKitchen']);
+  const tested = testKitchen?.['tested'];
+  const testedAt = orNull(testKitchen?.['testedAt']);
+  const testerNotes = orNull(testKitchen?.['notes']);
   const hero = pictureOrNull(body['heroPicture']);
   const gallery = list(body['gallery'] ?? [], decodeRecipePicture);
   const ingredientGroups = list(body['ingredientGroups'], ingredientGroup);
@@ -427,6 +437,8 @@ export function decodeRecipe(value: unknown): Recipe | null {
     !text(source) ||
     !SOURCES.includes(source) ||
     typeof tested !== 'boolean' ||
+    !textOrNull(testedAt) ||
+    !textOrNull(testerNotes) ||
     !hero.ok ||
     !gallery ||
     !ingredientGroups ||
@@ -453,6 +465,8 @@ export function decodeRecipe(value: unknown): Recipe | null {
     taxonomy: decodedTaxonomy,
     source: source as RecipeSource,
     tested,
+    testedAt,
+    testerNotes,
     heroPicture: hero.picture,
     gallery,
     ingredientGroups,

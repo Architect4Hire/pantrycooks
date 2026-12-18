@@ -72,21 +72,22 @@ public sealed class AuditTests
     }
 
     [Fact]
-    public async Task The_test_kitchens_mark_and_its_removal_are_both_recorded_as_the_tester()
+    public async Task The_test_kitchens_mark_and_its_removal_are_both_recorded_as_the_service()
     {
-        // The trail PC-139 recorded as missing, with the role that left it.
+        // The trail PC-139 recorded as missing. Since RP.4.2 the verdict is Editorial's and arrives as a message, so
+        // Recipes records what happened to its own recipe as the service — exactly as it records a moderator's
+        // decision — and who tested it is named in Editorial's own log (ED-01).
         await using var recipes = await RecipesHost.CreateAsync();
         var published = await recipes.PublishedAsync("Winter stew", "winter-stew");
 
-        recipes.Host.Clock.Advance(TimeSpan.FromSeconds(1));
-        var marked = await recipes.Editor(editors => editors.MarkTestedAsync(
-            published.Id, new TestKitchenViewModel(published.Version, true), None));
-        Assert.True(marked.Succeeded, marked.Error?.Code);
+        // As the consumer host runs it: nobody is asking, so the row names the service.
+        recipes.Caller.Service("recipes");
 
         recipes.Host.Clock.Advance(TimeSpan.FromSeconds(1));
-        var unmarked = await recipes.Editor(editors => editors.MarkTestedAsync(
-            marked.Value!.Id, new TestKitchenViewModel(marked.Value.Version, false), None));
-        Assert.True(unmarked.Succeeded, unmarked.Error?.Code);
+        await recipes.MarkTestedAsync(published.Id, notes: "A hot tray, and room between the pieces.");
+
+        recipes.Host.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(TestKitchenApplication.Cleared, await recipes.ApplyTestedAsync(published.Id, 2));
 
         var marks = (await LogAsync(recipes))
             .Where(row => row.Action.StartsWith("recipes.recipe.test-kitchen", StringComparison.Ordinal))
@@ -96,7 +97,11 @@ public sealed class AuditTests
             [AdminAuditActions.RecipeTestKitchenSet, AdminAuditActions.RecipeTestKitchenCleared],
             marks.Select(row => row.Action));
         Assert.Equal([("not-tested", "tested"), ("tested", "not-tested")], marks.Select(row => (row.FromState, row.ToState)));
-        Assert.All(marks, row => Assert.Equal(PlatformRoleNames.TestKitchen, row.ActorRole));
+        Assert.All(marks, row => Assert.Equal(AdminAuditActions.ServiceActor("recipes"), row.ActorRole));
+
+        // The kitchen's words are not in the log: an account's erasure clears an actor, never a sentence (PC-367's
+        // rule), and the notes belong to the recipe, where a cook reads them.
+        Assert.All(marks, row => Assert.Null(row.Reason));
     }
 
     [Fact]
@@ -155,12 +160,11 @@ public sealed class AuditTests
         var created = await recipes.WithLinesAsync("winter-stew", "1 C rice");
         var before = (await LogAsync(recipes)).Count;
 
-        // A stale publish, a stale save, a stale mark and a slug another recipe holds: each refuses, and a refused
-        // change is not something that happened.
+        // A stale publish, a stale save, a verdict with no revision to order it by, and a slug another recipe
+        // holds: each refuses, and a refused change is not something that happened.
         Assert.False((await recipes.Editor(editors => editors.PublishAsync(created.Id, created.Version + 7, None))).Succeeded);
         Assert.False((await recipes.RenameAsync(created with { Version = created.Version + 7 }, "later-stew")).Succeeded);
-        Assert.False((await recipes.Editor(editors => editors.MarkTestedAsync(
-            created.Id, new TestKitchenViewModel(created.Version + 7, true), None))).Succeeded);
+        Assert.Equal(TestKitchenApplication.Unusable, await recipes.ApplyTestedAsync(created.Id, revision: 0));
 
         await recipes.WithLinesAsync("apple-pie", "1 apple");
         Assert.False((await recipes.RenameAsync(created, "apple-pie")).Succeeded);

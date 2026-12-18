@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using PantryCooks.Recipes.Domain.Business;
 using PantryCooks.Recipes.Domain.Facade;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Samples;
@@ -17,9 +18,10 @@ namespace PantryCooks.Recipes.Api.Hosting;
 /// nothing and a database with real work in it is never touched.
 /// </para>
 /// <para>
-/// Every recipe goes through the editors' own facade — create, save, publish, and the test kitchen's mark — so the
-/// rules a real recipe passes these pass too, and the events a real publication raises these raise. Nothing here
-/// writes a row behind the domain's back.
+/// Every recipe goes through the editors' own facade — create, save, publish — so the rules a real recipe passes
+/// these pass too, and the events a real publication raises these raise. The test kitchen's mark goes on through the
+/// same facade Editorial's verdict arrives at (ED-01, RP.4.2), there being no route that sets it. Nothing here writes
+/// a row behind the domain's back.
 /// </para>
 /// <para>
 /// A recipe that is refused is logged and the rest go on: the likeliest refusal is a taxonomy term Recipes has not
@@ -48,6 +50,7 @@ internal sealed partial class SampleRecipeSeeder(
 
             await using var scope = scopes.CreateAsyncScope();
             var editors = scope.ServiceProvider.GetRequiredService<IRecipeAdminFacade>();
+            var kitchen = scope.ServiceProvider.GetRequiredService<IRecipeTestKitchenFacade>();
 
             var existing = await editors.ListAsync(null, null, null, 1, stoppingToken).ConfigureAwait(false);
             if (!existing.Succeeded)
@@ -65,7 +68,7 @@ internal sealed partial class SampleRecipeSeeder(
             var written = 0;
             foreach (var sample in SampleRecipes.All)
             {
-                if (await WriteAsync(editors, sample, stoppingToken).ConfigureAwait(false))
+                if (await WriteAsync(editors, kitchen, sample, stoppingToken).ConfigureAwait(false))
                 {
                     written++;
                 }
@@ -86,7 +89,11 @@ internal sealed partial class SampleRecipeSeeder(
     }
 
     /// <summary>One sample: the draft, its publication, and the test kitchen's mark where it carries one.</summary>
-    private async Task<bool> WriteAsync(IRecipeAdminFacade editors, SampleRecipes.Sample sample, CancellationToken cancellationToken)
+    private async Task<bool> WriteAsync(
+        IRecipeAdminFacade editors,
+        IRecipeTestKitchenFacade kitchen,
+        SampleRecipes.Sample sample,
+        CancellationToken cancellationToken)
     {
         var created = await editors.CreateAsync(sample.Create, cancellationToken).ConfigureAwait(false);
         if (!created.Succeeded)
@@ -108,13 +115,16 @@ internal sealed partial class SampleRecipeSeeder(
             return true;
         }
 
-        // The interim route's facade (PC-138): only an editorial recipe is ever tested, which these are.
-        var tested = await editors.MarkTestedAsync(
-            published.Value!.Id, new TestKitchenViewModel(published.Value.Version, true), cancellationToken)
+        // This service's own mark, with no verdict behind it (ED-01, RP.4.2): there is no route that marks a recipe
+        // tested any more, and a development library with no badges on it would not show what a tested recipe looks
+        // like. Written at revision 0, so the test kitchen's first real verdict about one of these — revision 1 —
+        // is newer than it and applies.
+        var tested = await kitchen
+            .SeedTestedAsync(published.Value!.Id, sample.TesterNotes, cancellationToken)
             .ConfigureAwait(false);
-        if (!tested.Succeeded)
+        if (tested is not TestKitchenApplication.Marked)
         {
-            LogNotTested(logger, sample.Slug, tested.Error?.Code);
+            LogNotTested(logger, sample.Slug, tested.ToString());
         }
 
         return true;

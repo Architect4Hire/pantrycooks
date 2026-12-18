@@ -16,6 +16,13 @@
   margin-block: var(--pc-space-4) 0;
 }
 
+/* What our own kitchen found (ED-01, RP.4.2), in the tester's own words: their line breaks kept, as every other
+   piece of somebody's writing on this page keeps them. */
+.tester-notes {
+  margin: 0;
+  white-space: pre-line;
+}
+
 .layout,
 .main,
 .rail,
@@ -174,8 +181,10 @@ figcaption {
     font-size: 9pt;
   }
 
-  /* The card's own gap spaces its caveat; a paragraph's default margins on top of it are room a sheet lacks. */
-  .caveat {
+  /* The card's own gap spaces its caveat and the kitchen's notes; a paragraph's default margins on top of that are
+     room a sheet lacks. */
+  .caveat,
+  .tester-notes {
     margin: 0;
   }
 

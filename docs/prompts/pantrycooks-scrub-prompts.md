@@ -3785,7 +3785,7 @@ transition; report anything that differs from what was asked.
   cursor has never run against SQL Server, which is a question about Community's and Search's identical cursors as
   much as this one.
 
-## RP.4.2 Test-kitchen tested recipes — MVP
+## RP.4.2 Test-kitchen tested recipes — MVP — done
 
 ```text
 SCOPE: A "Test-kitchen tested" badge with tester notes and the tested date, set through the workflow.
@@ -3796,6 +3796,81 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the badge and notes; wait for approval; implement; verify with authorization
 tests; report anything that differs from what was asked.
 ```
+
+- Delivered: the test kitchen's **verdict on a recipe** — the mark, the date and the tester's notes — recorded on the
+  editorial desk by the `TestKitchen` role and nobody else, and shown on the recipe's own page. The decisions are in
+  `docs/architecture-decisions/rp-4-2-test-kitchen.md` (PC-368..PC-374). The owner was shown the badge and the notes
+  before implementation and chose on three questions:
+  - **a record of its own, with no workflow** (PC-368) rather than a new kind moving through RP.4.1's table: a
+    verdict has no page, no URL and no reader of its own, and putting it through `Draft → … → Published` would have
+    made the mark a publisher's rather than the kitchen's;
+  - **one synchronous hop to Recipes** (PC-370), so a tester finds the recipe by the address on its page and is
+    refused a community or syndicated one to their face, rather than a desk that shows only ids;
+  - **the notes public**, on the recipe's page, with the date in the badge's own words (PC-373).
+
+  The shape:
+
+  ```text
+  Editorial  editorial.RecipeTests (recipeId PK · title · slug · testedAt? · notes? · tester? · version)
+             GET …/recipe-tests · …/{recipeId} · …/recipes/{slug}   (four desk roles)
+             PUT …/{recipeId} { version, notes }  ·  DELETE …/{recipeId}?version=   (TestKitchen only)
+             Editorial.RecipeTested.v1 { recipeId, revision, testedAt?, notes? } → recipes
+             editorial.recipe-test.recorded · editorial.recipe-test.withdrawn
+  Recipes    + TesterNotes · TestRevision   ·   consumes the verdict, restages the publication
+             GET /internal/v1/recipes/test-kitchen/{recipeId} · …/slugs/{slug}
+             retired: PUT /api/v1/admin/recipes/{id}/test-kitchen (PC-138)
+  Web        /app/admin/cms/test-kitchen — the verdicts as a library, the recipe and its notes in a drawer
+             the recipe page: "Tested · 4 December 2026", and a "From our test kitchen" card
+  ```
+
+- Differs from the prompt: **the test kitchen has no transition**, which is how RP.4.1 described what this prompt
+  would add (PC-368) — "set through the workflow" is now "recorded on the desk, by the role the workflow kept
+  apart", and `EditorialTransitions` is untouched; **the date is the server's** and a tester cannot say when the
+  kitchen cooked it (PC-371); **a renamed recipe shows its old title on this desk** until the kitchen touches the
+  verdict again, because the title is a copy for the list and not an answer about the recipe (PC-370); and **no
+  `[OperationLimit]`**, as every prompt since RP.0.8 has recorded.
+- Review: `@test-gap-analyzer`, the prompt's own `UTILIZATION`, ranked ten gaps, of which **four were defects**, each
+  now fixed with a test that fails without it:
+  - **the development seeder's mark swallowed the kitchen's first real verdict** (PC-372): the seeder marked a sample
+    tested at revision 1, which is also Editorial's first, so the first verdict about a seeded recipe was refused as
+    "no newer than the one in effect" — the desk answering 200 with new notes while the page went on showing the
+    seeder's. A mark this service sets itself is now revision **0**, which every verdict supersedes, and a *message*
+    below 1 is still a poison message;
+  - **what changed was decided from a read taken outside the write's transaction** (PC-372): a withdrawal and a
+    re-test delivered at once could leave the recipe's page saying tested and Search's badge off, with no audit row
+    for the re-test — the same class of defect PC-364 fixed for the workflow. The repository now answers what it did
+    from the row it loaded, and the data layer records and restages only on that;
+  - **a mark with no verdict behind it was invisible to the desk** (PC-370): a recipe RP.1.7's route or the seeder had
+    marked read as untested, so a tester was shown the opposite of what every reader saw, and withdrawing answered
+    404. The subject read now carries `markedAt` and the drawer says so;
+  - **a malformed answer from Recipes was a 500**, and Editorial's duplicate-key catch answered "somebody else changed
+    this verdict" to any failed update, including a truncation. The first is now the same `.unavailable` a timeout is;
+    the second is narrowed to the insert.
+
+  Five more are real and **left with the reason**: nothing scans a tester's prose for a safety claim, which is a
+  policy decision and no human prose on this platform is scanned (recorded as an open question); the cursor's
+  `Guid.CompareTo` tie-break has never run against SQL Server, which is a question about RP.4.1's, Community's and
+  Search's identical cursors as much as this one; Editorial's two concurrency branches are unreachable on SQLite; the
+  data export is pending for every table (PC-53); and the internal client's own 404-to-null mapping is replaced by a
+  stand-in in Editorial's tests, as the assist client's is. **One was wrong**: the reviewer read
+  `A_duplicate_delivery_changes_nothing` as proving only inbox dedupe — it does, and a second test now proves the
+  handler's own idempotence under a different message id, which is the gap it should have named.
+- Verification: Editorial **113** (up from 71: 33 for the verdicts and 9 over HTTP), Recipes **923** (up from 910),
+  Platform 235, BuildingBlocks 217, Identity 163, Catalog 312, Community 238, Media 141, Search 187 (33 skipped),
+  AI 308 (1 skipped, the pre-existing live check), and the web's **480 app specs** (up from 463: 16 for the test
+  kitchen's page and one for the recipe page's notes card) and 624 library specs, page contract clean with no new
+  exemption, Prettier clean, and `npm run build` clean for the library, the signed-in bundle and SSR. `dotnet format
+  --verify-no-changes` is clean but for the pre-existing complaint in the AI service's data layer, which this change
+  does not touch. Both OpenAPI snapshots were regenerated and read: **Editorial gains three paths and four schemas and
+  one event, and Recipes gains two internal paths and `notes` on its test-kitchen model and loses the interim
+  `PUT …/test-kitchen` with its `TestKitchenViewModel`** — the one removal this change makes, and the diff a reviewer
+  reads for it. Two migrations: one `editorial` table with two indexes, and two `recipes` columns with no backfill, so
+  a mark RP.1.7 left keeps revision 0 and any verdict supersedes it. **Not run:** the live AppHost — Docker was not
+  available on this machine, so the new `EditorialJourneyTests` journey (a recipe published, found by its address
+  across two services, a verdict recorded, the badge and notes on the public page, then withdrawn) compiles and has
+  never executed, and neither has the loop through the real broker; no page was opened in a browser; no Lighthouse
+  figures were taken for the recipe page with the notes card on it; and the desk's cursor has still never run against
+  SQL Server.
 
 ## RP.4.3 Bylines and contributor profiles — MVP
 

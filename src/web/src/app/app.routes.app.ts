@@ -20,7 +20,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * and what was decided about it.
  *
  * `admin/cms` (AD-01, RP.4.1) is the editorial desk: every piece the desk is working on, and the moves through the
- * workflow — written, reviewed, approved, scheduled, published, archived.
+ * workflow — written, reviewed, approved, scheduled, published, archived — and `admin/cms/test-kitchen` (ED-01,
+ * RP.4.2) the recipes our own kitchen has cooked, with the date and what it found.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
@@ -162,6 +163,17 @@ const pages: Routes = [
     title: 'Editorial desk · PantryCooks',
     canActivate: [signedInGuard],
     loadComponent: () => import('./features/admin/cms/desk/cms-desk.component').then((m) => m.CmsDeskComponent),
+  },
+  {
+    // The test kitchen (ED-01, RP.4.2): readable to the four editorial roles and writable by the test kitchen alone,
+    // which the server decides on every request; the page says so when it refuses. A library of verdicts at the
+    // standard width, with the recipe and its notes in a drawer. A verdict has no page of its own, being a fact about
+    // a recipe's page.
+    path: 'admin/cms/test-kitchen',
+    title: 'Test kitchen · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/admin/cms/test-kitchen/test-kitchen.component').then((m) => m.TestKitchenComponent),
   },
   {
     // The catalogue editors' pages (RP.0.9): the Editor role's alone, which the server decides on every request; the

@@ -57,8 +57,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 
 - **Recipe page** is a detail page: hero with facts and actions, the pantry match banner, then ingredients
   (servings stepper, US/metric, check rows with pantry status) beside the method (numbered steps with timer buttons),
-  then reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed check-ins, each picture
-  opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", this week's plan, the shopping list and
+  then, where our own kitchen has cooked it, a "From our test kitchen" card with the tester's notes (RP.4.2), the
+  diet and allergen labels, and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
+  check-ins, each picture opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", this week's plan, the shopping list and
   "Use it up". `index.html` in the mockups is the reference.
 - **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
   time, diet, allergens, cuisine, course, equipment, difficulty), active filter tokens, sort, a `ul[pcCardGrid]` of
@@ -72,6 +73,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   content that is already public elsewhere.
 - **Meal plan** is a library of days; plan generation is a flow.
 - **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
+- **The test kitchen** (`/app/admin/cms/test-kitchen`, RP.4.2) is a library of verdicts: the recipes our own kitchen
+  has cooked, with the date and what it found. Finding a recipe by the address on its page, and recording the notes,
+  open a drawer. A verdict has no page of its own, being a fact about a recipe's page.
 - **Recipe submission** and **onboarding** are flows.
 - An edit to the record on screen that is not part of the page's own form opens in `PcDrawerComponent`; a yes/no is
   `ConfirmService`.

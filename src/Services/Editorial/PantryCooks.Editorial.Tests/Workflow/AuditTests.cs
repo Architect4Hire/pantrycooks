@@ -187,10 +187,17 @@ public sealed class AuditTests
                 AdminAuditActions.EditorialScheduled,
                 AdminAuditActions.EditorialSubmitted,
                 AdminAuditActions.EditorialUnscheduled,
+
+                // The test kitchen's own two (ED-01, RP.4.2), which are not moves through the workflow: a verdict on
+                // a recipe is a fact about somebody else's page, not content the desk publishes.
+                AdminAuditActions.RecipeTestRecorded,
+                AdminAuditActions.RecipeTestWithdrawn,
             ],
             declared.Select(action => action.Name));
 
-        // Only sending a piece back requires words, because its writer reads them.
+        // Only sending a piece back requires words, because its writer reads them. The test kitchen's notes are not
+        // words of that kind: they belong to the verdict, where a cook reads them, and an append-only log an
+        // account's erasure cannot clear a sentence from is no place for them (PC-367's rule).
         Assert.Equal(
             [AdminAuditActions.EditorialChangesRequested],
             declared.Where(action => action.RequiresReason).Select(action => action.Name));

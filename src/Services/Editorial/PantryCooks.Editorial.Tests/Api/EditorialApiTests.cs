@@ -4,6 +4,7 @@ using System.Text.Json;
 using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Editorial.Contracts;
+using PantryCooks.Editorial.Domain.Managers.TestKitchen;
 using PantryCooks.Editorial.Domain.Managers.Workflow;
 using PantryCooks.Editorial.Tests.Support;
 
@@ -16,6 +17,8 @@ namespace PantryCooks.Editorial.Tests.Api;
 public sealed class EditorialApiTests(EditorialApiFactory api) : IClassFixture<EditorialApiFactory>
 {
     private const string Cms = "/api/v1/admin/cms/items";
+
+    private const string Kitchen = "/api/v1/admin/cms/recipe-tests";
 
     private const string Audit = "/api/v1/admin/editorial/audit";
 
@@ -51,9 +54,131 @@ public sealed class EditorialApiTests(EditorialApiFactory api) : IClassFixture<E
     {
         using var client = api.AsUserWithRoles(role);
 
-        // The role opens the desk; what each may *do* to a piece is the Business's. The test kitchen has no
-        // transition of its own until RP.4.2, and reading the desk is what it can do meanwhile.
+        // The role opens the desk; what each may *do* to a piece is the Business's. The test kitchen's own work is
+        // its verdicts (ED-01, RP.4.2), which the whole desk reads as well.
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Cms, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Kitchen, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_test_kitchens_verdicts_are_refused_to_a_visitor_a_cook_and_a_service()
+    {
+        using var visitor = api.Anonymous();
+        using var cook = api.AsUser();
+        using var moderator = api.AsUserWithRoles(PlatformRoleNames.Moderator, PlatformRoleNames.PlatformAdmin);
+        using var service = api.AsService("recipes");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(Kitchen, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cook.GetAsync(Kitchen, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await moderator.GetAsync(Kitchen, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync(Kitchen, Cancel)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(PlatformRoleNames.Writer)]
+    [InlineData(PlatformRoleNames.Editor)]
+    [InlineData(PlatformRoleNames.Publisher)]
+    public async Task Recording_a_verdict_is_refused_to_every_desk_role_but_the_test_kitchen(string role)
+    {
+        using var client = api.AsUserWithRoles(role);
+        var recipeId = Guid.CreateVersion7();
+
+        using var recorded = await client.PutAsJsonAsync(
+            $"{Kitchen}/{recipeId}", new { version = 0, notes = "Not mine to write." }, Cancel);
+        using var withdrawn = await client.DeleteAsync($"{Kitchen}/{recipeId}?version=1", Cancel);
+
+        // No role implies another: reading is the desk's and writing is the kitchen's, and the refusal comes before
+        // the recipe is looked up at all.
+        Assert.Equal(HttpStatusCode.Forbidden, recorded.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, withdrawn.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_verdict_the_kitchen_has_not_recorded_is_not_found()
+    {
+        using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
+
+        using var read = await tester.GetAsync($"{Kitchen}/{Guid.CreateVersion7()}", Cancel);
+        var problem = JsonDocument.Parse(await read.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+        Assert.Equal(RecipeTestErrorCodes.NotFound, problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task The_test_kitchen_finds_a_recipe_by_its_address_and_records_a_verdict_over_http()
+    {
+        var recipe = api.Recipes.Holding($"roast-{Guid.NewGuid():N}", title: "Roast chicken with lemon");
+        using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
+
+        var subject = await tester.GetFromJsonAsync<RecipeTestSubjectServiceModel>(
+            $"{Kitchen}/recipes/{recipe.Slug}", Json, Cancel);
+
+        Assert.Equal(recipe.RecipeId, subject!.RecipeId);
+        Assert.Equal("Roast chicken with lemon", subject.Title);
+        Assert.Null(subject.Test);
+
+        using var recorded = await tester.PutAsJsonAsync(
+            $"{Kitchen}/{recipe.RecipeId}", new { version = 0, notes = "Dry the skin first." }, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
+        var verdict = await recorded.Content.ReadFromJsonAsync<RecipeTestServiceModel>(Json, Cancel);
+
+        Assert.Equal(RecipeTestStates.Tested, verdict!.State);
+        Assert.Equal("Dry the skin first.", verdict.Notes);
+        Assert.NotNull(verdict.TestedAt);
+        Assert.True(verdict.Editable);
+    }
+
+    [Fact]
+    public async Task A_recipe_the_kitchen_does_not_test_is_unprocessable_and_says_not_to_retry()
+    {
+        var recipe = api.Recipes.Holding($"theirs-{Guid.NewGuid():N}", source: "community");
+        using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
+
+        using var refused = await tester.PutAsJsonAsync(
+            $"{Kitchen}/{recipe.RecipeId}", new { version = 0, notes = (string?)null }, Cancel);
+        var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        // A source never changes, so waiting answers the same.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        Assert.Equal(RecipeTestErrorCodes.NotTestable, problem.GetProperty("code").GetString());
+        Assert.Equal("none", problem.GetProperty("retry").GetString());
+    }
+
+    [Fact]
+    public async Task Recipes_being_unreachable_is_a_503_that_says_to_try_later()
+    {
+        var recipe = api.Recipes.Holding($"down-{Guid.NewGuid():N}");
+        api.Recipes.Fails = new HttpRequestException("Recipes is down.");
+
+        try
+        {
+            using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
+            using var refused = await tester.GetAsync($"{Kitchen}/recipes/{recipe.Slug}", Cancel);
+            var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+            Assert.Equal(RecipeTestErrorCodes.RecipesUnavailable, problem.GetProperty("code").GetString());
+            Assert.Equal("later", problem.GetProperty("retry").GetString());
+        }
+        finally
+        {
+            api.Recipes.Fails = null;
+        }
+    }
+
+    [Fact]
+    public async Task A_state_the_test_kitchen_does_not_hold_is_a_problem_on_its_field()
+    {
+        using var tester = api.AsUserWithRoles(PlatformRoleNames.TestKitchen);
+
+        using var response = await tester.GetAsync($"{Kitchen}?state=published", Cancel);
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement;
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(EditorialErrorCodes.DeskInvalid, problem.GetProperty("code").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("state", out _));
     }
 
     [Fact]

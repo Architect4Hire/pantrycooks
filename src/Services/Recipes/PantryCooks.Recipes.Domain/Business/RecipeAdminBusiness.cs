@@ -26,9 +26,6 @@ internal interface IRecipeAdminBusiness
         CreateRecipeViewModel input, RecipeOrigin origin, CancellationToken cancellationToken);
 
     /// <summary>The test kitchen marks a recipe tested, or takes the mark off (RC-10, PC-138).</summary>
-    Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
-        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken);
-
     Task<OperationResult<AdminRecipeServiceModel>> SaveAsync(
         Guid recipeId, SaveRecipeViewModel input, CancellationToken cancellationToken);
 
@@ -47,11 +44,6 @@ internal interface IRecipeAdminBusiness
 internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IRecipeContentBusiness content, IClock now)
     : IRecipeAdminBusiness
 {
-    /// <summary>The two words the audit log reads the test kitchen's mark by.</summary>
-    private const string Tested = "tested";
-
-    private const string NotTested = "not-tested";
-
     /// <summary>How many recipes a page of the editors' list holds by default, and at most.</summary>
     public const int DefaultPageSize = 50;
 
@@ -285,63 +277,6 @@ internal sealed class RecipeAdminBusiness(IRecipeDataLayer recipes, IRecipeConte
             ? await GetAsync(recipeId, cancellationToken).ConfigureAwait(false)
             : Stale();
     }
-
-    public async Task<OperationResult<AdminRecipeServiceModel>> MarkTestedAsync(
-        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-
-        // Said, never assumed: a body that leaves it out must not take the mark off by defaulting to false.
-        if (input.Tested is not { } tested)
-        {
-            return OperationError.ForField(
-                RecipeErrorCodes.RecipeInvalid,
-                "Say whether the recipe is tested.",
-                "tested",
-                "Send true to mark it tested, or false to take the mark off.");
-        }
-
-        var existing = await recipes.FindForEditorAsync(recipeId, cancellationToken).ConfigureAwait(false);
-        if (existing is null)
-        {
-            return NotFound();
-        }
-
-        // The test kitchen tests what PantryCooks' editors wrote (ED-01). A community recipe, a syndicated one and a
-        // private copy are never marked tested, and an AI-adapted one least of all: AI never passes for tested.
-        if (existing.Source != RecipeSources.Testable)
-        {
-            return OperationError.Of(
-                RecipeErrorCodes.NotTestable,
-                $"A recipe from '{existing.Source}' is not one the test kitchen marks tested. Only editorial recipes are.");
-        }
-
-        // Already as asked: nothing to write, so nothing moves — not the version and not the date it was first
-        // marked. Answered before the version is looked at, as a publish is, so a retry whose first answer was lost
-        // gets the recipe rather than "read it again".
-        if ((existing.TestedAt is not null) == tested)
-        {
-            return RecipeMapping.ToAdminModel(existing);
-        }
-
-        if (existing.Version != input.Version)
-        {
-            return Stale();
-        }
-
-        // The trail PC-139 recorded as missing: who marked a recipe tested, and who took the mark off.
-        var recorded = new AdminAuditEntryDraft(
-            tested ? AdminAuditActions.RecipeTestKitchenSet : AdminAuditActions.RecipeTestKitchenCleared,
-            AdminAuditSubject.Of(recipeId, existing.Slug),
-            From: existing.TestedAt is null ? NotTested : Tested,
-            To: tested ? Tested : NotTested);
-
-        return await recipes.MarkTestedAsync(
-                recipeId, input.Version, tested ? now.UtcNow : null, recorded, cancellationToken).ConfigureAwait(false)
-            ? await GetAsync(recipeId, cancellationToken).ConfigureAwait(false)
-            : Stale();
-    }
-
 
     public async Task<OperationResult<AdminRecipeServiceModel>> ConfirmLineAsync(
         Guid recipeId, Guid lineId, ConfirmIngredientLineViewModel input, CancellationToken cancellationToken)

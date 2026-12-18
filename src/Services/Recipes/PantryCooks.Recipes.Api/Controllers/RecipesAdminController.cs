@@ -10,20 +10,25 @@ namespace PantryCooks.Recipes.Api.Controllers;
 
 /// <summary>
 /// The editors' recipe routes (<c>/api/v1/admin/recipes</c>, RC-01). Reading is the <c>Editor</c>'s, the
-/// <c>TestKitchen</c>'s or the <c>Moderator</c>'s, because a tester and a moderator have to read a recipe's version
-/// before marking it tested or overriding a tag (RP.1.9); every write is one role's alone — creating, saving and
-/// publishing the <c>Editor</c>'s, the test-kitchen mark the <c>TestKitchen</c>'s (RC-10, PC-138), a tag override the
-/// <c>Moderator</c>'s (<c>RecipeTagsAdminController</c>). No role implies another. Every change names the version it
-/// was read at.
+/// <c>TestKitchen</c>'s or the <c>Moderator</c>'s, because a tester reads a recipe here before cooking it and a
+/// moderator has to read its version before overriding a tag (RP.1.9); every write is one role's alone — creating,
+/// saving and publishing the <c>Editor</c>'s, a tag override the <c>Moderator</c>'s
+/// (<c>RecipeTagsAdminController</c>). No role implies another. Every change names the version it was read at.
 /// </summary>
 /// <remarks>
 /// The class admits either role and each write narrows it to one, since a role on an action is required as well as
 /// the class's: an action added without one is still staff-only, never open to every signed-in person.
 /// </remarks>
 /// <remarks>
-/// There is no public way to write a recipe yet: community submissions are CM-01's, and the test kitchen's and the
-/// CMS's workflows are Editorial's (ED-01). Until those arrive this is how a recipe comes to exist, which is also
-/// what the slug-redirect behaviour is driven through.
+/// <b>The test kitchen writes nothing here.</b> RP.1.7's interim <c>PUT …/test-kitchen</c> is gone: a verdict is
+/// recorded on the editorial desk, which is the <c>TestKitchen</c> role's own (ED-01, RP.4.2), and reaches this
+/// service as <c>Editorial.RecipeTested</c>. A tester still reads these routes, because the recipe they are about to
+/// cook is read here.
+/// </remarks>
+/// <remarks>
+/// There is no public way for an editor to write a recipe other than this: community submissions are CM-01's and the
+/// CMS's own workflow is Editorial's (ED-01). This is how an editorial recipe comes to exist, which is also what the
+/// slug-redirect behaviour is driven through.
 /// </remarks>
 [ApiController]
 [Authorize(Roles = PlatformRoleNames.Editor + "," + PlatformRoleNames.TestKitchen + "," + PlatformRoleNames.Moderator)]
@@ -123,26 +128,6 @@ public sealed class RecipesAdminController(IRecipeAdminFacade recipes) : Control
         ArgumentNullException.ThrowIfNull(input);
         return Respond(await recipes.PublishAsync(recipeId, input.Version, cancellationToken));
     }
-
-    /// <summary>
-    /// The test kitchen marks an editorial recipe tested, or takes the mark off, from the version it was read at
-    /// (RC-10). The <c>TestKitchen</c> role's alone: an editor cannot, and no field of a save can (PC-138).
-    /// </summary>
-    /// <remarks>
-    /// Marking a recipe that is already marked, or unmarking one that is not, changes nothing — not its version and
-    /// not the date it was first marked. A recipe that is not editorial is refused with
-    /// <c>recipes.recipe.not_testable.unprocessable</c>. Interim: ED-01's workflow in Editorial takes this over with
-    /// <c>RecipeTested</c> (RP.4.2), and this route goes with it.
-    /// </remarks>
-    [HttpPut("{recipeId:guid}/test-kitchen")]
-    [Authorize(Roles = PlatformRoleNames.TestKitchen)]
-    [ProducesResponseType<AdminRecipeServiceModel>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
-    public async Task<IActionResult> TestKitchen(
-        Guid recipeId, TestKitchenViewModel input, CancellationToken cancellationToken) =>
-        Respond(await recipes.MarkTestedAsync(recipeId, input, cancellationToken));
 
     /// <summary>
     /// The ingredient lines waiting for a person (RP.1.8, PC-145): every line the parser was not sure of, oldest first,

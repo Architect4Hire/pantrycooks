@@ -71,6 +71,10 @@ public static class AdminAuditActions
     public const string EditorialPublished = "editorial.item.published";
     public const string EditorialArchived = "editorial.item.archived";
 
+    // --- Editorial, the test kitchen's verdict on a recipe (ED-01, RP.4.2) -----------------------------------
+    public const string RecipeTestRecorded = "editorial.recipe-test.recorded";
+    public const string RecipeTestWithdrawn = "editorial.recipe-test.withdrawn";
+
     // --- Catalog (RP.0.9) ------------------------------------------------------------------------------------
     public const string IngredientCreated = "catalog.ingredient.created";
     public const string IngredientSaved = "catalog.ingredient.saved";
@@ -105,6 +109,13 @@ public static class AdminAuditActions
         /// workflow.
         /// </summary>
         public const string EditorialItem = "item";
+
+        /// <summary>
+        /// The test kitchen's verdict on one recipe (ED-01, RP.4.2). Editorial's own subject, not Recipes': the
+        /// kitchen records what it found, and the recipe it is about belongs to another service, which records its
+        /// own change under <c>recipes.recipe.test-kitchen-set</c> when the verdict reaches it.
+        /// </summary>
+        public const string RecipeTest = "recipe-test";
     }
 
     private static readonly string[] Editor = [PlatformRoleNames.Editor];
@@ -123,6 +134,11 @@ public static class AdminAuditActions
         new AdminAuditAction("recipes", Subjects.Recipe, "created", RequiresReason: false, Editor),
         new AdminAuditAction("recipes", Subjects.Recipe, "saved", RequiresReason: false, Editor),
         new AdminAuditAction("recipes", Subjects.Recipe, "published", RequiresReason: false, Editor),
+        // What the test kitchen's verdict did to a recipe. Recorded by Recipes as the service since RP.4.2, because
+        // the verdict now reaches it as Editorial's `RecipeTested` and the recipe's own mark is Recipes' to change —
+        // exactly as a moderator's decision is recorded below. The person who tested it is named in Editorial's log,
+        // under `editorial.recipe-test.recorded`. The roles stay declared for the rows RP.1.7's interim route wrote
+        // while a tester asked for the mark directly (PC-138).
         new AdminAuditAction("recipes", Subjects.Recipe, "test-kitchen-set", RequiresReason: false, TestKitchen),
         new AdminAuditAction("recipes", Subjects.Recipe, "test-kitchen-cleared", RequiresReason: false, TestKitchen),
         new AdminAuditAction("recipes", Subjects.IngredientLine, "parse-confirmed", RequiresReason: false, Editor),
@@ -162,6 +178,12 @@ public static class AdminAuditActions
         new AdminAuditAction("editorial", Subjects.EditorialItem, "unscheduled", RequiresReason: false, Publisher),
         new AdminAuditAction("editorial", Subjects.EditorialItem, "published", RequiresReason: false, Publisher),
         new AdminAuditAction("editorial", Subjects.EditorialItem, "archived", RequiresReason: false, Publisher),
+
+        // The test kitchen's own two actions (ED-01, RP.4.2), which are what RP.4.1 left the fourth role without.
+        // Neither takes words: the notes are the verdict itself and are kept on the test, where a cook reads them,
+        // rather than in a log an account's erasure clears the actor from.
+        new AdminAuditAction("editorial", Subjects.RecipeTest, "recorded", RequiresReason: false, TestKitchen),
+        new AdminAuditAction("editorial", Subjects.RecipeTest, "withdrawn", RequiresReason: false, TestKitchen),
 
         // Catalog's editor routes take no reason today, so none is required of them: RP.3.1 records who changed an
         // ingredient (PC-62), it does not change what those routes accept.

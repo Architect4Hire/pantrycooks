@@ -33,7 +33,8 @@ directly.
   applied to every public read where the reader is known) and
   `/api/v1/admin/community/audit` (RP.3.2, `PlatformAdmin`'s read of this service's admin audit log) → Community;
   `/api/v1/articles` → Editorial, with `/api/v1/admin/cms` (RP.4.1, the editorial desk: the pieces the desk is working
-  on and the moves through the workflow) and `/api/v1/admin/editorial/audit` (RP.3.1, `PlatformAdmin`'s read of this
+  on and the moves through the workflow, and RP.4.2's `…/recipe-tests`, where the test kitchen records what it found
+  about a recipe and finds that recipe by the address on its page) and `/api/v1/admin/editorial/audit` (RP.3.1, `PlatformAdmin`'s read of this
   service's admin audit log), both on the account limit — Editorial has no public read until an article's page
   (RP.4.4); `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
@@ -46,7 +47,9 @@ directly.
   no browser route: the moderators' queue gains a `sort` on the route it already had, and the AI service reads one
   queued item at Community's `/internal/v1/moderation/items/{id}`, which is never routed from a browser; RP.3.6 adds
   the AI service's second such read, Recipes' `/internal/v1/recipes/assist/{id}`, which is never routed from a browser
-  either;
+  either; RP.4.2 adds **no browser route** of its own — the test kitchen's verdicts are under the `/api/v1/admin/cms`
+  the desk already had — and Editorial's read of Recipes' `/internal/v1/recipes/test-kitchen/…`, which is never routed
+  from a browser either;
   `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
   A route that belongs to a service names it in its `Metadata.Service`, which is the audience of the user token the
   gateway attaches; a route without one (the SSR and web hosts) is given no token and no session.

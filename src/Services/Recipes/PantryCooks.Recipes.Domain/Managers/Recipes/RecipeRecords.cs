@@ -174,6 +174,7 @@ internal sealed record RecipeSummaryRecord(
 /// <param name="AuthorAccountId">The account that wrote it, or null (PC-134, PC-137).</param>
 /// <param name="Source">One of <see cref="RecipeSources"/>.</param>
 /// <param name="TestedAt">When the test kitchen marked it tested, or null.</param>
+/// <param name="TesterNotes">What the kitchen found, in the tester's own words, or null (ED-01, RP.4.2).</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
 /// <param name="PublishedAt">When it first became public, or null.</param>
@@ -194,6 +195,7 @@ internal sealed record RecipeRecord(
     Guid? AuthorAccountId,
     string Source,
     DateTimeOffset? TestedAt,
+    string? TesterNotes,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt,

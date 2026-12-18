@@ -79,6 +79,7 @@ public sealed class RecipesHost : IAsyncDisposable
                     services.AddScoped<TaxonomyTermChangedConsumer>();
                     services.AddScoped<IngredientChangedConsumer>();
                     services.AddScoped<ModerationDecidedConsumer>();
+                    services.AddScoped<RecipeTestedConsumer>();
                     services.AddScoped<RecipeTagsProposedConsumer>();
                     services.AddScoped<RecipeLineParsesProposedConsumer>();
                     services.AddScoped<RecipeNutritionEstimatedConsumer>();
@@ -91,6 +92,7 @@ public sealed class RecipesHost : IAsyncDisposable
                     .Subscribe<TaxonomyTermChangedV1, TaxonomyTermChangedConsumer>()
                     .Subscribe<IngredientChangedV1, IngredientChangedConsumer>()
                     .Subscribe<ModerationDecidedV1, ModerationDecidedConsumer>()
+                    .Subscribe<Editorial.Contracts.RecipeTestedV1, RecipeTestedConsumer>()
                     .Subscribe<Ai.Contracts.RecipeTagsProposedV1, RecipeTagsProposedConsumer>()
                     .Subscribe<Ai.Contracts.RecipeLineParsesProposedV1, RecipeLineParsesProposedConsumer>()
                     .Subscribe<Ai.Contracts.RecipeNutritionEstimatedV1, RecipeNutritionEstimatedConsumer>()
@@ -623,6 +625,56 @@ public sealed class RecipesHost : IAsyncDisposable
                 Host.Clock.UtcNow),
             envelope);
 
+    /// <summary>
+    /// Delivers one <c>Editorial.RecipeTested.v1</c> through the consumer host, as the broker would (ED-01, RP.4.2).
+    /// </summary>
+    public Task<DeliveryResult> DeliverTestedAsync(
+        Guid recipeId,
+        long revision = 1,
+        DateTimeOffset? testedAt = null,
+        string? notes = null,
+        Action<BuildingBlocks.Testing.Envelope>? envelope = null,
+        int deliveryCount = 1) =>
+        Host.DeliverAsync(
+            new Editorial.Contracts.RecipeTestedV1(recipeId, revision, testedAt ?? Host.Clock.UtcNow, notes),
+            envelope,
+            deliveryCount);
+
+    /// <summary>Delivers a withdrawal: the kitchen has taken its verdict back.</summary>
+    public Task<DeliveryResult> DeliverWithdrawnAsync(
+        Guid recipeId, long revision, Action<BuildingBlocks.Testing.Envelope>? envelope = null) =>
+        Host.DeliverAsync(
+            new Editorial.Contracts.RecipeTestedV1(recipeId, revision, TestedAt: null, Notes: null), envelope);
+
+    /// <summary>Applies one verdict as the consumer's facade call does. What it did.</summary>
+    public Task<TestKitchenApplication> ApplyTestedAsync(
+        Guid recipeId, long revision = 1, DateTimeOffset? testedAt = null, string? notes = null) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTestKitchenFacade>().ApplyAsync(
+            new Editorial.Contracts.RecipeTestedV1(recipeId, revision, testedAt, notes),
+            CancellationToken.None));
+
+    /// <summary>The development library's own mark, with no verdict behind it (ED-01, RP.4.2).</summary>
+    public Task<TestKitchenApplication> SeedTestedAsync(Guid recipeId, string? notes = null) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTestKitchenFacade>()
+            .SeedTestedAsync(recipeId, notes, CancellationToken.None));
+
+    /// <summary>Marks a recipe tested the one way anything does now, and asserts it took.</summary>
+    public async Task MarkTestedAsync(Guid recipeId, long revision = 1, string? notes = null)
+    {
+        var applied = await ApplyTestedAsync(recipeId, revision, Host.Clock.UtcNow, notes);
+        Assert.Equal(TestKitchenApplication.Marked, applied);
+    }
+
+    /// <summary>Which recipe a slug names, as the test kitchen's desk reads it (ED-01, RP.4.2).</summary>
+    public Task<Contracts.RecipeTestSubjectV1?> TestSubjectAsync(string slug) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTestKitchenFacade>()
+            .DescribeBySlugAsync(slug, CancellationToken.None));
+
+    /// <summary>The same, by id.</summary>
+    public Task<Contracts.RecipeTestSubjectV1?> TestSubjectAsync(Guid recipeId) =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTestKitchenFacade>()
+            .DescribeAsync(recipeId, CancellationToken.None));
+
     /// <summary>Applies one decision as the consumer's facade call does. What it did.</summary>
     public Task<ModerationApplication> ApplyModerationAsync(Guid recipeId, int version, string decision) =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeModerationFacade>().ApplyAsync(
@@ -670,6 +722,13 @@ public sealed class RecipesHost : IAsyncDisposable
         Host.QueryAsync(async context => await context.Recipes.AsNoTracking()
             .Where(row => row.Id == recipeId)
             .Select(row => ValueTuple.Create(row.AuthorAccountId, row.Source, row.TestedAt, row.Version))
+            .SingleAsync());
+
+    /// <summary>The test kitchen's own columns exactly as the row holds them (ED-01, RP.4.2).</summary>
+    public Task<(DateTimeOffset? TestedAt, string? Notes, long Revision)> TestKitchenRowAsync(Guid recipeId) =>
+        Host.QueryAsync(async context => await context.Recipes.AsNoTracking()
+            .Where(row => row.Id == recipeId)
+            .Select(row => ValueTuple.Create(row.TestedAt, row.TesterNotes, row.TestRevision))
             .SingleAsync());
 
     /// <summary>How many recipes the service holds.</summary>

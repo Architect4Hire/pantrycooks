@@ -1,0 +1,207 @@
+<pc-page-head
+  heading="Test kitchen"
+  lede="The recipes our own kitchen has cooked, when, and what it found. Every verdict is recorded with your name and your role, and the recipe’s page shows the badge, the date and your notes."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/app/admin/cms">Editorial desk</a>
+</pc-page-head>
+
+@if (notice(); as said) {
+  <pc-notice tone="success" role="status">{{ said }}</pc-notice>
+}
+
+<pc-toolbar ariaLabel="Find a recipe and filter the verdicts" [loading]="listState() === 'loading'">
+  <!-- A recipe is found by the address on its page, which is what a tester has in front of them. A slug the recipe
+       has since left still finds it, and the drawer shows the title the recipe has now. -->
+  <pc-search-field pcToolbarSearch label="Find a recipe by the address on its page">
+    <input
+      type="search"
+      placeholder="roast-chicken-with-lemon"
+      [value]="slug()"
+      (input)="slug.set($any($event.target).value)"
+      (keydown.enter)="find()"
+    />
+  </pc-search-field>
+  <button
+    pcToolbarActions
+    pcButton
+    type="button"
+    [busy]="finding()"
+    [attr.aria-disabled]="finding() || null"
+    (click)="find()"
+  >
+    Find the recipe
+  </button>
+  <div pcToolbarFilters pcChipGroup label="Show">
+    <button pcChip type="button" [pressed]="state() === null" (click)="show(null)">Everything</button>
+    @for (option of states; track option) {
+      <button pcChip type="button" [pressed]="state() === option" (click)="show(option)">
+        {{ stateWords[option] }}
+      </button>
+    }
+  </div>
+</pc-toolbar>
+
+@if (findProblem()) {
+  <pc-notice tone="error" role="alert">{{ findMessage() }}</pc-notice>
+}
+
+<pc-list-shell heading="Verdicts" loadingLayout="cards" [state]="listState()" [errorMessage]="errorMessage()">
+  <!-- A refusal that a second try cannot change (no desk role) offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid minColumn="20rem">
+    @for (test of tests(); track test.recipeId) {
+      <li>
+        <pc-card>
+          <article class="verdict">
+            <pc-status-pill [tone]="stateTone(test.state)">{{ stateWords[test.state] }}</pc-status-pill>
+            <h3 class="verdict-title">{{ test.recipeTitle }}</h3>
+            <p class="verdict-slug">/{{ test.recipeSlug }}</p>
+            @if (test.notes; as notes) {
+              <p class="verdict-notes">{{ notes }}</p>
+            }
+            <dl pcFacts layout="inline">
+              @if (test.testedAt; as at) {
+                <div pcFact label="Tested">{{ at | date: 'mediumDate' }}</div>
+              }
+              <div pcFact label="Changed">{{ test.updatedAt | date: 'medium' }}</div>
+            </dl>
+            <div class="verdict-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="openVerdict(test)">
+                {{ test.editable ? 'Open' : 'Read' }}
+              </button>
+              <a pcButton variant="text" size="sm" [routerLink]="['/recipes', test.recipeSlug]">See the recipe</a>
+            </div>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  <div pcListShellEmpty>
+    @if (state() !== null) {
+      <pc-empty-state
+        variant="no-results"
+        illustration="search"
+        title="Nothing here"
+        description="No verdict is in that state just now."
+      >
+        <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="show(null)">
+          Show everything
+        </button>
+      </pc-empty-state>
+    } @else {
+      <pc-empty-state
+        illustration="pot"
+        title="Nothing cooked yet"
+        description="Find a recipe by the address on its page, cook it, and record what you found."
+      />
+    }
+  </div>
+
+  <div pcListShellPagination class="pager">
+    <p class="pager-summary" role="status">{{ summary() }}</p>
+    @if (moreProblem()) {
+      <pc-notice tone="error" role="alert">{{ moreMessage() }}</pc-notice>
+    }
+    @if (nextCursor()) {
+      <button
+        pcButton
+        variant="secondary"
+        type="button"
+        [busy]="loadingMore()"
+        [attr.aria-disabled]="loadingMore() || null"
+        (click)="loadMore()"
+      >
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>
+
+@if (open(); as recipe) {
+  <pc-drawer
+    [open]="true"
+    [heading]="recipe.title"
+    description="What our kitchen found. The date is set when the recipe becomes tested; rewriting these words does not move it."
+    (closeRequested)="closeDrawer()"
+  >
+    <dl pcFacts layout="stacked">
+      <div pcFact label="Address">/{{ recipe.slug }}</div>
+      @if (recipe.status) {
+        <div pcFact label="The recipe is">{{ recipe.status }}</div>
+      }
+      @if (openTest(); as test) {
+        <div pcFact label="Verdict">{{ stateWords[test.state] }}</div>
+        @if (test.testedAt; as at) {
+          <div pcFact label="Tested">{{ at | date: 'medium' }}</div>
+        }
+      }
+    </dl>
+
+    @if (unrecordedMark(); as markedAt) {
+      <pc-notice tone="warning">
+        This recipe already shows the badge, marked {{ markedAt | date: 'mediumDate' }}, with no notes of ours behind
+        it. Recording a verdict replaces it.
+      </pc-notice>
+    }
+
+    @if (writeProblem()) {
+      <pc-notice tone="error" role="alert">{{ writeMessage() }}</pc-notice>
+    }
+
+    @if (mayWrite()) {
+      <pc-form-section heading="What the kitchen found" [headingLevel]="3">
+        <pc-field
+          forId="kitchen-notes"
+          label="Notes"
+          hint="Cooking advice, in your own words, shown on the recipe’s page beside the badge. Never a claim that a dish is safe, suits a diet or is free of an allergen. Optional."
+          [error]="fieldError()('notes')"
+        >
+          <textarea
+            id="kitchen-notes"
+            rows="6"
+            maxlength="2000"
+            [value]="notes()"
+            (input)="notes.set($any($event.target).value)"
+          ></textarea>
+        </pc-field>
+      </pc-form-section>
+    } @else if (openTest(); as test) {
+      <!-- Readable to the whole desk, writable by the kitchen: an editor placing a recipe in an article wants to
+           know whether we have cooked it. -->
+      @if (test.notes; as notes) {
+        <p class="read-notes">{{ notes }}</p>
+      } @else {
+        <p class="read-notes none">The kitchen left no notes.</p>
+      }
+    }
+
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Close</button>
+      @if (mayWrite()) {
+        @if (openTest(); as test) {
+          @if (test.state === 'tested') {
+            <button
+              pcButton
+              variant="danger"
+              type="button"
+              [busy]="working()"
+              [attr.aria-disabled]="working() || null"
+              (click)="withdraw()"
+            >
+              Withdraw the verdict
+            </button>
+          }
+        }
+        <button pcButton type="button" [busy]="working()" [attr.aria-disabled]="working() || null" (click)="record()">
+          {{ openTest()?.state === 'tested' ? 'Save the notes' : 'Mark it tested' }}
+        </button>
+      }
+    </div>
+  </pc-drawer>
+}

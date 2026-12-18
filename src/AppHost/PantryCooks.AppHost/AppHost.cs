@@ -548,8 +548,17 @@ aiEvents.AddSubscriber(
 // Editorial answers the deletion, which is what gives `editorial-events` its first subscriber (AD-01, RP.4.1).
 // Editorial.ArticlePublished is not declared: it is RP.4.4's, with the body an article has and the public page that
 // reads it, and a topic's events are declared with the subscriber that reads them (PC-18).
-messaging.AddEventTopic(
+var editorialEvents = messaging.AddEventTopic(
     "editorial", firstSubscriber: "identity", ordered: false, "Editorial.AccountDataErased.v1");
+
+// And Recipes reads the test kitchen's verdict on a recipe (ED-01, RP.4.2): the mark, the date and the kitchen's
+// notes, or their withdrawal. Only the service that owns the recipe changes its mark, so this message is the one way
+// a recipe becomes tested. Its own subscription, filtered to that one event, so a deletion answer meant for Identity
+// is not delivered to Recipes.
+//
+// Unordered: every verdict carries its revision, and Recipes applies one only when it is newer than the one in
+// effect, in whatever order deliveries arrive.
+editorialEvents.AddSubscriber("recipes", ordered: false, "Editorial.RecipeTested.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).
@@ -590,6 +599,10 @@ catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChang
     // Community fills its copy of the published recipes from Recipes when it starts (CM-03, RP.3.7), as Search fills
     // its own (PC-179): the copy is what says whether a recipe may be rated. Never inside a request.
     (community, recipes),
+
+    // Editorial reads which recipe a slug names from Recipes, for the test kitchen's desk (ED-01, RP.4.2): one hop,
+    // made when a member of the desk looks a recipe up or records a verdict about it, and never on a list.
+    (editorial, recipes),
 ];
 
 foreach (var service in services)

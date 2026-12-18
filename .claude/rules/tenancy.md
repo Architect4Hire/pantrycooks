@@ -47,7 +47,9 @@ moderation, not a copy into a public table.
   read from it — and again in RP.3.10 to take every report it sent and every block naming it, on either side,
   `rp-3-10-report-block-private-profiles.md`; by the AI service in RP.3.3, the first service all of whose data is one
   account's own and is therefore all deleted, `rp-3-3-ai-gateway.md`, PC-282; and by Editorial in RP.4.1, whose every
-  piece of content names the writer who wrote it, `rp-4-1-editorial-workflow.md`, PC-362). A service holding **published** content
+  piece of content names the writer who wrote it, `rp-4-1-editorial-workflow.md`, PC-362, widened in RP.4.2 to clear
+  the tester from every verdict the test kitchen recorded while keeping what it found, because a verdict deleted with
+  its tester would take a badge off a published recipe, `rp-4-2-test-kitchen.md`). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
   author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's
