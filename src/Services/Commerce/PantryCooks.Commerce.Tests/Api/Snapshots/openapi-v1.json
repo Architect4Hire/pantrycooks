@@ -5,6 +5,54 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1/ads/slots": {
+      "get": {
+        "tags": [
+          "Ads"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdSlotsServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdSlotsServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdSlotsServiceModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/commerce/affiliate-links": {
       "get": {
         "tags": [
@@ -830,6 +878,35 @@
           }
         }
       },
+      "AdSlotServiceModel": {
+        "required": [
+          "key",
+          "frameUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "frameUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "AdSlotsServiceModel": {
+        "required": [
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdSlotServiceModel"
+            }
+          }
+        }
+      },
       "AffiliateDeskPageServiceModel": {
         "required": [
           "links",
@@ -1212,6 +1289,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Ads"
+    },
     {
       "name": "AffiliateLinksDesk"
     },

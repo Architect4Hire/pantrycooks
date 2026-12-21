@@ -2,10 +2,12 @@ import { isPlatformServer } from '@angular/common';
 import { PLATFORM_ID, RESPONSE_INIT, TransferState, inject, makeStateKey } from '@angular/core';
 import { RedirectCommand, ResolveFn, Router } from '@angular/router';
 
+import { AdSlot } from '../../models/ad.models';
 import { AffiliateLink } from '../../models/affiliate.models';
 import { RecipeMadeIts } from '../../models/made-it.models';
 import { MeasuringSystem, Recipe } from '../../models/recipe.models';
 import { RecipeReviews } from '../../models/review.models';
+import { AdsApiService } from '../../services/ads-api.service';
 import { AffiliatesApiService } from '../../services/affiliates-api.service';
 import { MadeItsApiService } from '../../services/made-its-api.service';
 import { RecipesApiService, servingsParam, unitsParam } from '../../services/recipes-api.service';
@@ -38,6 +40,8 @@ export type RecipePage =
        * answer, and always in cook mode, which shows nothing to buy.
        */
       readonly affiliates: readonly AffiliateLink[];
+      /** The ad slots this page draws (MN-01, RP.4.7), read with it so their space is reserved. Always empty in cook mode. */
+      readonly ads: readonly AdSlot[];
     }
   /** Not public — never published, a draft, hidden, retired, or no such slug. Recipes answers them all alike. */
   | { readonly kind: 'not-found' }
@@ -92,6 +96,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
   const reviewsApi = inject(ReviewsApiService);
   const madeItsApi = inject(MadeItsApiService);
   const affiliatesApi = inject(AffiliatesApiService);
+  const adsApi = inject(AdsApiService);
   const cook = route.routeConfig?.path === COOK_PATH;
   const key = recipePageKey(slug, servings, units);
 
@@ -110,14 +115,16 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
     // Community's, both are sections of this page, and one waiting for the other would add its whole latency to the
     // render for nothing. Their own timeouts, and their own failures: a Community that did not answer renders a
     // placeholder where each section is, never a page that failed. Commerce's links (RP.4.6) run beside them by the
-    // same rule: what a recipe uses is in Recipes' answer. Cook mode reads through here too and is not sold anything.
-    const [reviews, madeIts, affiliates] = answer.ok
+    // same rule: what a recipe uses is in Recipes' answer. So does which ad slots a recipe has (RP.4.7), so a recipe that
+    // is not there costs no read. Cook mode reads through here too, is sold nothing and shows no ads.
+    const [reviews, madeIts, affiliates, ads] = answer.ok
       ? await Promise.all([
           reviewsApi.getReviews(answer.value.id),
           madeItsApi.getMadeIts(answer.value.id),
           cook ? null : affiliatesApi.forRecipe(answer.value),
+          cook ? null : adsApi.slots('recipe'),
         ])
-      : [null, null, null];
+      : [null, null, null, null];
 
     page = answer.ok
       ? {
@@ -127,6 +134,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
           reviews: reviews?.ok ? reviews.value : null,
           madeIts: madeIts?.ok ? madeIts.value : null,
           affiliates: affiliates?.ok ? affiliates.value : [],
+          ads: ads?.ok ? ads.value : [],
         }
       : answer.problem.status === 404 || answer.problem.status === 400
         ? { kind: 'not-found' }
@@ -143,6 +151,7 @@ export const recipePageResolver: ResolveFn<RecipePage> = async (route) => {
       reviews: page.reviews,
       madeIts: page.madeIts,
       affiliates: page.affiliates,
+      ads: page.ads,
     });
     if (response) response.status = 301;
     // Cook mode (RP.2.3) reads through here too, and its 301 keeps it in cook mode, on the same step.

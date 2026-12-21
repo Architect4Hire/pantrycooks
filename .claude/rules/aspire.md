@@ -100,7 +100,7 @@ half-made one reads "not configured", never a host that will not start:
 | `Barcode:Products` | `barcode-api-key` (if a licensed source) | `barcode-products` | the barcode prompt |
 | `Stripe:Billing` | `stripe-secret-key`, `stripe-webhook-secret` | `billing-stripe` (Worker without the secret) | the premium prompt |
 | `Email:Sender` | `email-api-key` | `email-sender` | the notifications prompt |
-| `Ads:Network` | network ids (not secrets) | — | the display-ads prompt |
+| `Ads:FrameUrl` | the page every ad slot frames, `https://…` on a domain of its own (not a secret) | — (`Ads__FrameUrl` on Commerce and the gateway) | RP.4.7 |
 | `Seo:Indexing` | none (not a secret) | — (`SSR_INDEXING` on the SSR host) | RP.1.12 |
 | `Seo:CanonicalOrigin` | the public origin, `https://pantrycooks.com` (not a secret) | — (`SSR_CANONICAL_ORIGIN`) | RP.1.12 |
 

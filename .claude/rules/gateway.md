@@ -43,7 +43,8 @@ directly.
   the blocks it is built from are written — every move through the workflow stays on `…/items`, because
   there is one state machine and one route to take a piece along it) and `/api/v1/admin/editorial/audit` (RP.3.1, `PlatformAdmin`'s read of this
   service's admin audit log), both on the account limit — Editorial's public reads are a contributor's page (RP.4.3),
-  an article's (RP.4.4) and the articles' part of the sitemap (RP.4.4); `/api/v1/affiliates` (RP.4.6, the affiliate links a recipe or an article shows, anonymous and on
+  an article's (RP.4.4) and the articles' part of the sitemap (RP.4.4); `/api/v1/ads` (RP.4.7, the ad slots of a recipe or an article, anonymous and on the public-read
+  limit), `/api/v1/affiliates` (RP.4.6, the affiliate links a recipe or an article shows, anonymous and on
   the public-read limit) and `/api/v1/admin/commerce` (RP.4.6, the desk's affiliate links, and `PlatformAdmin`'s read of
   this service's admin audit log, on the account limit) → Commerce; `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
@@ -85,6 +86,9 @@ directly.
   `X-PantryCooks-Csp-Nonce` a caller sent, forwards its own to the SSR and web hosts, and names the same value in the
   policy. Scripts and style elements need the nonce; nothing inline runs without it. `style-src-attr` alone allows
   inline style attributes, which a server-rendered page carries from Angular's style bindings.
+- The document CSP's `frame-src` is the one ad page's origin (`Ads:FrameUrl`, MN-01, RP.4.7) on a public page, and `'none'`
+  under `/app/**` and wherever none is configured. An ad network is never named in `script-src`: its script runs in that
+  frame (`.claude/rules/commerce.md`, "Ads").
 - Public SSR responses may be cached at the edge **only** when the response is identical for every visitor; a
   response that varies by session is never cached at a shared layer. A page carrying a nonce is caching it with
   that nonce, so a cached public page needs the hash-based policy a caching prompt designs, not this one.

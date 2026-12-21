@@ -272,6 +272,12 @@
           </dl>
         </pc-topic-card>
 
+        <!-- An ad (MN-01, RP.4.7): past the ingredients, the method and the allergen labels, and never among them. Its space
+             is here from the first paint, so nothing moves when it comes. Off paper, as anything unmarked is (PC-165). -->
+        @if (ad('recipe-middle'); as slot) {
+          <pc-ad-slot [slot]="slot" />
+        }
+
         <!-- Where to buy what it uses (GR-09, RP.4.6): after the recipe is over and before the cooks' own words, never
              beside an ingredient or a step, and off paper like everything that is not marked `on-paper` (PC-165). -->
         @if (affiliates().length > 0) {
@@ -301,6 +307,11 @@
               }
             </ul>
           </pc-topic-card>
+        }
+
+        <!-- And the last, at the foot of the recipe's own column. -->
+        @if (ad('recipe-end'); as slot) {
+          <pc-ad-slot [slot]="slot" />
         }
       </div>
 

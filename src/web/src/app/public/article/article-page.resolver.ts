@@ -2,9 +2,11 @@ import { isPlatformServer } from '@angular/common';
 import { PLATFORM_ID, RESPONSE_INIT, TransferState, inject, makeStateKey } from '@angular/core';
 import { ResolveFn } from '@angular/router';
 
+import { AdSlot } from '../../models/ad.models';
 import { AffiliateLink } from '../../models/affiliate.models';
 import { PublicArticle } from '../../models/article.models';
 import { SearchResult } from '../../models/search.models';
+import { AdsApiService } from '../../services/ads-api.service';
 import { AffiliatesApiService } from '../../services/affiliates-api.service';
 import { ArticlesApiService } from '../../services/articles-api.service';
 import { SearchApiService } from '../../services/search-api.service';
@@ -26,6 +28,8 @@ export type ArticleOutcome =
        * id. One that is off is not in the answer, so the article draws nothing for it.
        */
       readonly products: Readonly<Record<string, AffiliateLink>>;
+      /** The ad slots this page draws (MN-01, RP.4.7), read with it so their space is reserved. */
+      readonly ads: readonly AdSlot[];
     }
   /**
    * No published article at that address. Editorial answers this for an address nobody has taken and for every
@@ -59,6 +63,7 @@ export const articlePageResolver: ResolveFn<ArticleOutcome> = async (route) => {
   const state = key(slug);
   const search = inject(SearchApiService);
   const affiliates = inject(AffiliatesApiService);
+  const adsApi = inject(AdsApiService);
 
   let outcome = transfer.get(state, null);
   if (outcome) {
@@ -75,12 +80,13 @@ export const articlePageResolver: ResolveFn<ArticleOutcome> = async (route) => {
       const { blocks } = answer.value;
       const named = (ids: readonly (string | null)[]) => [...new Set(ids.filter((id): id is string => id !== null))];
 
-      // Beside each other: two sections of one page, neither of which the other needs.
-      const [cards, links] = await Promise.all([
+      // Beside each other: parts of one page, none of which another needs.
+      const [cards, links, ads] = await Promise.all([
         search.cards(named(blocks.filter((block) => block.kind === 'recipe').map((block) => block.recipeId))),
         affiliates.byIds(
           named(blocks.filter((block) => block.kind === 'product').map((block) => block.affiliateLinkId)),
         ),
+        adsApi.slots('article'),
       ]);
 
       outcome = {
@@ -88,6 +94,7 @@ export const articlePageResolver: ResolveFn<ArticleOutcome> = async (route) => {
         article: answer.value,
         cards: Object.fromEntries((cards.ok ? cards.value : []).map((card) => [card.id, card])),
         products: Object.fromEntries((links.ok ? links.value : []).map((link) => [link.id, link])),
+        ads: ads.ok ? ads.value : [],
       };
     }
   }

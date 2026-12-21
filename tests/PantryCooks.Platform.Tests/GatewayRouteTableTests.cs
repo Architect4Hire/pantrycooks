@@ -222,6 +222,7 @@ public class GatewayRouteTableTests
 
     [Theory]
     [InlineData("commerce-affiliates", "/api/v1/affiliates/{**catch-all}", "public-read")]
+    [InlineData("commerce-ads", "/api/v1/ads/{**catch-all}", "public-read")]
     [InlineData("commerce-admin", "/api/v1/admin/commerce/{**catch-all}", "account")]
     public void Commerces_routes_go_to_commerce_with_a_user_token_for_it(string routeName, string path, string limit)
     {

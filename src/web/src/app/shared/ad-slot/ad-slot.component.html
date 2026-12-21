@@ -1,0 +1,17 @@
+<aside class="ad" aria-label="Advertisement">
+  <p class="label" aria-hidden="true">Advertisement</p>
+  <div class="box" #box>
+    @if (frame(); as address) {
+      <iframe
+        title="Advertisement"
+        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+        credentialless
+        referrerpolicy="no-referrer"
+        allow=""
+        scrolling="no"
+        [src]="address"
+        (load)="arrived()"
+      ></iframe>
+    }
+  </div>
+</aside>

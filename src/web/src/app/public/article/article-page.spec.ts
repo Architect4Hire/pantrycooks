@@ -7,6 +7,7 @@ import { NO_ANSWER } from '../../models/account.models';
 import { ArticleBlock, PublicArticle } from '../../models/article.models';
 import { SearchResult } from '../../models/search.models';
 import { AffiliateLink } from '../../models/affiliate.models';
+import { AdsApiService } from '../../services/ads-api.service';
 import { AffiliatesApiService } from '../../services/affiliates-api.service';
 import { ArticlesApiService } from '../../services/articles-api.service';
 import { SearchApiService } from '../../services/search-api.service';
@@ -67,6 +68,7 @@ describe('An article’s public page (ED-02, RP.4.4)', () => {
   let api: jasmine.SpyObj<ArticlesApiService>;
   let search: jasmine.SpyObj<SearchApiService>;
   let affiliates: jasmine.SpyObj<AffiliatesApiService>;
+  let ads: jasmine.SpyObj<AdsApiService>;
   let harness: RouterTestingHarness;
 
   beforeEach(() => {
@@ -75,6 +77,8 @@ describe('An article’s public page (ED-02, RP.4.4)', () => {
     search.cards.and.resolveTo({ ok: true, value: [card()] });
     affiliates = jasmine.createSpyObj<AffiliatesApiService>('AffiliatesApiService', ['byIds']);
     affiliates.byIds.and.resolveTo({ ok: true, value: [] });
+    ads = jasmine.createSpyObj<AdsApiService>('AdsApiService', ['slots']);
+    ads.slots.and.resolveTo({ ok: true, value: [] });
   });
 
   afterEach(() => harness?.fixture.destroy());
@@ -95,6 +99,7 @@ describe('An article’s public page (ED-02, RP.4.4)', () => {
         { provide: ArticlesApiService, useValue: api },
         { provide: SearchApiService, useValue: search },
         { provide: AffiliatesApiService, useValue: affiliates },
+        { provide: AdsApiService, useValue: ads },
         { provide: SessionService, useValue: { session: () => signedOut, ensureChecked: () => Promise.resolve() } },
       ],
     });
@@ -157,6 +162,24 @@ describe('An article’s public page (ED-02, RP.4.4)', () => {
     expect(text(page.querySelector('.block-prose'))).toBe('Prose.');
     expect(page.querySelector('pc-affiliate-links')).toBeNull();
     expect(text(page)).not.toContain('commission');
+  });
+
+  it('puts its one ad after the last block, and none where Commerce did not answer (MN-01, RP.4.7)', async () => {
+    api.getArticle.and.resolveTo({ ok: true, value: article() });
+    ads.slots.and.resolveTo({
+      ok: true,
+      value: [{ key: 'article-end', frameUrl: 'https://ads.example.com/f?slot=article-end' }],
+    });
+    const slots = (await open()).querySelectorAll('pc-ad-slot');
+    expect(ads.slots).toHaveBeenCalledOnceWith('article');
+    expect(slots.length).toBe(1);
+    expect(slots[0].nextElementSibling).toBeNull();
+    expect(slots[0].parentElement!.tagName).toBe('ARTICLE');
+
+    harness.fixture.destroy();
+    TestBed.resetTestingModule();
+    ads.slots.and.resolveTo({ ok: false, problem: NO_ANSWER });
+    expect((await open()).querySelector('pc-ad-slot')).toBeNull();
   });
 
   it('draws every block in the order the desk put them in', async () => {

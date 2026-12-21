@@ -11,6 +11,7 @@ using PantryCooks.Commerce.Contracts;
 using PantryCooks.Commerce.Domain;
 using PantryCooks.Commerce.Domain.Facade;
 using PantryCooks.Commerce.Domain.Gateways.Catalog;
+using PantryCooks.Commerce.Domain.Managers.Ads;
 using PantryCooks.Commerce.Domain.Managers.Affiliates;
 using PantryCooks.Commerce.Domain.Managers.CatalogSubjects;
 using PantryCooks.Identity.Contracts;
@@ -38,7 +39,8 @@ public sealed class CommerceHost : IAsyncDisposable
 
     public Guid EditorAccountId { get; } = Guid.CreateVersion7();
 
-    public static async Task<CommerceHost> CreateAsync()
+    /// <param name="ads">What this deployment decides about display ads. Left alone there are none.</param>
+    public static async Task<CommerceHost> CreateAsync(Action<AdOptions>? ads = null)
     {
         var caller = new TestCaller();
         var catalog = new FakeCatalog();
@@ -49,6 +51,7 @@ public sealed class CommerceHost : IAsyncDisposable
                 services =>
                 {
                     CommerceDomain.AddCommerce(services);
+                    services.Configure<AdOptions>(options => ads?.Invoke(options));
                     services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
                     services.Replace(ServiceDescriptor.Singleton<ICatalogSubjectGateway>(catalog));
                     services.AddScoped<TaxonomyTermChangedConsumer>();

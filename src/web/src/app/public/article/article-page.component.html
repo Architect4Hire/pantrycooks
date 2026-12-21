@@ -124,5 +124,10 @@
         }
       }
     }
+
+    <!-- After the last block, never between two (MN-01, RP.4.7): its space is here from the first paint. -->
+    @if (ad(); as slot) {
+      <pc-ad-slot [slot]="slot" />
+    }
   }
 </article>

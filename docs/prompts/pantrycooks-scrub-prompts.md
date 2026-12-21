@@ -4050,7 +4050,7 @@ report anything that differs from what was asked.
 - Found and left alone: Editorial's Api calls Recipes without `AddServiceIdentity`, so the test kitchen's lookup should
   fail in the real host; and the editorial desk's links begin with `/app/`, which doubles to `/app/app/…`.
 
-## RP.4.7 Display ads — MVP
+## RP.4.7 Display ads — MVP — done
 
 ```text
 SCOPE: Ad slots with reserved space, lazy loading and a per-page budget.
@@ -4062,6 +4062,26 @@ UTILIZATION: design-review; Lighthouse after implementation.
 BEHAVIOR: Inspect what exists; show slot placements and the budget; wait for approval; implement; verify with
 Core Web Vitals reported before and after; report anything that differs from what was asked.
 ```
+
+- Delivered: the slots, off until a network is chosen. The decisions are in
+  `docs/architecture-decisions/rp-4-7-display-ads.md` (PC-401..PC-406). The owner was shown the placements and the budget
+  before implementation and chose on three questions: **two slots on a recipe**, both after it (PC-401); **articles too, and
+  no other page** (PC-402); and **no identifiers, ever**, which settles the question RP.0.8 left and adds no consent
+  (PC-403).
+- The rest: `GET /api/v1/ads/slots` from Commerce; `pc-ad-slot`, a sandboxed frame on a domain of its own that is told its
+  slot and its size, so `script-src` names nobody new (PC-404); space held by the stylesheet, and an ad fetched when nearly
+  in view, one at a time (PC-405); `Ads:FrameUrl`, read by one parser for Commerce and the gateway (PC-406); and an
+  `ad-slot` rule in the page contract.
+- Differs from the prompt: **no ad network is integrated**, because none is chosen, so the Core Web Vitals were measured
+  with a stand-in made to behave badly. A network that needs cookies, or to run in our page, cannot be used.
+- Review: `@design-review` found an ad cut off on a 320px phone, ways round the contract rule, and a page that could wait
+  three seconds for its slots; all are fixed.
+- Verified: Commerce **72** tests, Platform **272**, Identity 163, and the web's **603** app specs and 624 library specs.
+  **Core Web Vitals before and after:** Lighthouse mobile 85 and 84, LCP 3.4 s and 3.5 s, CLS 0.060 and 0.028; on a slowed
+  phone with both ads loaded, the same LCP, CLS and worst interaction (48 ms) as without. **LCP misses 2.5 s in Lighthouse
+  with ads or without**, which this prompt found and did not cause. **Not run:** the live AppHost.
+- Before ads are turned on: write the ad page, on a domain that is not `pantrycooks.com`'s, and say on the privacy page that
+  a network sees the reader's network address.
 
 ---
 

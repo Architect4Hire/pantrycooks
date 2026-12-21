@@ -185,6 +185,15 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.Equal(string.Empty, environment["SSR_CANONICAL_ORIGIN"]);
     }
 
+    [Fact]
+    public async Task A_clean_clone_has_no_ads_and_both_hosts_that_act_on_the_address_are_given_one_value()
+    {
+        // MN-01, RP.4.7: Commerce answers the slots with it and the gateway's policy allows its origin, so two values
+        // would be slots the browser refuses to fill.
+        Assert.Equal(string.Empty, (await EnvironmentOf("commerce-api"))["Ads__FrameUrl"]);
+        Assert.Equal(string.Empty, (await EnvironmentOf("gateway"))["Ads__FrameUrl"]);
+    }
+
     /// <summary>Every service Api the AppHost declares, by the <c>-api</c> suffix every one carries.</summary>
     private IReadOnlyList<string> ServiceApis => model.Model.Resources
         .Select(resource => resource.Name)

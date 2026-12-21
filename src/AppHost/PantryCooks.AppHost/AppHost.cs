@@ -311,7 +311,14 @@ ssr.WithReference(editorial.Api);
 var commerce = builder.AddPantryService(
     platform, "commerce", "../../Services/Commerce/PantryCooks.Commerce.Api/PantryCooks.Commerce.Api.csproj");
 
-// The recipe page and an article's page read their affiliate links from Commerce's anonymous read. A reference and
+// Display ads (MN-01, RP.4.7): the one page every ad slot frames, on a domain of its own. Unset, which is the default,
+// there are no slots at all. The same value goes to Commerce, which answers the slots with it, and to the gateway,
+// whose document policy lets a public page frame that origin and nothing else. Not a secret: a page shows it.
+var adFrameUrl = builder.Configuration.GetValue("Ads:FrameUrl", string.Empty)!;
+commerce.Api.WithEnvironment("Ads__FrameUrl", adFrameUrl);
+gateway.WithEnvironment("Ads__FrameUrl", adFrameUrl);
+
+// The recipe page and an article's page read their ad slots and their affiliate links from Commerce's anonymous read. A reference and
 // nothing else, as the others are: a Commerce that is down costs the links and never the page.
 ssr.WithReference(commerce.Api);
 

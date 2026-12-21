@@ -26,6 +26,7 @@ import { StepTimers } from '../../core/cooking/step-timers';
 import { PreferencesApiService } from '../../services/preferences-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
 import { STRUCTURED_DATA_ID } from './recipe-head';
+import { AdsApiService } from '../../services/ads-api.service';
 import { AffiliatesApiService } from '../../services/affiliates-api.service';
 import { MadeItsApiService } from '../../services/made-its-api.service';
 import { ReviewsApiService } from '../../services/reviews-api.service';
@@ -698,6 +699,24 @@ describe('recipePageResolver', () => {
     expect(response.status).toBe(200);
   });
 
+  it('reads its ad slots with the page, never in cook mode or for a recipe that is not there (MN-01, RP.4.7)', async () => {
+    setUp('server');
+    const slot = { key: 'recipe-middle', frameUrl: 'https://ads.example.com/f?slot=recipe-middle' };
+    const slots = jasmine.createSpy('slots').and.resolveTo({ ok: true, value: [slot] });
+    TestBed.overrideProvider(AdsApiService, { useValue: { slots } });
+    const ads = (page: unknown) => (page as Extract<RecipePage, { kind: 'ready' }>).ads;
+
+    expect(ads(await resolve('weeknight-chicken-traybake'))).toEqual([slot]);
+    expect(slots).toHaveBeenCalledOnceWith('recipe');
+
+    expect(ads(await resolve('weeknight-chicken-traybake', { servings: '6' }, COOK_PATH))).toEqual([]);
+    await resolve('a-draft');
+    expect(slots).toHaveBeenCalledTimes(1);
+
+    slots.and.resolveTo({ ok: false, problem: NO_ANSWER });
+    expect(ads(await resolve('weeknight-chicken-traybake', { servings: '8' }))).toEqual([]);
+  });
+
   it('answers a recipe that is not public with 404, and says no more than Recipes did', async () => {
     setUp('server');
     const page = await resolve('a-draft');
@@ -899,6 +918,7 @@ describe('RecipePageComponent', () => {
           reviews: null,
           madeIts: null,
           affiliates: [],
+          ads: [],
         }),
     );
 
@@ -945,6 +965,32 @@ describe('RecipePageComponent', () => {
       expect(shop.closest('.on-paper')).toBeNull();
       // And nothing about it is told to a crawler as part of the recipe.
       expect(structuredData()!.textContent).not.toContain('shop.example.com');
+    });
+
+    it('puts an ad past the recipe and its labels, one at the foot, and none it was not given (MN-01, RP.4.7)', async () => {
+      const slot = (key: string) => ({ key, frameUrl: `https://ads.example.com/f?slot=${key}` });
+      page = {
+        ...(page as Extract<RecipePage, { kind: 'ready' }>),
+        ads: [slot('recipe-middle'), slot('recipe-end'), slot('somewhere-new')],
+      };
+      const el = await open();
+      const slots = [...el.querySelectorAll('pc-ad-slot')];
+      const before = (one: Element, other: Element) =>
+        (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      const card = (name: string) =>
+        [...el.querySelectorAll('pc-topic-card')].find((one) => text(one.querySelector('h2')) === name)!;
+
+      expect(slots.length).toBe(2);
+      expect(slots.every((one) => one.parentElement!.classList.contains('main'))).toBeTrue();
+      expect(before(card('Diet and allergens'), slots[0])).toBeTrue();
+      expect(before(card('About this recipe'), slots[0])).toBeTrue();
+      expect(before(slots[0], card('Reviews'))).toBeTrue();
+      expect(slots[1].nextElementSibling).withContext('the last thing in the column').toBeNull();
+      expect(slots.some((one) => one.closest('.on-paper'))).toBeFalse();
+    });
+
+    it('draws no ad, and no room for one, where there are none', async () => {
+      expect((await open()).querySelector('pc-ad-slot')).toBeNull();
     });
 
     it('draws no shop card where there is nothing to buy', async () => {
@@ -1249,6 +1295,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
       const el = await open();
 
@@ -1328,6 +1375,7 @@ describe('RecipePageComponent', () => {
           reviews: null,
           madeIts: null,
           affiliates: [],
+          ads: [],
         }),
     );
 
@@ -1352,6 +1400,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
       const el = await open();
 
@@ -1472,6 +1521,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
       const el = await open('/recipes/weeknight-chicken-traybake?servings=5');
 
@@ -1495,6 +1545,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
     });
 
@@ -1545,6 +1596,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
       await harness.navigateByUrl('/recipes/other-recipe');
       harness.fixture.detectChanges();
@@ -1647,6 +1699,7 @@ describe('RecipePageComponent', () => {
           reviews: null,
           madeIts: null,
           affiliates: [],
+          ads: [],
         }),
     );
 
@@ -1742,6 +1795,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
       const el = await open();
 
@@ -1786,6 +1840,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
       await open('/recipes/weeknight-chicken-traybake?units=us');
       await settle();
@@ -1801,6 +1856,7 @@ describe('RecipePageComponent', () => {
         reviews: null,
         madeIts: null,
         affiliates: [],
+        ads: [],
       };
       await open();
       await settle();

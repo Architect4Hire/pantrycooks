@@ -135,6 +135,15 @@ public sealed class CommerceApiTests(CommerceApiFactory api) : IClassFixture<Com
     }
 
     [Fact]
+    public async Task Anyone_reads_the_ad_slots_and_a_deployment_that_named_no_frame_has_none()
+    {
+        using var visitor = api.Anonymous();
+
+        Assert.Equal("""{"slots":[]}""", await visitor.GetStringAsync("/api/v1/ads/slots?page=recipe", Cancel));
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.GetAsync("/api/v1/ads/slots?page=cook", Cancel)).StatusCode);
+    }
+
+    [Fact]
     public async Task The_audit_log_is_the_platform_administrators_alone()
     {
         using var admin = api.AsUserWithRoles(PlatformRoleNames.PlatformAdmin);

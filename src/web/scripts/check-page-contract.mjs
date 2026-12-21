@@ -88,6 +88,8 @@ export const RULES = {
     "A button on a public page is `pcButton` (`<button pcButton>` or `<a pcButton>`), or `button[pcChip]` for a filter, so its size, focus and states are the library's.",
   'affiliate-link':
     'A link the site is paid for is `pc-affiliate-links` (`src/app/shared/affiliate-links/`), which draws the disclosure in the same card as the links and is the only template that may: a feature writes no `rel="sponsored"` and no "Affiliate link" label of its own (GR-09, `.claude/rules/community.md`, "Sponsored and affiliate").',
+  'ad-slot':
+    'A display ad is `pc-ad-slot` (`src/app/shared/ad-slot/`), the only template with an `<iframe>` in it, and it goes in two places: straight into the recipe page and the article page, at most two to a page, inside no card, sheet, list or rail — so never among ingredients or steps, in cook mode or in the signed-in app (MN-01, `.claude/rules/commerce.md`, "Ads").',
   badge:
     'A tag or a badge — "Gluten-free", "Weeknight", the test kitchen\'s "Tested" — is `pc-badge` (`tone="basil"` with `pc-icon name="check"` for Tested); a feature draws no tag of its own.',
   'kitchen-part':
@@ -433,6 +435,53 @@ export function affiliateViolations(html) {
   ];
 }
 
+/** The one component that draws an ad, and the two pages that may place it. */
+const AD_PART = /[\\/]src[\\/]app[\\/]shared[\\/]ad-slot[\\/]/;
+const AD_PAGE = /[\\/]public[\\/](?:recipe[\\/]recipe-page|article[\\/]article-page)\.component\.html$/;
+/** The most ads one page may carry: Commerce's own budget (`AdSlots.MaxPerPage`). */
+const MOST_ADS = 2;
+
+/** Whether a position in a template is inside an `@for`, whose one ad would be as many as it has turns. */
+function repeated(markup, index) {
+  const blocks = [];
+  const plain = markup
+    .slice(0, index)
+    .replace(/\{\{[\s\S]*?\}\}/g, '')
+    .replace(/="[^"]*"/g, '');
+  for (const m of plain.matchAll(/@(\w+)[^{}]*\{|\}/g)) {
+    if (m[1]) blocks.push(m[1]);
+    else blocks.pop();
+  }
+  return blocks.includes('for');
+}
+
+/** `ad-slot`: a frame of a feature's own, or an ad where one may not be. `mayPlace` marks the two pages that carry them. */
+export function adViolations(html, { mayPlace = false } = {}) {
+  const markup = html.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const found = [...markup.matchAll(/<iframe\b/g)].map((m) => ({
+    rule: 'ad-slot',
+    line: lineAt(markup, m.index),
+    what: 'frames a document of its own',
+  }));
+  [...markup.matchAll(/<pc-ad-slot\b/g)].forEach((m, at) => {
+    // Named, not listed by what is refused: whatever a wrapper is called, an ad inside one is inside something.
+    const around = enclosingElements(markup, m.index).find(
+      (e) => e.tag !== 'article' && !(e.tag === 'div' && /\bclass="(?:layout|main)"/.test(e.attributes)),
+    );
+    const what = !mayPlace
+      ? 'carries an ad on a page that may have none'
+      : around
+        ? `puts an ad inside <${around.tag}>`
+        : repeated(markup, m.index)
+          ? 'repeats an ad in an @for'
+          : at >= MOST_ADS
+            ? `carries more than ${MOST_ADS} ads`
+            : null;
+    if (what) found.push({ rule: 'ad-slot', line: lineAt(markup, m.index), what });
+  });
+  return found;
+}
+
 /** What any template under the shell may not hold. */
 /** A feature's own folder, where a template draws no picture of its own. */
 const FEATURE = /[\\/]src[\\/]app[\\/]features[\\/]/;
@@ -742,6 +791,9 @@ export function scriptViolations(source) {
       what: m[1] ? `sets ${m[1]} from code` : 'sets data-pc-tone from code',
     });
   }
+  for (const m of code.matchAll(/createElement\(\s*['"`]iframe|<iframe\b/g)) {
+    found.push({ rule: 'ad-slot', line: lineAt(code, m.index), what: 'makes a frame from code' });
+  }
   for (const m of code.matchAll(/data-pc-enter/g)) {
     found.push({ rule: 'enter', line: lineAt(code, m.index), what: 'sets data-pc-enter from code' });
   }
@@ -818,6 +870,7 @@ function run() {
       ...templateViolations(html),
       ...(feature ? featureTemplateViolations(html) : []),
       ...(AFFILIATE_PART.test(file) ? [] : affiliateViolations(html)),
+      ...(AD_PART.test(file) ? [] : adViolations(html)),
     ];
     if (file.endsWith('.scss') || file.endsWith('.css')) report(file, 0, stylesheetViolations(read(file)));
     else if (file.endsWith('.html')) report(file, 0, markup(read(file)));
@@ -836,6 +889,7 @@ function run() {
       ...templateViolations(html).filter((f) => f.rule !== 'one-h1'),
       ...featureTemplateViolations(html),
       ...affiliateViolations(html),
+      ...adViolations(html, { mayPlace: AD_PAGE.test(file) }),
       ...publicTemplateViolations(html, { headline: headlines.has(file) }),
     ];
     const styleFound = (css) => [...stylesheetViolations(css), ...publicStylesheetViolations(css)];

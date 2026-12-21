@@ -35,7 +35,9 @@ import { injectPublicOrigin } from '../../core/public-origin';
 import { CheckOff } from '../../core/cooking/check-off';
 import { CookingPlatform } from '../../core/cooking/cooking-platform';
 import { StepTimers, TimerTarget } from '../../core/cooking/step-timers';
+import { AdSlot } from '../../models/ad.models';
 import { AllergenState, DietState, MeasuringSystem, Recipe, RecipeStep } from '../../models/recipe.models';
+import { AdSlotComponent } from '../../shared/ad-slot/ad-slot.component';
 import { AffiliateLinksComponent } from '../../shared/affiliate-links/affiliate-links.component';
 import { IngredientChecklistComponent } from '../../shared/cooking/ingredient-checklist.component';
 import { TimersTrayComponent } from '../../shared/cooking/timers-tray.component';
@@ -124,6 +126,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     PcSheetComponent,
     PcTimerButtonComponent,
     PcTopicCardComponent,
+    AdSlotComponent,
     AffiliateLinksComponent,
     IngredientChecklistComponent,
     TimersTrayComponent,
@@ -291,6 +294,12 @@ export class RecipePageComponent {
     const page = this.page();
     return page.kind === 'ready' ? page.affiliates : [];
   });
+
+  /** The ad slot for one place in this page, or none: the server says which there are (MN-01, RP.4.7). */
+  protected ad(key: string): AdSlot | null {
+    const page = this.page();
+    return page.kind === 'ready' ? (page.ads.find((slot) => slot.key === key) ?? null) : null;
+  }
 
   protected readonly readAt = computed(() => {
     const page = this.page();

@@ -4,6 +4,7 @@ extern alias WebHost;
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using PantryCooks.BuildingBlocks.Ads;
 using PantryCooks.ServiceDefaults;
 
 namespace PantryCooks.Platform.Tests;
@@ -77,6 +78,50 @@ public sealed partial class DocumentNonceTests : IAsyncLifetime
         Assert.DoesNotContain(policy.Values, value => value.Contains("googleapis", StringComparison.Ordinal));
         Assert.DoesNotContain(policy.Values, value => value.Contains("gstatic", StringComparison.Ordinal));
         Assert.Equal("'none'", policy["object-src"]);
+    }
+
+    [Fact]
+    public void A_document_frames_nothing_or_the_one_origin_it_was_given_and_an_ads_script_is_never_ours()
+    {
+        // MN-01, RP.4.7: the network's script runs in its own frame, so naming its origin changes one directive.
+        var nonce = DocumentNonce.Generate();
+        var without = Directives(EdgeHardening.DocumentContentSecurityPolicyFor(nonce));
+        var with = Directives(EdgeHardening.DocumentContentSecurityPolicyFor(nonce, "https://ads.example.com"));
+
+        Assert.Equal("'none'", without["frame-src"]);
+        Assert.Equal("https://ads.example.com", with["frame-src"]);
+        Assert.Equal(without.Where(each => each.Key != "frame-src"), with.Where(each => each.Key != "frame-src"));
+    }
+
+    [Theory]
+    [InlineData("https://ads.example.com/frame.html?n=1", "https://ads.example.com")]
+    [InlineData("https://ads.example.com:8443/", "https://ads.example.com:8443")]
+    [InlineData("https://bücher.example/x", "https://xn--bcher-kva.example")]
+    [InlineData("http://localhost:4470/frame.html", "http://localhost:4470")]
+    [InlineData("http://127.0.0.1:4470/", "http://127.0.0.1:4470")]
+    [InlineData("http://ads.example.com/", null)]
+    [InlineData("https://ads.example.com/#top", null)]
+    [InlineData("https://a:b@ads.example.com/", null)]
+    [InlineData("https://ads.example.com; script-src *", null)]
+    [InlineData("data:text/html,hello", null)]
+    [InlineData("", null)]
+    public void The_ad_frames_origin_is_one_source_and_never_a_way_into_the_policy(string configured, string? origin) =>
+        Assert.Equal(origin, AdFrameAddress.Read(configured)?.Origin);
+
+    [Theory]
+    [InlineData("/recipes/x", "https://ads.example.com")]
+    [InlineData("/app/recipe-box", "'none'")]
+    [InlineData("/app", "'none'")]
+    public async Task The_gateway_lets_a_public_page_frame_an_ad_and_the_signed_in_app_nothing(string path, string expected)
+    {
+        await using var factory = GatewayFactory.Create();
+        await using var configured = factory.WithWebHostBuilder(host => host.UseSetting("Ads:FrameUrl", "https://ads.example.com/frame.html"));
+        using var client = configured.CreateClient();
+
+        var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+        var policy = Directives(string.Join(' ', response.Headers.GetValues("Content-Security-Policy")));
+
+        Assert.Equal(expected, policy["frame-src"]);
     }
 
     [Theory]

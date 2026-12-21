@@ -6,6 +6,7 @@ using PantryCooks.Commerce.Domain.Business;
 using PantryCooks.Commerce.Domain.Data;
 using PantryCooks.Commerce.Domain.Facade;
 using PantryCooks.Commerce.Domain.Gateways.Catalog;
+using PantryCooks.Commerce.Domain.Managers.Ads;
 using PantryCooks.Commerce.Domain.Managers.Affiliates;
 
 namespace PantryCooks.Commerce.Domain;
@@ -21,6 +22,7 @@ public static class CommerceDomain
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.AddServiceDbContext<CommerceDbContext, TBuilder>(ServiceName);
+        builder.Services.AddOptions<AdOptions>().Bind(builder.Configuration.GetSection(AdOptions.SectionName));
         AddCommerce(builder.Services);
         return builder;
     }
@@ -28,6 +30,11 @@ public static class CommerceDomain
     /// <summary>The service's layers. Tests call it beside their own context.</summary>
     internal static IServiceCollection AddCommerce(IServiceCollection services)
     {
+        // Registered here as well as bound above, so every layer has options whichever entry point built the host.
+        services.AddOptions<AdOptions>();
+        services.AddScoped<IAdSlotFacade, AdSlotFacade>();
+        services.AddScoped<IAdSlotBusiness, AdSlotBusiness>();
+
         services.AddScoped<IAffiliatePlacementFacade, AffiliatePlacementFacade>();
         services.AddScoped<IAffiliateDeskFacade, AffiliateDeskFacade>();
         services.AddScoped<ICatalogSubjectFacade, CatalogSubjectFacade>();

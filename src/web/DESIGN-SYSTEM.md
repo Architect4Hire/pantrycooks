@@ -984,6 +984,17 @@ for a screen reader. Give it a `heading` on a page made of titled cards, and non
 It says nothing in colour, carries no price and no picture of a shop's, and stays off paper. The page contract's
 `affiliate-link` rule fails a template that writes `rel="sponsored"` or an "Affiliate link" label of its own.
 
+### Display ads
+
+`pc-ad-slot`, in `src/app/shared/ad-slot/`, is a labelled space and the frame that fills it (MN-01, RP.4.7). It sits straight
+in the page between cards, never in one, so an ad is never dressed as ours: a small muted "Advertisement" over a square-edged
+box, centred. The box is 300×250, or 728×90 where its column is 728px wide, and has that size before there is an ad, after it
+comes and if it never does. It is drawn on `--pc-surface-subtle` until then, with no skeleton: a shimmer would promise a
+reader something they are waiting for.
+
+The page contract's `ad-slot` rule fails an `<iframe>` anywhere else, an ad on another page, a third on one, and one inside a
+card, a sheet, a list or the rail.
+
 ### Fitting a form into the width it has
 
 Two CSS traps cost real time here, both worth recognising rather than rediscovering.

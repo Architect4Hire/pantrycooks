@@ -15,7 +15,7 @@ where `.claude/rules/services.md` allows a synchronous read, and are versioned a
   and one page of each of its sections), `/api/v1/contributors/{slug}` (RP.4.3, a contributor's page on the editorial
   desk, which a byline links to only while the desk has published it), `/api/v1/search/...` (RP.4.4's
   `…/recipes/cards?ids=` among them, which a page that already knows its recipes reads its cards from),
-  `/api/v1/affiliates/...` (RP.4.6, the affiliate links for what a recipe uses, or by id for an article).
+  `/api/v1/ads/slots` (RP.4.7, a page's ad slots), `/api/v1/affiliates/...` (RP.4.6, the affiliate links for what a recipe uses, or by id for an article).
 - Household data: `/api/v1/households/{householdSlug}/...` (pantry, lists, plans, grocery).
 - Account data: `/api/v1/me/...` (recipe box, notes, preferences, notifications, submissions, saved searches,
   reports and blocks).

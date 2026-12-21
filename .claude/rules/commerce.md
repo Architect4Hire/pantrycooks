@@ -40,11 +40,23 @@ GR-09, RP.4.6, `rp-4-6-affiliate-links.md`.
 
 ## Ads
 
-- Ad slots reserve their height (no layout shift), lazy-load and respect a per-page budget so pages still meet Core
-  Web Vitals with ads on.
-- No ads in cook mode, inside an ingredient list or a method, or on any `/app/**` page that shows household data.
-- Ads receive no diet, allergen, account or household data; consent decides whether any identifier is sent.
-- Premium is ad-free, checked on the server.
+MN-01, RP.4.7, `rp-4-7-display-ads.md`. Off until `Ads:FrameUrl` names the page every slot frames.
+
+- **A slot is on Commerce's list or it does not exist** (`AdSlots`, PC-401): two on a recipe, after "About this recipe" and
+  at the foot of its column, and one after an article's last block. Two is the most any page may carry, in code and not in
+  configuration. Every other page has none (PC-402).
+- **Never in cook mode, inside or between ingredients or steps, on paper, or under `/app/**`.** `pc-ad-slot`
+  (`src/app/shared/ad-slot/`) is the only thing that draws one and the only template with an `<iframe>`; the page contract's
+  `ad-slot` rule holds where it may go and how many.
+- **No layout shift.** A slot's height is in the stylesheet, so in the server's page; an ad is clipped to it, and one that
+  never comes leaves it. An ad is fetched after the page has loaded, when its slot is within 200px of the window, one at a
+  time, so pages still meet Core Web Vitals with ads on (PC-405).
+- **An ad is told its slot and its size and nothing else**: no diet, allergen, account, household, recipe or page address.
+  It is a sandboxed frame on a domain of its own, never a `pantrycooks.com` subdomain, so a network's script never runs in
+  our page and the document policy's `script-src` never names one (PC-404).
+- **No identifiers, ever, and so no advertising consent** (PC-403). A network that needs either cannot be used; changing
+  that is a new decision record.
+- Premium is ad-free, checked on the server, when ED-07 builds it.
 
 ## Premium (Stripe)
 

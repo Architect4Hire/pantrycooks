@@ -19,6 +19,7 @@ import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME, StructuredDataAuthor, articleStructuredData } from '../../core/seo/structured-data';
 import { AffiliateLink } from '../../models/affiliate.models';
 import { ArticleBlock } from '../../models/article.models';
+import { AdSlotComponent } from '../../shared/ad-slot/ad-slot.component';
 import { AffiliateLinksComponent } from '../../shared/affiliate-links/affiliate-links.component';
 import { contributorPath } from '../contributor/contributor-words';
 import { RecipePictureComponent } from '../recipe/recipe-picture.component';
@@ -51,6 +52,7 @@ import { articlePath, bylineWords, publishedWords } from './article-words';
     PcNoticeComponent,
     PcPageHeadComponent,
     PcRecipeCardComponent,
+    AdSlotComponent,
     AffiliateLinksComponent,
     RecipePictureComponent,
   ],
@@ -160,6 +162,12 @@ export class ArticlePageComponent {
   protected card(block: ArticleBlock) {
     return block.recipeId === null ? null : (this.cards()[block.recipeId] ?? null);
   }
+
+  /** The ad after the last block, where this deployment has ads (MN-01, RP.4.7). */
+  protected readonly ad = computed(() => {
+    const outcome = this.outcome();
+    return outcome.kind === 'ready' ? (outcome.ads.find((slot) => slot.key === 'article-end') ?? null) : null;
+  });
 
   /** A run of products as the links Commerce answered for them, in the article's order. */
   protected linksOf(blocks: readonly ArticleBlock[]): readonly AffiliateLink[] {

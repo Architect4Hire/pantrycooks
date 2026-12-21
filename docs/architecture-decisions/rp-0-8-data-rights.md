@@ -30,8 +30,8 @@ Consent is asked for two things (`Managers/Consent/ConsentPurposes.cs`, served a
 **There is no advertising purpose.** The design shown before implementation had one (an identifier sent to the ad
 network, for RP.4.7). The review pointed out that asking consent to it asks consent to sharing personal data, which
 this prompt's restriction and NF-09 rule out; and nothing would use it yet. It was taken out. Whether display ads may
-ever send an identifier is **the owner's call, made in RP.4.7** (`.claude/rules/commerce.md` already says consent
-decides it); adding a purpose then is not a breaking change, and the banner asks for it the next time.
+ever send an identifier was left to the owner, who decided it in RP.4.7: **never** (PC-403). Adding a purpose later is
+not a breaking change, and the banner asks for it the next time.
 
 Strictly necessary storage — the session, the antiforgery token, the theme and the consent cookie itself — is said in
 the banner and is not a choice.

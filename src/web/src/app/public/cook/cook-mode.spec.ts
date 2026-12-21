@@ -133,6 +133,7 @@ describe('CookModeComponent (RP.2.3)', () => {
       reviews: null,
       madeIts: null,
       affiliates: [],
+      ads: [],
     };
     wakeLock = new FakeWakeLock();
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: wakeLock });

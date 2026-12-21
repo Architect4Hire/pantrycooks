@@ -6,9 +6,8 @@ namespace PantryCooks.Identity.Domain.Managers.Consent;
 /// its key, so no client names a purpose's meaning on its own.
 /// </summary>
 /// <remarks>
-/// There is no advertising purpose: an identifier sent to an ad network is sharing personal data, which NF-09 and
-/// RP.0.8 rule out. Whether display ads (RP.4.7) may ever ask for it is the owner's call, made there; adding a purpose
-/// is not a breaking change. Strictly necessary storage — the session, the antiforgery token, the theme and the consent choice itself — is not
+/// There is no advertising purpose, by the owner's decision for RP.4.7 (PC-403): display ads never use an identifier, so
+/// there is nothing to ask. Strictly necessary storage — the session, the antiforgery token, the theme and the consent choice itself — is not
 /// a purpose: it is said in the banner, never offered as a choice. An unset purpose behaves as denied.
 /// </remarks>
 public static class ConsentPurposes

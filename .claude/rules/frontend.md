@@ -59,7 +59,7 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   (servings stepper, US/metric, check rows with pantry status) beside the method (numbered steps with timer buttons),
   then, where our own kitchen has cooked it, a "From our test kitchen" card with the tester's notes (RP.4.2), the
   diet and allergen labels, a "Where to buy" card of affiliate links where any are for what the recipe uses (RP.4.6),
-  and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
+  at most two ads — after "About this recipe" and at the foot of the column (RP.4.7) — and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
   check-ins, each picture opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", this week's plan, the shopping list and
   "Use it up". `index.html` in the mockups is the reference.
 - **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
@@ -109,6 +109,11 @@ editable until accepted; never a badge or sentence of a feature's own.
 
 A link the site is paid for is `pc-affiliate-links` (`src/app/shared/affiliate-links/`), which draws its disclosure in the
 same card; a feature draws none of its own (GR-09, RP.4.6, `.claude/rules/commerce.md`).
+
+## Ads
+
+A display ad is `pc-ad-slot` (`src/app/shared/ad-slot/`), the only template with an `<iframe>`, placed by the recipe page and
+the article page alone from the slots the server answered (MN-01, RP.4.7, `.claude/rules/commerce.md`, "Ads").
 
 ## Styling and accessibility
 

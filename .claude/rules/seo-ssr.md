@@ -10,7 +10,8 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
   Community, Editorial, Search), in parallel, with a timeout each. An article's page is two reads: Editorial's for the
   article, and Search's for the card of every recipe it embeds, in one request (ED-02, RP.4.4). A Search that did not
   answer costs the cards and not the article. A recipe's and an article's affiliate links are one read of Commerce beside
-  the others (GR-09, RP.4.6), and a Commerce that did not answer costs the links alone. A section whose service is slow renders a
+  the others (GR-09, RP.4.6), and so are their ad slots (MN-01, RP.4.7), whose space is therefore in the server's page; a
+  Commerce that did not answer costs those alone. A section whose service is slow renders a
   placeholder rather than failing the page; the recipe itself (Recipes) is the one required read.
 - SSR renders **only public content**. Anything personal — pantry match, saved state, plan and list panels, "for you"
   — renders as a signed-out placeholder on the server and hydrates in the browser from BFF calls.

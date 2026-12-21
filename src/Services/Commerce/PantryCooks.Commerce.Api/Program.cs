@@ -10,8 +10,9 @@ using PantryCooks.Identity.Contracts;
 
 // The Commerce service (GR-09, RP.4.6): affiliate links for equipment and specialty ingredients, which is the first
 // thing it owns. An editor keeps the links; a recipe page is told which ones are for what the recipe uses, and an
-// article names the ones its writer placed. Display ads, grocery partners, sponsored placements and premium arrive
-// with their own prompts (.claude/rules/commerce.md).
+// article names the ones its writer placed. Since RP.4.7 it also says which display-ad slots a recipe and an article
+// carry (MN-01), which is none until the deployment names a page to frame. Grocery partners, sponsored placements and
+// premium arrive with their own prompts (.claude/rules/commerce.md).
 //
 // Its public reads take no account and answer every visitor alike, and an address is shown exactly as an editor wrote
 // it: a link carries no account data because there is nowhere for any to come from.
