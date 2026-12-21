@@ -46,7 +46,7 @@ privacy, allergen-safety or content-ownership rule.
 | `recipes.md` | Recipe sources and states, structured lines, versions, scaling, conversion, diet/allergen/nutrition |
 | `community.md` | User-generated content, moderation, editorial workflow, sponsored and affiliate content |
 | `pantry.md` | Pantry, pantry match, shopping lists, real-time sync, meal plans |
-| `commerce.md` | Grocery partners, ads, premium and Stripe |
+| `commerce.md` | Affiliate links, grocery partners, ads, premium and Stripe |
 | `media.md` | Uploads, metadata stripping, renditions, video, provenance, access |
 | `external.md` | Typed gateways, resilience, rate limits, webhooks, provider isolation |
 

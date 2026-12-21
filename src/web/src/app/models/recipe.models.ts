@@ -4,8 +4,8 @@
  * quantity's words, a tag's state — is the server's; the page shows it and works nothing out
  * (`.claude/rules/frontend.md`, "Data and errors").
  *
- * The line's parse (`structure`) is not decoded: the page draws the author's text, which is the authority, and
- * nothing on it reads the parse yet. A later page that does (pantry match) decodes it then. A scaled read's lines
+ * Of the line's parse (`structure`) only the ingredient's key is decoded, which is what the page's affiliate links are
+ * asked for by (RP.4.6): the page draws the author's text, which is the authority. A scaled read's lines
  * (RP.2.1) carry `scaled`, which is decoded: the amount a cook reads at the count asked for, worked out and written by
  * the server, so the page shows it and computes nothing.
  */
@@ -93,6 +93,8 @@ export interface RecipeLine {
   readonly text: string;
   /** The line at the count asked for, or null when the read was not scaled. */
   readonly scaled: ScaledLine | null;
+  /** Catalog's key for the ingredient it names, or null where the server is not sure of one. */
+  readonly ingredientKey: string | null;
 }
 
 /**
@@ -345,7 +347,11 @@ function line(value: unknown): RecipeLine | null {
   if (!body || !text(body['id']) || !text(body['text'])) return null;
   const raw = orNull(body['scaled']);
   const scaled = raw === null ? null : scaledLine(raw);
-  return raw !== null && scaled === null ? null : { id: body['id'], text: body['text'], scaled };
+  // Read leniently: a parse this page cannot read costs the line's affiliate link and never the recipe.
+  const key = record(record(body['structure'])?.['ingredient'])?.['key'];
+  return raw !== null && scaled === null
+    ? null
+    : { id: body['id'], text: body['text'], scaled, ingredientKey: text(key) ? key : null };
 }
 
 function scaling(value: unknown): RecipeScaling | null {

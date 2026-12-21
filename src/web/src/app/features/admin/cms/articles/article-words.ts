@@ -7,6 +7,7 @@ export const BLOCK_WORDS: Readonly<Record<ArticleBlockKind, string>> = {
   list: 'List',
   recipe: 'Recipe card',
   note: 'Aside',
+  product: 'Product',
 };
 
 /** What each kind is for, said where one is added, so nobody has to guess which to pick. */
@@ -16,6 +17,7 @@ export const BLOCK_HINTS: Readonly<Record<ArticleBlockKind, string>> = {
   list: 'A list, numbered or not: what you need, or what to cook.',
   recipe: 'One recipe, drawn as a card with its live title, rating and picture.',
   note: 'A short aside beside the prose — “Tip: salt it the night before.”',
+  product: 'One affiliate link, drawn with its disclosure. Two in a row share one card.',
 };
 
 /** What each "Add a …" button says. Written out, so no template works an article out of an "a"/"an" rule. */
@@ -25,4 +27,5 @@ export const ADD_WORDS: Readonly<Record<ArticleBlockKind, string>> = {
   list: 'Add a list',
   recipe: 'Add a recipe card',
   note: 'Add an aside',
+  product: 'Add a product',
 };

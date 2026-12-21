@@ -21,6 +21,9 @@
 
     <!-- And Editorial's answer (AD-01, RP.4.1): it holds who wrote each piece of editorial content. -->
     <ProjectReference Include="..\..\Editorial\PantryCooks.Editorial.Contracts\PantryCooks.Editorial.Contracts.csproj" />
+
+    <!-- And Commerce's (GR-09, RP.4.6): its audit log names who changed an affiliate link. -->
+    <ProjectReference Include="..\..\Commerce\PantryCooks.Commerce.Contracts\PantryCooks.Commerce.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

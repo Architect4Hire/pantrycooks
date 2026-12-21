@@ -1,6 +1,7 @@
 using PantryCooks.Ai.Domain;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Catalog.Domain;
+using PantryCooks.Commerce.Domain;
 using PantryCooks.Community.Domain;
 using PantryCooks.Editorial.Domain;
 using PantryCooks.Identity.Domain;
@@ -27,6 +28,9 @@ migrations.Add<AiDbContext>(AiDbContext.SchemaName);
 
 builder.AddMigrationTarget<CatalogDbContext, HostApplicationBuilder>();
 migrations.Add<CatalogDbContext>(CatalogDbContext.SchemaName);
+
+builder.AddMigrationTarget<CommerceDbContext, HostApplicationBuilder>();
+migrations.Add<CommerceDbContext>(CommerceDbContext.SchemaName);
 
 builder.AddMigrationTarget<CommunityDbContext, HostApplicationBuilder>();
 migrations.Add<CommunityDbContext>(CommunityDbContext.SchemaName);

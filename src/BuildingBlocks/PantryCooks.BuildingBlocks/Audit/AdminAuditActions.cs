@@ -89,6 +89,12 @@ public static class AdminAuditActions
     public const string TaxonomyTermRetired = "catalog.taxonomy-term.retired";
     public const string TaxonomyTermReinstated = "catalog.taxonomy-term.reinstated";
 
+    // --- Commerce, the affiliate links (GR-09, RP.4.6) --------------------------------------------------------
+    public const string AffiliateLinkCreated = "commerce.affiliate-link.created";
+    public const string AffiliateLinkSaved = "commerce.affiliate-link.saved";
+    public const string AffiliateLinkTurnedOff = "commerce.affiliate-link.turned-off";
+    public const string AffiliateLinkTurnedOn = "commerce.affiliate-link.turned-on";
+
     /// <summary>
     /// What a row says took the action, where it was not a person in a role: the service itself, as a background job
     /// of its own seeding or sweeping (RP.3.1). Written <c>service:&lt;name&gt;</c>, which no platform role can be
@@ -126,6 +132,9 @@ public static class AdminAuditActions
         /// own change under <c>recipes.recipe.test-kitchen-set</c> when the verdict reaches it.
         /// </summary>
         public const string RecipeTest = "recipe-test";
+
+        /// <summary>One affiliate link (GR-09, RP.4.6): a product at a shop, for a piece of equipment or an ingredient.</summary>
+        public const string AffiliateLink = "affiliate-link";
     }
 
     private static readonly string[] Editor = [PlatformRoleNames.Editor];
@@ -210,6 +219,13 @@ public static class AdminAuditActions
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "merged", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "retired", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "reinstated", RequiresReason: false, Editor),
+
+        // The affiliate links (GR-09, RP.4.6): what earns the site money on somebody else's recipe, so who put each one
+        // there is written down. An editor's, by the owner's decision (PC-397).
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "created", RequiresReason: false, Editor),
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "saved", RequiresReason: false, Editor),
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "turned-off", RequiresReason: false, Editor),
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "turned-on", RequiresReason: false, Editor),
     }.ToDictionary(action => action.Name, StringComparer.Ordinal);
 
     /// <summary>The declared action, or null when the catalogue does not know the name.</summary>

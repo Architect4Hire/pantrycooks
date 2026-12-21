@@ -112,6 +112,12 @@ public static class AccountDeletionParticipants
     /// </summary>
     public const string Editorial = "editorial";
 
+    /// <summary>
+    /// Commerce (GR-09, RP.4.6) holds who added, changed or turned off each affiliate link: the actor of its admin audit
+    /// log, and nothing else about anyone. The actions stay and lose the person.
+    /// </summary>
+    public const string Commerce = "commerce";
+
     /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
-    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community, Ai, Editorial];
+    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community, Ai, Editorial, Commerce];
 }

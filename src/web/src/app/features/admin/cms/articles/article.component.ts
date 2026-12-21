@@ -20,8 +20,11 @@ import {
 } from '@pantry-cooks/ui';
 
 import { Problem } from '../../../../models/account.models';
+import { AffiliateLink } from '../../../../models/affiliate.models';
 import { ARTICLE_BLOCK_KINDS, ArticleBlock, ArticleBlockKind, DeskArticle } from '../../../../models/article.models';
 import { SearchResult } from '../../../../models/search.models';
+import { AffiliateDeskApiService } from '../../../../services/affiliate-desk-api.service';
+import { AffiliatesApiService } from '../../../../services/affiliates-api.service';
 import { EditorialApiService } from '../../../../services/editorial-api.service';
 import { SearchApiService } from '../../../../services/search-api.service';
 import { STATE_WORDS, deskRefusal, stateTone } from '../cms-words';
@@ -38,6 +41,10 @@ import { ADD_WORDS, BLOCK_HINTS, BLOCK_WORDS } from './article-words';
  * **A recipe block holds a recipe's id and nothing else.** It is picked from Search's own search, so the id is a
  * recipe by construction, and what a reader will see of it is read when the public page renders — this page shows
  * the recipe's current title beside the block so the writer knows which one they chose.
+ *
+ * **A product block holds an affiliate link's id and nothing else** (GR-09, RP.4.6), by the same rule: it is picked from
+ * Commerce's own list, and a link an editor turns off leaves every article at once. The links themselves are kept on
+ * their own page, not here.
  */
 @Component({
   selector: 'pc-cms-article',
@@ -66,6 +73,8 @@ import { ADD_WORDS, BLOCK_HINTS, BLOCK_WORDS } from './article-words';
 export class ArticleComponent {
   private readonly api = inject(EditorialApiService);
   private readonly search = inject(SearchApiService);
+  private readonly affiliates = inject(AffiliatesApiService);
+  private readonly affiliateDesk = inject(AffiliateDeskApiService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   /** Where "Try again" goes: this page's own address, so a full load reads the article again. */
@@ -116,6 +125,14 @@ export class ArticleComponent {
   /** Whether the search behind the picker failed, so "nothing found" is never said about a search that did not run. */
   protected readonly searchFailed = signal(false);
 
+  /** The affiliate links the product blocks name, by id, as Commerce answered them (GR-09, RP.4.6). */
+  protected readonly products = signal<Readonly<Record<string, AffiliateLink>>>({});
+  protected readonly productQuery = signal('');
+  protected readonly foundProducts = signal<readonly AffiliateLink[]>([]);
+  protected readonly productOptions = computed<readonly PcComboboxOption[]>(() =>
+    this.foundProducts().map((link) => ({ id: link.id, label: link.product, detail: link.retailer })),
+  );
+
   protected readonly errorMessage = computed(() => deskRefusal(this.problem(), 'This article could not be loaded.'));
   protected readonly saveMessage = computed(() => deskRefusal(this.saveProblem(), 'That could not be saved.'));
   protected readonly fieldError = computed(() => (field: string) => this.saveProblem()?.fieldErrors[field]?.[0] ?? '');
@@ -152,7 +169,18 @@ export class ArticleComponent {
     }
 
     this.fill(read.value);
-    await this.readRecipes(read.value.blocks);
+    await Promise.all([this.readRecipes(read.value.blocks), this.readProducts(read.value.blocks)]);
+  }
+
+  /** One read of the links every product block names. One that is off is not in the answer, and the block says so. */
+  private async readProducts(blocks: readonly ArticleBlock[]): Promise<void> {
+    const ids = [...new Set(blocks.map((block) => block.affiliateLinkId).filter((id): id is string => id !== null))];
+    const links = await this.affiliates.byIds(ids);
+    if (links.ok) this.holdProducts(links.value);
+  }
+
+  private holdProducts(links: readonly AffiliateLink[]): void {
+    this.products.update((held) => ({ ...held, ...Object.fromEntries(links.map((link) => [link.id, link])) }));
   }
 
   /** One read of the recipes every card block names, so each shows the title the writer chose. */
@@ -187,7 +215,7 @@ export class ArticleComponent {
     if (!read.ok) return;
 
     this.article.set(read.value);
-    await this.readRecipes(this.blocks());
+    await Promise.all([this.readRecipes(this.blocks()), this.readProducts(this.blocks())]);
   }
 
   private fill(article: DeskArticle): void {
@@ -283,17 +311,63 @@ export class ArticleComponent {
     return block.recipeId === null ? null : (this.recipes()[block.recipeId] ?? null);
   }
 
+  /** The affiliate link a product block names, as Commerce answered it, or null while there is none to show. */
+  protected productOf(block: KeyedBlock): AffiliateLink | null {
+    return block.affiliateLinkId === null ? null : (this.products()[block.affiliateLinkId] ?? null);
+  }
+
   protected openPicker(at: number): void {
+    this.clearPicker();
     this.picking.set(at);
-    this.recipeQuery.set('');
-    this.found.set([]);
-    this.searchFailed.set(false);
+
+    // The links are a short list of the desk's own, so the newest are offered before anything is typed.
+    if (this.blocks()[at]?.kind === 'product') this.findProducts('');
   }
 
   protected closePicker(): void {
+    this.clearPicker();
     this.picking.set(null);
+  }
+
+  private clearPicker(): void {
+    clearTimeout(this.typing);
+    this.searchGeneration++;
+    this.recipeQuery.set('');
     this.found.set([]);
+    this.productQuery.set('');
+    this.foundProducts.set([]);
     this.searchFailed.set(false);
+  }
+
+  /** The active links matching what was typed, by product, shop or what they are for: newest typing wins. */
+  protected findProducts(query: string): void {
+    this.productQuery.set(query);
+    this.searchFailed.set(false);
+    const generation = ++this.searchGeneration;
+
+    clearTimeout(this.typing);
+    this.typing = setTimeout(
+      async () => {
+        const page = await this.affiliateDesk.list('active', null, query, null, PRODUCTS_OFFERED);
+        if (generation !== this.searchGeneration) return;
+        this.searchFailed.set(!page.ok);
+        this.foundProducts.set(page.ok ? page.value.links : []);
+      },
+      query === '' ? 0 : SEARCH_PAUSE_MS,
+    );
+  }
+
+  protected chooseProduct(option: PcComboboxOption | null): void {
+    const at = this.picking();
+    const link = this.foundProducts().find((row) => row.id === option?.id);
+    if (at === null || !link) return;
+
+    this.blocks.update((blocks) =>
+      blocks.map((block, index) => (index === at ? { ...block, affiliateLinkId: link.id } : block)),
+    );
+    this.holdProducts([link]);
+    this.closePicker();
+    this.saveProblem.set(null);
   }
 
   /**
@@ -397,6 +471,9 @@ export class ArticleComponent {
 /** How long the picker waits after the last keystroke before it asks Search. */
 const SEARCH_PAUSE_MS = 250;
 
+/** How many affiliate links the product picker offers: a list to choose from, not to read through. */
+const PRODUCTS_OFFERED = 10;
+
 /** One block on screen, with the key `@for` tracks it by. */
 export interface KeyedBlock extends ArticleBlock {
   readonly key: string;
@@ -413,9 +490,10 @@ function keyed(block: ArticleBlock): KeyedBlock {
 function empty(kind: ArticleBlockKind): ArticleBlock {
   return {
     kind,
-    text: kind === 'recipe' ? null : '',
+    text: kind === 'recipe' || kind === 'product' ? null : '',
     items: kind === 'list' ? [] : null,
     ordered: kind === 'list' ? false : null,
     recipeId: null,
+    affiliateLinkId: null,
   };
 }

@@ -27,6 +27,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * (ED-09, RP.4.3) the pages whose names go under a piece's title, and `admin/cms/articles/:id` (ED-02, RP.4.4) one
  * article's own head and body.
  *
+ * `admin/commerce/affiliate-links` (GR-09, RP.4.6) is the desk's library of the links to equipment and ingredients that
+ * recipe pages and articles show.
+ *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
  * export and deletion (RP.0.8).
@@ -198,6 +201,18 @@ const pages: Routes = [
     canActivate: [signedInGuard],
     loadComponent: () =>
       import('./features/admin/cms/test-kitchen/test-kitchen.component').then((m) => m.TestKitchenComponent),
+  },
+  {
+    // The affiliate links (GR-09, RP.4.6): readable to the four editorial roles, because an article's writer picks one,
+    // and an editor's alone to change, which the server decides on every request. One page: a link is a few fields, so
+    // it opens in a drawer over the library.
+    path: 'admin/commerce/affiliate-links',
+    title: 'Affiliate links · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/admin/commerce/affiliate-links/affiliate-links-desk.component').then(
+        (m) => m.AffiliateLinksDeskComponent,
+      ),
   },
   {
     // The taxonomy's editors (AD-04, RP.4.5): the Editor role's alone, as the ingredients below are. One page: a term is

@@ -52,7 +52,8 @@ moderation, not a copy into a public table.
   its tester would take a badge off a published recipe, `rp-4-2-test-kitchen.md`, and again in RP.4.3 to clear the
   account from every contributor's page that named it as its own byline while keeping the page — the desk wrote,
   passed and published that page and answers for it, which is the opposite of a cook's own profile and is stated with
-  its cost in the account-data list, `rp-4-3-bylines-contributors.md`, PC-379). A service holding **published** content
+  its cost in the account-data list, `rp-4-3-bylines-contributors.md`, PC-379; and by Commerce in RP.4.6, whose admin
+  audit log names who changed each affiliate link, `rp-4-6-affiliate-links.md`, PC-400). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
   author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's

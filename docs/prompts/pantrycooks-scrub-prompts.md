@@ -4015,7 +4015,7 @@ tests; report anything that differs from what was asked.
   through the built SSR host. **Not run:** the live AppHost — too little memory was free beside a developer's running
   one — so `TaxonomyJourneyTests` compiles and has never executed, and the loop through the real broker is unproven.
 
-## RP.4.6 Affiliate links — MVP
+## RP.4.6 Affiliate links — MVP — done
 
 ```text
 SCOPE: First prompt in the Commerce service: create it with the add-service skill (projects, schema, topology,
@@ -4028,6 +4028,27 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show placements and disclosure; wait for approval; implement; verify with specs;
 report anything that differs from what was asked.
 ```
+
+- Delivered: the **Commerce service**, and its first capability. The decisions are in
+  `docs/architecture-decisions/rp-4-6-affiliate-links.md` (PC-394..PC-400). The owner was shown the placements and the
+  disclosure before implementation and chose on four questions: **one "Where to buy" card** on a recipe, after it and
+  before the reviews (PC-394); **a `product` block** the writer places in an article (PC-395); **the plain sentence, with
+  "Affiliate link, <shop>" on every link** (PC-396); and **the `Editor`** as who keeps them (PC-397).
+- The rest: a link is for one of Catalog's equipment terms or ingredients, from Commerce's own copy, and follows a merge
+  (PC-398); the address goes out exactly as written, straight to the shop, which is told the site and never the page
+  (PC-399); `pc-affiliate-links` is the only template that draws one, held by a new page-contract rule; and
+  `/app/admin/commerce/affiliate-links`.
+- Differs from the prompt: **it names one service and touches three** — an article's block is Editorial's, and Identity
+  waits for Commerce's answer to an account's deletion. **Clicks are not counted**, and Commerce has no Worker, no
+  membership projection and no provider, because nothing here needs one (PC-400).
+- Review: `@test-gap-analyzer` found that a recipe naming a retired ingredient was still sold it, and four gaps in the
+  tests; all are fixed. `@service-boundary-auditor` found nothing that had to change.
+- Verified: Commerce **57** tests, Editorial **197**, Identity 163, Platform 253, BuildingBlocks 217, and the web's **587**
+  app specs and 624 library specs. Also run on a real SQL Server 2025, through the built SSR host, and in a browser in both
+  themes. **Not run:** the live AppHost, for want of memory beside a developer's running one, so `AffiliateJourneyTests`
+  compiles and has never executed.
+- Found and left alone: Editorial's Api calls Recipes without `AddServiceIdentity`, so the test kitchen's lookup should
+  fail in the real host; and the editorial desk's links begin with `/app/`, which doubles to `/app/app/…`.
 
 ## RP.4.7 Display ads — MVP
 

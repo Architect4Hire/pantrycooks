@@ -221,6 +221,22 @@ public class GatewayRouteTableTests
     }
 
     [Theory]
+    [InlineData("commerce-affiliates", "/api/v1/affiliates/{**catch-all}", "public-read")]
+    [InlineData("commerce-admin", "/api/v1/admin/commerce/{**catch-all}", "account")]
+    public void Commerces_routes_go_to_commerce_with_a_user_token_for_it(string routeName, string path, string limit)
+    {
+        // .claude/rules/gateway.md: `/api/v1/affiliates` → Commerce (GR-09, RP.4.6), a public read a recipe's and an
+        // article's page make; `/api/v1/admin/commerce`, the desk's links and the audit log, on the account limit.
+        var route = ReverseProxy["Routes"]![routeName]!;
+
+        Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
+        Assert.Equal("commerce", route["ClusterId"]!.GetValue<string>());
+        Assert.Equal("commerce", route["Metadata"]!["Service"]!.GetValue<string>());
+        Assert.Equal(limit, route["RateLimiterPolicy"]!.GetValue<string>());
+        Assert.Equal("https+http://commerce-api", ReverseProxy["Clusters"]!["commerce"]!["Destinations"]!["commerce"]!["Address"]!.GetValue<string>());
+    }
+
+    [Theory]
     [InlineData("editorial-sitemaps", "/api/v1/sitemaps/articles")]
     [InlineData("recipes-sitemaps", "/api/v1/sitemaps/recipes")]
     public void A_sitemap_route_takes_the_bare_path_a_crawler_file_is_built_from(string routeName, string path)

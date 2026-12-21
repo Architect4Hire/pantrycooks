@@ -1,0 +1,36 @@
+@if (links().length > 0) {
+  @if (heading()) {
+    <pc-topic-card [heading]="heading()">
+      <ng-container [ngTemplateOutlet]="shop" />
+    </pc-topic-card>
+  } @else {
+    <aside aria-label="Where to buy">
+      <pc-card>
+        <ng-container [ngTemplateOutlet]="shop" />
+      </pc-card>
+    </aside>
+  }
+}
+
+<ng-template #shop>
+  <!-- The disclosure, before the first link and in the same card as every one of them. -->
+  <p class="disclosure">
+    We may earn a commission if you buy through {{ links().length === 1 ? 'this link' : 'these links' }}. It costs you
+    nothing extra.
+  </p>
+  <ul class="products">
+    @for (link of links(); track $index) {
+      <li>
+        <a [href]="link.url" rel="sponsored nofollow noopener" target="_blank" referrerpolicy="origin"
+          >{{ link.product }}<span class="pc-sr-only"> (affiliate link, opens in a new tab)</span></a
+        >
+        <p class="terms">
+          @if (saysWhatFor() && link.subject) {
+            <span>For {{ link.subject }} · </span>
+          }
+          <span>Affiliate link, {{ link.retailer }}</span>
+        </p>
+      </li>
+    }
+  </ul>
+</ng-template>

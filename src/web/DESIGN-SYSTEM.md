@@ -974,6 +974,16 @@ about the record, not the mark.
 - **Presentation only.** Neither part saves, accepts or discards anything, or decides when it shows. The feature
   takes the label away the moment the cook's own words replace the model's.
 
+### Affiliate links
+
+A link the site is paid for is `pc-affiliate-links`, in the application's `src/app/shared/affiliate-links/` rather than in
+the library, because it is about how this site is paid (GR-09, RP.4.6). It draws the disclosure and the links as one card:
+"We may earn a commission…" above them and "Affiliate link, <shop>" under each name, with the same words inside the link
+for a screen reader. Give it a `heading` on a page made of titled cards, and none inside prose, where it is an aside.
+
+It says nothing in colour, carries no price and no picture of a shop's, and stays off paper. The page contract's
+`affiliate-link` rule fails a template that writes `rel="sponsored"` or an "Affiliate link" label of its own.
+
 ### Fitting a form into the width it has
 
 Two CSS traps cost real time here, both worth recognising rather than rediscovering.

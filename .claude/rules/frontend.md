@@ -58,7 +58,8 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 - **Recipe page** is a detail page: hero with facts and actions, the pantry match banner, then ingredients
   (servings stepper, US/metric, check rows with pantry status) beside the method (numbered steps with timer buttons),
   then, where our own kitchen has cooked it, a "From our test kitchen" card with the tester's notes (RP.4.2), the
-  diet and allergen labels, and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
+  diet and allergen labels, a "Where to buy" card of affiliate links where any are for what the recipe uses (RP.4.6),
+  and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
   check-ins, each picture opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", this week's plan, the shopping list and
   "Use it up". `index.html` in the mockups is the reference.
 - **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
@@ -78,6 +79,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   desk built it out of — a heading, prose, a list, an aside, and a `pc-recipe-card` for each recipe it embeds, whose
   title, rating and picture are read from Search when the page renders and never copied into the article. A card
   Search did not answer for is left out rather than drawn as a gap.
+- **The affiliate links** (`/app/admin/commerce/affiliate-links`, RP.4.6) are a library: the products recipes and articles
+  link to, each with what it is for, its shop and whether recipes show it, and a link in a drawer. Any desk role reads it;
+  only an editor is offered a change, which the server says.
 - **One article on the desk** (`/app/admin/cms/articles/:id`, RP.4.4) is a flow at reading width: its head, then its
   blocks, each added, written, moved and removed in place, and a recipe picked from Search's own search. Its byline
   and every move through the workflow are the desk's own (`/app/admin/cms`), because there is one state machine and
@@ -100,6 +104,11 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 
 AI output is identified with `pc-generated-label` (or `pc-generated` around output with no edge of its own) and stays
 editable until accepted; never a badge or sentence of a feature's own.
+
+## Affiliate links
+
+A link the site is paid for is `pc-affiliate-links` (`src/app/shared/affiliate-links/`), which draws its disclosure in the
+same card; a feature draws none of its own (GR-09, RP.4.6, `.claude/rules/commerce.md`).
 
 ## Styling and accessibility
 

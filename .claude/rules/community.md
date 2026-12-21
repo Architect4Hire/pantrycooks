@@ -184,7 +184,7 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   read them.
 - **An article is its head and the blocks it is built from** (ED-02, RP.4.4,
   `rp-4-4-articles-recipe-cards.md`): `editorial.ArticleBlocks`, one row per block, with a kind from a published
-  closed list — `heading`, `paragraph`, `list`, `recipe`, `note` — and a position renumbered from 0 on every save.
+  closed list — `heading`, `paragraph`, `list`, `recipe`, `note`, `product` — and a position renumbered from 0 on every save.
   A save replaces the whole body and an omitted `blocks` leaves it exactly as it is (PC-116's rule); a list's items
   are its text one per line, and the read answers them as items so no page splits anything (PC-383). It is written on
   the article's own page, because a body does not fit a drawer, while its byline and every move stay on the desk —
@@ -195,6 +195,9 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
   `GET /api/v1/search/recipes/cards?ids=` — which is the same card the home feed, the search page and every hub draw
   (PC-384). A recipe that has left the public is not in Search's answer, so the page draws no card for it; a Search
   that did not answer costs the cards and not the article.
+- A `product` block holds an **affiliate link's id and nothing else**, by the same rule (GR-09, RP.4.6, PC-395): the page
+  reads the product, the shop and the address from Commerce when it renders, so a link an editor turns off leaves every
+  article at once.
 - Curated menus and seasonal hubs are scheduled content; adding a menu to a plan is idempotent.
 - Every video publishes with captions.
 - **A piece's byline is the contributors the desk credits** (ED-09, RP.4.3, `rp-4-3-bylines-contributors.md`): one
@@ -221,4 +224,5 @@ User-generated content is the Allrecipes engine; moderation and the test kitchen
 
 - Sponsored products, brand recipes and partnerships carry a visible label; sponsored never outranks organic without
   it, and frequency caps are configuration.
-- Affiliate links carry disclosure beside them and no account data.
+- Affiliate links carry disclosure beside them and no account data: Commerce's, drawn by one component
+  (`.claude/rules/commerce.md`, "Affiliate links", RP.4.6).

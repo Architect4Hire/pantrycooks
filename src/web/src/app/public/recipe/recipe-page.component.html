@@ -272,6 +272,12 @@
           </dl>
         </pc-topic-card>
 
+        <!-- Where to buy what it uses (GR-09, RP.4.6): after the recipe is over and before the cooks' own words, never
+             beside an ingredient or a step, and off paper like everything that is not marked `on-paper` (PC-165). -->
+        @if (affiliates().length > 0) {
+          <pc-affiliate-links heading="Where to buy" saysWhatFor [links]="affiliates()" />
+        }
+
         <!-- What other cooks said (CM-03, RP.3.7). Read when the page rendered, so it is here with JavaScript off;
              off paper, like everything that is not marked `on-paper` (PC-165). -->
         <pc-recipe-reviews [recipeId]="recipe.id" [read]="reviews()" />

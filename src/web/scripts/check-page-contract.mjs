@@ -86,6 +86,8 @@ export const RULES = {
     "A picture on a public page binds `alt`, `width` and `height` (`alt`, `[alt]` or `[attr.alt]`, and the same for each), so the page reserves its space before the picture arrives (CLS) and a screen reader and a crawler get the uploader's words — or an empty `alt` where there are none, never words made up from the recipe (`.claude/rules/seo-ssr.md`, `media.md`).",
   'public-control':
     "A button on a public page is `pcButton` (`<button pcButton>` or `<a pcButton>`), or `button[pcChip]` for a filter, so its size, focus and states are the library's.",
+  'affiliate-link':
+    'A link the site is paid for is `pc-affiliate-links` (`src/app/shared/affiliate-links/`), which draws the disclosure in the same card as the links and is the only template that may: a feature writes no `rel="sponsored"` and no "Affiliate link" label of its own (GR-09, `.claude/rules/community.md`, "Sponsored and affiliate").',
   badge:
     'A tag or a badge — "Gluten-free", "Weeknight", the test kitchen\'s "Tested" — is `pc-badge` (`tone="basil"` with `pc-icon name="check"` for Tested); a feature draws no tag of its own.',
   'kitchen-part':
@@ -406,6 +408,29 @@ export function stylesheetViolations(css) {
       found.push({ rule: 'illustration', line: at(m.index), what: 'draws a no-picture panel from --pc-tone-panel' });
   }
   return found;
+}
+
+/** The one component that draws a paid link, and so the one template `affiliate-link` does not judge. */
+const AFFILIATE_PART = /[\\/]src[\\/]app[\\/]shared[\\/]affiliate-links[\\/]/;
+
+/**
+ * `affiliate-link`: a paid link drawn anywhere but the part that discloses it — by its `rel`, static or bound, or by a
+ * label of its own. A sentence that mentions affiliate links is prose; a label is an element that starts with the words.
+ */
+export function affiliateViolations(html) {
+  const markup = html.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '));
+  return [
+    ...[...markup.matchAll(/\brel\]?=(?:"[^"]*\bsponsored\b|'[^']*\bsponsored\b)/g)].map((m) => ({
+      rule: 'affiliate-link',
+      line: lineAt(markup, m.index),
+      what: 'draws a sponsored link of its own',
+    })),
+    ...[...markup.matchAll(/>\s*Affiliate link(?=\s*[<,·:(])/g)].map((m) => ({
+      rule: 'affiliate-link',
+      line: lineAt(markup, m.index),
+      what: 'writes its own "Affiliate link" label',
+    })),
+  ];
 }
 
 /** What any template under the shell may not hold. */
@@ -789,7 +814,11 @@ function run() {
   const files = all.filter((file) => !PUBLIC_PAGE.test(file));
   for (const file of files) {
     const feature = FEATURE.test(file);
-    const markup = (html) => [...templateViolations(html), ...(feature ? featureTemplateViolations(html) : [])];
+    const markup = (html) => [
+      ...templateViolations(html),
+      ...(feature ? featureTemplateViolations(html) : []),
+      ...(AFFILIATE_PART.test(file) ? [] : affiliateViolations(html)),
+    ];
     if (file.endsWith('.scss') || file.endsWith('.css')) report(file, 0, stylesheetViolations(read(file)));
     else if (file.endsWith('.html')) report(file, 0, markup(read(file)));
     else if (file.endsWith('.ts')) {
@@ -806,6 +835,7 @@ function run() {
     const markupFound = (html) => [
       ...templateViolations(html).filter((f) => f.rule !== 'one-h1'),
       ...featureTemplateViolations(html),
+      ...affiliateViolations(html),
       ...publicTemplateViolations(html, { headline: headlines.has(file) }),
     ];
     const styleFound = (css) => [...stylesheetViolations(css), ...publicStylesheetViolations(css)];

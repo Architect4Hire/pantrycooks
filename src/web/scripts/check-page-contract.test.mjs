@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
+  affiliateViolations,
   EXEMPTIONS,
   RULES,
   frameViolations,
@@ -615,6 +616,20 @@ test("public-h1 and public-control: a page head is a page's h1, and a chip is th
     publicTemplateViolations('<div pcChipGroup label="Time"><button type="button" pcChip>Under 30 min</button></div>'),
     [],
   );
+});
+
+test('affiliate-link: only the part that discloses a paid link draws one', () => {
+  assert.deepEqual(rules(affiliateViolations('<a href="https://a.example" rel="sponsored nofollow">Pot</a>')), [
+    'affiliate-link',
+  ]);
+  assert.deepEqual(rules(affiliateViolations(`<a [attr.rel]="'nofollow'" rel='nofollow sponsored'>Pot</a>`)), [
+    'affiliate-link',
+  ]);
+  // Bound to a string of its own, whose quotes sit inside the attribute's.
+  assert.deepEqual(rules(affiliateViolations(`<a [attr.rel]="'sponsored nofollow'">Pot</a>`)), ['affiliate-link']);
+  assert.deepEqual(rules(affiliateViolations('<span>Affiliate link, Amazon</span>')), ['affiliate-link']);
+  assert.deepEqual(affiliateViolations('<a rel="nofollow noopener">Site</a><a routerLink="/x">Affiliate links</a>'), []);
+  assert.deepEqual(affiliateViolations('<p>An affiliate link says so beside it.</p>'), []);
 });
 
 test('every exemption names a real rule and says why', () => {

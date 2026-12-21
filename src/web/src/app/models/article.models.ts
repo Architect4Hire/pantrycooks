@@ -5,23 +5,32 @@
  * Decoded at the boundary, like everything else. Every block says what kind it is, and the page draws it from that
  * word rather than from whichever field happens to be filled in.
  *
- * **A recipe block carries the recipe's id and nothing else.** Its title, its rating and its picture are read from
- * Search when the page renders, so there is nothing here that could be a stale copy of them.
+ * **A recipe block carries the recipe's id and nothing else**, and a product block an affiliate link's (GR-09, RP.4.6).
+ * What each shows is read from Search and from Commerce when the page renders, so there is nothing here that could be a
+ * stale copy of it.
  */
 
 import { ContributorByline, decodeContributorBylines } from './byline.models';
 import { EditorialItem, decodeEditorialItemFields } from './editorial.models';
 
 /** What an article is built from. */
-export type ArticleBlockKind = 'heading' | 'paragraph' | 'list' | 'recipe' | 'note';
+export type ArticleBlockKind = 'heading' | 'paragraph' | 'list' | 'recipe' | 'note' | 'product';
 
-export const ARTICLE_BLOCK_KINDS: readonly ArticleBlockKind[] = ['heading', 'paragraph', 'list', 'recipe', 'note'];
+export const ARTICLE_BLOCK_KINDS: readonly ArticleBlockKind[] = [
+  'heading',
+  'paragraph',
+  'list',
+  'recipe',
+  'note',
+  'product',
+];
 
 const KINDS: readonly string[] = ARTICLE_BLOCK_KINDS;
 
 /**
  * One block of an article. Every field its kind does not use is null, so nothing is inferred from a blank:
- * `heading`, `paragraph` and `note` carry `text`; `list` carries `items` and `ordered`; `recipe` carries `recipeId`.
+ * `heading`, `paragraph` and `note` carry `text`; `list` carries `items` and `ordered`; `recipe` carries `recipeId`; `product` carries
+ * `affiliateLinkId`.
  */
 export interface ArticleBlock {
   readonly kind: ArticleBlockKind;
@@ -30,6 +39,7 @@ export interface ArticleBlock {
   readonly items: readonly string[] | null;
   readonly ordered: boolean | null;
   readonly recipeId: string | null;
+  readonly affiliateLinkId: string | null;
 }
 
 /** An article's public page: what a reader is told, and nothing of the desk's. */
@@ -86,10 +96,12 @@ export function decodeArticleBlock(value: unknown): ArticleBlock | null {
 
   const blockText = orNull(r['text']);
   const recipeId = orNull(r['recipeId']);
+  const affiliateLinkId = orNull(r['affiliateLinkId']);
   const ordered = orNull(r['ordered']);
   const list = items(orNull(r['items']));
 
-  if (!textOrNull(blockText) || !textOrNull(recipeId) || !flagOrNull(ordered) || list === false) return null;
+  if (!textOrNull(blockText) || !textOrNull(recipeId) || !textOrNull(affiliateLinkId)) return null;
+  if (!flagOrNull(ordered) || list === false) return null;
 
   // What each kind needs, said here once: a list with no items and a recipe card with no recipe are answers the page
   // cannot draw, so they are refused rather than drawn empty.
@@ -97,8 +109,9 @@ export function decodeArticleBlock(value: unknown): ArticleBlock | null {
   if ((kind === 'heading' || kind === 'paragraph' || kind === 'note') && blockText === null) return null;
   if (kind === 'list' && (list === null || list.length === 0)) return null;
   if (kind === 'recipe' && recipeId === null) return null;
+  if (kind === 'product' && affiliateLinkId === null) return null;
 
-  return { kind, text: blockText, items: list, ordered, recipeId };
+  return { kind, text: blockText, items: list, ordered, recipeId, affiliateLinkId };
 }
 
 function blocks(value: unknown): ArticleBlock[] | null {

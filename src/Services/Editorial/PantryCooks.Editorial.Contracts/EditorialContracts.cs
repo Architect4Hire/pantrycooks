@@ -118,7 +118,12 @@ public static class ArticleBlockKinds
     /// <summary>A short aside beside the prose — "Tip: salt it the night before".</summary>
     public const string Note = "note";
 
-    public static IReadOnlyList<string> All { get; } = [Heading, Paragraph, List, Recipe, Note];
+    /// <summary>
+    /// One product to buy, drawn as an affiliate link with its disclosure, from the link's id alone (GR-09, RP.4.6).
+    /// </summary>
+    public const string Product = "product";
+
+    public static IReadOnlyList<string> All { get; } = [Heading, Paragraph, List, Recipe, Note, Product];
 
     public static bool IsKnown(string? kind) => kind is not null && All.Contains(kind, StringComparer.Ordinal);
 }

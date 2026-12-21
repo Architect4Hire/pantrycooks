@@ -67,6 +67,54 @@ public sealed class ArticleTests
     }
 
     [Fact]
+    public async Task A_product_holds_the_affiliate_links_id_and_nothing_else_on_the_desk_and_on_the_page()
+    {
+        // GR-09, RP.4.6: the product, the shop and the address are Commerce's, read when the page renders, so a link an
+        // editor turns off leaves every article at once.
+        await using var editorial = await EditorialHost.CreateAsync();
+        var link = Guid.CreateVersion7();
+
+        var published = await editorial.ArticlePublishedAsync(blocks:
+        [
+            Paragraph("The pot matters most."),
+            new("product", "ignored", ["ignored"], true, Guid.CreateVersion7(), link),
+        ]);
+        var page = (await editorial.PublicArticleAsync("braising-explained")).Value!;
+
+        var expected = new ArticleBlockServiceModel("product", null, null, null, null, link);
+        Assert.Equal(expected, published.Blocks[1]);
+        Assert.Equal(expected, page.Blocks[1]);
+        Assert.Null(page.Blocks[0].AffiliateLinkId);
+    }
+
+    [Fact]
+    public async Task A_product_with_no_link_and_more_products_than_one_read_answers_for_are_refused()
+    {
+        await using var editorial = await EditorialHost.CreateAsync();
+        var draft = await editorial.AsWriter().DraftedAsync(slug: "braising-explained");
+
+        Task<BuildingBlocks.Results.OperationResult<ArticleDeskServiceModel>> Save(int products, Guid? link) =>
+            editorial.Articles(desk => desk.SaveAsync(
+                draft.Id,
+                new SaveArticleViewModel(draft.Version, "Braising, explained", null, null,
+                    [.. Enumerable.Range(0, products).Select(_ => new ArticleBlockViewModel("product", null, null, null, null, link))]),
+                Cancel));
+
+        foreach (var nothing in new Guid?[] { null, Guid.Empty })
+        {
+            var unchosen = await Save(1, nothing);
+            Assert.Equal(ArticleErrorCodes.Invalid, unchosen.Error?.Code);
+            Assert.Contains("blocks[0].affiliateLinkId", unchosen.Error!.FieldErrors.Keys);
+        }
+
+        var tooMany = await Save(ArticlePolicy.MaxProducts + 1, Guid.CreateVersion7());
+        Assert.Equal(ArticleErrorCodes.Invalid, tooMany.Error?.Code);
+        Assert.Contains("blocks", tooMany.Error!.FieldErrors.Keys);
+
+        Assert.True((await Save(ArticlePolicy.MaxProducts, Guid.CreateVersion7())).Succeeded);
+    }
+
+    [Fact]
     public async Task A_save_replaces_the_whole_body_and_an_omitted_body_leaves_it_alone()
     {
         await using var editorial = await EditorialHost.CreateAsync();

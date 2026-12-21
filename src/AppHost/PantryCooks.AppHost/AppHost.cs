@@ -304,6 +304,17 @@ var editorialWorker = builder.AddPantryWorker(
 // 503 page rather than a host that will not start.
 ssr.WithReference(editorial.Api);
 
+// Commerce (GR-09, RP.4.6): affiliate links for equipment and specialty ingredients, the first thing it owns. It uses
+// nothing beyond what every service is given: a link is an address an editor wrote, and no affiliate programme is
+// called. Its topic exists because Identity's deletion workflow subscribes to its answer — its audit log names who
+// changed a link.
+var commerce = builder.AddPantryService(
+    platform, "commerce", "../../Services/Commerce/PantryCooks.Commerce.Api/PantryCooks.Commerce.Api.csproj");
+
+// The recipe page and an article's page read their affiliate links from Commerce's anonymous read. A reference and
+// nothing else, as the others are: a Commerce that is down costs the links and never the page.
+ssr.WithReference(commerce.Api);
+
 // Search (RP.1.13, SR-01): full-text search over the published recipes. Its Api answers a search and keeps Search's
 // copy of the recipes and of Catalog's words; its Worker writes the engine from that copy, from the commands on
 // `search-indexing`, so an index update never runs on a request thread. Both are given the engine and nothing else
@@ -443,7 +454,7 @@ bool HasSuppliedDeployment() =>
     builder.Configuration.GetConnectionString("chat") is not null
     || builder.Configuration.GetConnectionString("embeddings") is not null;
 
-PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, ai];
+PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, commerce, ai];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -474,6 +485,9 @@ identityEvents.AddSubscriber("ai", ordered: false, "Identity.AccountDeletionRequ
 // And Editorial, which holds who wrote each piece of editorial content and who took each recorded action on it
 // (AD-01, RP.4.1).
 identityEvents.AddSubscriber("editorial", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// And Commerce, whose admin audit log names who changed each affiliate link (GR-09, RP.4.6).
+identityEvents.AddSubscriber("commerce", ordered: false, "Identity.AccountDeletionRequested.v1");
 
 // Media answers, and Identity completes the deletion when every participant has.
 var mediaEvents = messaging.AddEventTopic(
@@ -566,6 +580,10 @@ var editorialEvents = messaging.AddEventTopic(
 // effect, in whatever order deliveries arrive.
 editorialEvents.AddSubscriber("recipes", ordered: false, "Editorial.RecipeTested.v1");
 
+// Commerce answers the deletion, which is what gives `commerce-events` its first subscriber (GR-09, RP.4.6).
+var commerceEvents = messaging.AddEventTopic(
+    "commerce", firstSubscriber: "identity", ordered: false, "Commerce.AccountDataErased.v1");
+
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).
 // Unordered: each message is the whole term or ingredient with its version, so the projection's guard orders them.
@@ -579,6 +597,10 @@ catalogEvents.AddSubscriber("identity", ordered: false, "Catalog.AccountDataEras
 // Search projects the same two (RP.1.13): a term's name is a recipe's tag, and an ingredient's words are the index's
 // synonyms (PC-180).
 catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
+
+// And Commerce projects the same two (GR-09, RP.4.6): a piece of equipment or an ingredient is what an affiliate link
+// is for. Every term is delivered and only the equipment kept: a subscription filters on the event's type.
+catalogEvents.AddSubscriber("commerce", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. The gateway's own calls to Identity's internal
@@ -609,6 +631,10 @@ catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChang
     // Editorial reads which recipe a slug names from Recipes, for the test kitchen's desk (ED-01, RP.4.2): one hop,
     // made when a member of the desk looks a recipe up or records a verdict about it, and never on a list.
     (editorial, recipes),
+
+    // Commerce reads Catalog's equipment and ingredients when it starts, to fill the copy an affiliate link is for
+    // (GR-09, RP.4.6), as Recipes and Search do. Never inside a request.
+    (commerce, catalog),
 ];
 
 foreach (var service in services)

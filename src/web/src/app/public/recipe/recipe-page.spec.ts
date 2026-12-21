@@ -26,9 +26,10 @@ import { StepTimers } from '../../core/cooking/step-timers';
 import { PreferencesApiService } from '../../services/preferences-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
 import { STRUCTURED_DATA_ID } from './recipe-head';
+import { AffiliatesApiService } from '../../services/affiliates-api.service';
 import { MadeItsApiService } from '../../services/made-its-api.service';
 import { ReviewsApiService } from '../../services/reviews-api.service';
-import { RecipePage, recipePageKey, recipePageResolver } from './recipe-page.resolver';
+import { COOK_PATH, RecipePage, recipePageKey, recipePageResolver } from './recipe-page.resolver';
 import { RecipePageComponent } from './recipe-page.component';
 import { serializeStructuredData } from '../../core/seo/structured-data';
 import { recipeStructuredData } from './recipe-structured-data';
@@ -266,6 +267,21 @@ describe('decodeRecipe', () => {
       decodeRecipe(wire({ tags: { diets: [], allergens: [{ key: 'milk', name: 'Milk', state: 'free-of' }] } })),
     ).toBeNull();
     expect(decodeRecipe(null)).toBeNull();
+  });
+});
+
+describe('the ingredient a line names (RP.4.6)', () => {
+  const keyOf = (structure: unknown) =>
+    decodeRecipe(
+      wire({ ingredientGroups: [{ id: 'g', heading: null, lines: [{ id: 'l', text: '1 egg', structure }] }] }),
+    )?.ingredientGroups[0].lines[0].ingredientKey;
+
+  it('is Catalog’s key where the server is sure of one, and never costs the recipe where it is not', () => {
+    expect(keyOf({ ingredient: { key: 'egg', name: 'egg' }, optional: false })).toBe('egg');
+    expect(keyOf({ ingredient: null })).toBeNull();
+    expect(keyOf(null)).toBeNull();
+    expect(keyOf(undefined)).toBeNull();
+    expect(keyOf({ ingredient: { key: 4 } })).toBeNull();
   });
 });
 
@@ -575,12 +591,13 @@ describe('recipePageResolver', () => {
     });
   }
 
-  const resolve = (slug: string, query: Record<string, string> = {}) =>
+  const resolve = (slug: string, query: Record<string, string> = {}, path = 'recipes/:slug') =>
     TestBed.runInInjectionContext(() =>
       recipePageResolver(
         {
           paramMap: convertToParamMap({ slug }),
           queryParamMap: convertToParamMap(query),
+          routeConfig: { path },
         } as unknown as ActivatedRouteSnapshot,
         {} as RouterStateSnapshot,
       ),
@@ -650,6 +667,34 @@ describe('recipePageResolver', () => {
     expect(page.kind).toBe('ready');
     expect(page.reviews).toBeNull();
     expect(page.madeIts).toBeNull();
+    expect(response.status).toBe(200);
+  });
+
+  it('reads the affiliate links with the page, never in cook mode, and loses only them to a Commerce that is away', async () => {
+    setUp('server');
+    const link = {
+      id: 'l',
+      product: 'Pot',
+      retailer: 'A shop',
+      url: 'https://shop.example.com',
+      subject: 'Dutch oven',
+    };
+    const forRecipe = jasmine.createSpy('forRecipe').and.resolveTo({ ok: true, value: [link] });
+    TestBed.overrideProvider(AffiliatesApiService, { useValue: { forRecipe } });
+    const affiliates = (page: unknown) => (page as Extract<RecipePage, { kind: 'ready' }>).affiliates;
+
+    // GR-09, RP.4.6. In the page the server renders, so the link and its disclosure are there with JavaScript off.
+    expect(affiliates(await resolve('weeknight-chicken-traybake'))).toEqual([link]);
+    expect(forRecipe).toHaveBeenCalledOnceWith(jasmine.objectContaining({ slug: 'weeknight-chicken-traybake' }));
+
+    // Nothing is sold in cook mode, so nothing is even asked.
+    expect(affiliates(await resolve('weeknight-chicken-traybake', { servings: '6' }, COOK_PATH))).toEqual([]);
+    expect(forRecipe).toHaveBeenCalledTimes(1);
+
+    forRecipe.and.resolveTo({ ok: false, problem: NO_ANSWER });
+    const without = await resolve('weeknight-chicken-traybake', { servings: '8' });
+    expect((without as RecipePage).kind).toBe('ready');
+    expect(affiliates(without)).toEqual([]);
     expect(response.status).toBe(200);
   });
 
@@ -846,7 +891,15 @@ describe('RecipePageComponent', () => {
 
   describe('with a recipe', () => {
     beforeEach(
-      () => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null }),
+      () =>
+        (page = {
+          kind: 'ready',
+          recipe: recipe(),
+          readAt: '2026-12-11T15:30:00Z',
+          reviews: null,
+          madeIts: null,
+          affiliates: [],
+        }),
     );
 
     it('opens with one page head: the title, the summary, the dated Tested badge alone and the picture', async () => {
@@ -862,6 +915,40 @@ describe('RecipePageComponent', () => {
       expect(hero.getAttribute('loading')).toBeNull();
       expect(hero.getAttribute('width')).toBe('1600');
       expect(hero.getAttribute('alt')).toBe('A tray of chicken and peppers');
+    });
+
+    it('puts where to buy after the recipe and before the reviews, never beside an ingredient or a step (RP.4.6)', async () => {
+      page = {
+        ...(page as Extract<RecipePage, { kind: 'ready' }>),
+        affiliates: [
+          {
+            id: 'l',
+            product: 'Lodge pan',
+            retailer: 'A shop',
+            url: 'https://shop.example.com/p',
+            subject: 'Sheet pan',
+          },
+        ],
+      };
+      const el = await open();
+      const shop = el.querySelector('pc-affiliate-links')!;
+      const before = (one: Element, other: Element) =>
+        (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+      expect(text(shop.querySelector('h2'))).toBe('Where to buy');
+      expect(text(shop)).toContain('For Sheet pan · Affiliate link, A shop');
+      expect(before(el.querySelector('.lists')!, shop)).toBeTrue();
+      expect(before(shop, el.querySelector('pc-recipe-reviews')!)).toBeTrue();
+      expect(el.querySelector('.lists a[rel*=sponsored], aside a[rel*=sponsored]')).toBeNull();
+
+      // Off paper: only what is marked for it prints (PC-165).
+      expect(shop.closest('.on-paper')).toBeNull();
+      // And nothing about it is told to a crawler as part of the recipe.
+      expect(structuredData()!.textContent).not.toContain('shop.example.com');
+    });
+
+    it('draws no shop card where there is nothing to buy', async () => {
+      expect((await open()).querySelector('pc-affiliate-links')).toBeNull();
     });
 
     it('draws what our kitchen found, in its own words, where there is a verdict (ED-01, RP.4.2)', async () => {
@@ -1161,6 +1248,7 @@ describe('RecipePageComponent', () => {
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
         madeIts: null,
+        affiliates: [],
       };
       const el = await open();
 
@@ -1232,7 +1320,15 @@ describe('RecipePageComponent', () => {
     const facts = (el: HTMLElement) => Array.from(el.querySelectorAll('dl[layout="across"] [pcFact]')).map(fact);
 
     beforeEach(
-      () => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null }),
+      () =>
+        (page = {
+          kind: 'ready',
+          recipe: recipe(),
+          readAt: '2026-12-11T15:30:00Z',
+          reviews: null,
+          madeIts: null,
+          affiliates: [],
+        }),
     );
 
     it('puts the stepper at the top of the ingredients at the count the recipe serves, and says nothing more', async () => {
@@ -1255,6 +1351,7 @@ describe('RecipePageComponent', () => {
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
         madeIts: null,
+        affiliates: [],
       };
       const el = await open();
 
@@ -1368,7 +1465,14 @@ describe('RecipePageComponent', () => {
     });
 
     it('opens scaled when the server read it scaled, and keeps the head and the method as written', async () => {
-      page = { kind: 'ready', recipe: atFive, readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null };
+      page = {
+        kind: 'ready',
+        recipe: atFive,
+        readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
+        madeIts: null,
+        affiliates: [],
+      };
       const el = await open('/recipes/weeknight-chicken-traybake?servings=5');
 
       expect(count(el)).toBe('5');
@@ -1384,7 +1488,14 @@ describe('RecipePageComponent', () => {
   describe('cooking from the page (RP.2.3, RP.2.4, RP.2.5)', () => {
     beforeEach(() => {
       sessionStorage.clear();
-      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null };
+      page = {
+        kind: 'ready',
+        recipe: recipe(),
+        readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
+        madeIts: null,
+        affiliates: [],
+      };
     });
 
     afterEach(() => {
@@ -1433,6 +1544,7 @@ describe('RecipePageComponent', () => {
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
         madeIts: null,
+        affiliates: [],
       };
       await harness.navigateByUrl('/recipes/other-recipe');
       harness.fixture.detectChanges();
@@ -1527,7 +1639,15 @@ describe('RecipePageComponent', () => {
     };
 
     beforeEach(
-      () => (page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null }),
+      () =>
+        (page = {
+          kind: 'ready',
+          recipe: recipe(),
+          readAt: '2026-12-11T15:30:00Z',
+          reviews: null,
+          madeIts: null,
+          affiliates: [],
+        }),
     );
 
     it('starts on the system the recipe is written in, beside the stepper, and asks for nothing', async () => {
@@ -1621,6 +1741,7 @@ describe('RecipePageComponent', () => {
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
         madeIts: null,
+        affiliates: [],
       };
       const el = await open();
 
@@ -1664,6 +1785,7 @@ describe('RecipePageComponent', () => {
         readAt: '2026-12-11T15:30:00Z',
         reviews: null,
         madeIts: null,
+        affiliates: [],
       };
       await open('/recipes/weeknight-chicken-traybake?units=us');
       await settle();
@@ -1672,7 +1794,14 @@ describe('RecipePageComponent', () => {
       harness.fixture.destroy();
       TestBed.resetTestingModule();
       startSession = { status: 'signed-out' };
-      page = { kind: 'ready', recipe: recipe(), readAt: '2026-12-11T15:30:00Z', reviews: null, madeIts: null };
+      page = {
+        kind: 'ready',
+        recipe: recipe(),
+        readAt: '2026-12-11T15:30:00Z',
+        reviews: null,
+        madeIts: null,
+        affiliates: [],
+      };
       await open();
       await settle();
       expect(reads).toEqual([]);

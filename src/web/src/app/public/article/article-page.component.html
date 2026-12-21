@@ -83,6 +83,10 @@
             }
           }
         </ul>
+      } @else if (group.kind === 'products') {
+        <!-- What the writer placed here, read from Commerce when this page rendered, with its disclosure in the same card
+             (GR-09, RP.4.6). -->
+        <pc-affiliate-links [links]="linksOf(group.blocks)" />
       } @else {
         @for (block of group.blocks; track $index) {
           @switch (block.kind) {

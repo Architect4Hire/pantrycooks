@@ -17,7 +17,9 @@ import { RecipeBoxStore } from '../../core/recipe-box/recipe-box.store';
 import { canonicalUrl } from '../../core/seo/canonical';
 import { PageHead } from '../../core/seo/page-head';
 import { SITE_NAME, StructuredDataAuthor, articleStructuredData } from '../../core/seo/structured-data';
+import { AffiliateLink } from '../../models/affiliate.models';
 import { ArticleBlock } from '../../models/article.models';
+import { AffiliateLinksComponent } from '../../shared/affiliate-links/affiliate-links.component';
 import { contributorPath } from '../contributor/contributor-words';
 import { RecipePictureComponent } from '../recipe/recipe-picture.component';
 import { DIFFICULTY_WORDS, minutesWords, ratingCountWords } from '../recipe/recipe-words';
@@ -49,6 +51,7 @@ import { articlePath, bylineWords, publishedWords } from './article-words';
     PcNoticeComponent,
     PcPageHeadComponent,
     PcRecipeCardComponent,
+    AffiliateLinksComponent,
     RecipePictureComponent,
   ],
   providers: [PageHead],
@@ -85,33 +88,41 @@ export class ArticlePageComponent {
     return outcome.kind === 'ready' ? outcome.cards : {};
   });
 
+  /** The affiliate link of each product, by id, as Commerce answered it when the page rendered (GR-09, RP.4.6). */
+  private readonly products = computed(() => {
+    const outcome = this.outcome();
+    return outcome.kind === 'ready' ? outcome.products : {};
+  });
+
   /**
-   * The blocks the page draws: every one but a recipe whose card Search did not answer for. A card nobody may read
-   * is left out rather than drawn as a gap, which is also what happens to a recipe that has left the public.
+   * The blocks the page draws: every one but a recipe whose card Search did not answer for, and a product whose link
+   * Commerce did not. A card nobody may read is left out rather than drawn as a gap, which is also what happens to a
+   * recipe that has left the public and a link an editor has turned off.
    */
   protected readonly blocks = computed<readonly ArticleBlock[]>(() => {
     const cards = this.cards();
-    return (this.article()?.blocks ?? []).filter(
-      (block) => block.kind !== 'recipe' || (block.recipeId !== null && block.recipeId in cards),
-    );
+    const products = this.products();
+    return (this.article()?.blocks ?? []).filter((block) => {
+      if (block.kind === 'recipe') return block.recipeId !== null && block.recipeId in cards;
+      if (block.kind === 'product') return block.affiliateLinkId !== null && block.affiliateLinkId in products;
+      return true;
+    });
   });
 
   /**
    * The blocks as the page lays them out: a run of recipe blocks is **one** group, so a roundup's cards fill the
-   * grid's columns side by side instead of each sitting alone in a half-width track.
+   * grid's columns side by side instead of each sitting alone in a half-width track — and a run of products is one card
+   * under one disclosure.
    */
   protected readonly groups = computed<readonly ArticleGroup[]>(() => {
     const groups: ArticleGroup[] = [];
 
     for (const block of this.blocks()) {
       const last = groups.at(-1);
+      const kind = block.kind === 'recipe' ? 'recipes' : block.kind === 'product' ? 'products' : 'block';
 
-      if (block.kind === 'recipe' && last?.kind === 'recipes') {
-        last.blocks.push(block);
-        continue;
-      }
-
-      groups.push(block.kind === 'recipe' ? { kind: 'recipes', blocks: [block] } : { kind: 'block', blocks: [block] });
+      if (kind !== 'block' && last?.kind === kind) last.blocks.push(block);
+      else groups.push({ kind, blocks: [block] });
     }
 
     return groups;
@@ -148,6 +159,12 @@ export class ArticlePageComponent {
   /** One card, as the block's recipe id names it. */
   protected card(block: ArticleBlock) {
     return block.recipeId === null ? null : (this.cards()[block.recipeId] ?? null);
+  }
+
+  /** A run of products as the links Commerce answered for them, in the article's order. */
+  protected linksOf(blocks: readonly ArticleBlock[]): readonly AffiliateLink[] {
+    const products = this.products();
+    return blocks.flatMap((block) => (block.affiliateLinkId ? (products[block.affiliateLinkId] ?? []) : []));
   }
 
   constructor() {
@@ -208,8 +225,8 @@ export class ArticlePageComponent {
   }
 }
 
-/** One run of the page's layout: a single block, or a run of recipe cards that share one grid. */
+/** One run of the page's layout: a single block, a run of recipe cards in one grid, or a run of products in one card. */
 interface ArticleGroup {
-  readonly kind: 'block' | 'recipes';
+  readonly kind: 'block' | 'recipes' | 'products';
   readonly blocks: ArticleBlock[];
 }

@@ -11,12 +11,14 @@ namespace PantryCooks.Editorial.Domain.Managers.Articles;
 /// <param name="Items">A list's items. Ignored on every other kind.</param>
 /// <param name="Ordered">Whether a list is numbered. Ignored on every other kind.</param>
 /// <param name="RecipeId">The recipe a card is drawn for. Ignored on every other kind.</param>
+/// <param name="AffiliateLinkId">The affiliate link a product is drawn from (RP.4.6). Ignored on every other kind.</param>
 public sealed record ArticleBlockViewModel(
     string? Kind,
     string? Text,
     IReadOnlyList<string>? Items,
     bool? Ordered,
-    Guid? RecipeId);
+    Guid? RecipeId,
+    Guid? AffiliateLinkId = null);
 
 /// <summary>
 /// What an article is saved as (ED-02, RP.4.4): its own head and its whole body, from the version the caller read.
@@ -46,19 +48,24 @@ public sealed record SaveArticleViewModel(
 /// draws from the kind and never guesses.
 /// </summary>
 /// <param name="Kind">One of <c>ArticleBlockKinds</c>.</param>
-/// <param name="Text">The heading, the paragraph or the aside; null on a list and a recipe.</param>
+/// <param name="Text">The heading, the paragraph or the aside; null on a list, a recipe and a product.</param>
 /// <param name="Items">A list's items, in order; null on every other kind.</param>
 /// <param name="Ordered">Whether a list is numbered; null on every other kind.</param>
 /// <param name="RecipeId">
 /// The recipe a card is drawn for; null on every other kind. <b>The id and nothing else</b>: the title, the rating
 /// and the picture are Search's to answer when the page renders (the prompt's restriction).
 /// </param>
+/// <param name="AffiliateLinkId">
+/// The affiliate link a product is drawn from (GR-09, RP.4.6); null on every other kind. The id and nothing else: the
+/// product, the shop and the address are Commerce's to answer when the page renders.
+/// </param>
 public sealed record ArticleBlockServiceModel(
     string Kind,
     string? Text,
     IReadOnlyList<string>? Items,
     bool? Ordered,
-    Guid? RecipeId);
+    Guid? RecipeId,
+    Guid? AffiliateLinkId = null);
 
 /// <summary>One article as the desk reads it: the piece, the editor's last words, and the body.</summary>
 /// <param name="Item">The piece — its title, its address, its standfirst, its state, its byline and its moves.</param>

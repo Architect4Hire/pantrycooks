@@ -292,7 +292,7 @@ public class AdminAuditRecordingTests
         // moderators (RP.3.2) and the editorial desk (AD-01, RP.4.1) — and nothing is declared for a service with no
         // route.
         Assert.Equal(
-            ["catalog", "community", "editorial", "recipes"],
+            ["catalog", "commerce", "community", "editorial", "recipes"],
             AdminAuditActions.All.Values.Select(action => action.Service).Distinct().Order(StringComparer.Ordinal));
     }
 }

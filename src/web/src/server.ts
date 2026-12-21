@@ -87,6 +87,7 @@ const recipesApiOrigin = serviceOrigin('recipes-api');
 const searchApiOrigin = serviceOrigin('search-api');
 const communityApiOrigin = serviceOrigin('community-api');
 const editorialApiOrigin = serviceOrigin('editorial-api');
+const commerceApiOrigin = serviceOrigin('commerce-api');
 
 /**
  * The one origin every canonical URL is written on (RP.1.12, PC-171): `SSR_CANONICAL_ORIGIN`, which the AppHost sets
@@ -349,6 +350,7 @@ app.use((req, res, next) => {
     searchApiOrigin,
     communityApiOrigin,
     editorialApiOrigin,
+    commerceApiOrigin,
     canonicalOrigin,
   };
   angularApp

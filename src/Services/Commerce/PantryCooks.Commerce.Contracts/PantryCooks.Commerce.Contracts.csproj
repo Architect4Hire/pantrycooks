@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What other parts of PantryCooks may know about Commerce: its name, which is its token audience; the kinds of thing
+    an affiliate link is for; and its answer to an account's deletion. No link itself: a page reads those from
+    Commerce's public API, and an article holds a link's id and nothing else (GR-09, RP.4.6).
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

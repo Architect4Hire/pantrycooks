@@ -36,6 +36,7 @@ import { CheckOff } from '../../core/cooking/check-off';
 import { CookingPlatform } from '../../core/cooking/cooking-platform';
 import { StepTimers, TimerTarget } from '../../core/cooking/step-timers';
 import { AllergenState, DietState, MeasuringSystem, Recipe, RecipeStep } from '../../models/recipe.models';
+import { AffiliateLinksComponent } from '../../shared/affiliate-links/affiliate-links.component';
 import { IngredientChecklistComponent } from '../../shared/cooking/ingredient-checklist.component';
 import { TimersTrayComponent } from '../../shared/cooking/timers-tray.component';
 import { PreferencesApiService } from '../../services/preferences-api.service';
@@ -123,6 +124,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     PcSheetComponent,
     PcTimerButtonComponent,
     PcTopicCardComponent,
+    AffiliateLinksComponent,
     IngredientChecklistComponent,
     TimersTrayComponent,
     KitchenPanelComponent,
@@ -282,6 +284,12 @@ export class RecipePageComponent {
   protected readonly madeIts = computed(() => {
     const page = this.page();
     return page.kind === 'ready' ? page.madeIts : null;
+  });
+
+  /** The affiliate links for what the recipe uses (GR-09, RP.4.6); none draws no card. */
+  protected readonly affiliates = computed(() => {
+    const page = this.page();
+    return page.kind === 'ready' ? page.affiliates : [];
   });
 
   protected readonly readAt = computed(() => {

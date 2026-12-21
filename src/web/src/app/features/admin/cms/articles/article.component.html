@@ -113,7 +113,7 @@
       <pc-empty-state
         illustration="article"
         title="Nothing written yet"
-        description="Add a heading, a paragraph, a list, an aside, or a recipe card."
+        description="Add a heading, a paragraph, a list, an aside, a recipe card or a product."
       />
     }
 
@@ -212,6 +212,55 @@
                 }
               }
             }
+            @case ('product') {
+              @if (productOf(block); as link) {
+                <p class="block-recipe">
+                  {{ link.product }} <span class="block-recipe-slug">{{ link.retailer }}, for {{ link.subject }}</span>
+                </p>
+              } @else if (block.affiliateLinkId) {
+                <p class="block-recipe block-recipe-unread">
+                  This link has been turned off, or could not be read just now. The page draws nothing for a link that
+                  is off.
+                </p>
+              } @else {
+                <p class="block-recipe block-recipe-unread">No product chosen yet.</p>
+              }
+
+              @if (editable()) {
+                @if (picking() === at) {
+                  <pc-field
+                    [forId]="'article-product-' + at"
+                    label="Find a link"
+                    hint="By product, shop, or what it is for. An editor adds links on the affiliate links page."
+                    [error]="fieldError()('blocks[' + at + '].affiliateLinkId')"
+                  >
+                    <pc-combobox
+                      [inputId]="'article-product-' + at"
+                      placeholder="Dutch oven"
+                      [options]="productOptions()"
+                      [filterLocally]="false"
+                      [value]="productQuery()"
+                      (valueChange)="findProducts($event)"
+                      (selectedChange)="chooseProduct($event)"
+                    />
+                  </pc-field>
+                  @if (searchFailed()) {
+                    <pc-notice tone="warning" role="status">
+                      The links could not be searched just now. Nothing is wrong with what you typed; try again in a
+                      moment.
+                    </pc-notice>
+                  }
+                  <button pcButton variant="text" size="sm" type="button" (click)="closePicker()">Cancel</button>
+                } @else {
+                  @if (fieldError()('blocks[' + at + '].affiliateLinkId'); as refused) {
+                    <pc-notice tone="error">{{ refused }}</pc-notice>
+                  }
+                  <button pcButton variant="secondary" size="sm" type="button" (click)="openPicker(at)">
+                    {{ block.affiliateLinkId ? 'Choose another product' : 'Choose a product' }}
+                  </button>
+                }
+              }
+            }
             @case ('list') {
               @if (editable()) {
                 <pc-switch
@@ -280,7 +329,7 @@
 
     @if (editable()) {
       <div class="body-actions">
-        <!-- One button per kind, rather than a menu: there are five, and each says exactly what it does. -->
+        <!-- One button per kind, rather than a menu: there are six, and each says exactly what it does. -->
         <div class="body-add" role="group" aria-label="Add a block">
           @for (kind of kinds; track kind) {
             <button pcButton variant="secondary" size="sm" type="button" (click)="add(kind)">

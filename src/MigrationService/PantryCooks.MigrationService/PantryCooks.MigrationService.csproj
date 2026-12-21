@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\ServiceDefaults\PantryCooks.ServiceDefaults\PantryCooks.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Services\Ai\PantryCooks.Ai.Domain\PantryCooks.Ai.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Catalog\PantryCooks.Catalog.Domain\PantryCooks.Catalog.Domain.csproj" />
+    <ProjectReference Include="..\..\Services\Commerce\PantryCooks.Commerce.Domain\PantryCooks.Commerce.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Community\PantryCooks.Community.Domain\PantryCooks.Community.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Editorial\PantryCooks.Editorial.Domain\PantryCooks.Editorial.Domain.csproj" />
     <ProjectReference Include="..\..\Services\Identity\PantryCooks.Identity.Domain\PantryCooks.Identity.Domain.csproj" />

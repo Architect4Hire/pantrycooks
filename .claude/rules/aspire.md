@@ -50,7 +50,7 @@ infrastructure in manual setup scripts or developer-specific configuration.
   starts degraded and recovers (`.claude/rules/services.md`, Operation).
 - A service's `Worker` is declared with `AddPantryWorker`: the same database, Service Bus and **the same credential**
   as its Api, because it is the same service asking, and no endpoint at all, because it answers no request.
-- SSR references the services whose public read APIs it renders (Recipes, Search, Community, and Editorial since RP.4.3's contributor page and RP.4.4's article) — no database,
+- SSR references the services whose public read APIs it renders (Recipes, Search, Community, Editorial since RP.4.3's contributor page and RP.4.4's article, and Commerce since RP.4.6's affiliate links) — no database,
   Service Bus, signing key or session secret.
 - Gateway waits for every service it routes to, Web and SSR.
 - Workers wait for their queues/stores and the MigrationService.

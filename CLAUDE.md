@@ -98,7 +98,7 @@ The same stack as CreatorPantry:
 | Community | `community` | ratings, reviews, tweaks, made-its, public profiles, Q&A, comments, follows, collections, moderation queue |
 | Editorial | `editorial` | CMS workflow, articles and the blocks they are built from, the test kitchen's verdict on a recipe, contributors and bylines, menus, hubs, newsletter content |
 | Household | `household` | households, membership, pantry, pantry match, shopping lists, meal plans, real-time sync |
-| Commerce | `commerce` | grocery partners, cart hand-off, affiliates, sponsored, ads, premium (Stripe), entitlements |
+| Commerce | `commerce` | affiliate links for equipment and ingredients, grocery partners, cart hand-off, sponsored, ads, premium (Stripe), entitlements |
 | AI | `ai` | AI gateway, prompts, metering, every AI task |
 | Media | `media` | uploads, renditions, video |
 | Notifications | `notifications` | notification center, push, email, newsletter sending |

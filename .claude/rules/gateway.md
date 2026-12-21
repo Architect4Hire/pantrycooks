@@ -43,7 +43,9 @@ directly.
   the blocks it is built from are written — every move through the workflow stays on `…/items`, because
   there is one state machine and one route to take a piece along it) and `/api/v1/admin/editorial/audit` (RP.3.1, `PlatformAdmin`'s read of this
   service's admin audit log), both on the account limit — Editorial's public reads are a contributor's page (RP.4.3),
-  an article's (RP.4.4) and the articles' part of the sitemap (RP.4.4); `/api/v1/households/{slug}/grocery` → Commerce;
+  an article's (RP.4.4) and the articles' part of the sitemap (RP.4.4); `/api/v1/affiliates` (RP.4.6, the affiliate links a recipe or an article shows, anonymous and on
+  the public-read limit) and `/api/v1/admin/commerce` (RP.4.6, the desk's affiliate links, and `PlatformAdmin`'s read of
+  this service's admin audit log, on the account limit) → Commerce; `/api/v1/households/{slug}/grocery` → Commerce;
   `/api/v1/households/**` → Household; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity
   (`/api/v1/account/consent-policy`, which every visitor's banner reads, on the public-read limit);
