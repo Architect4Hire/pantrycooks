@@ -16,7 +16,8 @@ where `.claude/rules/services.md` allows a synchronous read, and are versioned a
   desk, which a byline links to only while the desk has published it), `/api/v1/search/...` (RP.4.4's
   `…/recipes/cards?ids=` among them, which a page that already knows its recipes reads its cards from),
   `/api/v1/ads/slots` (RP.4.7, a page's ad slots), `/api/v1/affiliates/...` (RP.4.6, the affiliate links for what a recipe uses, or by id for an article).
-- Household data: `/api/v1/households/{householdSlug}/...` (pantry, lists, plans, grocery).
+- Household data: `/api/v1/households` (the caller's own, RP.5.1) and `/api/v1/households/{householdSlug}/...` (its people
+  and invitations, pantry, lists, plans, grocery). A member is named by a member id, never an account id.
 - Account data: `/api/v1/me/...` (recipe box, notes, preferences, notifications, submissions, saved searches,
   reports and blocks).
 - Moderation, CMS and admin: `/api/v1/admin/...`, role-gated; machine operations: `/api/v1/ops/...`.

@@ -4087,7 +4087,7 @@ Core Web Vitals reported before and after; report anything that differs from wha
 
 # Phase 5 — Lists, planning and the MVP gate
 
-## RP.5.1 Households — MVP (moved from v1)
+## RP.5.1 Households — MVP (moved from v1) — done
 
 ```text
 SCOPE: First prompt in the Household service: create it with the add-service skill (projects, schema, topology,
@@ -4101,6 +4101,26 @@ UTILIZATION: workspace-isolation-auditor (household) after implementation.
 BEHAVIOR: Inspect what exists; show the tenancy rule and invite flow; wait for approval; implement; verify with
 two-household isolation tests; report anything that differs from what was asked.
 ```
+
+- Delivered: the **Household service**, and the scope everything a household owns will be filtered to. The decisions are in
+  `docs/architecture-decisions/rp-5-1-households.md` (PC-407..PC-413). The owner was shown the tenancy rule and the invite
+  flow before implementation and chose on four questions: an invitation is good for **one person, once** (PC-409); an
+  owner **hands over before leaving** (PC-411); a **personal household is never shared** (PC-407); and people are known by
+  **a name they choose** in each household (PC-410).
+- The rest: a household is entered once per request, from its slug and the caller's own membership (PC-408); Identity
+  publishes its first event about a new account, and the first read makes a personal household for everybody who had none
+  (PC-413); Household sends its own invitations, so the SMTP code moved from Identity into a shared building block (PC-412);
+  and `/app/households`, a page for each, and `/app/households/join`.
+- Differs from the prompt: **it names one service and touches two**. A household can also be renamed, a member can change
+  their own name in it, and the owner can hand it over, none of which it asked for and each of which it needs. A
+  deleted owner's household passes to its longest-standing member, because there is nobody left to ask.
+- Review: `@household-isolation-auditor` and `@service-boundary-auditor` found no leak and no blocker. An owner handing over to
+  themselves, a double accept and a burst past the daily allowance are fixed. A real SQL Server found what neither
+  reviewer nor SQLite did: an account erased while it was joining kept its place, with Azure SQL's default isolation.
+- Verified: Household **70** tests, Identity **165**, Platform **279**, BuildingBlocks 217, and the web's **629** app specs and
+  624 library specs. Also run on a real SQL Server 2025, races included, and in a browser with two people, from an emailed
+  invitation to leaving. **Not run:** the live AppHost, for want of memory beside a developer's running one, so
+  `HouseholdJourneyTests` compiles and has never executed.
 
 ## RP.5.2 Add a recipe to a list — MVP
 

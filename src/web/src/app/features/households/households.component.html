@@ -1,0 +1,101 @@
+<pc-page-head
+  heading="Your households"
+  lede="A household is who you share with. One is yours alone; make another for the people you cook and shop with."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  @if (listState() === 'ready' && mayAddMore()) {
+    <button pcPageHeadActions pcButton type="button" (click)="startCreating()">Create a household</button>
+  }
+</pc-page-head>
+
+<pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+
+<pc-list-shell
+  heading="Households you are in"
+  loadingLayout="cards"
+  [state]="listState()"
+  [errorMessage]="problem()?.title ?? ''"
+>
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid minColumn="18rem">
+    @for (household of households(); track household.slug) {
+      <li>
+        <pc-card>
+          <article class="household">
+            <h3 class="name">
+              <a [routerLink]="['/households', household.slug]">{{ household.name }}</a>
+            </h3>
+            <p class="people pc-muted">{{ peopleWords(household) }}</p>
+            @if (household.kind === 'personal') {
+              <pc-badge>Personal</pc-badge>
+            } @else {
+              <pc-badge [tone]="household.role === 'owner' ? 'success' : 'neutral'">{{
+                roleWords[household.role]
+              }}</pc-badge>
+            }
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+</pc-list-shell>
+
+<pc-dialog
+  [open]="creating()"
+  title="Create a household"
+  description="You will own it. Invite people once it is made."
+  (closed)="creating.set(false)"
+>
+  <form id="create-household" class="form" novalidate (submit)="$event.preventDefault(); create()">
+    <div role="alert">
+      @if (refusal(); as said) {
+        <pc-notice tone="error">{{ said }}</pc-notice>
+      }
+    </div>
+    <pc-field
+      label="Household name"
+      forId="household-name"
+      hint="What you call it: a family name, a street, a flat."
+      [required]="true"
+      [error]="errorOf('name')"
+    >
+      <input
+        id="household-name"
+        name="name"
+        type="text"
+        autocomplete="off"
+        [attr.maxlength]="limits.name"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+      />
+    </pc-field>
+    <pc-field
+      label="Your name here"
+      forId="household-your-name"
+      hint="What the others will see. They never see your email address."
+      [required]="true"
+      [error]="errorOf('yourName')"
+    >
+      <input
+        id="household-your-name"
+        name="yourName"
+        type="text"
+        autocomplete="nickname"
+        [attr.maxlength]="limits.memberName"
+        [ngModel]="yourName()"
+        (ngModelChange)="yourName.set($event)"
+      />
+    </pc-field>
+  </form>
+  <ng-container pcDialogActions>
+    <button pcButton variant="secondary" type="button" (click)="creating.set(false)">Cancel</button>
+    <button pcButton type="submit" form="create-household" [busy]="saving()" [attr.aria-disabled]="saving() || null">
+      {{ saving() ? 'Creating…' : 'Create the household' }}
+    </button>
+  </ng-container>
+</pc-dialog>

@@ -1,0 +1,212 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PantryCooks.BuildingBlocks.Auth;
+using PantryCooks.BuildingBlocks.Messaging;
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Household.Api.Consumers;
+using PantryCooks.Household.Domain;
+using PantryCooks.Household.Domain.Facade;
+using PantryCooks.Household.Domain.Gateways.Mail;
+using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Identity.Contracts;
+
+namespace PantryCooks.Household.Tests.Support;
+
+/// <summary>
+/// The Household domain on in-memory SQLite. Each call runs in a fresh scope as one person's one request, entering the
+/// household by its slug exactly as a route does.
+/// </summary>
+public sealed class HouseholdHost : IAsyncDisposable
+{
+    private HouseholdHost(ServiceTestHost<HouseholdDbContext> host, TestCaller caller, RecordingMail mail) =>
+        (Host, Caller, Mail) = (host, caller, mail);
+
+    public ServiceTestHost<HouseholdDbContext> Host { get; }
+
+    public TestCaller Caller { get; }
+
+    internal RecordingMail Mail { get; }
+
+    public static async Task<HouseholdHost> CreateAsync(Action<HouseholdOptions>? configure = null)
+    {
+        var caller = new TestCaller();
+        var mail = new RecordingMail();
+        return new(
+            await ServiceTestHost<HouseholdDbContext>.CreateAsync(
+                HouseholdDomain.ServiceName,
+                services =>
+                {
+                    HouseholdDomain.AddHouseholds(services);
+                    services.Configure<HouseholdOptions>(options => configure?.Invoke(options));
+                    services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
+                    services.Replace(ServiceDescriptor.Singleton<IInvitationMailGateway>(mail));
+                    services.AddScoped<AccountRegisteredConsumer>();
+                    services.AddScoped<AccountDeletionRequestedConsumer>();
+                },
+                messaging => messaging
+                    .Subscribe<AccountRegisteredV1, AccountRegisteredConsumer>()
+                    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
+            caller,
+            mail);
+    }
+
+    /// <summary>One request by <paramref name="account"/> that is about no household.</summary>
+    public Task<T> AsAsync<T>(Guid account, Func<IServiceProvider, Task<T>> request)
+    {
+        Caller.SignedIn(account);
+        return Host.InScopeAsync(request);
+    }
+
+    /// <summary>One request by <paramref name="account"/> on a route of the household at <paramref name="slug"/>.</summary>
+    public Task<OperationResult<T>> InAsync<T>(Guid account, string slug, Func<IServiceProvider, Task<OperationResult<T>>> request) =>
+        AsAsync(account, async provider =>
+        {
+            var entered = await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(slug, CancellationToken.None);
+            return entered.Succeeded ? await request(provider) : entered.Error;
+        });
+
+    public async Task<OperationResult> InAsync(Guid account, string slug, Func<IServiceProvider, Task<OperationResult>> request) =>
+        await AsAsync(account, async provider =>
+        {
+            var entered = await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(slug, CancellationToken.None);
+            return entered.Succeeded ? await request(provider) : entered;
+        });
+
+    public Task<OperationResult<HouseholdServiceModel>> Read(Guid account, string slug) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IHouseholdFacade>().GetAsync(CancellationToken.None));
+
+    public Task<OperationResult<HouseholdServiceModel>> Remove(Guid account, string slug, Guid memberId) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IHouseholdFacade>().RemoveMemberAsync(memberId, CancellationToken.None));
+
+    public Task<OperationResult<HouseholdServiceModel>> HandOver(Guid account, string slug, Guid memberId) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IHouseholdFacade>().HandOverAsync(memberId, CancellationToken.None));
+
+    public Task<OperationResult> Leave(Guid account, string slug) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IHouseholdFacade>().LeaveAsync(CancellationToken.None));
+
+    public Task<OperationResult<HouseholdServiceModel>> Rename(Guid account, string slug, string? name, int version = 1) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IHouseholdFacade>()
+            .RenameAsync(new RenameHouseholdViewModel(version, name), CancellationToken.None));
+
+    public Task<OperationResult<HouseholdServiceModel>> RenameYourself(Guid account, string slug, string? name) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IHouseholdFacade>()
+            .RenameYourselfAsync(new RenameYourselfViewModel(name), CancellationToken.None));
+
+    public Task<OperationResult<InvitationMadeServiceModel>> Invite(Guid account, string slug, string? email = null) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IInvitationFacade>()
+            .CreateAsync(new CreateInvitationViewModel(email), CancellationToken.None));
+
+    public Task<OperationResult> Cancel(Guid account, string slug, Guid invitationId) =>
+        InAsync(account, slug, provider => provider.GetRequiredService<IInvitationFacade>()
+            .CancelAsync(invitationId, CancellationToken.None));
+
+    public Task<OperationResult<InvitationPreviewServiceModel>> Preview(Guid account, string? token) =>
+        AsAsync(account, provider => provider.GetRequiredService<IInvitationFacade>()
+            .PreviewAsync(new InvitationTokenViewModel(token), CancellationToken.None));
+
+    public Task<OperationResult<HouseholdServiceModel>> Accept(Guid account, string? token, string? name = "Sam") =>
+        AsAsync(account, provider => provider.GetRequiredService<IInvitationFacade>()
+            .AcceptAsync(new AcceptInvitationViewModel(token, name), CancellationToken.None));
+
+    public Task<OperationResult<HouseholdServiceModel>> Create(Guid account, string? name = "The Felkins", string? yourName = "Robert") =>
+        AsAsync(account, provider => provider.GetRequiredService<IHouseholdFacade>()
+            .CreateAsync(new CreateHouseholdViewModel(name, yourName), CancellationToken.None));
+
+    public async Task<IReadOnlyList<HouseholdSummaryServiceModel>> ListAsync(Guid account)
+    {
+        var listed = await AsAsync(account, provider => provider.GetRequiredService<IHouseholdFacade>().ListAsync(CancellationToken.None));
+        Assert.True(listed.Succeeded, listed.Error?.Code);
+        return listed.Value.Households;
+    }
+
+    public async Task<int> SweepAsync()
+    {
+        Caller.Anonymous();
+        return await Host.InScopeAsync(provider => provider.GetRequiredService<IInvitationFacade>().SweepAsync(CancellationToken.None));
+    }
+
+    /// <summary>A shared household with <paramref name="owner"/> in it, which must be made.</summary>
+    public async Task<string> SharedAsync(Guid owner, string name = "The Felkins", string yourName = "Robert") =>
+        Succeeded(await Create(owner, name, yourName)).Slug;
+
+    /// <summary>Invites and accepts, both of which must succeed. The clock moves first, so people join in order.</summary>
+    public async Task<HouseholdMemberServiceModel> JoinedAsync(Guid owner, string slug, Guid account, string name)
+    {
+        Host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var joined = Succeeded(await Accept(account, await LinkTokenAsync(owner, slug), name));
+        return joined.Members.Single(member => member.IsYou);
+    }
+
+    /// <summary>The token of a new link into the household.</summary>
+    public async Task<string> LinkTokenAsync(Guid owner, string slug) =>
+        TokenOf(Succeeded(await Invite(owner, slug)).Link!);
+
+    public static string TokenOf(string link) => link[(link.IndexOf("#token=", StringComparison.Ordinal) + "#token=".Length)..];
+
+    /// <summary>An event of Identity's, delivered through the consumer host with nobody signed in.</summary>
+    public Task<DeliveryResult> RegisteredAsync(Guid account)
+    {
+        Caller.Anonymous();
+        return Host.DeliverAsync(new AccountRegisteredV1(account.ToString(), Host.Clock.UtcNow));
+    }
+
+    public Task<DeliveryResult> DeletedAsync(Guid account)
+    {
+        Caller.Anonymous();
+        return Host.DeliverAsync(new AccountDeletionRequestedV1(account.ToString(), Host.Clock.UtcNow));
+    }
+
+    /// <summary>What the database holds, whoever it belongs to.</summary>
+    internal Task<List<T>> RowsAsync<T>() where T : class =>
+        Host.QueryAsync(context => context.Set<T>().IgnoreQueryFilters().AsNoTracking().ToListAsync());
+
+    public static T Succeeded<T>(OperationResult<T> result)
+    {
+        Assert.True(result.Succeeded, result.Error?.Code);
+        return result.Value!;
+    }
+
+    public static OperationError Refused<T>(OperationResult<T> result, string code, params string[] fields)
+    {
+        Assert.False(result.Succeeded);
+        return Refused(result.Error!, code, fields);
+    }
+
+    public static OperationError Refused(OperationResult result, string code, params string[] fields)
+    {
+        Assert.False(result.Succeeded);
+        return Refused(result.Error!, code, fields);
+    }
+
+    private static OperationError Refused(OperationError error, string code, string[] fields)
+    {
+        Assert.Equal(code, error.Code);
+        Assert.Equal(fields.Order(StringComparer.Ordinal), error.FieldErrors.Keys.Order(StringComparer.Ordinal));
+        return error;
+    }
+
+    public ValueTask DisposeAsync() => Host.DisposeAsync();
+}
+
+/// <summary>The mail server, as a list of what it was given.</summary>
+internal sealed class RecordingMail : IInvitationMailGateway
+{
+    public List<InvitationEmail> Sent { get; } = [];
+
+    /// <summary>When set, the mail server is down.</summary>
+    public bool Down { get; set; }
+
+    public string LinkFor(string token) => $"https://pantrycooks.test/app/households/join#token={token}";
+
+    public Task<bool> SendAsync(InvitationEmail email, CancellationToken cancellationToken)
+    {
+        if (!Down)
+        {
+            Sent.Add(email);
+        }
+
+        return Task.FromResult(!Down);
+    }
+}

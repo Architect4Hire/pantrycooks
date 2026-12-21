@@ -220,9 +220,8 @@ var platform = new PantryPlatform(
 // (.claude/rules/services.md, messaging.md).
 // ---------------------------------------------------------------------------------------------------------
 
-// Identity (RP.0.5): accounts, sign-up, email confirmation and password reset. It publishes no event yet, so it has
-// no topic: a topic is declared with its first subscriber (PC-18), which is Household's (RP.5.1). Its account email
-// goes to `mail`, and the links in it lead to the gateway, the only address a browser knows.
+// Identity (RP.0.5): accounts, sign-up, email confirmation and password reset. Its account email goes to `mail`, and the
+// links in it lead to the gateway, the only address a browser knows.
 var identity = builder.AddPantryService(
     platform, "identity", "../../Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj");
 identity.Api
@@ -461,7 +460,17 @@ bool HasSuppliedDeployment() =>
     builder.Configuration.GetConnectionString("chat") is not null
     || builder.Configuration.GetConnectionString("embeddings") is not null;
 
-PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, commerce, ai];
+// Household (AC-02, RP.5.1): households, the people in them and the invitations into them, which is the scope every
+// shopping list, meal plan and pantry will belong to. It sends its own invitation email through `mail`, as Identity
+// sends account email (PC-33), until Notifications exists; the link in one leads to the gateway. It calls no other
+// service and none calls it.
+var household = builder.AddPantryService(
+    platform, "household", "../../Services/Household/PantryCooks.Household.Api/PantryCooks.Household.Api.csproj");
+household.Api
+    .WithReference(mail).WaitFor(mail)
+    .WithEnvironment("InvitationMail__LinkBaseUrl", gateway.GetEndpoint("https"));
+
+PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, commerce, household, ai];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -495,6 +504,12 @@ identityEvents.AddSubscriber("editorial", ordered: false, "Identity.AccountDelet
 
 // And Commerce, whose admin audit log names who changed each affiliate link (GR-09, RP.4.6).
 identityEvents.AddSubscriber("commerce", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// And Household, which holds the account's place in every household it is in (AC-02, RP.5.1). It is also the first to be
+// told of an account being made, which is when it gives the account a personal household. Unordered: a registration
+// delivered after its own account's deletion finds the tombstone and makes nothing.
+identityEvents.AddSubscriber(
+    "household", ordered: false, "Identity.AccountRegistered.v1", "Identity.AccountDeletionRequested.v1");
 
 // Media answers, and Identity completes the deletion when every participant has.
 var mediaEvents = messaging.AddEventTopic(
@@ -590,6 +605,11 @@ editorialEvents.AddSubscriber("recipes", ordered: false, "Editorial.RecipeTested
 // Commerce answers the deletion, which is what gives `commerce-events` its first subscriber (GR-09, RP.4.6).
 var commerceEvents = messaging.AddEventTopic(
     "commerce", firstSubscriber: "identity", ordered: false, "Commerce.AccountDataErased.v1");
+
+// Household answers the deletion, which is what gives `household-events` its first subscriber (AC-02, RP.5.1).
+// Household.HouseholdMembershipChanged is not declared: its first subscriber is Commerce's grocery projection (PC-18).
+var householdEvents = messaging.AddEventTopic(
+    "household", firstSubscriber: "identity", ordered: false, "Household.AccountDataErased.v1");
 
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).

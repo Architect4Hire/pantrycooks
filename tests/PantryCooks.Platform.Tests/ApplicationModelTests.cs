@@ -41,6 +41,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("editorial-api")]
     [InlineData("editorial-worker")]
     [InlineData("commerce-api")]
+    [InlineData("household-api")]
     [InlineData("clamav")]
     [InlineData("mail")]
     [InlineData("internal-token-signing-key")]
@@ -217,17 +218,19 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     }
 
     [Fact]
-    public async Task Only_identity_is_given_the_mail_server_and_its_links_lead_to_the_gateway()
+    public async Task Only_identity_and_household_are_given_the_mail_server_and_their_links_lead_to_the_gateway()
     {
-        // Account email is Identity's alone until the Notifications service exists (PC-33), and a link in an email
-        // can only lead somewhere a browser can reach: the gateway.
+        // Until the Notifications service exists, account email is Identity's (PC-33) and an invitation is Household's
+        // (AC-02, RP.5.1, PC-412), and nobody else sends anything. A link in an email can only lead somewhere a browser
+        // can reach: the gateway.
         var givenMail = model.Model.Resources
             .Select(resource => resource.Name)
             .Where(name => model.ReferencesOf(name).Contains("mail", StringComparer.Ordinal))
             .ToList();
 
-        Assert.Equal(["identity-api"], givenMail);
+        Assert.Equal(["household-api", "identity-api"], givenMail.Order(StringComparer.Ordinal));
         Assert.Contains("{gateway.bindings.https.", (await EnvironmentOf("identity-api"))["AccountMessages__LinkBaseUrl"], StringComparison.Ordinal);
+        Assert.Contains("{gateway.bindings.https.", (await EnvironmentOf("household-api"))["InvitationMail__LinkBaseUrl"], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -341,8 +344,6 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     {
         // One subscription per consuming service, named for it, with a correlation rule per event type
         // (.claude/rules/messaging.md, "Topology"), and Service Bus's own dead-lettering after ten deliveries.
-        // None today: Identity publishes nothing yet and the samples are gone (RP.0.5). The first subscriber is
-        // Household's to Identity's events (RP.5.1), and every one from then on is held to these rules.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>().ToList();
 
         foreach (var subscription in subscriptions)
@@ -428,8 +429,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
                 "commerce-events/identity",
                 "community-events/identity", "community-events/recipes", "community-events/search",
                 "editorial-events/identity", "editorial-events/recipes",
+                "household-events/identity",
                 "identity-events/ai", "identity-events/catalog", "identity-events/commerce", "identity-events/community",
-                "identity-events/editorial", "identity-events/media", "identity-events/recipes",
+                "identity-events/editorial", "identity-events/household", "identity-events/media",
+                "identity-events/recipes",
                 "media-events/community", "media-events/identity", "media-events/recipes",
                 "recipes-events/community", "recipes-events/identity", "recipes-events/search",
             ],
@@ -447,6 +450,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("identity-events", "editorial", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "commerce", ["Identity.AccountDeletionRequested.v1"]),
             ("commerce-events", "identity", ["Commerce.AccountDataErased.v1"]),
+
+            // Household is told of an account being made as well, which is when it gives the account its personal
+            // household (AC-02, RP.5.1).
+            ("identity-events", "household", ["Identity.AccountDeletionRequested.v1", "Identity.AccountRegistered.v1"]),
+            ("household-events", "identity", ["Household.AccountDataErased.v1"]),
 
             // And Commerce reads what an affiliate link is for: Catalog's equipment and ingredients (GR-09, RP.4.6).
             ("catalog-events", "commerce", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
@@ -675,6 +683,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // given. No affiliate programme is called, so there is no key and no switch.
             "commerce-api", "service-credential-commerce",
 
+            // Household (AC-02, RP.5.1) and its credential: beyond what every service is given, the mail server its
+            // invitations go through.
+            "household-api", "service-credential-household",
+
             // The AI service (RP.3.3): its Api, its Worker — a model call takes seconds and never belongs on a request
             // thread — its credential, and the two model deployments both hosts are given, each one connection string
             // the AppHost composed from the parameters a developer supplied.
@@ -709,6 +721,10 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // And Commerce's (GR-09, RP.4.6): its answer to a deletion, and its copy of Catalog's equipment and
             // ingredients.
             "commerce-events", "commerce-events-identity", "identity-events-commerce", "catalog-events-commerce",
+
+            // And Household's (AC-02, RP.5.1): its answer to a deletion, and Identity's word of an account made or
+            // deleted.
+            "household-events", "household-events-identity", "identity-events-household",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

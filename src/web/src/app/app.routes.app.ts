@@ -30,6 +30,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * `admin/commerce/affiliate-links` (GR-09, RP.4.6) is the desk's library of the links to equipment and ingredients that
  * recipe pages and articles show.
  *
+ * `households` (AC-02, RP.5.1) is who this account shares with: the library of its households, the page of each, and
+ * `households/join`, where an invitation's link leads.
+ *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
  * export and deletion (RP.0.8).
@@ -55,6 +58,33 @@ const pages: Routes = [
     title: 'Your recipe box · PantryCooks',
     canActivate: [signedInGuard],
     loadComponent: () => import('./features/recipe-box/recipe-box.component').then((m) => m.RecipeBoxComponent),
+  },
+  {
+    // Households (AC-02, RP.5.1). `join` has no guard on purpose: the guard would copy the invitation's token into the
+    // sign-in page's query string, so the page asks who is signed in itself. It comes before `:slug`, which it is not.
+    path: 'households',
+    children: [
+      {
+        path: '',
+        title: 'Your households · PantryCooks',
+        canActivate: [signedInGuard],
+        loadComponent: () => import('./features/households/households.component').then((m) => m.HouseholdsComponent),
+      },
+      {
+        path: 'join',
+        title: 'Your invitation · PantryCooks',
+        data: { pageWidth: 'reading' },
+        loadComponent: () =>
+          import('./features/households/join-household.component').then((m) => m.JoinHouseholdComponent),
+      },
+      {
+        path: ':slug',
+        title: 'Household · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { pageWidth: 'reading' },
+        loadComponent: () => import('./features/households/household.component').then((m) => m.HouseholdComponent),
+      },
+    ],
   },
   {
     path: 'account',

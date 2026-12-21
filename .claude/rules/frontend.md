@@ -72,6 +72,10 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   the sentence they wrote, a facts strip of what they have made public, then their recipes, their reviews and their
   check-ins as sections, and the areas collections and badges will fill. Only what a moderator passed, and only
   content that is already public elsewhere.
+- **Households** (AC-02, RP.5.1): `/app/households` is a library of the households this account is in; one household is a
+  detail page at reading width — its people, the owner's invitations, the way out — where a change that takes somebody out,
+  hands over or leaves asks first, in place; and `/app/households/join`, where an invitation's link leads, is a flow of one
+  step. That page has no guard and holds the token in memory, so the token is never in an address a server is sent.
 - **Meal plan** is a library of days; plan generation is a flow.
 - **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
 - **An article** (`/articles/:slug`, RP.4.4) is a detail page at reading width: the page head with the title and the

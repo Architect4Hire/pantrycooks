@@ -20,6 +20,7 @@ public class ServiceBoundaryShapeTests
     private static readonly string[] KnownProjects =
     [
         "src/AppHost/PantryCooks.AppHost/PantryCooks.AppHost.csproj",
+        "src/BuildingBlocks/PantryCooks.BuildingBlocks.Mail/PantryCooks.BuildingBlocks.Mail.csproj",
         "src/BuildingBlocks/PantryCooks.BuildingBlocks.Messaging/PantryCooks.BuildingBlocks.Messaging.csproj",
         "src/BuildingBlocks/PantryCooks.BuildingBlocks.Persistence/PantryCooks.BuildingBlocks.Persistence.csproj",
         "src/BuildingBlocks/PantryCooks.BuildingBlocks.Testing/PantryCooks.BuildingBlocks.Testing.csproj",
@@ -52,6 +53,10 @@ public class ServiceBoundaryShapeTests
         "src/Services/Editorial/PantryCooks.Editorial.Domain/PantryCooks.Editorial.Domain.csproj",
         "src/Services/Editorial/PantryCooks.Editorial.Tests/PantryCooks.Editorial.Tests.csproj",
         "src/Services/Editorial/PantryCooks.Editorial.Worker/PantryCooks.Editorial.Worker.csproj",
+        "src/Services/Household/PantryCooks.Household.Api/PantryCooks.Household.Api.csproj",
+        "src/Services/Household/PantryCooks.Household.Contracts/PantryCooks.Household.Contracts.csproj",
+        "src/Services/Household/PantryCooks.Household.Domain/PantryCooks.Household.Domain.csproj",
+        "src/Services/Household/PantryCooks.Household.Tests/PantryCooks.Household.Tests.csproj",
         "src/Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj",
         "src/Services/Identity/PantryCooks.Identity.Contracts/PantryCooks.Identity.Contracts.csproj",
         "src/Services/Identity/PantryCooks.Identity.Domain/PantryCooks.Identity.Domain.csproj",

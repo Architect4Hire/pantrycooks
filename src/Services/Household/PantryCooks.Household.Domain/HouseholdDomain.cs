@@ -1,0 +1,77 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using PantryCooks.BuildingBlocks.Mail;
+using PantryCooks.BuildingBlocks.Persistence;
+using PantryCooks.BuildingBlocks.Problems;
+using PantryCooks.Household.Domain.Business;
+using PantryCooks.Household.Domain.Data;
+using PantryCooks.Household.Domain.Facade;
+using PantryCooks.Household.Domain.Gateways.Mail;
+using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Household.Domain.Managers.Tenancy;
+
+namespace PantryCooks.Household.Domain;
+
+public static class HouseholdDomain
+{
+    /// <summary>The producer name its events carry: the first segment of <c>Household.AccountDataErased</c>.</summary>
+    public const string ServiceName = "Household";
+
+    /// <summary>The context in the <c>household</c> schema, the service's layers, and the mail server invitations go through.</summary>
+    public static TBuilder AddHouseholdDomain<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.AddServiceDbContext<HouseholdDbContext, TBuilder>(ServiceName);
+        builder.Services.AddOptions<HouseholdOptions>()
+            .Bind(builder.Configuration.GetSection(HouseholdOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddOptions<InvitationMailOptions>()
+            .Bind(builder.Configuration.GetSection(InvitationMailOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // Without a mail server the service still starts, and an owner is given each link to pass on.
+        if (SmtpEndpoint.Parse(builder.Configuration.GetConnectionString(SmtpEndpoint.ConnectionName)) is { } endpoint)
+        {
+            builder.Services.AddSingleton(endpoint);
+        }
+
+        AddHouseholds(builder.Services);
+        return builder;
+    }
+
+    /// <summary>The service's layers. Tests call it beside their own context.</summary>
+    internal static IServiceCollection AddHouseholds(IServiceCollection services)
+    {
+        services.AddOptions<HouseholdOptions>();
+        services.AddOptions<InvitationMailOptions>();
+
+        // One household to a request: the context's filters and every layer read the same instance.
+        services.AddScoped<HouseholdContext>();
+        services.AddScoped<IHouseholdContext>(provider => provider.GetRequiredService<HouseholdContext>());
+
+        services.AddScoped<IHouseholdAccessFacade, HouseholdAccessFacade>();
+        services.AddScoped<IHouseholdFacade, HouseholdFacade>();
+        services.AddScoped<IInvitationFacade, InvitationFacade>();
+        services.AddScoped<IHouseholdAccountFacade, HouseholdAccountFacade>();
+
+        services.AddScoped<IHouseholdBusiness, HouseholdBusiness>();
+        services.AddScoped<IInvitationBusiness, InvitationBusiness>();
+        services.AddScoped<IHouseholdErasureBusiness, HouseholdErasureBusiness>();
+
+        services.AddScoped<IHouseholdDataLayer, HouseholdDataLayer>();
+        services.AddScoped<IInvitationDataLayer, InvitationDataLayer>();
+        services.AddScoped<IHouseholdErasureDataLayer, HouseholdErasureDataLayer>();
+        services.AddScoped<IHouseholdRepository, HouseholdRepository>();
+        services.AddScoped<IInvitationRepository, InvitationRepository>();
+        services.AddScoped<IHouseholdTransactions, HouseholdTransactions>();
+
+        services.AddSingleton<IInvitationMailGateway, InvitationMailGateway>();
+
+        ProblemResults.RegisterCodes(typeof(HouseholdErrorCodes).Assembly);
+        return services;
+    }
+}

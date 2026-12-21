@@ -53,7 +53,9 @@ moderation, not a copy into a public table.
   account from every contributor's page that named it as its own byline while keeping the page — the desk wrote,
   passed and published that page and answers for it, which is the opposite of a cook's own profile and is stated with
   its cost in the account-data list, `rp-4-3-bylines-contributors.md`, PC-379; and by Commerce in RP.4.6, whose admin
-  audit log names who changed each affiliate link, `rp-4-6-affiliate-links.md`, PC-400). A service holding **published** content
+  audit log names who changed each affiliate link, `rp-4-6-affiliate-links.md`, PC-400; and by Household in RP.5.1, which deletes the account's personal household, its
+  place in every shared one and every invitation it made, keeps a shared household for the people still in it, and passes
+  one it owned to whoever has been there longest, `rp-5-1-households.md`, PC-411). A service holding **published** content
   of an account's keeps an author key for the erasure to find it by and does **not** implement `IAccountOwned`,
   whose query filter would hide that content from every anonymous read (PC-88). Where the content outlives its
   author, the erasure clears the key and keeps the row — `AccountErasure.Anonymize` — as Recipes does for a recipe's
@@ -68,14 +70,22 @@ moderation, not a copy into a public table.
   public; never return a draft, a hidden item or a private profile.
 - Never accept `HouseholdId` or `AccountId` from a body, query string, client-controlled header, AI tool argument,
   or background-job payload without revalidation.
+- A household is **entered** (AC-02, RP.5.1, `rp-5-1-households.md`, PC-408). `[HouseholdRoute]` on a controller calls
+  `IHouseholdAccessFacade.EnterAsync` with the route's slug before the body is read, and sets the request's
+  `IHouseholdContext` once; a consumer or a job enters one the same way. A route that names a household without it fails
+  `HouseholdRouteTests`, and a second household in one request is refused. Before one is entered a request sees its own
+  memberships and nothing else. A slug is random and never made from the household's name.
 - Unknown households and households the caller is not a member of both return 404. A private or blocked profile
   returns 404 to anyone who may not see it.
-- Every account has a personal household created with the account. Shared households are created explicitly.
+- Every account has a personal household created with the account — on `Identity.AccountRegistered`, or by the first read
+  for an account that has none (PC-413). It is that account's alone: nobody is invited into it and nobody leaves it
+  (PC-407). Shared households are created explicitly.
 
 ## Persistence
 
-- Every household entity implements the common household-owned contract and has a required indexed `HouseholdId`;
-  every account entity has a required indexed `AccountId`. Both get a global EF Core query filter from the request
+- Every household entity implements `IHouseholdOwned` (`BuildingBlocks.Persistence`) and has a required indexed
+  `HouseholdId`, and its context refuses to save a row for a household the request has not entered. `HouseholdDbContext` is
+  the reference (RP.5.1). Every account entity has a required indexed `AccountId`. Both get a global EF Core query filter from the request
   context.
 - An account-owned entity implements `IAccountOwned` (`BuildingBlocks.Persistence`). Its context takes
   `ICurrentCaller` and filters on the caller's account (no account, no rows), and refuses to save an added or changed
@@ -92,16 +102,25 @@ moderation, not a copy into a public table.
   deletion does to it and what the data export carries, column by column. `AccountDataCoverage` in the service's guard
   tests fails on a table left off, on account data listed as none, and on a column neither exported nor withheld with
   a reason. Identity's `IdentityAccountData` is the reference (`rp-0-8-data-rights.md`, PC-52).
+- An erasure and the requests in flight beside it must see one another. With read-committed snapshot on, which is Azure
+  SQL's default, a read does not wait for a transaction that has not committed, so a tombstone is checked, and an account's
+  rows are found, with an update that changes nothing (RP.5.1). SQLite cannot show the difference.
 - `IgnoreQueryFilters()` is prohibited except in documented migration, erasure, platform-maintenance, moderation
   or **background queue-claim** paths. A queue claim returns identifiers only and the worker resolves and validates
   the household or account through the ordinary path before reading anything else. Every such file is listed in
   `BulkOperationBoundaryTests.Exemptions`.
+  An **invitation token** is the one other: its holder is not in the household yet, so the hash of 256 random bits admits
+  them to that one row (RP.5.1, PC-409).
 - Background jobs resolve and validate their household or account before invoking a facade.
 
 ## Authorization
 
-Household roles are `Member` and `Owner`. Only an `Owner` invites, removes members or deletes the household. A
-member's diets and allergens are shared with the household only with that member's consent.
+Household roles are `Member` and `Owner`, and a household has exactly one owner (RP.5.1, PC-411). Only the owner invites,
+removes members, renames the household or hands it over, and they hand it over before they leave; the last person out
+closes it. A member who asks for one of those gets a 403, since they already know the household is there. Members know one
+another by a name each chose there, never by an account id or an email address (PC-410), and only the owner is told who has
+been invited. An invitation is the owner's to make: one person, once, for a week, with only its token's hash kept
+(PC-409). A member's diets and allergens are shared with the household only with that member's consent.
 
 Platform roles are `Moderator`, `Writer`, `Editor`, `TestKitchen`, `Publisher` and `PlatformAdmin` (the last two of
 the desk's four arrived with AD-01, RP.4.1). None of them implies household membership, and none may read a

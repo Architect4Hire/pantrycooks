@@ -238,6 +238,22 @@ public class GatewayRouteTableTests
     }
 
     [Theory]
+    [InlineData("household", "/api/v1/households/{**catch-all}")]
+    [InlineData("household-my-invitations", "/api/v1/me/household-invitations/{**catch-all}")]
+    public void Households_routes_go_to_household_with_a_user_token_for_it(string routeName, string path)
+    {
+        // .claude/rules/gateway.md: `/api/v1/households/**` and the invitations a person holds → Household (AC-02,
+        // RP.5.1). Nothing of a household is public, so both are on the account limit.
+        var route = ReverseProxy["Routes"]![routeName]!;
+
+        Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());
+        Assert.Equal("household", route["ClusterId"]!.GetValue<string>());
+        Assert.Equal("household", route["Metadata"]!["Service"]!.GetValue<string>());
+        Assert.Equal("account", route["RateLimiterPolicy"]!.GetValue<string>());
+        Assert.Equal("https+http://household-api", ReverseProxy["Clusters"]!["household"]!["Destinations"]!["household"]!["Address"]!.GetValue<string>());
+    }
+
+    [Theory]
     [InlineData("editorial-sitemaps", "/api/v1/sitemaps/articles")]
     [InlineData("recipes-sitemaps", "/api/v1/sitemaps/recipes")]
     public void A_sitemap_route_takes_the_bare_path_a_crawler_file_is_built_from(string routeName, string path)

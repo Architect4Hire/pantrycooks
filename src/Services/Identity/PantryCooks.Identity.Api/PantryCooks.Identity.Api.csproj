@@ -24,6 +24,9 @@
 
     <!-- And Commerce's (GR-09, RP.4.6): its audit log names who changed an affiliate link. -->
     <ProjectReference Include="..\..\Commerce\PantryCooks.Commerce.Contracts\PantryCooks.Commerce.Contracts.csproj" />
+
+    <!-- And Household's (AC-02, RP.5.1): the account's personal household and its place in every shared one. -->
+    <ProjectReference Include="..\..\Household\PantryCooks.Household.Contracts\PantryCooks.Household.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

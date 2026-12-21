@@ -17,5 +17,24 @@
         "nullable": false
       }
     ]
+  },
+  {
+    "eventType": "Identity.AccountRegistered.v1",
+    "kind": "event",
+    "destination": "identity-events",
+    "type": "PantryCooks.Identity.Contracts.AccountRegisteredV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "registeredAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
   }
 ]

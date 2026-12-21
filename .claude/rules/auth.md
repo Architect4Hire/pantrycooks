@@ -87,6 +87,9 @@ partner alone, so two partners cannot correlate one person. No route, contract o
 
 ## Sensitive operations
 
+Who joined, left, was removed from or was handed a household is a row of `household.HouseholdActivity`, written in the
+change's own transaction (RP.5.1, PC-411). It is the members' own doing, so it is not in the admin audit log.
+
 Moderation decisions, editorial workflow transitions, role changes, household member removal, account deletion,
 grocery account connection, payment changes, secret rotation and destructive deletion require explicit policies and
 audit events.

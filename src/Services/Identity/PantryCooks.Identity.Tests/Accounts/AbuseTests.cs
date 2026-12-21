@@ -1,4 +1,5 @@
 using MailKit.Security;
+using PantryCooks.BuildingBlocks.Mail;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;

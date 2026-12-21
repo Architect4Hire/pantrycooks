@@ -1,0 +1,310 @@
+@let read = household();
+
+@if (read) {
+  <pc-page-head
+    [heading]="read.name"
+    [lede]="
+      read.kind === 'personal'
+        ? 'This household is yours alone. Nobody can be invited into it.'
+        : 'The people here share its shopping lists, meal plans and pantry.'
+    "
+  >
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/households">Your households</a>
+    @if (owner()) {
+      <button pcPageHeadActions pcButton variant="secondary" type="button" (click)="startRenaming('household')">
+        Rename
+      </button>
+    }
+  </pc-page-head>
+} @else {
+  <pc-page-head heading="Household">
+    <a pcPageHeadBreadcrumb pcBackLink routerLink="/households">Your households</a>
+  </pc-page-head>
+}
+
+<!-- Present before they have words, so what is said later is announced; one block, so silence takes one gap. -->
+<div>
+  <pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+  <div role="alert">
+    @if (refused()) {
+      <pc-notice tone="error">{{ refused() }}</pc-notice>
+    }
+  </div>
+</div>
+
+@if (loading() && !read) {
+  <div aria-busy="true">
+    <p class="pc-sr-only" role="status">Opening the household.</p>
+    <pc-skeleton shape="block" />
+  </div>
+} @else if (problem(); as why) {
+  <pc-notice tone="error" role="alert">
+    {{ why.title }}
+    @if (why.retry !== 'none') {
+      <button pcButton type="button" variant="text" size="sm" (click)="load()">Try again</button>
+    }
+  </pc-notice>
+} @else if (read) {
+  <pc-topic-card #people heading="People">
+    <ul class="rows">
+      @for (member of read.members; track member.id) {
+        <li>
+          <div class="row">
+            <pc-avatar [decorative]="true" [name]="nameOf(member)" />
+            <p class="who">
+              {{ nameOf(member) }}
+              @if (member.isYou && member.name) {
+                <span class="pc-muted">(you)</span>
+              }
+            </p>
+            @if (shared()) {
+              <pc-badge [tone]="member.role === 'owner' ? 'success' : 'neutral'">{{ roleWords[member.role] }}</pc-badge>
+            }
+            <div class="row-actions">
+              @if (member.isYou) {
+                @if (shared()) {
+                  <button pcButton variant="secondary" size="sm" type="button" (click)="startRenaming('yourself')">
+                    Change your name
+                  </button>
+                }
+              } @else if (owner()) {
+                <button
+                  pcButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="ask({ about: 'make-owner', member })"
+                >
+                  Make owner<span class="pc-sr-only"> ({{ nameOf(member) }})</span>
+                </button>
+                <button pcButton variant="text" size="sm" type="button" (click)="ask({ about: 'remove', member })">
+                  Remove<span class="pc-sr-only"> {{ nameOf(member) }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (isAsking('remove', member)) {
+            <pc-notice tone="warning" role="alert">
+              {{ nameOf(member) }} will no longer see anything in {{ read.name }}. They can come back only with a new
+              invitation.
+            </pc-notice>
+            <div class="pc-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="asking.set(null)">
+                Keep {{ nameOf(member) }}
+              </button>
+              <button
+                pcButton
+                variant="danger"
+                size="sm"
+                type="button"
+                [busy]="busy()"
+                [attr.aria-disabled]="busy() || null"
+                (click)="remove(member)"
+              >
+                Remove {{ nameOf(member) }}
+              </button>
+            </div>
+          }
+          @if (isAsking('make-owner', member)) {
+            <pc-notice tone="warning" role="alert">
+              {{ nameOf(member) }} will invite, remove and rename from now on, and you will be a member. Invitations you
+              have waiting are cancelled.
+            </pc-notice>
+            <div class="pc-actions">
+              <button pcButton variant="secondary" size="sm" type="button" (click)="asking.set(null)">
+                Stay the owner
+              </button>
+              <button
+                pcButton
+                size="sm"
+                type="button"
+                [busy]="busy()"
+                [attr.aria-disabled]="busy() || null"
+                (click)="makeOwner(member)"
+              >
+                Make {{ nameOf(member) }} the owner
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (!shared()) {
+      <p class="words pc-muted">
+        To share with somebody, <a routerLink="/households">create a household</a> and invite them into that one.
+      </p>
+    }
+  </pc-topic-card>
+
+  @if (owner() && shared()) {
+    <pc-topic-card #invitations heading="Invite someone">
+      <div role="alert">
+        @if (inviteRefusal(); as said) {
+          <pc-notice tone="error">{{ said }}</pc-notice>
+        }
+      </div>
+      @if (full()) {
+        <p class="words">This household is full: it holds {{ read.maxMembers }} people.</p>
+      } @else {
+        <p class="words pc-muted">
+          Each invitation lets in one person, once, and lasts a week. Whoever opens it first can use it, so send it only
+          to the person you mean.
+        </p>
+        <form class="invite" novalidate (submit)="$event.preventDefault(); invite('email')">
+          <pc-field label="Their email address" forId="invite-email" [error]="inviteError()">
+            <input
+              id="invite-email"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="off"
+              [attr.maxlength]="limits.email"
+              [ngModel]="email()"
+              (ngModelChange)="email.set($event)"
+            />
+          </pc-field>
+          <div class="pc-actions">
+            <button
+              pcButton
+              type="submit"
+              [busy]="inviting() === 'email'"
+              [attr.aria-disabled]="inviting() !== null || null"
+            >
+              {{ inviting() === 'email' ? 'Sending…' : 'Send an invitation' }}
+            </button>
+            <button
+              pcButton
+              variant="secondary"
+              type="button"
+              [busy]="inviting() === 'link'"
+              [attr.aria-disabled]="inviting() !== null || null"
+              (click)="invite('link')"
+            >
+              {{ inviting() === 'link' ? 'Making a link…' : 'Make a link instead' }}
+            </button>
+          </div>
+        </form>
+      }
+
+      <pc-notice tone="success" role="status" [quiet]="inviteNotice() === ''">{{ inviteNotice() }}</pc-notice>
+
+      @if (link(); as made) {
+        <pc-field label="Link to pass on" forId="invite-link" hint="Copy it now: we cannot show it again.">
+          <input #linkField id="invite-link" type="text" readonly [value]="made" (focus)="linkField.select()" />
+        </pc-field>
+        <div class="pc-actions">
+          <button pcButton variant="secondary" size="sm" type="button" (click)="copy(made, linkField)">
+            Copy the link
+          </button>
+          <span role="status">{{ copied() }}</span>
+        </div>
+      }
+
+      @if (read.invitations.length > 0) {
+        <h3 class="waiting">Waiting to be used</h3>
+        <ul class="rows">
+          @for (invitation of read.invitations; track invitation.id) {
+            <li>
+              <div class="row">
+                <p class="who">
+                  {{ invitation.email ?? 'A link' }}
+                  <span class="pc-muted">until {{ invitation.expiresAt | date: 'd MMMM, HH:mm' }}</span>
+                </p>
+                <div class="row-actions">
+                  <button
+                    pcButton
+                    variant="text"
+                    size="sm"
+                    type="button"
+                    [attr.aria-disabled]="busy() || null"
+                    (click)="cancel(invitation)"
+                  >
+                    Cancel<span class="pc-sr-only"> the invitation: {{ invitation.email ?? 'a link' }}</span>
+                  </button>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </pc-topic-card>
+  }
+
+  @if (shared()) {
+    <pc-topic-card heading="Leave this household">
+      @if (owner() && !alone()) {
+        <p class="words">You own this household. Make somebody else the owner first, then you can leave.</p>
+      } @else {
+        <p class="words">
+          {{
+            alone()
+              ? 'You are the only one here, so leaving closes the household and deletes everything in it.'
+              : 'You will no longer see anything in it. The owner can invite you again.'
+          }}
+        </p>
+        @if (asking()?.about === 'leave') {
+          <pc-notice tone="warning" role="alert">
+            {{ alone() ? 'Close ' + read.name + '? This cannot be undone.' : 'Leave ' + read.name + '?' }}
+          </pc-notice>
+          <div class="pc-actions">
+            <button pcButton variant="secondary" size="sm" type="button" (click)="asking.set(null)">Stay</button>
+            <button
+              pcButton
+              variant="danger"
+              size="sm"
+              type="button"
+              [busy]="busy()"
+              [attr.aria-disabled]="busy() || null"
+              (click)="leave()"
+            >
+              {{ alone() ? 'Leave and close it' : 'Leave the household' }}
+            </button>
+          </div>
+        } @else {
+          <div class="pc-actions">
+            <button pcButton variant="secondary" size="sm" type="button" (click)="ask({ about: 'leave' })">
+              Leave
+            </button>
+          </div>
+        }
+      }
+    </pc-topic-card>
+  }
+
+  <pc-drawer
+    [open]="renaming() !== null"
+    [heading]="renaming() === 'yourself' ? 'Your name here' : 'Rename the household'"
+    [description]="
+      renaming() === 'yourself'
+        ? 'What the other people in this household see. Your account and your other households keep their names.'
+        : 'Everybody in the household sees the new name.'
+    "
+    (closeRequested)="renaming.set(null)"
+  >
+    <form id="household-rename" novalidate (submit)="$event.preventDefault(); rename()">
+      <div role="alert">
+        @if (renameRefusal(); as said) {
+          <pc-notice tone="error">{{ said }}</pc-notice>
+        }
+      </div>
+      <pc-field label="Name" forId="household-new-name" [required]="true" [error]="renameError()">
+        <input
+          id="household-new-name"
+          name="name"
+          type="text"
+          autocomplete="off"
+          [attr.maxlength]="renaming() === 'yourself' ? limits.memberName : limits.name"
+          [ngModel]="newName()"
+          (ngModelChange)="newName.set($event)"
+        />
+      </pc-field>
+    </form>
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="renaming.set(null)">Cancel</button>
+      <button pcButton type="submit" form="household-rename" [busy]="busy()" [attr.aria-disabled]="busy() || null">
+        {{ busy() ? 'Saving…' : 'Save the name' }}
+      </button>
+    </div>
+  </pc-drawer>
+}

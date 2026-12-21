@@ -1,0 +1,93 @@
+@switch (state()) {
+  @case ('checking') {
+    <pc-page-head heading="Your invitation" />
+    <div aria-busy="true">
+      <p class="pc-sr-only" role="status">Reading your invitation.</p>
+      <pc-skeleton shape="line" [count]="3" />
+    </div>
+  }
+  @case ('no-token') {
+    <pc-page-head
+      heading="Open the link again"
+      lede="This page needs the whole link from your invitation. Open it again from the message it came in."
+    />
+    <div class="pc-actions">
+      <a pcButton variant="secondary" routerLink="/households">Your households</a>
+    </div>
+  }
+  @case ('signed-out') {
+    <pc-page-head
+      heading="You have been invited to share a household"
+      lede="Sign in to see whose it is. Nothing is shared until you join."
+    />
+    <div class="pc-actions">
+      <a pcButton routerLink="/account/sign-in" [queryParams]="returnTo">Sign in</a>
+      <a pcButton variant="secondary" routerLink="/account/sign-up">Create an account</a>
+    </div>
+    <p class="pc-muted">New here? Confirm your email address first, then open this invitation's link again.</p>
+  }
+  @case ('refused') {
+    <pc-page-head heading="Your invitation" />
+    <pc-notice tone="error" role="alert">
+      {{ refusal()?.title }}
+      @if (refusal()?.retry !== 'none') {
+        <button pcButton type="button" variant="text" size="sm" (click)="check()">Try again</button>
+      }
+    </pc-notice>
+    <div class="pc-actions">
+      <a pcButton variant="secondary" routerLink="/households">Your households</a>
+    </div>
+  }
+  @case ('ready') {
+    @if (preview(); as invitation) {
+      @if (invitation.joinedSlug; as slug) {
+        <pc-page-head
+          [heading]="'You are already in ' + invitation.householdName"
+          lede="The invitation is still good. Pass the link on to the person it is for."
+        />
+        <div class="pc-actions">
+          <a pcButton [routerLink]="['/households', slug]">Open the household</a>
+        </div>
+      } @else {
+        <pc-page-head
+          [heading]="'Join ' + invitation.householdName + '?'"
+          [lede]="
+            (invitation.invitedBy ?? 'Its owner') +
+            ' invited you. The people in it share its shopping lists, meal plans and pantry.'
+          "
+        />
+        <form class="join" novalidate (submit)="$event.preventDefault(); join()">
+          <div role="alert">
+            @if (joinRefusal(); as said) {
+              <pc-notice tone="error">{{ said }}</pc-notice>
+            }
+          </div>
+          <pc-field
+            label="Your name here"
+            forId="join-name"
+            hint="What the others will see. They never see your email address."
+            [required]="true"
+            [error]="nameError()"
+          >
+            <input
+              id="join-name"
+              name="yourName"
+              type="text"
+              autocomplete="nickname"
+              [attr.maxlength]="limits.memberName"
+              [ngModel]="yourName()"
+              (ngModelChange)="yourName.set($event)"
+            />
+          </pc-field>
+          <div class="pc-actions">
+            <button pcButton type="submit" [busy]="joining()" [attr.aria-disabled]="joining() || null">
+              {{ joining() ? 'Joining…' : 'Join the household' }}
+            </button>
+            <a pcButton variant="ghost" routerLink="/" (click)="notNow()">Not now</a>
+          </div>
+        </form>
+        <p class="pc-muted">The invitation works until {{ invitation.expiresAt | date: 'd MMMM, HH:mm' }}.</p>
+      }
+    }
+  }
+}

@@ -52,6 +52,20 @@ public sealed record SessionAccount(
     bool AnalyticsConsent = false);
 
 /// <summary>
+/// An account was created (RP.5.1). Household is its first subscriber: it gives the account its personal household
+/// (<c>.claude/rules/tenancy.md</c>, "Resolution").
+/// </summary>
+/// <remarks>
+/// It carries the opaque account id and an instant, and deliberately not the name: what a person is called inside a
+/// household is a name they choose there. The address is not confirmed yet when this is published.
+/// </remarks>
+/// <param name="AccountId">The account that was created.</param>
+/// <param name="RegisteredAt">When.</param>
+[IntegrationEvent("Identity.AccountRegistered", 1)]
+public sealed record AccountRegisteredV1(string AccountId, DateTimeOffset RegisteredAt)
+    : IIntegrationEvent, IAccountMessage;
+
+/// <summary>
 /// An account asked to be deleted, and Identity has erased its own rows (RP.0.8, PC-53). Every service that holds
 /// anything about an account erases it on this and publishes its own <c>&lt;Service&gt;.AccountDataErased.v1</c>;
 /// Identity completes the deletion when every participating service has answered.
@@ -118,6 +132,13 @@ public static class AccountDeletionParticipants
     /// </summary>
     public const string Commerce = "commerce";
 
+    /// <summary>
+    /// Household (AC-02, RP.5.1) holds the account's personal household, its place in every shared one with the name it
+    /// is known by there, and the invitations it sent. All of that goes; a shared household stays for the others, and
+    /// passes to its longest-standing member when the account that is going owned it.
+    /// </summary>
+    public const string Household = "household";
+
     /// <summary>Every service that must answer, lower case, as its <c>AccountDataErased</c> names it.</summary>
-    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community, Ai, Editorial, Commerce];
+    public static IReadOnlyList<string> All { get; } = [Media, Recipes, Catalog, Community, Ai, Editorial, Commerce, Household];
 }

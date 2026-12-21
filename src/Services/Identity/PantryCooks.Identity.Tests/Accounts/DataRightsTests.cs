@@ -345,8 +345,9 @@ public sealed class AccountDeletionTests : IAsyncLifetime
             [nameof(AccountDeletion.AccountId), nameof(AccountDeletion.CompletedAt), nameof(AccountDeletion.RequestedAt)],
             typeof(AccountDeletion).GetProperties().Select(property => property.Name).Order(StringComparer.Ordinal));
 
-        // The unsent messages are left to be sent, the erasure's own event among them.
-        Assert.Equal(2, await identity.Host.QueryAsync(context => context.Database
+        // The unsent messages are left to be sent: the erasure's own event, the registration nobody has sent yet
+        // (RP.5.1, whose consumer refuses it after the erasure), and the one FullAccountAsync wrote.
+        Assert.Equal(3, await identity.Host.QueryAsync(context => context.Database
             .SqlQuery<int>($"""SELECT COUNT(*) AS "Value" FROM "OutboxMessages" WHERE "Status" = 0""").SingleAsync()));
     }
 

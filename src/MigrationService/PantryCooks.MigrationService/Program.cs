@@ -4,6 +4,7 @@ using PantryCooks.Catalog.Domain;
 using PantryCooks.Commerce.Domain;
 using PantryCooks.Community.Domain;
 using PantryCooks.Editorial.Domain;
+using PantryCooks.Household.Domain;
 using PantryCooks.Identity.Domain;
 using PantryCooks.Media.Domain;
 using PantryCooks.MigrationService;
@@ -19,6 +20,9 @@ var migrations = new SchemaMigrations();
 // Each service's own prompt registers its context and the schema it owns here, and adds the ProjectReference to
 // its Domain in this project's .csproj. AddMigrationTarget puts the context on "pantrycooks", the one database
 // every service shares, with its migration history inside its own schema (.claude/rules/services.md).
+
+builder.AddMigrationTarget<HouseholdDbContext, HostApplicationBuilder>();
+migrations.Add<HouseholdDbContext>(HouseholdDbContext.SchemaName);
 
 builder.AddMigrationTarget<IdentityDbContext, HostApplicationBuilder>();
 migrations.Add<IdentityDbContext>(IdentityDbContext.SchemaName);

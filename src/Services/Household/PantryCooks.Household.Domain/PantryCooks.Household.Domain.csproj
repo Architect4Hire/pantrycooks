@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Household service's domain: households, their members and the invitations into them (AC-02, RP.5.1), and the
+    household scope every household-owned row is filtered to (.claude/rules/tenancy.md). Shopping lists, meal plans and
+    the pantry arrive with their own prompts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Mail\PantryCooks.BuildingBlocks.Mail.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Household.Contracts\PantryCooks.Household.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Household.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Household.Tests" />
+  </ItemGroup>
+
+</Project>

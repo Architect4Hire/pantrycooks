@@ -19,8 +19,9 @@ infrastructure in manual setup scripts or developer-specific configuration.
   named.
 - Redis (sessions, cache, real-time backplane). The gateway keeps its session tickets and its cookie's Data
   Protection keys there (RP.0.5).
-- Mailpit (`mail`), the local mail server Identity sends account email to and a developer reads it from (PC-33).
-  Development only: a deployment gives Identity a real mail server through the same `mail` connection string.
+- Mailpit (`mail`), the local mail server Identity sends account email to, Household sends invitations to (RP.5.1, PC-412),
+  and a developer reads both from (PC-33). Development only: a deployment gives those two services a real mail server
+  through the same `mail` connection string, read by `PantryCooks.BuildingBlocks.Mail`. No other service is given it.
 - Blob/object storage or a compatible local emulator, behind a CDN in deployment. Only Media is given it
   (`.claude/rules/media.md`).
 - **A malware scanner** (`clamav`), which every upload passes through before a byte is written: `clamav/clamav` on a
@@ -120,7 +121,7 @@ dotnet user-secrets set "Parameters:<name>" "<value>" --project src/PantryCooks.
 
 `ops-api-key` stays unset by default (a clean clone has no ops credential).
 
-A deployment also supplies, as secrets: Identity's `mail` connection string (`Endpoint=smtp://host:port;Username=...;
+A deployment also supplies, as secrets: Identity's and Household's `mail` connection string (`Endpoint=smtp://host:port;Username=...;
 Password=...`, TLS required with credentials), and `DataProtection:KeyEncryptionCertificate` (a base64 PFX) for
 Identity and the gateway, which refuse to start outside Development without it (RP.0.5, PC-38). Neither is generated
 locally: Mailpit needs no credentials, and a local key ring stays on the developer's machine.

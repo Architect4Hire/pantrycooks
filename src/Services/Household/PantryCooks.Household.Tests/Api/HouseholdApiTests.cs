@@ -1,0 +1,147 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Household.Tests.Support;
+
+namespace PantryCooks.Household.Tests.Api;
+
+/// <summary>Households over HTTP (AC-02, RP.5.1): nothing for a visitor, and a 404 for a household that is not yours.</summary>
+public sealed class HouseholdApiTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
+{
+    private const string Households = "/api/v1/households";
+
+    private const string Invitations = "/api/v1/me/household-invitations";
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private static async Task<HouseholdServiceModel> MadeAsync(HttpClient client)
+    {
+        using var created = await client.PostAsJsonAsync(Households, new { name = "The Felkins", yourName = "Robert" }, Cancel);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var made = (await created.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!;
+        Assert.EndsWith($"{Households}/{made.Slug}", created.Headers.Location!.ToString(), StringComparison.Ordinal);
+        return made;
+    }
+
+    private static async Task<(string Code, string Retry)> ProblemAsync(HttpResponseMessage response)
+    {
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement;
+        return (problem.GetProperty("code").GetString()!, problem.GetProperty("retry").GetString()!);
+    }
+
+    [Fact]
+    public async Task Two_people_share_a_household_from_the_invitation_to_the_goodbye()
+    {
+        using var robert = api.AsUser();
+        using var sam = api.AsUser();
+        var made = await MadeAsync(robert);
+        var home = $"{Households}/{made.Slug}";
+
+        // No mail server is configured here, so the owner is given the link to pass on.
+        using var invited = await robert.PostAsJsonAsync($"{home}/invitations", new { email = "sam@example.com" }, Cancel);
+        Assert.Equal(HttpStatusCode.Created, invited.StatusCode);
+        var invitation = (await invited.Content.ReadFromJsonAsync<InvitationMadeServiceModel>(Json, Cancel))!;
+        Assert.False(invitation.Emailed);
+        var token = HouseholdHost.TokenOf(invitation.Link!);
+
+        using var preview = await sam.PostAsJsonAsync($"{Invitations}/preview", new { token }, Cancel);
+        Assert.Equal("The Felkins", (await preview.Content.ReadFromJsonAsync<InvitationPreviewServiceModel>(Json, Cancel))!.HouseholdName);
+
+        using var accepted = await sam.PostAsJsonAsync($"{Invitations}/accept", new { token, yourName = "Sam" }, Cancel);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var shared = (await accepted.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!;
+        var robertHere = shared.Members.Single(member => !member.IsYou);
+
+        // A member asks what only an owner may: 403, because they already know the household.
+        using var refused = await sam.DeleteAsync($"{home}/members/{robertHere.Id}", Cancel);
+        Assert.Equal((HttpStatusCode.Forbidden, HouseholdErrorCodes.OwnerOnly), (refused.StatusCode, (await ProblemAsync(refused)).Code));
+
+        using var stuck = await robert.PostAsync($"{home}/leave", null, Cancel);
+        Assert.Equal(HttpStatusCode.Conflict, stuck.StatusCode);
+        Assert.Equal((HouseholdErrorCodes.OwnerMustHandOver, "none"), await ProblemAsync(stuck));
+
+        using var left = await sam.PostAsync($"{home}/leave", null, Cancel);
+        Assert.Equal(HttpStatusCode.NoContent, left.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await sam.GetAsync(home, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Somebody_elses_household_is_a_404_whatever_is_sent_to_it()
+    {
+        using var robert = api.AsUser();
+        using var stranger = api.AsUser();
+        var home = $"{Households}/{(await MadeAsync(robert)).Slug}";
+
+        using var theirs = await stranger.GetAsync(home, Cancel);
+        using var nobodys = await stranger.GetAsync($"{Households}/bcdfghjkmnpq", Cancel);
+
+        Assert.Equal(HttpStatusCode.NotFound, theirs.StatusCode);
+        Assert.Equal(await ProblemAsync(nobodys), await ProblemAsync(theirs));
+
+        // Before its body is read: a malformed one would otherwise be a 400 that says the household is there.
+        using var malformed = await stranger.PutAsync(home, new StringContent("{", null, "application/json"), Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, malformed.StatusCode);
+    }
+
+    [Fact]
+    public async Task No_answer_names_an_account_and_none_accepts_one()
+    {
+        var accountId = Guid.NewGuid();
+        using var robert = api.AsUser(accountId);
+        var made = await MadeAsync(robert);
+
+        // Sent by a caller who would like to be somebody else, and ignored.
+        var body = new { name = "Mine", yourName = "Robert", accountId = Guid.NewGuid(), householdId = Guid.NewGuid() };
+        using var created = await robert.PostAsJsonAsync(Households, body, Cancel);
+
+        foreach (var answer in new[]
+        {
+            await created.Content.ReadAsStringAsync(Cancel),
+            await robert.GetStringAsync(Households, Cancel),
+            await robert.GetStringAsync($"{Households}/{made.Slug}", Cancel),
+        })
+        {
+            Assert.DoesNotContain(accountId.ToString(), answer, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("accountId", answer, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("householdId", answer, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task A_visitor_and_a_service_are_refused()
+    {
+        using var visitor = api.Anonymous();
+        using var service = api.AsService("recipes");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(Households, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PostAsJsonAsync($"{Invitations}/preview", new { token = "x" }, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync(Households, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_dead_invitation_says_so_and_names_nothing()
+    {
+        using var sam = api.AsUser();
+        using var dead = await sam.PostAsJsonAsync($"{Invitations}/preview", new { token = "nonsense" }, Cancel);
+
+        Assert.Equal(HttpStatusCode.NotFound, dead.StatusCode);
+        Assert.Equal((HouseholdErrorCodes.InvitationNotFound, "none"), await ProblemAsync(dead));
+    }
+}
+
+/// <summary>The served OpenAPI document is the reviewed one (<c>.claude/rules/api-contract.md</c>, "Compatibility").</summary>
+public sealed class OpenApiContractTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
+{
+    [Fact]
+    public async Task The_served_document_matches_the_reviewed_snapshot()
+    {
+        using var client = api.Anonymous();
+        var document = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+
+        Assert.Empty(OpenApiContract.Differences(document));
+    }
+}
