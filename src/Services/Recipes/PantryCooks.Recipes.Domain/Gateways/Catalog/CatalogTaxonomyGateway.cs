@@ -31,6 +31,7 @@ internal sealed class CatalogTaxonomyGateway(CatalogInternalClient catalog) : IC
             term.Key,
             term.State,
             term.Version,
-            [.. (term.Names ?? []).Select(name => new TermNameUpdate(name.Locale, name.Name))]))];
+            [.. (term.Names ?? []).Select(name => new TermNameUpdate(name.Locale, name.Name))],
+            TermUpdate.SurvivorOf(term.State, term.MergedIntoId)))];
     }
 }

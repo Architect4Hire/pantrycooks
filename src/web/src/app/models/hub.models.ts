@@ -71,6 +71,11 @@ export interface RecipeHub {
   readonly moreInSearch: number;
   /** The other hubs of the same kind, the biggest first. */
   readonly siblings: readonly HubSummary[];
+  /**
+   * The key that was asked for, when its term has been merged into this one (AD-04, RP.4.5), and null otherwise. The
+   * resolver turns it into a 301; no page ever draws it.
+   */
+  readonly redirectedFromKey: string | null;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -148,6 +153,8 @@ export function decodeRecipeHub(value: unknown): RecipeHub | null {
   const counted = facts(r['facts']);
   const recipes = list(r['recipes'], decodeSearchResult);
   const siblings = list(r['siblings'], summary);
+  const redirectedFromKey = orNull(r['redirectedFromKey']);
+  if (!textOrNull(redirectedFromKey)) return null;
   if (!paragraphs || !counted || !recipes || !siblings) return null;
 
   return {
@@ -163,6 +170,7 @@ export function decodeRecipeHub(value: unknown): RecipeHub | null {
     recipes,
     moreInSearch: r['moreInSearch'],
     siblings,
+    redirectedFromKey,
   };
 }
 

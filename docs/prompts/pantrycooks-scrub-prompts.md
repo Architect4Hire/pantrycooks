@@ -3978,7 +3978,7 @@ report anything that differs from what was asked.
   published, and read with its card and its sitemap entry) compiles and has never executed; no page was opened in a
   browser; and no Lighthouse figures were taken for the article page.
 
-## RP.4.5 Taxonomy and hub manager — MVP
+## RP.4.5 Taxonomy and hub manager — MVP — done
 
 ```text
 SCOPE: Admin screens for taxonomy terms (create, rename, merge, retire) and hub landing copy.
@@ -3989,6 +3989,31 @@ UTILIZATION: api-contract-checker after implementation.
 BEHAVIOR: Inspect what exists; show the operations; wait for approval; implement; verify with merge and redirect
 tests; report anything that differs from what was asked.
 ```
+
+- Delivered: the taxonomy's **editors** — create, rename, retire, reinstate and merge a term, and write its hub's landing
+  copy. The decisions are in `docs/architecture-decisions/rp-4-5-taxonomy-manager.md` (PC-389..PC-393). The owner was
+  shown the operations before implementation and chose on two questions:
+  - **hub copy is Catalog's, on the term** (PC-389), not Editorial's workflow: this replaces where PC-213 put it, and the
+    61 written hubs moved out of Search's code into the starter load, so an editor can change them;
+  - **the operations as shown** (PC-391), a merge open to any `Editor`: a rename never changes the address, a merge is
+    permanent and within one kind of term, and there is no delete at all.
+- The rest: `/api/v1/admin/catalog/taxonomy`; `mergedIntoId` and `landing` as optional fields on
+  `Catalog.TaxonomyTermChanged.v1` rather than the event of its own PC-133 expected; Recipes' `TaxonomyMergeSweep`, which
+  moves every recipe that names a merged term — drafts and unanswered tag proposals included — and publishes the public
+  ones again, with no queue because the recipes still naming it are the work (PC-392); Search's `redirectedFromKey`,
+  which the hub page turns into a **301**, and an old `?cuisine=` filter read as the survivor (PC-393); and
+  `/app/admin/catalog/taxonomy`.
+- Differs from the prompt: **it names one service and touches three** — Catalog owns the change, and the references and
+  the old address are Recipes' and Search's; and **a term not in use is not deleted either**, because Catalog cannot know.
+- Review: `@api-contract-checker` found nothing breaking. Three findings are fixed: an address that was a 404 between two
+  merges' events, a merged term naming no survivor being kept, and two wrong 409 shapes. Looking at the page in a browser
+  found three layout defects no spec had.
+- Verified: Catalog **346** tests, Recipes **934**, Search **202** (33 skipped), Platform 246, BuildingBlocks 217, and the
+  web's **554** app specs and 624 library specs, the page contract with no new exemption and the build clean. Every
+  contract change is additive: five paths and thirteen schemas in Catalog, one field in Search. Three migrations, one
+  table. The merge path was also run through the three services' own code on a real SQL Server 2025, and the redirect
+  through the built SSR host. **Not run:** the live AppHost — too little memory was free beside a developer's running
+  one — so `TaxonomyJourneyTests` compiles and has never executed, and the loop through the real broker is unproven.
 
 ## RP.4.6 Affiliate links — MVP
 

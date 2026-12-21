@@ -319,7 +319,7 @@ public class TaxonomyTests
         var created = await CreateAsync(recipes, "bowl", new RecipeTaxonomyViewModel(Cuisines: ["fusion", "thai"]));
         var published = await PublishAsync(recipes, created.Value!);
 
-        // RP.4.5's editors retire it in Catalog; the event arrives.
+        // Its editors retire it in Catalog; the event arrives.
         Assert.True(await recipes.ApplyTermAsync(fusion with { State = TaxonomyTermStates.Retired, Version = 2 }));
 
         var editors = await recipes.Editor(facade => facade.GetAsync(published.Id, None));
@@ -353,8 +353,8 @@ public class TaxonomyTests
         var created = await CreateAsync(recipes, "risotto", new RecipeTaxonomyViewModel(Cuisines: ["italian"]));
         await PublishAsync(recipes, created.Value!);
 
-        // A state a later Catalog adds (RP.4.5's merge, say): kept, never offered and never shown to a visitor.
-        Assert.True(await recipes.ApplyTermAsync(italian with { State = "merged", Version = 2 }));
+        // A state a later Catalog adds: kept, never offered and never shown to a visitor.
+        Assert.True(await recipes.ApplyTermAsync(italian with { State = "suspended", Version = 2 }));
 
         var visitors = await recipes.Public(facade => facade.GetBySlugAsync("risotto", None));
         Assert.Empty(visitors.Value!.Taxonomy.Cuisines);

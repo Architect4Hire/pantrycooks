@@ -23,7 +23,8 @@ internal interface IRecipeHubBusiness
 
     /// <summary>
     /// One hub, or <see cref="SearchErrorCodes.HubNotFound"/> for a kind that is not one of the three and for a term
-    /// Catalog does not hold or has retired.
+    /// Catalog does not hold or has retired. A term its editors merged away answers with the hub of the one that stands
+    /// for it, saying which key was asked for (RP.4.5, PC-393).
     /// </summary>
     Task<OperationResult<RecipeHubServiceModel>> GetAsync(string? kind, string? key, CancellationToken cancellationToken);
 }
@@ -58,15 +59,21 @@ internal sealed class RecipeHubBusiness(
             return NotFound();
         }
 
+        // The term itself is read on every request, never held: an editor who has just rewritten a hub, renamed it,
+        // retired it or merged it away sees the page say so, and an old address starts redirecting at once (RP.4.5).
         var facet = HubKinds.FacetOf[kind!];
-        var counts = await search.HubCountsAsync(cancellationToken).ConfigureAwait(false);
-        var count = counts.FirstOrDefault(row =>
-            string.Equals(row.Facet, facet, StringComparison.Ordinal) && string.Equals(row.Key, key, StringComparison.Ordinal));
-
-        if (count is null)
+        if (await search.HubTermAsync(facet, key, cancellationToken).ConfigureAwait(false) is not { } term)
         {
             return NotFound();
         }
+
+        // The figures beside it are the held reading's (PC-212). A term newer than the reading is not in it yet: it
+        // has no recipes that this service has counted, which is what zero says.
+        var counts = await search.HubCountsAsync(cancellationToken).ConfigureAwait(false);
+        var count = (counts.FirstOrDefault(row =>
+                string.Equals(row.Facet, facet, StringComparison.Ordinal) && string.Equals(row.Key, term.Key, StringComparison.Ordinal))
+            ?? new HubCount(facet, term.Key, term.Name, 0, 0, 0, null)) with
+        { Name = term.Name };
 
         var name = Words(count);
 
@@ -77,9 +84,9 @@ internal sealed class RecipeHubBusiness(
         var facts = new HubFactsServiceModel(
             Math.Max(count.Recipes, recipes.Count), count.Tested, count.Quick, options.Value.QuickMinutes);
 
-        // Written copy where someone has written it, and the hub's own figures in words where nobody has, so no hub
-        // is ever a heading over a bare list (PC-213, PC-214).
-        var words = HubCopy.Written(facet, count.Key) ?? HubFactWords.Compose(kind!, name, facts);
+        // Its editors' copy where someone has written it, and the hub's own figures in words where nobody has, so no
+        // hub is ever a heading over a bare list (PC-389, PC-214).
+        var words = term.Words ?? HubFactWords.Compose(kind!, name, facts);
 
         return OperationResult<RecipeHubServiceModel>.Success(new RecipeHubServiceModel(
             kind!,
@@ -100,7 +107,8 @@ internal sealed class RecipeHubBusiness(
             // Never below zero — the figures are read a moment apart, and a count that has not caught up with a
             // newly published recipe must not make this negative (PC-212).
             facts.Recipes - recipes.Count,
-            Siblings(counts, kind!, count.Key)));
+            Siblings(counts, kind!, count.Key),
+            string.Equals(term.Key, key, StringComparison.Ordinal) ? null : key));
     }
 
     /// <summary>The hub's first page of recipes, most-read then most recently published, as a search's cards.</summary>

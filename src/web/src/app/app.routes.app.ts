@@ -14,7 +14,9 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * `submit` (RP.3.5, CM-01) is the recipes this account has written: the library of them, and the guided form for
  * one. A recipe written here reaches the public through moderation and through nothing else.
  *
- * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each.
+ * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each,
+ * and `admin/catalog/taxonomy` (AD-04, RP.4.5) their library of the terms a recipe is described by and the words of the
+ * pages those terms have.
  *
  * `admin/moderation` (RP.3.2) is the moderators' queue: everything a member has written that is waiting to be judged,
  * and what was decided about it.
@@ -196,6 +198,15 @@ const pages: Routes = [
     canActivate: [signedInGuard],
     loadComponent: () =>
       import('./features/admin/cms/test-kitchen/test-kitchen.component').then((m) => m.TestKitchenComponent),
+  },
+  {
+    // The taxonomy's editors (AD-04, RP.4.5): the Editor role's alone, as the ingredients below are. One page: a term is
+    // a few fields, so it opens in a drawer over the library.
+    path: 'admin/catalog/taxonomy',
+    title: 'Taxonomy · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/admin/catalog/taxonomy/taxonomy.component').then((m) => m.TaxonomyComponent),
   },
   {
     // The catalogue editors' pages (RP.0.9): the Editor role's alone, which the server decides on every request; the

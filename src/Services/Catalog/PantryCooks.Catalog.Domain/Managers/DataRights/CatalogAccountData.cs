@@ -7,7 +7,7 @@ namespace PantryCooks.Catalog.Domain.Managers.DataRights;
 /// <summary>
 /// Every table in the <c>catalog</c> schema, with what an account's deletion does to it (RP.0.8). The catalogue
 /// itself is platform reference data and holds nothing about any account; what Catalog holds about a person is the
-/// admin audit log's actor — who changed an ingredient (RP.3.1, AD-09, the record PC-62 left to that prompt) — which
+/// admin audit log's actor — who changed an ingredient or, since RP.4.5, a taxonomy term (RP.3.1, AD-09, the record PC-62 left to that prompt) — which
 /// is why Catalog joined the deletion workflow in that change (PC-53). Its funnel rows (RP.0.11) still name nobody,
 /// because Catalog has not declared that it erases them (<c>ErasesAnalyticsAccounts</c>, PC-82) and so records
 /// anonymous counts only; the day it declares that, in that same change, its rows may name a consenting account.
@@ -36,9 +36,11 @@ public static class CatalogAccountData
         new("StarterImports", AccountErasure.NotAccountData,
             "Which version of the starter catalogue and the starter taxonomy was loaded, and when."),
         new("TaxonomyTerms", AccountErasure.NotAccountData,
-            "Platform reference data: the managed terms a recipe is described by (RP.1.6). Who changed one will be "
-            + "the admin audit log's, with the editors' terms (RP.4.5); no route changes a term today."),
+            "Platform reference data: the managed terms a recipe is described by (RP.1.6). Who changed one is the "
+            + "admin audit log's (RP.4.5), never the term's."),
         new("TaxonomyTermNames", AccountErasure.NotAccountData, "A taxonomy term's words in one locale."),
+        new("TaxonomyTermLandings", AccountErasure.NotAccountData,
+            "A hub's landing copy in one locale (RP.4.5): PantryCooks' own words, with nobody's name on them."),
         new("Aisles", AccountErasure.NotAccountData, Vocabulary),
         new("Allergens", AccountErasure.NotAccountData, Vocabulary),
         new("Diets", AccountErasure.NotAccountData, Vocabulary),

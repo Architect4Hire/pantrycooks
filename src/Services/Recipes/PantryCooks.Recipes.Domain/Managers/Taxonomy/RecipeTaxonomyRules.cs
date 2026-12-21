@@ -104,6 +104,8 @@ internal static partial class RecipeTaxonomyRules
     {
         var byKey = known.ToDictionary(term => (term.Facet, term.Key));
         var drafts = new List<RecipeTermDraft>(requested.Count);
+        var written = new HashSet<Guid>();
+        var places = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach (var term in requested)
         {
@@ -123,7 +125,13 @@ internal static partial class RecipeTaxonomyRules
                 continue;
             }
 
-            drafts.Add(new RecipeTermDraft(found.Id, term.Position));
+            // Two keys may now be one term, since its editors merged them (RP.4.5): the recipe has it once, in the
+            // first of the two places, and the terms after it close up.
+            if (written.Add(found.Id))
+            {
+                places[term.Facet] = places.GetValueOrDefault(term.Facet) + 1;
+                drafts.Add(new RecipeTermDraft(found.Id, places[term.Facet]));
+            }
         }
 
         return drafts;

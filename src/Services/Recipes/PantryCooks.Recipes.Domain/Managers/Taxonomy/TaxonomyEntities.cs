@@ -22,7 +22,7 @@ namespace PantryCooks.Recipes.Domain.Managers.Taxonomy;
 /// </para>
 /// <para>
 /// Platform reference data: no owner key, nothing anyone's own, and never deleted — a term in use is retired, never
-/// removed (AD-04), so a recipe's reference to one can always be read.
+/// removed (AD-04), so a recipe's reference to one can always be read. A merged one stays too, naming its survivor.
 /// </para>
 /// </remarks>
 public sealed class TaxonomyTerm
@@ -44,6 +44,13 @@ public sealed class TaxonomyTerm
 
     /// <summary>Catalog's version of the term when this row was written: an older event is ignored.</summary>
     public int Version { get; set; }
+
+    /// <summary>
+    /// The term this one stands for since its editors merged it (AD-04, RP.4.5), and null otherwise. A recipe that
+    /// names a merged term is rewritten to name the survivor (<c>TaxonomyMergeSweep</c>). No foreign key: the two
+    /// terms' events arrive in any order, so the survivor may not be here yet.
+    /// </summary>
+    public Guid? MergedIntoId { get; set; }
 
     public ICollection<TaxonomyTermName> Names { get; } = [];
 }
@@ -106,6 +113,11 @@ internal sealed class TaxonomyTermConfiguration : IEntityTypeConfiguration<Taxon
         // What an editor's save is checked against: a facet and a key name one term, as they do in Catalog, whose
         // own unique index this mirrors. A key is never changed or reused there, so two ids never share one here.
         builder.HasIndex(term => new { term.Facet, term.Key }).IsUnique().HasDatabaseName("UX_TaxonomyTerms_Facet_Key");
+
+        // The merged terms alone, which is what the merge sweep starts from: a handful among hundreds, and most
+        // often none.
+        builder.HasIndex(term => term.MergedIntoId).HasDatabaseName("IX_TaxonomyTerms_MergedInto")
+            .HasFilter("[MergedIntoId] IS NOT NULL");
 
         builder.HasMany(term => term.Names).WithOne()
             .HasForeignKey(name => name.TermId)

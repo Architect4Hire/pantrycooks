@@ -1,52 +1,44 @@
 using PantryCooks.Catalog.Contracts;
 
-namespace PantryCooks.Search.Domain.Managers.Hubs;
+namespace PantryCooks.Catalog.Domain.Managers.Taxonomy;
 
-/// <summary>One hub's words: the sentence under its title, and the paragraphs of its "About" section.</summary>
-/// <param name="Lede">One sentence, under the title and in the page's description.</param>
-/// <param name="Paragraphs">What the hub is, in prose. Never a list of the recipes: the grid below it is that.</param>
-public sealed record HubWords(string Lede, IReadOnlyList<string> Paragraphs);
+/// <summary>One starter hub's words: the term they are for, the sentence under its title, and its paragraphs.</summary>
+internal sealed record StarterLanding(string Facet, string Key, string Lede, IReadOnlyList<string> Paragraphs);
 
 /// <summary>
-/// The landing copy of every hub (RP.1.18, BR-02): written for each of Catalog's starter cuisine, main-ingredient and
-/// occasion terms, because a hub with a heading and a grid and nothing else is the bare list the prompt's restriction
-/// refuses (<c>.claude/rules/seo-ssr.md</c>, "Hubs carry unique landing copy, never a bare list").
+/// The landing copy each starter cuisine, main ingredient and occasion begins with (RP.1.18, BR-02), written for
+/// PantryCooks because a hub with a heading and a grid and nothing else is a bare list
+/// (<c>.claude/rules/seo-ssr.md</c>, "Hubs carry unique landing copy, never a bare list").
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Search's own words</b>, as the bylines (PC-181), the facets' labels and the home feed's row headings are: one
-/// place that says what a hub reads, so the API answers words a page shows rather than keys a page would have to
-/// translate. Editorial owns hub copy in the service catalogue, and this is where that copy lives until Editorial
-/// exists to write it (PC-213).
+/// Written in Search until RP.4.5, which gave the terms' editors the words with the terms (PC-389, which takes over
+/// from PC-213). Loaded once per <see cref="Version"/>, after the starter taxonomy, by the same loader: a term gets
+/// its words only while it has none, so an editor's are never overwritten, and each one written publishes
+/// <c>Catalog.TaxonomyTermChanged.v1</c> in the same transaction.
 /// </para>
 /// <para>
-/// Nothing here is a claim. A cuisine and a main ingredient are labels to browse by; an occasion is a reason to
-/// cook, never advice, and never a statement that a recipe meets anyone's religious or dietary rules — which is why
-/// the holidays say so in their own words. No brand names, no health, no nutrition, no allergen conclusion.
+/// Nothing here is a claim, and nothing an editor writes should be: a cuisine and a main ingredient are labels to
+/// browse by; an occasion is a reason to cook, never advice, and never a statement that a recipe meets anyone's
+/// religious or dietary rules — which is why the holidays say so in their own words. No brand names, no health, no
+/// nutrition, no allergen conclusion.
 /// </para>
 /// <para>
-/// A term with nothing written here still gets a hub, whose words are composed from its own library instead
-/// (<see cref="HubFactWords"/>, PC-214) — a term an editor adds at RP.4.5 cannot wait for someone to write a
-/// paragraph. <c>HubCopyTests</c> fails when a starter term of the three facets has no written copy, so the
-/// composed words stay the floor and never the norm.
+/// A term with nothing written still gets a hub, whose words Search composes from its own library (PC-214).
+/// <c>TaxonomyTests</c> fails when a starter term of the three facets has no words here, so the composed ones stay
+/// the floor and never the norm.
 /// </para>
 /// </remarks>
-public static class HubCopy
+internal static class StarterHubCopy
 {
-    /// <summary>The words written for a term, or null when none are and its own facts must speak.</summary>
-    public static HubWords? Written(string facet, string key) =>
-        Entries.TryGetValue(Id(facet, key), out var words) ? words : null;
+    /// <summary>Recorded in <c>catalog.StarterImports</c>, beside the starter taxonomy's own version.</summary>
+    public const string Version = "hub-copy-2026.12.1";
 
-    /// <summary>Every term that has written copy, as <c>facet|key</c>: what the guard test reads.</summary>
-    public static IReadOnlyCollection<string> Ids => Entries.Keys;
+    private static StarterLanding Hub(string facet, string key, string lede, params string[] paragraphs) =>
+        new(facet, key, lede, paragraphs);
 
-    private static string Id(string facet, string key) => $"{facet}|{key}";
-
-    private static KeyValuePair<string, HubWords> Hub(string facet, string key, string lede, params string[] paragraphs) =>
-        new(Id(facet, key), new HubWords(lede, paragraphs));
-
-    private static readonly Dictionary<string, HubWords> Entries = new KeyValuePair<string, HubWords>[]
-    {
+    public static IReadOnlyList<StarterLanding> Entries { get; } =
+    [
         // Cuisines: where a dish is from, as our editors tag it.
         Hub(TaxonomyFacets.Cuisine, "american",
             "Diner breakfasts, backyard grilling, sheet-pan suppers and the baking everybody grew up on.",
@@ -235,5 +227,5 @@ public static class HubCopy
         Hub(TaxonomyFacets.Occasion, "halloween",
             "Pumpkin and squash, toffee, and food for a houseful of visitors.",
             "Halloween cooking is seasonal more than it is spooky: squash, apples, toffee, cinnamon, and a pot of something warm for the doorstep shift. The baking is the kind that hands round in paper cases."),
-    }.ToDictionary(StringComparer.Ordinal);
+    ];
 }

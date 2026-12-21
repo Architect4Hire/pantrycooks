@@ -197,7 +197,8 @@ internal sealed class SearchProjectionFacade(ISearchProjectionBusiness projectio
     public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyTermAsync(
         TaxonomyTermChangedV1 message, CancellationToken cancellationToken) =>
         projection.ApplyTermAsync(
-            TermUpdate.From(message.TermId, message.Facet, message.Key, message.State, message.Version, message.Names),
+            TermUpdate.From(message.TermId, message.Facet, message.Key, message.State, message.Version, message.Names,
+                message.MergedIntoId, message.Landing),
             cancellationToken);
 
     public Task<(ProjectionOutcome Outcome, string? Problem)> ApplyRatingAsync(

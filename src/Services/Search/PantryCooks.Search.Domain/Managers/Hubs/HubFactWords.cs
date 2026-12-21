@@ -3,8 +3,9 @@ using System.Globalization;
 namespace PantryCooks.Search.Domain.Managers.Hubs;
 
 /// <summary>
-/// A hub's words composed from its own library (RP.1.18, PC-214): the floor under <see cref="HubCopy"/>, for a term
-/// nobody has written copy for yet — one an editor adds at RP.4.5, or one Catalog gains after this prompt.
+/// A hub's words composed from its own library (RP.1.18, PC-214): the floor under the copy Catalog's editors write
+/// (PC-389), for a term nobody has written copy for yet — one an editor adds and has not described, or one Catalog
+/// gains in a deploy.
 /// </summary>
 /// <remarks>
 /// <para>

@@ -16,7 +16,7 @@ Date: 2026-12-06.
 | PC-130 | Recipes backfills the projection from Catalog's internal read every time it starts | Decided by the owner |
 | PC-131 | The `PUT` replaces the terms; a retired term may be kept, never added | Decided by the owner |
 | PC-132 | A visitor never sees a retired term; an editor sees it marked | Decided by the owner |
-| PC-133 | What this prompt leaves to others | Decided |
+| PC-133 | What this prompt leaves to others | Decided; the terms' changes and a merge are RP.4.5's (PC-391, PC-392) |
 
 ## PC-127 Catalog owns the terms; Recipes projects them from `Catalog.TaxonomyTermChanged.v1`
 

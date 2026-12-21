@@ -36,9 +36,15 @@ public static class TaxonomyFacets
     /// <summary>Every facet, in the order a recipe page lists them.</summary>
     public static IReadOnlyList<string> All { get; } =
         [Cuisine, Course, MealType, Occasion, Season, MainIngredient, Technique, Equipment];
+
+    /// <summary>
+    /// The facets whose terms each have a public page of their own (BR-02), and so the only ones a term carries
+    /// landing copy for (RP.4.5, PC-390). Search builds its hubs from the same three, which its tests hold it to.
+    /// </summary>
+    public static IReadOnlyList<string> WithHubs { get; } = [Cuisine, MainIngredient, Occasion];
 }
 
-/// <summary>Where a term is in its life (RP.1.6). RP.4.5 (AD-04) adds the editors' changes between them.</summary>
+/// <summary>Where a term is in its life (RP.1.6), and what its editors move it between (RP.4.5, AD-04).</summary>
 public static class TaxonomyTermStates
 {
     /// <summary>Offered: a recipe may be given it.</summary>
@@ -49,6 +55,13 @@ public static class TaxonomyTermStates
     /// retired, never deleted (AD-04).
     /// </summary>
     public const string Retired = "retired";
+
+    /// <summary>
+    /// A duplicate, for good (RP.4.5, PC-391): it stands for the term it was merged into, which the event names. A
+    /// consumer rewrites its references to the survivor, and the old hub's address redirects to the survivor's. Its
+    /// key is never used again, so that redirect can never start meaning something else.
+    /// </summary>
+    public const string Merged = "merged";
 }
 
 /// <summary>The locale every term has words in: Catalog refuses a term without them (NF-12).</summary>
@@ -61,6 +74,15 @@ public static class TaxonomyLocales
 /// <param name="Locale">A BCP 47 tag the catalogue serves: <c>en-US</c>.</param>
 /// <param name="Name">The words a page shows: "Middle Eastern".</param>
 public sealed record TaxonomyTermNameV1(string Locale, string Name);
+
+/// <summary>
+/// The words of a term's hub in one locale (RP.4.5, PC-390): the sentence under its title and the paragraphs of its
+/// "About" section. Plain text, never markup.
+/// </summary>
+/// <param name="Locale">A BCP 47 tag the catalogue serves: <c>en-US</c>.</param>
+/// <param name="Lede">One sentence, which is also the page's description.</param>
+/// <param name="Paragraphs">What the hub is, in prose; at least one.</param>
+public sealed record TaxonomyTermLandingV1(string Locale, string Lede, IReadOnlyList<string> Paragraphs);
 
 /// <summary>
 /// A taxonomy term was created, or changed (RP.1.6): the whole term as it now stands, so a consumer's projection is
@@ -87,6 +109,15 @@ public sealed record TaxonomyTermNameV1(string Locale, string Name);
 /// <param name="State">One of <see cref="TaxonomyTermStates"/>; a state a consumer does not know is not offered.</param>
 /// <param name="Version">The term's version, rising by one with each change.</param>
 /// <param name="Names">Its words in every locale it has them, <see cref="TaxonomyLocales.Default"/> among them.</param>
+/// <param name="MergedIntoId">
+/// The term it stands for, when it is <see cref="TaxonomyTermStates.Merged"/>, and null otherwise (RP.4.5). Always a
+/// term that is not itself merged: Catalog points every earlier duplicate straight at the survivor, so there is one
+/// step and never a chain — though a consumer may hold one for a moment while two events are in flight.
+/// </param>
+/// <param name="Landing">
+/// Its hub's copy in every locale it is written in (RP.4.5). Null or empty for a term with none: no hub, or a hub
+/// nobody has written for.
+/// </param>
 [IntegrationEvent("Catalog.TaxonomyTermChanged", 1)]
 public sealed record TaxonomyTermChangedV1(
     Guid TermId,
@@ -94,7 +125,9 @@ public sealed record TaxonomyTermChangedV1(
     string Key,
     string State,
     int Version,
-    IReadOnlyList<TaxonomyTermNameV1> Names) : IIntegrationEvent;
+    IReadOnlyList<TaxonomyTermNameV1> Names,
+    Guid? MergedIntoId = null,
+    IReadOnlyList<TaxonomyTermLandingV1>? Landing = null) : IIntegrationEvent;
 
 /// <summary>One term as the internal read answers it: the same facts <see cref="TaxonomyTermChangedV1"/> carries.</summary>
 /// <param name="TermId">The term.</param>
@@ -103,13 +136,17 @@ public sealed record TaxonomyTermChangedV1(
 /// <param name="State">One of <see cref="TaxonomyTermStates"/>.</param>
 /// <param name="Version">Its version, as the event would carry it.</param>
 /// <param name="Names">Its words in every locale it has them.</param>
+/// <param name="MergedIntoId">The term it stands for when it is merged, as the event would carry it.</param>
+/// <param name="Landing">Its hub's copy, as the event would carry it.</param>
 public sealed record TaxonomyTermV1(
     Guid TermId,
     string Facet,
     string Key,
     string State,
     int Version,
-    IReadOnlyList<TaxonomyTermNameV1> Names);
+    IReadOnlyList<TaxonomyTermNameV1> Names,
+    Guid? MergedIntoId = null,
+    IReadOnlyList<TaxonomyTermLandingV1>? Landing = null);
 
 /// <summary>Every term Catalog holds, in every state: what a consumer's projection is filled from.</summary>
 /// <param name="Terms">Every term, ordered by facet and key.</param>

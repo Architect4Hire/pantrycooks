@@ -98,6 +98,11 @@ internal interface ISearchProjectionRepository
     Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The active term with this key, or the active one it was merged into (RP.4.5); null when there is neither.
+    /// </summary>
+    Task<HubTerm?> HubTermAsync(string facet, string key, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Every active term of <paramref name="facets"/> with the published recipes behind it (RP.1.18): how many carry
     /// it, how many of those are tested, how many are within <paramref name="quickMinutes"/>, and when one of them
     /// last changed. A term with no recipes is answered with zeros, so a hub that is waiting for its first recipe is
@@ -109,6 +114,9 @@ internal interface ISearchProjectionRepository
 
 internal sealed class SearchProjectionRepository(SearchDbContext context) : ISearchProjectionRepository
 {
+    /// <summary>How many merges a reading follows from a term to the one that stands for it (RP.4.5).</summary>
+    private const int MaxMergeSteps = 5;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>Recipes' editorial source, as its events spell it: the editors' own recipes.</summary>
@@ -291,6 +299,12 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         existing.Version = update.Version;
         existing.Name = update.Name;
 
+        // Written with the rest and not counted as a change: no document holds either, so there is nothing to index
+        // again when an editor rewrites a hub.
+        existing.MergedIntoId = update.MergedIntoId;
+        existing.LandingLede = update.Landing?.Lede;
+        existing.LandingParagraphs = update.Landing is { } landing ? JsonSerializer.Serialize(landing.Paragraphs, Json) : null;
+
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return changed;
     }
@@ -408,12 +422,70 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         IReadOnlyCollection<string> facets, CancellationToken cancellationToken)
     {
         var wanted = facets.ToList();
-        return await context.TaxonomyTerms.AsNoTracking()
-            .Where(term => wanted.Contains(term.Facet) && term.State == TaxonomyTermStates.Active)
+        var terms = await context.TaxonomyTerms.AsNoTracking()
+            .Where(term => wanted.Contains(term.Facet)
+                && (term.State == TaxonomyTermStates.Active || term.MergedIntoId != null))
             .OrderBy(term => term.Facet)
             .ThenBy(term => term.Name ?? term.Key)
-            .Select(term => new TaxonomyFacetValue(term.Facet, term.Key, term.Name))
+            .Select(term => new { term.TermId, term.Facet, term.Key, term.Name, term.State, term.MergedIntoId })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var into = terms.Where(term => term.MergedIntoId is not null).ToDictionary(term => term.TermId, term => term.MergedIntoId!.Value);
+
+        // Catalog names the last survivor, so this is one step; a few are followed because two of its events may still
+        // be in flight, each true when it was written.
+        Guid Standing(Guid termId)
+        {
+            for (var step = 0; step < MaxMergeSteps && into.TryGetValue(termId, out var survivor); step++)
+            {
+                termId = survivor;
+            }
+
+            return termId;
+        }
+
+        var former = terms
+            .Where(term => term.MergedIntoId is not null)
+            .ToLookup(term => (term.Facet, Standing(term.TermId)), term => term.Key);
+
+        return
+        [
+            .. terms.Where(term => term.State == TaxonomyTermStates.Active)
+                .Select(term => new TaxonomyFacetValue(term.Facet, term.Key, term.Name, [.. former[(term.Facet, term.TermId)]])),
+        ];
+    }
+
+    public async Task<HubTerm?> HubTermAsync(string facet, string key, CancellationToken cancellationToken)
+    {
+        var term = await context.TaxonomyTerms.AsNoTracking()
+            .FirstOrDefaultAsync(row => row.Facet == facet && row.Key == key, cancellationToken).ConfigureAwait(false);
+
+        // SQL Server's collation finds "Italian" for "italian"; a hub has one address, and the host redirects the
+        // other to it (PC-173).
+        if (term is null || !string.Equals(term.Key, key, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // Followed as the filters' are above: a crawler that met a 404 between two merges' events could drop the address
+        // for good.
+        for (var step = 0; step < MaxMergeSteps && term?.MergedIntoId is { } survivor; step++)
+        {
+            term = await context.TaxonomyTerms.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.TermId == survivor && row.Facet == facet, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (term is null || term.State != TaxonomyTermStates.Active)
+        {
+            return null;
+        }
+
+        return new HubTerm(
+            term.Key,
+            term.Name,
+            term is { LandingLede: { } lede, LandingParagraphs: { } paragraphs }
+                ? new HubWords(lede, JsonSerializer.Deserialize<List<string>>(paragraphs, Json) ?? [])
+                : null);
     }
 
     public async Task<bool> ReplaceViewCountsAsync(ViewRankingUpdate update, CancellationToken cancellationToken)
@@ -506,7 +578,12 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
     public Task<List<Guid>> RecipesWithTermAsync(string facet, string key, int take, CancellationToken cancellationToken) =>
         context.RecipeDocumentTerms.AsNoTracking()
             .Join(context.TaxonomyTerms.AsNoTracking()
-                    .Where(term => term.Facet == facet && term.Key == key && term.State == TaxonomyTermStates.Active),
+                    .Where(term => term.Facet == facet && term.State == TaxonomyTermStates.Active
+
+                        // By its own key, or by the key of a term merged into it (RP.4.5): the seasonal row names its
+                        // season in code, and an editor may have merged that term away since.
+                        && (term.Key == key || context.TaxonomyTerms.Any(merged =>
+                            merged.Facet == facet && merged.Key == key && merged.MergedIntoId == term.TermId))),
                 document => document.TermId, term => term.TermId, (document, _) => document.RecipeId)
             .Join(context.RecipeDocuments.AsNoTracking(),
                 recipeId => recipeId, document => document.RecipeId, (recipeId, document) => new

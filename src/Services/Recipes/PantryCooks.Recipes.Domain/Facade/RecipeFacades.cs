@@ -163,6 +163,13 @@ public interface IRecipeTaxonomyFacade
     /// </summary>
     /// <returns>How many terms changed.</returns>
     Task<int> BackfillAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Rewrites every recipe that names a merged term to name its survivor, publishing again the ones a visitor can
+    /// read (AD-04, RP.4.5). Called by <c>TaxonomyMergeSweep</c> and by nothing else; no caller's account is involved.
+    /// </summary>
+    /// <returns>How many recipes were rewritten.</returns>
+    Task<int> SweepMergesAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -413,6 +420,8 @@ internal sealed class RecipeTaxonomyFacade(ITaxonomyProjectionBusiness taxonomy)
         taxonomy.ApplyAsync(term, cancellationToken);
 
     public Task<int> BackfillAsync(CancellationToken cancellationToken) => taxonomy.BackfillAsync(cancellationToken);
+
+    public Task<int> SweepMergesAsync(CancellationToken cancellationToken) => taxonomy.SweepMergesAsync(cancellationToken);
 }
 
 internal sealed class RecipeIngredientFacade(IIngredientProjectionBusiness ingredients, ILineParseSweepBusiness sweep)

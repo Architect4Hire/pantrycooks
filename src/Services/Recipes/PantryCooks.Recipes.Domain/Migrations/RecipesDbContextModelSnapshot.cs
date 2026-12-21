@@ -1320,6 +1320,9 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1330,6 +1333,10 @@ namespace PantryCooks.Recipes.Domain.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MergedIntoId")
+                        .HasDatabaseName("IX_TaxonomyTerms_MergedInto")
+                        .HasFilter("[MergedIntoId] IS NOT NULL");
 
                     b.HasIndex("Facet", "Key")
                         .IsUnique()

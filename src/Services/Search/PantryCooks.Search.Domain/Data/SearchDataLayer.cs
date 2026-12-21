@@ -113,6 +113,12 @@ internal interface ISearchDataLayer
     Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The offered term a hub's address names, or the one that stands for it since it was merged (RP.4.5); null when
+    /// there is neither. Read from the copy every time.
+    /// </summary>
+    Task<HubTerm?> HubTermAsync(string facet, string key, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Every hub's figures (RP.1.18): from the hold when it is fresh, and from one grouped read of the copy when it
     /// is not (PC-212).
     /// </summary>
@@ -338,6 +344,9 @@ internal sealed class SearchDataLayer(
 
     public Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken) =>
         projection.EditorialRecipesAsync(take, cancellationToken);
+
+    public Task<HubTerm?> HubTermAsync(string facet, string key, CancellationToken cancellationToken) =>
+        projection.HubTermAsync(facet, key, cancellationToken);
 
     public Task<IReadOnlyList<HubCount>> HubCountsAsync(CancellationToken cancellationToken) =>
         hubCounts.GetAsync(

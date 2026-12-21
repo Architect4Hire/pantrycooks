@@ -20,6 +20,9 @@ public static class ProjectionLengths
 
     public const int TermName = 100;
 
+    /// <summary>A hub's one sentence (RP.4.5), with room beyond Catalog's own bound of 300.</summary>
+    public const int LandingLede = 500;
+
     /// <summary>
     /// An ingredient word in its own row (RP.1.15). Longer than anything a search can name
     /// (<c>IngredientTokens.MaxLength</c>), so every word a search could type is held; a longer one is left out of the rows
@@ -116,6 +119,11 @@ internal sealed class SearchTermConfiguration : IEntityTypeConfiguration<SearchT
         builder.Property(term => term.Key).IsRequired().HasMaxLength(ProjectionLengths.Key);
         builder.Property(term => term.State).IsRequired().HasMaxLength(ProjectionLengths.Code);
         builder.Property(term => term.Name).HasMaxLength(ProjectionLengths.TermName);
+        builder.Property(term => term.LandingLede).HasMaxLength(ProjectionLengths.LandingLede);
+
+        // What a hub's address names (RP.4.5), read on every hub. Not unique: Catalog's own index is, and a copy that
+        // refused a message over it would be a hub that stopped updating.
+        builder.HasIndex(term => new { term.Facet, term.Key }).HasDatabaseName("IX_TaxonomyTerms_Facet_Key");
     }
 }
 

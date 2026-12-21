@@ -43,7 +43,7 @@ export const COOK_PATH = 'recipes/:slug/cook';
 /** How long a crawler is asked to wait before it tries an unavailable page again, in seconds. */
 export const UNAVAILABLE_RETRY_AFTER_SECONDS = 120;
 
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+export const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 /**
  * The key the server hands a page's outcome to the browser under, so hydration never reads Recipes a second time. A

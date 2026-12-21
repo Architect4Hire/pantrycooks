@@ -38,7 +38,7 @@ public class AccountDataCoverageTests
 
 /// <summary>
 /// The messages it owns match the reviewed <c>Api/Snapshots/events-v1.json</c>: one, the taxonomy term Recipes
-/// projects (RP.1.6). <c>IngredientChanged</c> and <c>IngredientsMerged</c> arrive with their first subscriber (PC-60).
+/// projects (RP.1.6), with its survivor and its hub's copy since RP.4.5. <c>IngredientChanged</c> and <c>IngredientsMerged</c> arrive with their first subscriber (PC-60).
 /// </summary>
 public class EventContractTests
 {
@@ -119,8 +119,9 @@ public class ProblemCatalogTests
 {
     /// <summary>
     /// Conflicts no retry cures, reviewed one by one: a key or a word another ingredient already has, an ingredient
-    /// that has been merged away, and two ingredients that disagree about an allergen or a diet (RP.1.9). Each needs an
-    /// editor to change something, not a second attempt.
+    /// that has been merged away, and two ingredients that disagree about an allergen or a diet (RP.1.9) — and, for a
+    /// taxonomy term (RP.4.5), a key its facet has used, a name another offered term has, and a term merged away. Each
+    /// needs an editor to change something, not a second attempt.
     /// </summary>
     public static readonly string[] ReviewedStateConflicts =
     [
@@ -129,6 +130,9 @@ public class ProblemCatalogTests
         CatalogErrorCodes.Merged,
         CatalogErrorCodes.MergeAllergenConflict,
         CatalogErrorCodes.MergeDietConflict,
+        CatalogErrorCodes.TermKeyTaken,
+        CatalogErrorCodes.TermNameTaken,
+        CatalogErrorCodes.TermMerged,
     ];
 
     [Fact]

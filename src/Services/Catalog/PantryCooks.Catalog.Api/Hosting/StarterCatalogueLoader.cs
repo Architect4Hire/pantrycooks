@@ -35,6 +35,9 @@ internal sealed partial class StarterCatalogueLoader(
                 // Each is loaded once per version and finds itself loaded on a retry, so a failure in the second
                 // retries both without doing the first twice.
                 await starter.ImportStarterTaxonomyAsync(stoppingToken).ConfigureAwait(false);
+
+                // The starter hubs' words belong to the starter terms, so they follow them (RP.4.5).
+                await starter.ImportStarterHubCopyAsync(stoppingToken).ConfigureAwait(false);
                 return;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

@@ -1,8 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { PLATFORM_ID, REQUEST_CONTEXT, RESPONSE_INIT } from '@angular/core';
+import { PLATFORM_ID, REQUEST_CONTEXT, RESPONSE_INIT, runInInjectionContext, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, RouterStateSnapshot, provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, RedirectCommand, Router, RouterStateSnapshot, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { NO_ANSWER, Outcome } from '../../models/account.models';
@@ -65,6 +65,9 @@ describe('decodeRecipeHub', () => {
     expect(decoded.siblings[0].recipeCount).toBe(9);
     expect(decoded.moreInSearch).toBe(140);
     expect(decoded.indexable).toBeTrue();
+
+    // Absent from an answer older than RP.4.5: the hub that was asked for.
+    expect(decoded.redirectedFromKey).toBeNull();
   });
 
   it('refuses an answer it cannot trust, rather than drawing part of it', () => {
@@ -72,6 +75,7 @@ describe('decodeRecipeHub', () => {
     expect(decodeRecipeHub(wire({ paragraphs: 'Italian cooking is regional.' }))).toBeNull();
     expect(decodeRecipeHub(wire({ indexable: 'yes' }))).toBeNull();
     expect(decodeRecipeHub(wire({ moreInSearch: -1 }))).toBeNull();
+    expect(decodeRecipeHub(wire({ redirectedFromKey: 7 }))).toBeNull();
     expect(decodeRecipeHub(wire({ facts: { recipes: 1, tested: 0, quick: 0, quickMinutes: 0 } }))).toBeNull();
     expect(decodeRecipeHub(wire({ siblings: [{ ...sibling('greek', 'Greek', 4), recipeCount: -1 }] }))).toBeNull();
     expect(decodeRecipeHub(wire({ recipes: [{ ...result(1), tested: 'yes' }] }))).toBeNull();
@@ -200,14 +204,36 @@ describe('hubPageResolver', () => {
         },
       ],
     });
+    return follow(kind, key);
+  }
+
+  /** The resolver again in the same application, as the router runs it for the address a redirect names. */
+  function follow(kind: string, key: string) {
     const route = {
       data: { hubKind: kind },
       paramMap: new Map([['key', key]]) as unknown as ActivatedRouteSnapshot['paramMap'],
     } as unknown as ActivatedRouteSnapshot;
-    return TestBed.runInInjectionContext(() =>
+    return runInInjectionContext(TestBed.inject(EnvironmentInjector), () =>
       hubPageResolver(route, {} as RouterStateSnapshot),
     ) as Promise<HubOutcome>;
   }
+
+  it('answers a merged category with a 301 to the one that stands for it, read once, and keeps the 301', async () => {
+    answer = { ok: true, value: hub({ redirectedFromKey: 'sicilian' }) };
+
+    const redirect = (await resolve('cuisines', 'sicilian')) as unknown as RedirectCommand;
+    expect(redirect).toBeInstanceOf(RedirectCommand);
+    expect(TestBed.inject(Router).serializeUrl(redirect.redirectTo as never)).toBe('/cuisines/italian');
+    expect(redirect.navigationBehaviorOptions?.replaceUrl).toBeTrue();
+    expect(response.status).toBe(301);
+
+    // The router's navigation to the survivor's address runs the resolver again: it reads nothing, draws the hub, and
+    // leaves the status alone. It is not a redirect to itself.
+    const outcome = await follow('cuisines', 'italian');
+    expect(outcome.kind).toBe('ready');
+    expect(asked).toEqual(['cuisines/sicilian']);
+    expect(response.status).toBe(301);
+  });
 
   it('reads the hub its own route is for, and answers 200', async () => {
     answer = { ok: true, value: hub() };

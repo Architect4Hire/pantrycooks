@@ -64,6 +64,13 @@ public sealed class CatalogHost : IAsyncDisposable
     public Task<T> Taxonomy<T>(Func<ITaxonomyFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ITaxonomyFacade>()));
 
+    public Task<T> Terms<T>(Func<ITaxonomyAdminFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<ITaxonomyAdminFacade>()));
+
+    /// <summary>Loads the starter hubs' copy (RP.4.5) as the loader does after the starter taxonomy.</summary>
+    public Task<bool> ImportStarterHubCopyAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IStarterCatalogueFacade>().ImportStarterHubCopyAsync(CancellationToken.None));
+
     public Task<bool> ImportStarterTaxonomyAsync() =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IStarterCatalogueFacade>().ImportStarterTaxonomyAsync(CancellationToken.None));
 

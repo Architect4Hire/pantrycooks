@@ -14,7 +14,7 @@ Date: 2026-12-12.
 | PC-210 | An ingredient hub is Catalog's **main-ingredient** term, and every hub reads Search's own copy, never the engine | Decided |
 | PC-211 | A hub shows 24 recipes and sends a cook into the search it stands for; `occasion` and `mainIngredient` become search facets | Decided by the owner |
 | PC-212 | Every hub's figures are one grouped read, held between requests | Decided |
-| PC-213 | Each starter term's landing copy is written, and lives in Search until Editorial exists | Decided by the owner |
+| PC-213 | Each starter term's landing copy is written, and lives in Search until Editorial exists | Decided by the owner; **where it lives is replaced by PC-389** (RP.4.5) |
 | PC-214 | A term nobody has written copy for is described by its own library, never by a bare heading | Decided by the owner |
 | PC-215 | A hub with no recipes answers 200, says so, and asks not to be indexed | Decided |
 | PC-216 | The browse page ships with the hubs, and the pages sitemap is written from the same hub list | Decided by the owner |

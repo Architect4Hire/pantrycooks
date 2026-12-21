@@ -1,0 +1,47 @@
+:host {
+  display: contents;
+}
+
+/* One term's card: its kind and state, its name, its facts and what can be done with it. */
+.term {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.term-marks,
+.term-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  align-items: center;
+}
+
+.term-name {
+  margin: 0;
+  font-size: var(--pc-font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+/* What a drawer holds, one thing below another: notices, facts, the form and what else can be done with the term. The
+   form is a grid of its own because its sections sit inside the element that submits them. */
+.sheet,
+form {
+  display: grid;
+  gap: var(--pc-space-6);
+}
+
+.aside {
+  margin: 0;
+  color: var(--pc-text-muted);
+}
+
+.pager {
+  display: grid;
+  gap: var(--pc-space-3);
+  justify-items: start;
+}
+
+.pager-summary {
+  margin: 0;
+  color: var(--pc-text-muted);
+}

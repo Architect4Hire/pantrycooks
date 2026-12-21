@@ -686,6 +686,12 @@
             "items": {
               "$ref": "#/components/schemas/HubSummaryServiceModel"
             }
+          },
+          "redirectedFromKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

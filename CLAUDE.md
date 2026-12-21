@@ -92,7 +92,7 @@ The same stack as CreatorPantry:
 | Service | Schema | Owns |
 |---|---|---|
 | Identity | `identity` | accounts, sign-in, roles, preferences, consent, data-rights orchestration |
-| Catalog | `catalog` | ingredients, units, conversions, densities, aisles, taxonomy, diets, allergens, nutrition data |
+| Catalog | `catalog` | ingredients, units, conversions, densities, aisles, taxonomy and its hubs' landing copy, diets, allergens, nutrition data |
 | Recipes | `recipes` | recipes, versions, parsing, tags, scaling, nutrition, submissions, recipe box, notes, imports, AI variants, syndication intake |
 | Search | `search` | index, queries, facets, saved searches, recommendations, home feed, category hubs |
 | Community | `community` | ratings, reviews, tweaks, made-its, public profiles, Q&A, comments, follows, collections, moderation queue |

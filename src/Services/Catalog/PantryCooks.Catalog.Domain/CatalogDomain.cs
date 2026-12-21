@@ -40,17 +40,20 @@ public static class CatalogDomain
         services.AddScoped<IIngredientAdminFacade, IngredientAdminFacade>();
         services.AddScoped<IStarterCatalogueFacade, StarterCatalogueFacade>();
         services.AddScoped<ITaxonomyFacade, TaxonomyFacade>();
+        services.AddScoped<ITaxonomyAdminFacade, TaxonomyAdminFacade>();
         services.AddScoped<ICatalogErasureFacade, CatalogErasureFacade>();
 
         services.AddScoped<ICatalogLookupBusiness, CatalogLookupBusiness>();
         services.AddScoped<IIngredientAdminBusiness, IngredientAdminBusiness>();
         services.AddScoped<IStarterCatalogueBusiness, StarterCatalogueBusiness>();
         services.AddScoped<ITaxonomyBusiness, TaxonomyBusiness>();
+        services.AddScoped<ITaxonomyAdminBusiness, TaxonomyAdminBusiness>();
 
         services.AddScoped<IIngredientDataLayer, IngredientDataLayer>();
         services.AddScoped<IIngredientRepository, IngredientRepository>();
         services.AddScoped<IIngredientEvents, IngredientEvents>();
         services.AddScoped<ITaxonomyDataLayer, TaxonomyDataLayer>();
+        services.AddScoped<ITaxonomyAdminDataLayer, TaxonomyAdminDataLayer>();
         services.AddScoped<ITaxonomyRepository, TaxonomyRepository>();
         services.AddScoped<ICatalogErasureDataLayer, CatalogErasureDataLayer>();
 

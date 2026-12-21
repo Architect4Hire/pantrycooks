@@ -1,3 +1,5 @@
+using PantryCooks.Catalog.Contracts;
+
 namespace PantryCooks.Recipes.Domain.Managers.Taxonomy;
 
 /// <summary>
@@ -90,7 +92,14 @@ public sealed record AdminRecipeTaxonomyServiceModel(
 /// <param name="Position">Its place in its facet's list, from 1.</param>
 internal sealed record RequestedTerm(string Facet, string Key, string Path, int Position);
 
-/// <summary>A projected term, as a save is checked against it.</summary>
+/// <summary>
+/// A projected term, as a save is checked against it: the one a key names, or the one that stands for it since its
+/// editors merged it away (RP.4.5).
+/// </summary>
+/// <param name="Id">The term to write: the survivor's, for a merged key.</param>
+/// <param name="Facet">Its facet.</param>
+/// <param name="Key">The key as it was asked for, which for a merged term is not the survivor's own.</param>
+/// <param name="State">The state of the term to write.</param>
 internal sealed record ProjectedTermRecord(Guid Id, string Facet, string Key, string State);
 
 /// <summary>One term to write on a recipe, checked: on the managed list, and offered or already the recipe's.</summary>
@@ -125,7 +134,16 @@ public enum TermApplication
 /// One term as Catalog published it, from an event or the backfill read, ready to apply to the projection.
 /// </summary>
 internal sealed record TermUpdate(
-    Guid TermId, string Facet, string Key, string State, int Version, IReadOnlyList<TermNameUpdate> Names);
+    Guid TermId, string Facet, string Key, string State, int Version, IReadOnlyList<TermNameUpdate> Names,
+    Guid? MergedIntoId)
+{
+    /// <summary>
+    /// The survivor a producer named, read only of a term that says it is merged: on any other it means nothing, and
+    /// a rewrite must never start from a word this service was not told.
+    /// </summary>
+    public static Guid? SurvivorOf(string? state, Guid? mergedIntoId) =>
+        state == TaxonomyTermStates.Merged && mergedIntoId is { } into && into != Guid.Empty ? into : null;
+}
 
 /// <summary>A term's words in one locale.</summary>
 internal sealed record TermNameUpdate(string Locale, string Name);

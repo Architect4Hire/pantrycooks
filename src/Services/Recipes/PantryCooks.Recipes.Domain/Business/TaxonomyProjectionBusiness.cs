@@ -21,11 +21,27 @@ internal interface ITaxonomyProjectionBusiness
     /// </summary>
     /// <returns>How many terms were newer than what the projection held.</returns>
     Task<int> BackfillAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Rewrites every recipe that names a merged term to name its survivor, a page at a time (AD-04, RP.4.5).
+    /// </summary>
+    /// <returns>How many recipes were rewritten.</returns>
+    Task<int> SweepMergesAsync(CancellationToken cancellationToken);
 }
 
 internal sealed class TaxonomyProjectionBusiness(
-    ITaxonomyProjectionDataLayer taxonomy, ILogger<TaxonomyProjectionBusiness> logger) : ITaxonomyProjectionBusiness
+    ITaxonomyProjectionDataLayer taxonomy, IRecipeDataLayer recipes, ILogger<TaxonomyProjectionBusiness> logger)
+    : ITaxonomyProjectionBusiness
 {
+    /// <summary>How many recipes one transaction rewrites, and so how many events it writes.</summary>
+    internal const int MergePageSize = 100;
+
+    /// <summary>
+    /// More pages than a library of a million recipes needs: a pass that does not end is a defect, stopped rather than
+    /// left to run.
+    /// </summary>
+    internal const int MaxMergePages = 10_000;
+
     public async Task<(TermApplication Outcome, string? Problem)> ApplyAsync(
         TaxonomyTermChangedV1 term, CancellationToken cancellationToken)
     {
@@ -37,7 +53,8 @@ internal sealed class TaxonomyProjectionBusiness(
             term.Key,
             term.State,
             term.Version,
-            [.. (term.Names ?? []).Select(name => new TermNameUpdate(name?.Locale ?? string.Empty, name?.Name ?? string.Empty))]);
+            [.. (term.Names ?? []).Select(name => new TermNameUpdate(name?.Locale ?? string.Empty, name?.Name ?? string.Empty))],
+            TermUpdate.SurvivorOf(term.State, term.MergedIntoId));
 
         if (Problem(update) is { } problem)
         {
@@ -72,6 +89,24 @@ internal sealed class TaxonomyProjectionBusiness(
         return await taxonomy.ApplyAllAsync(valid, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<int> SweepMergesAsync(CancellationToken cancellationToken)
+    {
+        var rewritten = 0;
+
+        for (var page = 0; page < MaxMergePages; page++)
+        {
+            var count = await recipes.RewriteMergedTermsPageAsync(MergePageSize, cancellationToken).ConfigureAwait(false);
+            rewritten += count;
+
+            if (count < MergePageSize)
+            {
+                break;
+            }
+        }
+
+        return rewritten;
+    }
+
     /// <summary>
     /// What makes a term impossible to project, or null. An id, a facet, a key, a state, a positive version, every
     /// name within the columns that hold them, and a name in the default locale. A facet or a state this service has not been taught is not a problem:
@@ -94,6 +129,18 @@ internal sealed class TaxonomyProjectionBusiness(
         if (term.Version < 1)
         {
             return "no version";
+        }
+
+        // A recipe that names it would be rewritten to name it, for ever.
+        if (term.MergedIntoId == term.TermId)
+        {
+            return "it is merged into itself";
+        }
+
+        // Nothing would ever move its recipes, and their chip would only disappear.
+        if (term.State == TaxonomyTermStates.Merged && term.MergedIntoId is null)
+        {
+            return "it is merged and names nothing it was merged into";
         }
 
         if (term.Names.Any(name => string.IsNullOrWhiteSpace(name.Locale) || name.Locale.Length > TaxonomyLengths.Locale

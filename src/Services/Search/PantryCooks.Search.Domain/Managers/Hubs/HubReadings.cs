@@ -3,6 +3,17 @@ using PantryCooks.BuildingBlocks.Time;
 
 namespace PantryCooks.Search.Domain.Managers.Hubs;
 
+/// <summary>One hub's words: the sentence under its title, and the paragraphs of its "About" section.</summary>
+/// <param name="Lede">One sentence, under the title and in the page's description.</param>
+/// <param name="Paragraphs">What the hub is, in prose. Never a list of the recipes: the grid below it is that.</param>
+public sealed record HubWords(string Lede, IReadOnlyList<string> Paragraphs);
+
+/// <summary>The offered term a hub's address names (RP.4.5), read on every request rather than held.</summary>
+/// <param name="Key">Its own key, which is not the one asked for when that term was merged into it.</param>
+/// <param name="Name">Its words, or null where Catalog has named it in no locale Search holds.</param>
+/// <param name="Words">The copy its editors wrote, or null when nobody has.</param>
+internal sealed record HubTerm(string Key, string? Name, HubWords? Words);
+
 /// <summary>One term's hub, as the counting read answers it.</summary>
 /// <param name="Facet">Catalog's taxonomy facet.</param>
 /// <param name="Key">Its key within that facet.</param>

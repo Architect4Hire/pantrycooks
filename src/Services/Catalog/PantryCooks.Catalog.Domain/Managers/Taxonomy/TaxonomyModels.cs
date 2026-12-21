@@ -23,15 +23,32 @@ public sealed record TaxonomyServiceModel(string Locale, IReadOnlyList<TaxonomyF
 /// <summary>A term's name in one locale.</summary>
 internal sealed record TaxonomyNameRecord(string Locale, string Name);
 
-/// <summary>A term as stored, with every name it has.</summary>
+/// <summary>A hub's copy in one locale (RP.4.5), its body one text with a blank line between paragraphs.</summary>
+internal sealed record TaxonomyLandingRecord(string Locale, string Lede, string Body);
+
+/// <summary>A term as stored, with every word it has.</summary>
 internal sealed record TaxonomyTermRecord(
-    Guid Id, string Facet, string Key, string State, int Version, IReadOnlyList<TaxonomyNameRecord> Names);
+    Guid Id,
+    string Facet,
+    string Key,
+    string State,
+    int Version,
+    IReadOnlyList<TaxonomyNameRecord> Names,
+    Guid? MergedIntoId,
+    IReadOnlyList<TaxonomyLandingRecord> Landing,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>Its words in <paramref name="locale"/>, or its key for a row written around the rule that it has some.</summary>
+    public string NameIn(string locale) => Names.FirstOrDefault(name => name.Locale == locale)?.Name ?? Key;
+}
 
 /// <summary>An offered term in one locale, as a public read lists it.</summary>
 internal sealed record OfferedTermRecord(string Facet, string Key, string Name);
 
-/// <summary>A valid new term, ready to store: what the starter taxonomy writes (and RP.4.5's create will).</summary>
-internal sealed record TaxonomyTermDraft(Guid Id, string Facet, string Key, IReadOnlyList<TaxonomyNameRecord> Names);
+/// <summary>A valid new term, ready to store: what the starter taxonomy and an editor's create (RP.4.5) write.</summary>
+internal sealed record TaxonomyTermDraft(
+    Guid Id, string Facet, string Key, IReadOnlyList<TaxonomyNameRecord> Names, IReadOnlyList<TaxonomyLandingRecord>? Landing = null);
 
 /// <summary>How a starter taxonomy load ended.</summary>
 /// <param name="AlreadyApplied">This version was loaded before; nothing was written.</param>

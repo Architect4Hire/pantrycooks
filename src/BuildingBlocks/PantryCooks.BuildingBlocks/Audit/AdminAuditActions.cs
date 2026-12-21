@@ -82,6 +82,13 @@ public static class AdminAuditActions
     public const string IngredientRetired = "catalog.ingredient.retired";
     public const string IngredientReinstated = "catalog.ingredient.reinstated";
 
+    // --- Catalog, the managed taxonomy (AD-04, RP.4.5) -------------------------------------------------------
+    public const string TaxonomyTermCreated = "catalog.taxonomy-term.created";
+    public const string TaxonomyTermSaved = "catalog.taxonomy-term.saved";
+    public const string TaxonomyTermMerged = "catalog.taxonomy-term.merged";
+    public const string TaxonomyTermRetired = "catalog.taxonomy-term.retired";
+    public const string TaxonomyTermReinstated = "catalog.taxonomy-term.reinstated";
+
     /// <summary>
     /// What a row says took the action, where it was not a person in a role: the service itself, as a background job
     /// of its own seeding or sweeping (RP.3.1). Written <c>service:&lt;name&gt;</c>, which no platform role can be
@@ -99,6 +106,9 @@ public static class AdminAuditActions
         public const string IngredientLine = "ingredient-line";
         public const string Tag = "tag";
         public const string Ingredient = "ingredient";
+
+        /// <summary>One managed taxonomy term and its hub's copy (AD-04, RP.4.5): a cuisine, an occasion.</summary>
+        public const string TaxonomyTerm = "taxonomy-term";
 
         /// <summary>One thing in the moderation queue (RP.3.2): a submission, a review, a photograph, a report.</summary>
         public const string ModerationItem = "moderation-item";
@@ -192,6 +202,14 @@ public static class AdminAuditActions
         new AdminAuditAction("catalog", Subjects.Ingredient, "merged", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.Ingredient, "retired", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.Ingredient, "reinstated", RequiresReason: false, Editor),
+
+        // The taxonomy's five (AD-04, RP.4.5), which RP.3.1 left for the first route that could change a term. A
+        // rename and a change of a hub's words are one `saved`: they are one save.
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "created", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "saved", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "merged", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "retired", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "reinstated", RequiresReason: false, Editor),
     }.ToDictionary(action => action.Name, StringComparer.Ordinal);
 
     /// <summary>The declared action, or null when the catalogue does not know the name.</summary>

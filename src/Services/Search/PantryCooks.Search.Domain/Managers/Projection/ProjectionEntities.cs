@@ -125,6 +125,19 @@ public sealed class SearchTerm
 
     /// <summary>Its name in the default locale, or null when Catalog gave none.</summary>
     public string? Name { get; set; }
+
+    /// <summary>
+    /// The term this one stands for since its editors merged it (AD-04, RP.4.5), and null otherwise: what an old hub's
+    /// address and an old search's filter are answered with. Its recipes are not moved here — Recipes moves them and
+    /// publishes them again.
+    /// </summary>
+    public Guid? MergedIntoId { get; set; }
+
+    /// <summary>The sentence under its hub's title, as its editors wrote it in the default locale; null for none.</summary>
+    public string? LandingLede { get; set; }
+
+    /// <summary>Its hub's paragraphs, as a JSON list; null for none.</summary>
+    public string? LandingParagraphs { get; set; }
 }
 
 /// <summary>

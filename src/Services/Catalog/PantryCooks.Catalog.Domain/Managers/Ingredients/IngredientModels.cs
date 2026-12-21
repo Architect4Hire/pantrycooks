@@ -236,4 +236,37 @@ public static class CatalogErrorCodes
 
     /// <summary>The merge names itself, an unknown ingredient, or one that is retired or merged.</summary>
     public const string MergeInvalid = "catalog.ingredient.merge.invalid";
+
+    // --- The managed taxonomy (AD-04, RP.4.5) ----------------------------------------------------------------
+
+    /// <summary>A term's facet, key, names or landing copy, or the list's own filters, are not what they may be.</summary>
+    public const string TermInvalid = "catalog.taxonomy_term.invalid";
+
+    /// <summary>No taxonomy term has that id.</summary>
+    public const string TermNotFound = "catalog.taxonomy_term.not_found";
+
+    /// <summary>
+    /// The change was made from a version of the term that is no longer the latest. Nothing was written; read again,
+    /// and the screen keeps what the editor typed.
+    /// </summary>
+    [RetryAdvice(ProblemRetry.Reread)]
+    public const string TermStale = "catalog.taxonomy_term.stale.conflict";
+
+    /// <summary>
+    /// The facet already has, or once had, a term with that key. A key is an address for good — a retired term's
+    /// hub may come back and a merged one's redirects — so it is never used twice.
+    /// </summary>
+    public const string TermKeyTaken = "catalog.taxonomy_term.key_taken.conflict";
+
+    /// <summary>
+    /// Another offered term of the facet already has that name, so a person choosing between them could not tell
+    /// which is which. A state conflict: use another name, or merge the two.
+    /// </summary>
+    public const string TermNameTaken = "catalog.taxonomy_term.name_taken.conflict";
+
+    /// <summary>The term has been merged into another and stands for it; it is no longer changed itself.</summary>
+    public const string TermMerged = "catalog.taxonomy_term.merged.conflict";
+
+    /// <summary>The merge names itself, an unknown term, one of another facet, or one that is not offered.</summary>
+    public const string TermMergeInvalid = "catalog.taxonomy_term.merge.invalid";
 }

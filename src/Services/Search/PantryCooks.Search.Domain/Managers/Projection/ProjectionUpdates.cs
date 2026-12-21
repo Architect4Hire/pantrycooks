@@ -1,5 +1,6 @@
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Recipes.Contracts;
+using PantryCooks.Search.Domain.Managers.Hubs;
 
 namespace PantryCooks.Search.Domain.Managers.Projection;
 
@@ -153,9 +154,18 @@ internal sealed record IngredientUpdate(
 }
 
 /// <summary>A taxonomy term's copy as Catalog's message or read gives it.</summary>
-internal sealed record TermUpdate(Guid TermId, string Facet, string Key, string State, int Version, string? Name)
+internal sealed record TermUpdate(
+    Guid TermId, string Facet, string Key, string State, int Version, string? Name, Guid? MergedIntoId, HubWords? Landing)
 {
-    public static TermUpdate From(Guid id, string? facet, string? key, string? state, int version, IEnumerable<TaxonomyTermNameV1?>? names) => new(
+    public static TermUpdate From(
+        Guid id,
+        string? facet,
+        string? key,
+        string? state,
+        int version,
+        IEnumerable<TaxonomyTermNameV1?>? names,
+        Guid? mergedIntoId,
+        IEnumerable<TaxonomyTermLandingV1?>? landing) => new(
         id,
         facet ?? string.Empty,
         key ?? string.Empty,
@@ -163,13 +173,33 @@ internal sealed record TermUpdate(Guid TermId, string Facet, string Key, string 
         version,
         (names ?? []).FirstOrDefault(name => name?.Locale == TaxonomyLocales.Default)?.Name is { } name
             ? name[..Math.Min(name.Length, ProjectionLengths.TermName)]
-            : null);
+            : null,
+
+        // Only a merged term answers as another; a survivor's id on anything else is not read.
+        state == TaxonomyTermStates.Merged && mergedIntoId != Guid.Empty && mergedIntoId != id ? mergedIntoId : null,
+        WordsOf(landing));
+
+    /// <summary>
+    /// A hub's words in the locale the hubs are served in, or none: words that are not whole — no sentence, one too
+    /// long to keep, no paragraph — are no words, and the hub is described by its own library instead (PC-214).
+    /// </summary>
+    private static HubWords? WordsOf(IEnumerable<TaxonomyTermLandingV1?>? landing)
+    {
+        var words = (landing ?? []).FirstOrDefault(each => each?.Locale == TaxonomyLocales.Default);
+        var paragraphs = (words?.Paragraphs ?? []).Where(paragraph => !string.IsNullOrWhiteSpace(paragraph)).ToList();
+
+        return words is { Lede: { } lede } && !string.IsNullOrWhiteSpace(lede) && lede.Length <= ProjectionLengths.LandingLede && paragraphs.Count > 0
+            ? new HubWords(lede, paragraphs)
+            : null;
+    }
 
     public string? Problem() =>
         TermId == Guid.Empty || Facet.Length is 0 or > ProjectionLengths.Code || Key.Length is 0 or > ProjectionLengths.Key
             || State.Length is 0 or > ProjectionLengths.Code
             ? "a term without an id, a facet, a key or a state"
-            : null;
+            : State == TaxonomyTermStates.Merged && MergedIntoId is null
+                ? "a merged term that names nothing it was merged into"
+                : null;
 }
 
 /// <summary>
