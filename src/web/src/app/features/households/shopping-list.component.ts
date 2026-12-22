@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -15,20 +23,19 @@ import {
 } from '@pantry-cooks/ui';
 
 import { Problem } from '../../models/account.models';
-import { ShoppingList, ShoppingListLine } from '../../models/shopping-list.models';
+import { ShoppingList, ShoppingListEntry, ShoppingListItem } from '../../models/shopping-list.models';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
 
-/** The answer for a line somebody else has already taken off. */
-const LINE_GONE = 'household.shopping_list.line.not_found';
-
 /**
- * A household's shopping list (SL-01, RP.5.2), a **library**: every line, with the amount the recipe page showed and the
- * recipe it came from, to tick off as it goes in the basket or take off altogether. Everybody in the household may do
- * both. Grouping by aisle (RP.5.4), typed items (RP.5.6) and live updates (RP.5.7) arrive with their own prompts.
+ * A household's shopping list (SL-01, RP.5.2), a **library**: everything to buy, with the amount the recipe page showed
+ * and the recipe it came from, to tick off as it goes in the basket or take off altogether. Everybody in the household
+ * may do both. The same ingredient from several recipes is one line, its total the server's (SL-02, RP.5.3), with each
+ * recipe's own amount beside it; amounts that cannot be added up are lines of their own under the same name. Grouping by
+ * aisle (RP.5.4), typed items (RP.5.6) and live updates (RP.5.7) arrive with their own prompts.
  *
  * A tick shows at once and is put back if the server refuses it, because a cook in a shop does not wait for a network
- * to see their own tick; what the server answers is what stays.
+ * to see their own tick; what the server answers — the whole list, re-added — is what stays.
  */
 @Component({
   selector: 'pc-shopping-list',
@@ -53,6 +60,7 @@ export class ShoppingListComponent {
   private readonly households = inject(HouseholdsApiService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** The household in the address. A move to another household's list reuses this page, so it is read again then. */
   protected slug = '';
 
@@ -63,7 +71,7 @@ export class ShoppingListComponent {
   /** What a tick or a removal came to, when it was refused. */
   protected readonly refused = signal('');
   protected readonly notice = signal('');
-  /** Lines with a change on its way, so a second press waits for the first. */
+  /** Entries with a change on their way, by their oldest line, so a second press waits for the first. */
   protected readonly pending = signal<ReadonlySet<string>>(new Set());
 
   protected readonly summary = computed(() => {
@@ -101,77 +109,133 @@ export class ShoppingListComponent {
       return;
     }
 
-    this.list.set(read.value);
-    this.listState.set(read.value.lines.length === 0 ? 'empty' : 'ready');
+    this.show(read.value);
   }
 
-  protected isPending(line: ShoppingListLine): boolean {
-    return this.pending().has(line.id);
+  /** An entry's place on the page: its oldest line, which a tick does not change, so the row keeps its focus. */
+  protected place(entry: ShoppingListEntry): string {
+    return entry.from[0].lineId;
   }
 
-  protected async check(line: ShoppingListLine, checked: boolean): Promise<void> {
+  /** The row's words: the line's own, when its amount is in them, or the item's name. */
+  protected words(item: ShoppingListItem, entry: ShoppingListEntry): string {
+    return entry.words ?? item.name;
+  }
+
+  /** The server's amount, with its "about" when the server rounded a total far. */
+  protected amount(entry: ShoppingListEntry): string {
+    return entry.amount === null ? '' : entry.about ? `about ${entry.amount}` : entry.amount;
+  }
+
+  protected isPending(entry: ShoppingListEntry): boolean {
+    return this.pending().has(this.place(entry));
+  }
+
+  protected async check(entry: ShoppingListEntry, checked: boolean): Promise<void> {
     const list = this.list();
-    if (!list || this.isPending(line)) return;
+    if (!list || this.isPending(entry)) return;
 
     this.clearWords();
-    this.place(line.id, checked, list);
-    this.hold(line.id, true);
+    const focused = this.holdsFocus(entry);
+    this.mark(entry, checked, list);
+    this.hold(entry, true);
 
     // Drawn now, so a refusal that comes back before the next frame still moves the box back: the box was ticked by the
     // press itself, and a value the page never drew is one it cannot take back.
     this.changes.detectChanges();
-    const answer = await this.lists.check(this.slug, list.id, line.id, checked);
-    this.hold(line.id, false);
+    const answer = await this.lists.checkLines(this.slug, list.id, this.lineIds(entry), checked);
+    this.hold(entry, false);
 
     if (!answer.ok) {
-      this.place(line.id, line.checked, this.list()!);
+      this.mark(entry, entry.checked, this.list()!);
       this.refusedBy(answer.problem);
-      return;
+    } else {
+      this.show(answer.value);
     }
 
-    this.place(line.id, answer.value.checked, this.list()!);
+    // The box is disabled while its change is on its way, which takes the focus off it; a keyboard user ticking down the
+    // list gets it back on the same row, which a tick does not move.
+    if (focused) this.focusRow(this.place(entry), 0);
   }
 
-  protected async remove(line: ShoppingListLine): Promise<void> {
+  protected async remove(item: ShoppingListItem, entry: ShoppingListEntry): Promise<void> {
     const list = this.list();
-    if (!list || this.isPending(line)) return;
+    if (!list || this.isPending(entry)) return;
 
     this.clearWords();
-    this.hold(line.id, true);
-    const answer = await this.lists.remove(this.slug, list.id, line.id);
-    this.hold(line.id, false);
+    const focused = this.holdsFocus(entry);
+    const at = this.rows().findIndex((row) => row.dataset['entry'] === this.place(entry));
+    this.hold(entry, true);
+    const answer = await this.lists.removeLines(this.slug, list.id, this.lineIds(entry));
+    this.hold(entry, false);
 
-    // Taken off already, by somebody else: what was asked for is done. Any other refusal — the household left, the list
-    // gone — is said, and the page is read again.
-    if (!answer.ok && answer.problem.code !== LINE_GONE) {
+    // A line somebody else took off first is as gone as it was meant to be; the server says so by answering the list.
+    // A refusal — the household left, the list gone — is said, and the page is read again.
+    if (!answer.ok) {
       this.refusedBy(answer.problem);
       return;
     }
 
-    const lines = this.list()!.lines.filter((kept) => kept.id !== line.id);
-    this.list.set(this.counted({ ...this.list()!, lines }));
-    this.notice.set(`${line.label} is off the list.`);
-    if (lines.length === 0) this.listState.set('empty');
-  }
-
-  /** Puts a line's tick where it should be, and the counts with it. The counts are of what the list holds. */
-  private place(lineId: string, checked: boolean, list: ShoppingList): void {
-    this.list.set(
-      this.counted({ ...list, lines: list.lines.map((line) => (line.id === lineId ? { ...line, checked } : line)) }),
+    // A total came from several recipes, and every one of their lines went with it: said, so nobody wonders where the
+    // other recipe's milk went.
+    this.show(answer.value);
+    const recipes = new Set(entry.from.map((source) => source.recipe?.recipeId ?? source.lineId)).size;
+    this.notice.set(
+      recipes > 1
+        ? `${this.words(item, entry)} is off the list, for all ${recipes} recipes.`
+        : `${this.words(item, entry)} is off the list.`,
     );
+
+    // The row and its button are gone: the focus goes to the row that took its place, or the one above the end.
+    if (focused) this.focusRow(null, at);
   }
 
-  /** The two figures, as the list on screen has them: a count of lines, not arithmetic about any of them. */
-  private counted(list: ShoppingList): ShoppingList {
-    const ticked = list.lines.filter((line) => line.checked).length;
-    return { ...list, ticked, toBuy: list.lines.length - ticked };
+  /** Whether the focus is on this entry's row — its box or its remove button. */
+  private holdsFocus(entry: ShoppingListEntry): boolean {
+    const row = this.rows().find((candidate) => candidate.dataset['entry'] === this.place(entry));
+    const active = row?.ownerDocument.activeElement ?? null;
+    return !!row && !!active && row.contains(active);
   }
 
-  private hold(lineId: string, on: boolean): void {
+  /** Focuses a row's box once the page has drawn the answer: the row named, or the one at `at`, or the last. */
+  private focusRow(place: string | null, at: number): void {
+    this.changes.detectChanges();
+    const rows = this.rows();
+    const row =
+      (place === null ? null : rows.find((candidate) => candidate.dataset['entry'] === place)) ??
+      rows[Math.min(at, rows.length - 1)];
+    row?.querySelector<HTMLInputElement>('input')?.focus();
+  }
+
+  private rows(): HTMLElement[] {
+    return [...this.host.nativeElement.querySelectorAll<HTMLElement>('li[data-entry]')];
+  }
+
+  private show(list: ShoppingList): void {
+    this.list.set(list);
+    this.listState.set(list.items.length === 0 ? 'empty' : 'ready');
+  }
+
+  private lineIds(entry: ShoppingListEntry): readonly string[] {
+    return entry.from.map((source) => source.lineId);
+  }
+
+  /** Puts an entry's tick where it should be, and the counts with it: a count of what the list shows, not arithmetic. */
+  private mark(target: ShoppingListEntry, checked: boolean, list: ShoppingList): void {
+    const items = list.items.map((item) => ({
+      ...item,
+      entries: item.entries.map((entry) => (entry.key === target.key ? { ...entry, checked } : entry)),
+    }));
+    const entries = items.flatMap((item) => item.entries);
+    const ticked = entries.filter((entry) => entry.checked).length;
+    this.list.set({ ...list, items, ticked, toBuy: entries.length - ticked });
+  }
+
+  private hold(entry: ShoppingListEntry, on: boolean): void {
     this.pending.update((was) => {
       const next = new Set(was);
-      if (on) next.add(lineId);
-      else next.delete(lineId);
+      if (on) next.add(this.place(entry));
+      else next.delete(this.place(entry));
       return next;
     });
   }

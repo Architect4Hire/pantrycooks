@@ -42,7 +42,13 @@ to buy, what to cook this week.
   idempotency key, so a second press adds nothing more; anybody in the household adds, ticks off and takes off, and a line
   ticked twice keeps its first tick.
 - Merging converts units within a dimension and never loses an amount; incompatible units stay separate lines under
-  one name.
+  one name (SL-02, RP.5.3, `rp-5-3-merge-duplicates.md`). A list is **merged on every read** from its lines as they were
+  added, and nothing merged is stored (PC-422). Lines naming one Catalog ingredient are one item; inside it, volumes add
+  up with volumes and weights with weights, US and metric alike, and a plain count with another in the same word —
+  anything else, and any line naming no ingredient, stands alone (PC-423). A total is said in the system of the earliest
+  line that has one, spoons choosing neither (PC-424), rounded once by the kitchen table with "about" past 10%, and
+  every line's own amount and recipe is listed beside it (PC-425). Ticked and unticked lines are never one entry, and
+  one press ticks or takes off every line of an entry (PC-426).
 - Lines group by aisle, with an aisle order per store; unknown ingredients go to "Other", never hidden.
 - Real-time sync reaches every member's devices in under 2 s with who-added attribution; two members checking one
   line leave it checked once; offline edits merge on reconnect.

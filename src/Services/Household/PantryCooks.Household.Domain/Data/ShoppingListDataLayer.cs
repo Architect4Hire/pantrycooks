@@ -16,9 +16,11 @@ internal enum AddLinesOutcome
 /// </summary>
 internal interface IShoppingListDataLayer
 {
-    /// <summary>The household's lists, with the one it has made if it had none.</summary>
-    Task<IReadOnlyList<ShoppingListSummaryServiceModel>> EnsureListsAsync(
-        Guid householdId, DateTimeOffset now, CancellationToken cancellationToken);
+    /// <summary>The household's lists, oldest first, with the one it has made if it had none.</summary>
+    Task<IReadOnlyList<ShoppingList>> EnsureListsAsync(Guid householdId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Every line of every list in the household, oldest first.</summary>
+    Task<List<ShoppingListLine>> HouseholdLinesAsync(CancellationToken cancellationToken);
 
     Task<ShoppingList?> FindAsync(Guid listId, CancellationToken cancellationToken);
 
@@ -33,15 +35,22 @@ internal interface IShoppingListDataLayer
         Guid listId, Guid lineId, bool check, Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task<bool> RemoveAsync(Guid listId, Guid lineId, CancellationToken cancellationToken);
+
+    /// <summary>Ticks those of the lines still on the list, or puts them back; how many were there.</summary>
+    Task<int> CheckManyAsync(
+        Guid listId, IReadOnlyCollection<Guid> lineIds, bool check, Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Takes those of the lines still on the list off it; how many were there.</summary>
+    Task<int> RemoveManyAsync(Guid listId, IReadOnlyCollection<Guid> lineIds, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseholdTransactions transactions)
     : IShoppingListDataLayer
 {
-    public async Task<IReadOnlyList<ShoppingListSummaryServiceModel>> EnsureListsAsync(
+    public async Task<IReadOnlyList<ShoppingList>> EnsureListsAsync(
         Guid householdId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var lists = await SummariesAsync(cancellationToken).ConfigureAwait(false);
+        var lists = await ListsAsync(cancellationToken).ConfigureAwait(false);
         if (lists.Count > 0)
         {
             return lists;
@@ -63,8 +72,13 @@ internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseho
             context.ChangeTracker.Clear();
         }
 
-        return await SummariesAsync(cancellationToken).ConfigureAwait(false);
+        return await ListsAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    public Task<List<ShoppingListLine>> HouseholdLinesAsync(CancellationToken cancellationToken) =>
+        context.ShoppingListLines.AsNoTracking()
+            .OrderBy(line => line.AddedAt).ThenBy(line => line.Id)
+            .ToListAsync(cancellationToken);
 
     public Task<ShoppingList?> FindAsync(Guid listId, CancellationToken cancellationToken) =>
         context.ShoppingLists.AsNoTracking().SingleOrDefaultAsync(list => list.Id == listId, cancellationToken);
@@ -131,13 +145,31 @@ internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseho
             .Where(line => line.Id == lineId && line.ListId == listId)
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) == 1;
 
-    private async Task<List<ShoppingListSummaryServiceModel>> SummariesAsync(CancellationToken cancellationToken) =>
+    public Task<int> CheckManyAsync(
+        Guid listId, IReadOnlyCollection<Guid> lineIds, bool check, Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // One statement, so the lines of one thing are ticked together; a line ticked already keeps its first tick.
+        var lines = context.ShoppingListLines.Where(row => row.ListId == listId && lineIds.Contains(row.Id));
+        return check
+            ? lines.ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(row => row.CheckedByAccountId, row => row.CheckedAt == null ? accountId : row.CheckedByAccountId)
+                    .SetProperty(row => row.CheckedAt, row => row.CheckedAt ?? now),
+                cancellationToken)
+            : lines.ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(row => row.CheckedAt, (DateTimeOffset?)null)
+                    .SetProperty(row => row.CheckedByAccountId, (Guid?)null),
+                cancellationToken);
+    }
+
+    public Task<int> RemoveManyAsync(Guid listId, IReadOnlyCollection<Guid> lineIds, CancellationToken cancellationToken) =>
+        context.ShoppingListLines
+            .Where(line => line.ListId == listId && lineIds.Contains(line.Id))
+            .ExecuteDeleteAsync(cancellationToken);
+
+    private async Task<List<ShoppingList>> ListsAsync(CancellationToken cancellationToken) =>
         await context.ShoppingLists.AsNoTracking()
-            .OrderBy(list => list.CreatedAt)
-            .Select(list => new ShoppingListSummaryServiceModel(
-                list.Id,
-                list.Name,
-                context.ShoppingListLines.Count(line => line.ListId == list.Id && line.CheckedAt == null),
-                context.ShoppingListLines.Count(line => line.ListId == list.Id && line.CheckedAt != null)))
+            .OrderBy(list => list.CreatedAt).ThenBy(list => list.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 }

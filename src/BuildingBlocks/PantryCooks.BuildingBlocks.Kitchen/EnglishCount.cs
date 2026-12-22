@@ -1,11 +1,11 @@
-namespace PantryCooks.Recipes.Domain.Managers.Scaling;
+namespace PantryCooks.BuildingBlocks.Kitchen;
 
 /// <summary>
 /// A counted word in the number its amount needs (RP.2.1, PC-230): "1 clove", "2 cloves"; "1 red onion", "2 red
 /// onions"; "½ lemon". One at most is singular. Fixed English rules and a short list of exceptions, deterministic on
 /// every host, and never a guess: a word that is not plain letters is left exactly as its author wrote it.
 /// </summary>
-internal static class EnglishCount
+public static class EnglishCount
 {
     private static readonly Dictionary<string, string> IrregularPlurals = new(StringComparer.Ordinal)
     {

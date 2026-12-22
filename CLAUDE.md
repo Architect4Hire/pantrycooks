@@ -115,7 +115,8 @@ src/
 ├── AppHost/PantryCooks.AppHost/          # the complete application model, incl. Service Bus topology
 ├── ServiceDefaults/PantryCooks.ServiceDefaults/
 ├── BuildingBlocks/                       # results, problems, auth validation, schema-aware persistence,
-│                                         # outbox/inbox, Service Bus publisher and consumer host
+│                                         # outbox/inbox, Service Bus publisher and consumer host,
+│                                         # kitchen arithmetic (units and the rounding table)
 ├── Services/<Name>/
 │   ├── PantryCooks.<Name>.Api/           # controllers, /internal/v1 endpoints, event consumers
 │   ├── PantryCooks.<Name>.Domain/        # Facade/Business/Data/Managers, <Name>DbContext (own schema), migrations

@@ -4154,7 +4154,7 @@ that differs from what was asked.
   specs. Also checked in a browser, through the built SSR recipe page and the real Household API on SQL Server, at three
   widths in both themes. **Not run:** the live AppHost, as before.
 
-## RP.5.3 Merge duplicates across recipes — MVP
+## RP.5.3 Merge duplicates across recipes — MVP — done
 
 ```text
 SCOPE: Merge the same ingredient from several recipes into one line, converting units (2 cups + 250 ml milk =
@@ -4166,6 +4166,28 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the merge rules; wait for approval; implement; verify with merge fixtures;
 report anything that differs from what was asked.
 ```
+
+- Delivered: the same ingredient from several recipes is one line on a household's list, its amounts added up across
+  units, and lines that cannot be added up stand under one name. The decisions are in
+  `docs/architecture-decisions/rp-5-3-merge-duplicates.md` (PC-421..PC-429). The owner was shown the merge rules before
+  implementation and chose on four questions: the arithmetic and rounding table become **a building block** both
+  services use (PC-421); a list is **merged on every read** (PC-422); a mixed total is said in **the system that came
+  first** (PC-424); and it is rounded by **the kitchen table**, with each recipe's own amount beside it (PC-425).
+- The rest: volumes with volumes and weights with weights, a plain count with another in the same word, and anything else
+  alone (PC-423); ticked lines never added to unticked, and one press ticks or takes off a whole entry (PC-426); Recipes
+  says when an amount is a plain count (PC-427); "things to buy" counts what the list shows (PC-428).
+- Differs from the prompt: **it names one service and touches three projects outside it** — a new building block, Recipes
+  (the arithmetic moved out of it, and two fields on its shopping read) and the shared check row. It also fixes two
+  things RP.5.2 shipped: a can's size in the author's words was dropped from the list's amount (PC-427), and a tick or a
+  removal took the keyboard's focus off the list (PC-429). `toBuy` changed meaning in place, before any release (PC-428).
+- Review: `@test-gap-analyzer`. Taken: a size after the unit was still lost, as written and scaled (fixed and tested);
+  the removal notice now says every recipe's lines went; the summary's count over HTTP; lines from before RP.5.3.
+  Declined, with reasons in the record: describing words like "large", `toBuy`'s meaning, a tick and what was added since,
+  and a fixture that already exists.
+- Verified: **20 merge fixtures**; Household **121** tests, Recipes **887** (the rounding table's 54 cases moved out),
+  BuildingBlocks **271**, Platform **279**, and the web's **649** app specs and **626** library specs. Also checked in a
+  browser against the real Household API on SQL Server, at three widths in both themes, by keyboard. **Not run:** the
+  live AppHost, as before.
 
 ## RP.5.4 Group by aisle — MVP
 

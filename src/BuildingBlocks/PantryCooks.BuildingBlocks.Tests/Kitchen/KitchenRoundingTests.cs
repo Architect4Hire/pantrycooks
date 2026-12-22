@@ -1,6 +1,6 @@
-using PantryCooks.Recipes.Domain.Managers.Scaling;
+using PantryCooks.BuildingBlocks.Kitchen;
 
-namespace PantryCooks.Recipes.Tests.Scaling;
+namespace PantryCooks.BuildingBlocks.Tests.Kitchen;
 
 /// <summary>
 /// The rounding table, band by band and at each edge (RP.2.1, PC-227). Each case is an exact scaled amount in the

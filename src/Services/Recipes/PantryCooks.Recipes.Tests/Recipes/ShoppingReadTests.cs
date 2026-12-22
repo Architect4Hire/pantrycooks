@@ -97,6 +97,53 @@ public sealed class ShoppingReadTests
     }
 
     [Fact]
+    public async Task A_plain_count_says_what_it_counts_so_a_list_can_add_two_up()
+    {
+        await using var recipes = await RecipesHost.CreateAsync();
+        await recipes.StarterIngredientsAsync();
+        var recipe = await PublishedAsync(
+            recipes, "counted", "2 cloves garlic, minced", "3 eggs", "1 (14 oz) can diced tomatoes", "2 tbsp olive oil");
+
+        foreach (var servings in new int?[] { null, 8 })
+        {
+            var lines = (await ShoppingAsync(recipes, recipe.Id, servings)).Value!.Lines;
+
+            // Cloves count in a word, said in the singular whatever the figure; eggs count themselves.
+            Assert.Equal((true, "clove"), (lines[0].PlainCount, lines[0].CountWord));
+            Assert.Equal((true, (string?)null), (lines[1].PlainCount, lines[1].CountWord));
+
+            // A can of a size is more than a count, and a tablespoon is a measure: neither is a plain count.
+            Assert.False(lines[2].PlainCount);
+            Assert.Equal((false, (string?)null), (lines[3].PlainCount, lines[3].CountWord));
+        }
+    }
+
+    [Fact]
+    public async Task An_amount_that_says_more_than_its_figure_and_its_unit_is_kept_in_the_whole_line()
+    {
+        await using var recipes = await RecipesHost.CreateAsync();
+        await recipes.StarterIngredientsAsync();
+        var recipe = await PublishedAsync(
+            recipes, "sized", "1 (14 oz) can diced tomatoes", "1½ cups all-purpose flour", "1 can (14 oz) diced tomatoes");
+
+        var lines = (await ShoppingAsync(recipes, recipe.Id)).Value!.Lines;
+
+        // The can's size is in the author's words and nowhere in the parse, so "1 can" alone would lose it (RP.5.3): the
+        // list is given no amount and shows the whole line, whichever side of the unit the size is written. A figure
+        // written another way loses nothing.
+        Assert.Equal(("1 (14 oz) can diced tomatoes", (string?)null), (lines[0].Shown, lines[0].Amount));
+        Assert.Equal("1 1/2 cups", lines[1].Amount);
+        Assert.Equal(("1 can (14 oz) diced tomatoes", (string?)null, false), (lines[2].Shown, lines[2].Amount, lines[2].PlainCount));
+
+        // Scaled, the size stays with the amount or in the whole line, and is never a plain count either way.
+        foreach (var scaled in (await ShoppingAsync(recipes, recipe.Id, servings: 8)).Value!.Lines.Where((_, index) => index != 1))
+        {
+            Assert.False(scaled.PlainCount);
+            Assert.Contains("(14 oz)", scaled.Amount ?? scaled.Shown, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task An_unpublished_recipe_is_not_there_and_a_count_out_of_bounds_is_refused()
     {
         await using var recipes = await RecipesHost.CreateAsync();

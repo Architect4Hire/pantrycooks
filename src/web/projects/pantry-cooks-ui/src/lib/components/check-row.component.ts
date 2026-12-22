@@ -15,11 +15,19 @@ let nextId = 0;
  * **Quantity and status are the server's.** `quantity` is the display text the server formatted for this line
  * (`.claude/rules/api-contract.md`, "Quantities"); a trailing status — a projected `pc-pantry-status`, or any text —
  * goes in `[pcCheckRowStatus]` and sits outside the label so it is not read as part of the item's name.
+ *
+ * **A trailing status keeps to the row's end.** A status that is controls — a remove button, a link — sets `trailing`, so
+ * it stays at the row's right edge on the words' line and on a line of its own alike, and a column of rows keeps its
+ * buttons in one place (RP.5.3). A note, which reads from the left, does not.
  */
 @Component({
   selector: 'pc-check-row',
   standalone: true,
-  host: { '[attr.data-checked]': 'checked() || null', '[attr.data-disabled]': 'disabled() || null' },
+  host: {
+    '[attr.data-checked]': 'checked() || null',
+    '[attr.data-disabled]': 'disabled() || null',
+    '[attr.data-trailing]': 'trailing() || null',
+  },
   templateUrl: './check-row.component.html',
   styleUrl: './check-row.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +40,8 @@ export class PcCheckRowComponent {
   /** Ticked or not; two-way. */
   readonly checked = model(false);
   readonly disabled = input(false);
+  /** The status is actions or a badge, kept to the row's end even on a line of its own. */
+  readonly trailing = input(false);
   /** Given only when something outside needs to name this control; otherwise one is generated. */
   readonly inputId = input('');
 

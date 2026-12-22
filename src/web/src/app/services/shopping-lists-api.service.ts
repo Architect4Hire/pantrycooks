@@ -59,4 +59,19 @@ export class ShoppingListsApiService {
   remove(slug: string, listId: string, lineId: string): Promise<Outcome<true>> {
     return call(this.http.delete<unknown>(`${list(slug, listId)}/lines/${encodeURIComponent(lineId)}`), anyBody);
   }
+
+  /** Ticks off, or puts back, every line one entry was made of (RP.5.3); answers the list as it now reads. */
+  checkLines(
+    slug: string,
+    listId: string,
+    lineIds: readonly string[],
+    checked: boolean,
+  ): Promise<Outcome<ShoppingList>> {
+    return call(this.http.post<unknown>(`${list(slug, listId)}/lines/check`, { lineIds, checked }), decodeShoppingList);
+  }
+
+  /** Takes every line one entry was made of off the list (RP.5.3); answers the list as it now reads. */
+  removeLines(slug: string, listId: string, lineIds: readonly string[]): Promise<Outcome<ShoppingList>> {
+    return call(this.http.post<unknown>(`${list(slug, listId)}/lines/remove`, { lineIds }), decodeShoppingList);
+  }
 }

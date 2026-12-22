@@ -16,6 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Mail\PantryCooks.BuildingBlocks.Mail.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+
+    <!-- A kitchen's arithmetic: a list adds amounts up with the unit and rounding tables Recipes scales with (RP.5.3). -->
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Kitchen\PantryCooks.BuildingBlocks.Kitchen.csproj" />
     <ProjectReference Include="..\PantryCooks.Household.Contracts\PantryCooks.Household.Contracts.csproj" />
 
     <!-- Recipes' typed internal client and the shape of a recipe read for a shopping list (RP.5.2). -->

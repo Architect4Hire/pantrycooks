@@ -27,4 +27,9 @@
     <ProjectReference Include="..\PantryCooks.Household.Api\PantryCooks.Household.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The merge fixtures (RP.5.3), read from the assembly so a run from any folder finds them. -->
+    <EmbeddedResource Include="Households\Fixtures\*.json" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

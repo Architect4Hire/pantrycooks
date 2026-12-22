@@ -39,33 +39,56 @@
   @if (list(); as read) {
     <p class="summary pc-muted">{{ summary() }}</p>
     <ul pcRuledList class="lines">
-      @for (line of read.lines; track line.id) {
-        <li>
-          <pc-check-row
-            [label]="line.label"
-            [quantity]="line.amount ?? ''"
-            [checked]="line.checked"
-            [disabled]="isPending(line)"
-            (checkedChange)="check(line, $event)"
-          >
-            <span pcCheckRowStatus class="end">
-              @if (line.recipe; as from) {
-                <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
-              }
-              <button
-                pcButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                [attr.aria-label]="'Remove ' + line.label"
-                [attr.aria-disabled]="isPending(line) || null"
-                (click)="remove(line)"
-              >
-                <pc-icon name="trash" />
-              </button>
-            </span>
-          </pc-check-row>
-        </li>
+      @for (item of read.items; track item.key) {
+        @for (entry of item.entries; track place(entry)) {
+          <li [attr.data-entry]="place(entry)">
+            <pc-check-row
+              [label]="words(item, entry)"
+              [quantity]="amount(entry)"
+              [checked]="entry.checked"
+              [disabled]="isPending(entry)"
+              [trailing]="true"
+              (checkedChange)="check(entry, $event)"
+            >
+              <span pcCheckRowStatus class="end">
+                @if (entry.from.length === 1) {
+                  @if (entry.from[0].recipe; as from) {
+                    <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
+                  }
+                } @else {
+                  <!-- A total: each recipe beside the amount it asked for, so nothing a recipe said is lost to it. -->
+                  <span class="sources">
+                    @for (source of entry.from; track source.lineId) {
+                      <!-- Spaced by the layout to the eye, and by words to a screen reader: "Pancakes 480 ml, Crepes 2 cups". -->
+                      <span class="source">
+                        @if (!$first) {
+                          <span class="pc-sr-only">, </span>
+                        }
+                        @if (source.recipe; as from) {
+                          <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
+                        }
+                        @if (source.amount) {
+                          <span class="pc-muted"> {{ source.amount }}</span>
+                        }
+                      </span>
+                    }
+                  </span>
+                }
+                <button
+                  pcButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  [attr.aria-label]="'Remove ' + words(item, entry)"
+                  [attr.aria-disabled]="isPending(entry) || null"
+                  (click)="remove(item, entry)"
+                >
+                  <pc-icon name="trash" />
+                </button>
+              </span>
+            </pc-check-row>
+          </li>
+        }
       }
     </ul>
   }

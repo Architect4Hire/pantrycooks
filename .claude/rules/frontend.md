@@ -69,6 +69,8 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 - **Pantry, lists and the recipe box** are libraries; a **shopping list** groups `pc-check-row`s by aisle with the
   cart action at its foot. Until aisles (RP.5.4) it is one ruled list at `/app/households/{slug}/shopping-list`, each line
   with its amount and the recipe it came from, ticked off at once and put back if the server refuses (RP.5.2, PC-419).
+  The same ingredient from several recipes is one row with the server's total, "about" where the server says so, and
+  each recipe beside the amount it asked for; a press sends the row's line ids (RP.5.3, PC-425, PC-426).
   The recipe page's "Shopping list" card adds the recipe in a drawer, every line ticked but the optional ones, with a
   "List for" choice for somebody in more than one household, starting on the one used last on that browser (PC-416).
 - **A cook's profile** is a detail page about one person (RP.3.9): the page head with their picture, their name and

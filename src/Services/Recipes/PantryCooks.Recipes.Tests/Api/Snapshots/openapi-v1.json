@@ -5443,6 +5443,16 @@
           },
           "optional": {
             "type": "boolean"
+          },
+          "plainCount": {
+            "type": "boolean",
+            "default": false
+          },
+          "countWord": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

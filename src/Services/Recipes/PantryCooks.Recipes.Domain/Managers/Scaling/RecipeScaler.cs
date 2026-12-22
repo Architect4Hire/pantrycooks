@@ -1,4 +1,5 @@
 using System.Globalization;
+using PantryCooks.BuildingBlocks.Kitchen;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Recipes;
 using PantryCooks.Recipes.Domain.Managers.Tags;
@@ -116,10 +117,10 @@ internal static class RecipeScaler
         }
 
         var plural = EnglishCount.IsPlural(rounded.High ?? rounded.Low);
-        var figure = Figure(rounded);
+        var figure = KitchenWords.Figure(rounded);
 
         string? unitWord = rounded.UnitKey is { } key && KitchenRounding.MeasuredUnits.Contains(key)
-            ? UnitWord(key, plural)
+            ? KitchenWords.UnitWord(key, plural)
             : measure.UnitWord is { } word ? EnglishCount.Inflect(word, plural) : null;
 
         var amount = string.Join(
@@ -176,27 +177,6 @@ internal static class RecipeScaler
     private static bool HasAmount(string text) =>
         IngredientLineGrammar.ReadMeasure(text) is not null
         || text.Any(character => char.IsDigit(character) || char.GetUnicodeCategory(character) == UnicodeCategory.OtherNumber);
-
-    /// <summary>"1 1/2", "6–9", "1.25": fractions for US measures and counts, decimals for metric (PC-227).</summary>
-    private static string Figure(RoundedAmount amount)
-    {
-        string Of(Exact value) => IsMetric(amount.UnitKey)
-            ? value.ToDecimal().ToString("0.##", CultureInfo.InvariantCulture)
-            : value.ToRational().ToDisplay();
-
-        return amount.High is { } high ? $"{Of(amount.Low)}–{Of(high)}" : Of(amount.Low);
-    }
-
-    private static bool IsMetric(string? unitKey) => unitKey is "g" or "kg" or "ml" or "l";
-
-    /// <summary>A Catalog unit as a cook reads it, in the number its amount needs.</summary>
-    private static string UnitWord(string unitKey, bool plural) => unitKey switch
-    {
-        "l" => "L",
-        "fl-oz" => "fl oz",
-        "cup" or "pint" or "quart" or "gallon" => plural ? unitKey + "s" : unitKey,
-        _ => unitKey,
-    };
 
     /// <summary>
     /// The counted item's last word in the number its amount needs, when the item is what the rest begins with:

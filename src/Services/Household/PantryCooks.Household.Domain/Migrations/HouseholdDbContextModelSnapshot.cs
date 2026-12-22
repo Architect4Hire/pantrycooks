@@ -551,6 +551,10 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.Property<Guid?>("CheckedByAccountId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CountWord")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<long?>("Denominator")
                         .HasColumnType("bigint");
 
@@ -567,6 +571,10 @@ namespace PantryCooks.Household.Domain.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("IngredientName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -577,6 +585,9 @@ namespace PantryCooks.Household.Domain.Migrations
 
                     b.Property<long?>("Numerator")
                         .HasColumnType("bigint");
+
+                    b.Property<bool>("PlainCount")
+                        .HasColumnType("bit");
 
                     b.Property<string>("QuantityKind")
                         .HasMaxLength(10)

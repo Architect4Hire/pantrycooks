@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks/PantryCooks.BuildingBlocks.csproj" />
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Kitchen/PantryCooks.BuildingBlocks.Kitchen.csproj" />
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Mail/PantryCooks.BuildingBlocks.Mail.csproj" />
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Messaging/PantryCooks.BuildingBlocks.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Persistence/PantryCooks.BuildingBlocks.Persistence.csproj" />

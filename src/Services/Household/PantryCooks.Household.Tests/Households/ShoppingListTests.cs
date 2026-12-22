@@ -52,6 +52,8 @@ public sealed class ShoppingListTests : IAsyncLifetime
         int? servings = null, string? units = null, string? key = null) =>
         host.AsAsync(account, async provider =>
         {
+            // A second apart, as two adds are, so "the line that came first" is a fact and not a coin toss (RP.5.3).
+            host.Host.Clock.Advance(TimeSpan.FromSeconds(1));
             Assert.True((await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(household, CancellationToken.None)).Succeeded);
             return await provider.GetRequiredService<IShoppingListFacade>().AddRecipeAsync(
                 listId, new AddRecipeToListViewModel(recipeId, servings, units, [.. lineIds]), key, CancellationToken.None);
@@ -92,9 +94,9 @@ public sealed class ShoppingListTests : IAsyncLifetime
         Assert.All(added.Result.Value.List.Lines, line => Assert.Equal(("Pancakes", "pancakes"), (line.Recipe!.Title, line.Recipe.Slug)));
         Assert.Equal(new ShoppingListRecipeServiceModel(recipe.RecipeId, "Pancakes", "pancakes", 4), Assert.Single(added.Result.Value.List.Recipes));
 
-        // The structure is kept beside the words, for the merge that comes next (RP.5.3).
+        // The structure is kept beside the words, which is what a read adds lines up from (RP.5.3).
         var milk = (await host.RowsAsync<ShoppingListLine>()).Single(line => line.Label == "Milk");
-        Assert.Equal(("amount", 2L, 1L, "ml", "milk", robert),
+        Assert.Equal(("amount", 480L, 1L, "ml", "milk", robert),
             (milk.QuantityKind, milk.Numerator, milk.Denominator, milk.Unit, milk.IngredientKey, milk.AddedByAccountId!.Value));
     }
 
@@ -111,9 +113,11 @@ public sealed class ShoppingListTests : IAsyncLifetime
         Assert.True(replay.Replayed);
         Assert.Single(host.Recipes.Reads);
 
-        // Cooking it twice this week is a real thing to do: merging is the next prompt's.
+        // Cooking it twice this week is a real thing to do: two lines, read as one thing to buy (RP.5.3).
         await AddAsync(sam, slug, list, recipe.RecipeId, milk, key: "press-2");
-        Assert.Equal(2, Succeeded(await ReadAsync(robert, slug, list)).Lines.Count);
+        var twice = Succeeded(await ReadAsync(robert, slug, list));
+        Assert.Equal(2, twice.Lines.Count);
+        Assert.Equal(("960 ml", 2, 1), (Assert.Single(Assert.Single(twice.Items).Entries).Amount, twice.Items[0].Entries[0].From.Count, twice.ToBuy));
 
         // Analytics: one event per add that happened, none for the replay.
         await host.Host.WriteAnalyticsAsync();
@@ -240,6 +244,141 @@ public sealed class ShoppingListTests : IAsyncLifetime
         var untouched = Succeeded(await ReadAsync(robert, slug, ours));
         Assert.Equal((1, 0), (untouched.ToBuy, untouched.Ticked));
         Assert.Empty(Succeeded(await ReadAsync(alex, theirs, theirList)).Lines);
+    }
+
+    private RecipeShoppingV1 Crepes() => host.Recipes.Publish(
+        "Crepes",
+        FakeRecipes.Line("2 cups milk", "2 cups", "Milk", unit: "cup"),
+        FakeRecipes.Line("2 eggs", "2", "Egg", plainCount: true),
+        FakeRecipes.Line("200 g flour", "200 g", "Flour", unit: "g"));
+
+    private Task<OperationResult<ShoppingListServiceModel>> CheckLinesAsync(
+        Guid account, string household, Guid listId, IEnumerable<Guid> lineIds, bool check) =>
+        host.InAsync(account, household, provider => provider.GetRequiredService<IShoppingListFacade>()
+            .CheckLinesAsync(listId, new CheckShoppingLinesViewModel([.. lineIds], check), CancellationToken.None));
+
+    private Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
+        Guid account, string household, Guid listId, IEnumerable<Guid> lineIds) =>
+        host.InAsync(account, household, provider => provider.GetRequiredService<IShoppingListFacade>()
+            .RemoveLinesAsync(listId, new RemoveShoppingLinesViewModel([.. lineIds]), CancellationToken.None));
+
+    private static ShoppingListEntryServiceModel Entry(ShoppingListServiceModel list, string name, int index = 0) =>
+        list.Items.Single(item => item.Name == name).Entries[index];
+
+    [Fact]
+    public async Task The_same_ingredient_from_two_recipes_reads_as_one_thing_in_the_units_that_came_first()
+    {
+        var pancakes = Pancakes();
+        var crepes = Crepes();
+        var list = await ListIdAsync(robert, slug);
+        await AddAsync(robert, slug, list, pancakes.RecipeId, [pancakes.Lines[0].LineId, pancakes.Lines[1].LineId]);
+        var added = await AddAsync(sam, slug, list, crepes.RecipeId, crepes.Lines.Select(line => line.LineId));
+
+        var read = added.Result.Value!.List;
+
+        // 480 ml and 2 cups (473.176 ml) of milk: one line, in the millilitres that came first, rounded once.
+        var milk = Entry(read, "Milk");
+        Assert.Equal(("950 ml", false), (milk.Amount, milk.About));
+        Assert.Equal([("480 ml", "Pancakes"), ("2 cups", "Crepes")], milk.From.Select(source => (source.Amount, source.Recipe!.Title)));
+
+        // Pancakes' eggs were added before counts were plain (the fake says so for Crepes only): kept apart, never guessed.
+        Assert.Equal(["3", "2"], read.Items.Single(item => item.Name == "Egg").Entries.Select(entry => entry.Amount));
+        Assert.Equal(["200 g"], read.Items.Single(item => item.Name == "Flour").Entries.Select(entry => entry.Amount));
+
+        // Every line is still there as it was added, and the drawer's count is the page's.
+        Assert.Equal(5, read.Lines.Count);
+        Assert.Equal((4, 0), (read.ToBuy, read.Ticked));
+        var summary = Assert.Single(Succeeded(await ListsAsync(robert, slug)).Lists);
+        Assert.Equal((4, 0), (summary.ToBuy, summary.Ticked));
+    }
+
+    [Fact]
+    public async Task Ticking_one_thing_ticks_every_line_of_it_and_what_is_added_afterwards_is_still_to_buy()
+    {
+        var pancakes = Pancakes();
+        var crepes = Crepes();
+        var list = await ListIdAsync(robert, slug);
+        await AddAsync(robert, slug, list, pancakes.RecipeId, [pancakes.Lines[0].LineId]);
+        await AddAsync(robert, slug, list, crepes.RecipeId, [crepes.Lines[0].LineId]);
+        var milk = Entry(Succeeded(await ReadAsync(robert, slug, list)), "Milk");
+
+        var ticked = Succeeded(await CheckLinesAsync(sam, slug, list, milk.From.Select(source => source.LineId), true));
+        Assert.True(Entry(ticked, "Milk").Checked);
+        Assert.All(await host.RowsAsync<ShoppingListLine>(), row => Assert.Equal(sam, row.CheckedByAccountId));
+        Assert.Equal((0, 1), (ticked.ToBuy, ticked.Ticked));
+
+        // Pancakes again, after the shop: the milk bought stays bought, and the new milk is a line of its own to buy.
+        var again = (await AddAsync(robert, slug, list, pancakes.RecipeId, [pancakes.Lines[0].LineId])).Result.Value!.List;
+        var entries = Assert.Single(again.Items).Entries;
+        Assert.Equal([("950 ml", true), ("480 ml", false)], entries.Select(entry => (entry.Amount, entry.Checked)));
+        Assert.Equal((1, 1), (again.ToBuy, again.Ticked));
+
+        // Put back, the three lines are one thing again.
+        var back = Succeeded(await CheckLinesAsync(robert, slug, list, entries[0].From.Select(source => source.LineId), false));
+        Assert.Equal(("1.45 L", 3), (Entry(back, "Milk").Amount, Entry(back, "Milk").From.Count));
+    }
+
+    [Fact]
+    public async Task Taking_one_thing_off_takes_each_of_its_lines_and_a_line_already_gone_is_gone()
+    {
+        var pancakes = Pancakes();
+        var crepes = Crepes();
+        var list = await ListIdAsync(robert, slug);
+        await AddAsync(robert, slug, list, pancakes.RecipeId, [pancakes.Lines[0].LineId, pancakes.Lines[1].LineId]);
+        await AddAsync(robert, slug, list, crepes.RecipeId, [crepes.Lines[0].LineId]);
+        var milk = Entry(Succeeded(await ReadAsync(robert, slug, list)), "Milk").From.Select(source => source.LineId).ToList();
+
+        // Sam took one of the two off a moment before.
+        Assert.True((await host.InAsync(sam, slug, provider => provider.GetRequiredService<IShoppingListFacade>()
+            .RemoveAsync(list, milk[0], CancellationToken.None))).Succeeded);
+
+        var after = Succeeded(await RemoveLinesAsync(robert, slug, list, milk));
+        Assert.Equal(["Egg"], after.Items.Select(item => item.Name));
+        Assert.Equal(["Egg"], Succeeded(await RemoveLinesAsync(robert, slug, list, milk)).Items.Select(item => item.Name));
+
+        // Ticking lines that are all gone says so, so the page reads the list again.
+        Refused(await CheckLinesAsync(robert, slug, list, milk, true), ShoppingListErrorCodes.LineNotFound);
+    }
+
+    [Fact]
+    public async Task Lines_to_tick_or_take_off_are_one_at_least_and_a_list_full_at_most()
+    {
+        var list = await ListIdAsync(robert, slug);
+        var tooMany = Enumerable.Range(0, ShoppingListLimits.MaxLines + 1).Select(_ => Guid.NewGuid()).ToList();
+
+        foreach (var ids in new[] { [], [Guid.Empty], tooMany })
+        {
+            Refused(await CheckLinesAsync(robert, slug, list, ids, true), ShoppingListErrorCodes.Invalid, "lineIds");
+            Refused(await RemoveLinesAsync(robert, slug, list, ids), ShoppingListErrorCodes.Invalid, "lineIds");
+        }
+
+        Refused(await CheckLinesAsync(robert, slug, Guid.NewGuid(), [Guid.NewGuid()], true), ShoppingListErrorCodes.ListNotFound);
+        Refused(await RemoveLinesAsync(robert, slug, Guid.NewGuid(), [Guid.NewGuid()]), ShoppingListErrorCodes.ListNotFound);
+    }
+
+    [Fact]
+    public async Task Another_households_lines_are_never_ticked_or_taken_off_whichever_list_is_named()
+    {
+        var pancakes = Pancakes();
+        var ours = await ListIdAsync(robert, slug);
+        await AddAsync(robert, slug, ours, pancakes.RecipeId, [pancakes.Lines[0].LineId]);
+        var milk = Assert.Single(Succeeded(await ReadAsync(robert, slug, ours)).Lines).Id;
+
+        var theirs = await host.SharedAsync(alex, "Household B", "Alex");
+        var theirList = await ListIdAsync(alex, theirs);
+        await AddAsync(alex, theirs, theirList, pancakes.RecipeId, [pancakes.Lines[0].LineId]);
+
+        // Household A's list from inside B is not there; A's line on B's own list is not one of B's lines.
+        Refused(await CheckLinesAsync(alex, theirs, ours, [milk], true), ShoppingListErrorCodes.ListNotFound);
+        Refused(await RemoveLinesAsync(alex, theirs, ours, [milk]), ShoppingListErrorCodes.ListNotFound);
+        Refused(await CheckLinesAsync(alex, theirs, theirList, [milk], true), ShoppingListErrorCodes.LineNotFound);
+        var theirRead = Succeeded(await RemoveLinesAsync(alex, theirs, theirList, [milk]));
+
+        // B's own milk is B's, and merged with nothing of A's.
+        Assert.Equal(("480 ml", 1), (Entry(theirRead, "Milk").Amount, Entry(theirRead, "Milk").From.Count));
+        var untouched = (await host.RowsAsync<ShoppingListLine>()).Single(row => row.Id == milk);
+        Assert.Null(untouched.CheckedAt);
+        Assert.Equal(("480 ml", false), (Entry(Succeeded(await ReadAsync(robert, slug, ours)), "Milk").Amount, Entry(Succeeded(await ReadAsync(robert, slug, ours)), "Milk").Checked));
     }
 
     [Fact]

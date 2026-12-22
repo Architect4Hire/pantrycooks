@@ -121,9 +121,11 @@ structured, traceable and stable.
 
 - Domain code performs arithmetic with rational-friendly values and one versioned rounding table, so web, SSR and apps
   agree. Countable items never become fractions below a sensible minimum ("0.33 eggs" is a defect). The table is
-  `Managers/Scaling/KitchenRounding` (`kitchen-v2` since RP.2.2, PC-237), named on every scaled read; a change to a
-  figure is a new version, and `Scaling/Fixtures/seed-recipes-scaled.json` shows what it moved (RP.2.1,
-  `rp-2-1-scale-servings.md`, PC-227).
+  `KitchenRounding` (`kitchen-v2` since RP.2.2, PC-237), named on every scaled read; a change to a figure is a new
+  version, and `Scaling/Fixtures/seed-recipes-scaled.json` shows what it moved (RP.2.1, `rp-2-1-scale-servings.md`,
+  PC-227). It lives, with the exact fractions, the unit sizes and the count wording, in the building block
+  `PantryCooks.BuildingBlocks.Kitchen`, because a shopping list adds amounts up with the same table (RP.5.3, PC-421);
+  what is about a recipe — densities, how an ingredient is measured, which lines may be scaled — stays in Recipes.
 - A scaled read is the public read with `?servings=` (1–100): each line carries `scaled`, the measure it begins with
   rewritten and the rest of the author's words kept; its `text` and `structure` stay as written, and so do the method,
   the times and the yield (PC-229, PC-231). Only a trusted line is scaled (PC-145); a line with an amount left alone

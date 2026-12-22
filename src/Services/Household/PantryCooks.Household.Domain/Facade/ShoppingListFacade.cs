@@ -29,6 +29,14 @@ public interface IShoppingListFacade
         Guid listId, Guid lineId, CheckShoppingLineViewModel input, CancellationToken cancellationToken);
 
     Task<OperationResult> RemoveAsync(Guid listId, Guid lineId, CancellationToken cancellationToken);
+
+    /// <summary>Ticks off, or puts back, the lines one thing on the list was made of (RP.5.3); answers the list as it now reads.</summary>
+    Task<OperationResult<ShoppingListServiceModel>> CheckLinesAsync(
+        Guid listId, CheckShoppingLinesViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>Takes the lines one thing on the list was made of off it (RP.5.3); answers the list as it now reads.</summary>
+    Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
+        Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListFacade(
@@ -83,4 +91,12 @@ internal sealed class ShoppingListFacade(
 
     public Task<OperationResult> RemoveAsync(Guid listId, Guid lineId, CancellationToken cancellationToken) =>
         lists.RemoveAsync(listId, lineId, cancellationToken);
+
+    public Task<OperationResult<ShoppingListServiceModel>> CheckLinesAsync(
+        Guid listId, CheckShoppingLinesViewModel input, CancellationToken cancellationToken) =>
+        lists.CheckLinesAsync(listId, input, cancellationToken);
+
+    public Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
+        Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken) =>
+        lists.RemoveLinesAsync(listId, input, cancellationToken);
 }

@@ -82,6 +82,10 @@ input:focus-visible + .box {
   max-width: 100%;
 }
 
+:host([data-trailing]) .status {
+  margin-inline-start: auto;
+}
+
 .status:empty {
   display: none;
 }

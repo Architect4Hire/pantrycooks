@@ -1,18 +1,19 @@
 using System.Globalization;
-using PantryCooks.Recipes.Domain.Managers.Parsing;
 
-namespace PantryCooks.Recipes.Domain.Managers.Scaling;
+namespace PantryCooks.BuildingBlocks.Kitchen;
 
 /// <summary>
-/// A non-negative exact amount, numerator over denominator in lowest terms, for scaling's arithmetic (RP.2.1). Unlike
-/// <see cref="Rational"/>, which is what is stored and answered, it may be zero and is not bounded by the family
+/// A non-negative exact amount, numerator over denominator in lowest terms, for a kitchen's arithmetic: scaling
+/// (RP.2.1) and adding up a shopping list (RP.5.3). Unlike <see cref="Rational"/>, which is what is stored and answered, it may be zero and is not bounded by the family
 /// schema: a third of a cup times three is exactly one cup, and only the rounded answer has to be a valid amount.
 /// </summary>
 /// <remarks>
 /// The terms stay well inside a <see cref="long"/>: a stored amount is at most 10⁹ over 10⁹, a factor at most 100
-/// over 1, and a unit at most 1,000 of its base, and every product is reduced across before it is taken.
+/// over 1, and a unit at most 1,000 of its base, and every product is reduced across before it is taken. Arithmetic
+/// that would leave a <see cref="long"/> throws <see cref="OverflowException"/>, which a caller treats as "cannot be
+/// worked out exactly" and never as a figure.
 /// </remarks>
-internal readonly record struct Exact : IComparable<Exact>
+public readonly record struct Exact : IComparable<Exact>
 {
     private Exact(long numerator, long denominator)
     {

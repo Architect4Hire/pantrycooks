@@ -31,6 +31,15 @@ public sealed record RecipeShoppingV1(
 /// <param name="IngredientName">That ingredient's name.</param>
 /// <param name="Item">The thing as the line names it, when no ingredient is known: "sourdough starter".</param>
 /// <param name="Optional">Whether the author marked the line optional.</param>
+/// <param name="PlainCount">
+/// Whether <paramref name="Amount"/> is nothing but a count — "3", or "2 cloves" — so that two lines counting the same
+/// thing in the same word may be added up (SL-02, RP.5.3). False for a measured unit, and for a count said with anything
+/// more ("1 (14 oz) can"), which is kept apart rather than guessed at. Added in RP.5.3; absent, it is false.
+/// </param>
+/// <param name="CountWord">
+/// The word a plain count counts in, singular and in lower case — "clove", "can" — or null when the figure counts the
+/// thing itself ("3" eggs).
+/// </param>
 public sealed record RecipeShoppingLineV1(
     Guid LineId,
     string Shown,
@@ -40,7 +49,9 @@ public sealed record RecipeShoppingLineV1(
     string? IngredientKey,
     string? IngredientName,
     string? Item,
-    bool Optional);
+    bool Optional,
+    bool PlainCount = false,
+    string? CountWord = null);
 
 /// <summary>An exact amount: <c>amount</c> with a value, or <c>range</c> with a low and a high, each in lowest terms.</summary>
 public sealed record RecipeShoppingQuantityV1(

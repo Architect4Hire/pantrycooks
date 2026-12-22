@@ -72,5 +72,7 @@ internal sealed class RecipeShoppingGateway(RecipesInternalClient recipes, ILogg
             line.IngredientKey,
             line.IngredientName,
             line.Item,
-            line.Optional))]);
+            line.Optional,
+            line.PlainCount,
+            line.CountWord))]);
 }

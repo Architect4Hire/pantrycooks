@@ -238,11 +238,17 @@ internal sealed class FakeRecipes : IRecipeShoppingGateway
 
     public void Unpublish(Guid recipeId) => recipes.Remove(recipeId);
 
+    /// <summary>
+    /// A line as Recipes would answer it: its amount's leading figure is its quantity ("480 ml" is 480), and a count is
+    /// plain only when the test says so (RP.5.3).
+    /// </summary>
     public static Recipes.Contracts.RecipeShoppingLineV1 Line(
-        string shown, string? amount = null, string? ingredient = null, bool optional = false, string? unit = null) =>
+        string shown, string? amount = null, string? ingredient = null, bool optional = false, string? unit = null,
+        bool plainCount = false, string? countWord = null) =>
         new(Guid.NewGuid(), shown, amount,
-            amount is null ? null : new Recipes.Contracts.RecipeShoppingQuantityV1("amount", 2, 1, null, null),
-            unit, ingredient?.ToLowerInvariant(), ingredient, null, optional);
+            amount is null ? null : new Recipes.Contracts.RecipeShoppingQuantityV1(
+                "amount", long.TryParse(amount.Split(' ')[0], out var figure) ? figure : 2, 1, null, null),
+            unit, ingredient?.ToLowerInvariant(), ingredient, null, optional, plainCount, countWord);
 
     public Task<RecipeRead> ReadAsync(Guid recipeId, int? servings, string? units, CancellationToken cancellationToken)
     {

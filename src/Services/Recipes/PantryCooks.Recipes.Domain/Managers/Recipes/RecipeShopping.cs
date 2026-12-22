@@ -1,3 +1,5 @@
+using System.Globalization;
+using PantryCooks.BuildingBlocks.Kitchen;
 using PantryCooks.Recipes.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Scaling;
@@ -28,8 +30,11 @@ internal static class RecipeShopping
         var scaled = line.Scaled;
 
         // Scaled or converted: the page drew the new measure and the rest of the author's words.
-        if (scaled is { State: ScaledLineStates.Scaled, Amount: { } amount })
+        // A size in brackets after the measure — "2 cans (14 oz)" — is part of the amount, and only the whole line keeps
+        // it, so such a line is given no amount of its own (RP.5.3).
+        if (scaled is { State: ScaledLineStates.Scaled, Amount: { } amount } && !Bracketed(scaled.Rest))
         {
+            var (plain, word) = Count(amount, scaled.Quantity, scaled.Unit);
             return new RecipeShoppingLineV1(
                 line.Id,
                 string.IsNullOrEmpty(scaled.Rest) ? amount : $"{amount} {scaled.Rest}",
@@ -39,27 +44,92 @@ internal static class RecipeShopping
                 structure?.Ingredient?.Key,
                 structure?.Ingredient?.Name,
                 structure?.Item,
-                structure?.Optional ?? false);
+                structure?.Optional ?? false,
+                plain,
+                word);
+        }
+
+        if (scaled is { State: ScaledLineStates.Scaled, Amount: { } sized })
+        {
+            return new RecipeShoppingLineV1(
+                line.Id, $"{sized} {scaled.Rest}", null, null, null,
+                structure?.Ingredient?.Key, structure?.Ingredient?.Name, structure?.Item, structure?.Optional ?? false);
         }
 
         // As written: the author's measure, when Recipes is sure of it. Left alone on a read that changed the others, it
         // is the text that says it.
         var written = scaled is null or { State: ScaledLineStates.AsWritten }
             && structure?.Quantity is { Kind: not QuantityKinds.ToTaste } quantity
+            && SaysNoMore(line.Text, structure.UnitText)
             ? quantity
             : null;
+
+        var words = written is null ? null : AmountWords(written, structure!.UnitText);
+        var unit = written is null ? null : structure!.Unit;
+        var (isPlain, countWord) = words is null ? (false, null) : Count(words, written, unit);
 
         return new RecipeShoppingLineV1(
             line.Id,
             line.Text,
-            written is null ? null : AmountWords(written, structure!.UnitText),
+            words,
             Quantity(written),
-            written is null ? null : structure!.Unit,
+            unit,
             structure?.Ingredient?.Key,
             structure?.Ingredient?.Name,
             structure?.Item,
-            structure?.Optional ?? false);
+            structure?.Optional ?? false,
+            isPlain,
+            countWord);
     }
+
+    /// <summary>
+    /// Whether an amount is a plain count (RP.5.3): its figure alone — "3" — or its figure and one word — "2 cloves" —
+    /// and that word in the singular. A measured unit is not a count, and an amount with anything more in it ("1 (14 oz)
+    /// can", "2 large") is not a plain one, so a list never adds up two things it cannot be sure are alike.
+    /// </summary>
+    private static (bool Plain, string? Word) Count(string amount, RecipeQuantityServiceModel? quantity, string? unit)
+    {
+        if (quantity is null || (unit is not null && KitchenUnits.Measured.Contains(unit)))
+        {
+            return (false, null);
+        }
+
+        if (amount == quantity.Display)
+        {
+            return (true, null);
+        }
+
+        var tail = amount.StartsWith(quantity.Display + " ", StringComparison.Ordinal) ? amount[(quantity.Display.Length + 1)..] : null;
+        return tail is { Length: > 0 } && tail.All(char.IsAsciiLetter)
+            ? (true, EnglishCount.Inflect(tail.ToLowerInvariant(), plural: false))
+            : (false, null);
+    }
+
+    /// <summary>
+    /// Whether the author's words say no more about the amount than its figure and its unit, so that the two alone are the
+    /// whole of it. "1 (14 oz) can" and "1 can (14 oz)" say a size the parse does not keep, and the line keeps it only in
+    /// its words (RP.5.3): a list given "1 can" would lose it. The figure itself may be written any way — "1½", "2–3".
+    /// </summary>
+    private static bool SaysNoMore(string text, string? unitText)
+    {
+        var start = 0;
+        while (start < text.Length && (char.IsDigit(text[start]) || char.IsWhiteSpace(text[start])
+            || char.GetUnicodeCategory(text[start]) == UnicodeCategory.OtherNumber || text[start] is '/' or '.' or '-' or '–'))
+        {
+            start++;
+        }
+
+        var after = text[start..];
+        if (string.IsNullOrWhiteSpace(unitText))
+        {
+            return !Bracketed(after);
+        }
+
+        return after.StartsWith(unitText, StringComparison.OrdinalIgnoreCase) && !Bracketed(after[unitText.Length..]);
+    }
+
+    /// <summary>Whether the words after a measure begin with a size in brackets: "(14 oz) can", "(400 g) tomatoes".</summary>
+    private static bool Bracketed(string? words) => words is not null && words.TrimStart().StartsWith('(');
 
     /// <summary>"1 1/2 cups", "2–3", "3": the figure Recipes wrote and the author's own word for the unit.</summary>
     private static string AmountWords(RecipeQuantityServiceModel quantity, string? unitText) =>

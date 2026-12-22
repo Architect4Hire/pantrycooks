@@ -16,6 +16,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+
+    <!-- A kitchen's arithmetic: exact amounts, the unit table and the rounding table, which a shopping list shares (RP.5.3). -->
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Kitchen\PantryCooks.BuildingBlocks.Kitchen.csproj" />
     <ProjectReference Include="..\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
 
     <!-- Recipes keeps a projection of Media's ready pictures (RP.1.2); only Media's Contracts crosses the boundary. -->

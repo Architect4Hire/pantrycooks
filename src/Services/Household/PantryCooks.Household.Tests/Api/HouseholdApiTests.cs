@@ -166,7 +166,7 @@ public sealed class ShoppingListApiTests(HouseholdApiFactory api) : IClassFixtur
         Assert.True(again.Headers.Contains("Idempotent-Replayed"));
         Assert.Equal(1, (await robert.GetFromJsonAsync<ShoppingListServiceModel>($"{lists}/{listId}", Json, Cancel))!.ToBuy);
 
-        // A stranger is told of no household on any of the five routes.
+        // A stranger is told of no household on any of the seven routes.
         var line = (await robert.GetFromJsonAsync<ShoppingListServiceModel>($"{lists}/{listId}", Json, Cancel))!.Lines[0].Id;
         foreach (var response in new[]
         {
@@ -175,6 +175,8 @@ public sealed class ShoppingListApiTests(HouseholdApiFactory api) : IClassFixtur
             await stranger.PostAsJsonAsync($"{lists}/{listId}/recipes", body, Cancel),
             await stranger.PutAsJsonAsync($"{lists}/{listId}/lines/{line}", new { @checked = true }, Cancel),
             await stranger.DeleteAsync($"{lists}/{listId}/lines/{line}", Cancel),
+            await stranger.PostAsJsonAsync($"{lists}/{listId}/lines/check", new { lineIds = new[] { line }, @checked = true }, Cancel),
+            await stranger.PostAsJsonAsync($"{lists}/{listId}/lines/remove", new { lineIds = new[] { line } }, Cancel),
         })
         {
             using (response)
@@ -215,6 +217,44 @@ public sealed class ShoppingListApiTests(HouseholdApiFactory api) : IClassFixtur
         {
             api.Recipes.Next = null;
         }
+    }
+
+    [Fact]
+    public async Task The_list_reads_one_thing_per_ingredient_and_one_press_ticks_or_takes_off_all_of_it()
+    {
+        using var robert = api.AsUser();
+        using var made = await robert.PostAsJsonAsync("/api/v1/households", new { name = "Merge Street", yourName = "Robert" }, Cancel);
+        var slug = (await made.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!.Slug;
+        var lists = $"/api/v1/households/{slug}/shopping-lists";
+        var listId = (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(lists, Json, Cancel))!.Lists[0].Id;
+        var pancakes = api.Recipes.Publish("Pancakes", FakeRecipes.Line("2 cups milk", "2 cups", "Milk", unit: "cup"));
+        var crepes = api.Recipes.Publish("Crepes", FakeRecipes.Line("250 ml milk", "250 ml", "Milk", unit: "ml"));
+        foreach (var recipe in new[] { pancakes, crepes })
+        {
+            using var added = await robert.PostAsJsonAsync(
+                $"{lists}/{listId}/recipes", new { recipeId = recipe.RecipeId, lineIds = new[] { recipe.Lines[0].LineId } }, Cancel);
+            Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        }
+
+        // On the wire: the items, each entry's total and the lines it was made of, which are what a press sends back.
+        var read = JsonDocument.Parse(await robert.GetStringAsync($"{lists}/{listId}", Cancel)).RootElement;
+        var entry = read.GetProperty("items").EnumerateArray().Single().GetProperty("entries").EnumerateArray().Single();
+        Assert.Equal(("3 cups", false, 1), (entry.GetProperty("amount").GetString(), entry.GetProperty("about").GetBoolean(), read.GetProperty("toBuy").GetInt32()));
+        var lineIds = entry.GetProperty("from").EnumerateArray().Select(source => source.GetProperty("lineId").GetGuid()).ToArray();
+        Assert.Equal(2, lineIds.Length);
+
+        // The drawer's summary counts what the list shows: one thing, not two lines (PC-428).
+        Assert.Equal(1, (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(lists, Json, Cancel))!.Lists[0].ToBuy);
+
+        using var ticked = await robert.PostAsJsonAsync($"{lists}/{listId}/lines/check", new { lineIds, @checked = true }, Cancel);
+        var afterTick = (await ticked.Content.ReadFromJsonAsync<ShoppingListServiceModel>(Json, Cancel))!;
+        Assert.Equal((HttpStatusCode.OK, 0, 1), (ticked.StatusCode, afterTick.ToBuy, afterTick.Ticked));
+
+        using var empty = await robert.PostAsJsonAsync($"{lists}/{listId}/lines/check", new { lineIds = Array.Empty<Guid>(), @checked = true }, Cancel);
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+
+        using var removed = await robert.PostAsJsonAsync($"{lists}/{listId}/lines/remove", new { lineIds }, Cancel);
+        Assert.Equal((HttpStatusCode.OK, 0), (removed.StatusCode, (await removed.Content.ReadFromJsonAsync<ShoppingListServiceModel>(Json, Cancel))!.Items.Count));
     }
 }
 

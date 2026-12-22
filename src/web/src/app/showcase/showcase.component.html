@@ -123,6 +123,22 @@
           }
         </div>
         <pc-check-row label="A line that cannot be ticked" [disabled]="true" />
+        <pc-check-row
+          label="A shopping-list line whose remove button keeps to the row's end"
+          quantity="3 cups"
+          [trailing]="true"
+        >
+          <button
+            pcCheckRowStatus
+            pcButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            aria-label="Remove the example line"
+          >
+            <pc-icon name="trash" />
+          </button>
+        </pc-check-row>
         <p class="note">On a sheet, in a ruled list, a check row's box takes the row's dot (RP.2.5):</p>
         <pc-sheet>
           <ul pcRuledList>

@@ -15,9 +15,20 @@ public sealed record AddRecipeToListViewModel(Guid? RecipeId, int? Servings, str
 /// <summary>Ticks a line off, or puts it back.</summary>
 public sealed record CheckShoppingLineViewModel(bool Checked);
 
+/// <summary>
+/// Ticks off, or puts back, every line of one thing on the list as it read (RP.5.3): the lines an entry was made of, named
+/// by the entry's own <c>from</c>. A line added since was not part of what the cook saw, and is left as it is.
+/// </summary>
+/// <param name="LineIds">The lines, at most as many as a list holds.</param>
+/// <param name="Checked">True to tick them off.</param>
+public sealed record CheckShoppingLinesViewModel(IReadOnlyList<Guid>? LineIds, bool Checked);
+
+/// <summary>Takes every line of one thing on the list off it (RP.5.3). A line already gone is gone.</summary>
+public sealed record RemoveShoppingLinesViewModel(IReadOnlyList<Guid>? LineIds);
+
 /// <param name="Id">Names the list in a request.</param>
-/// <param name="ToBuy">Lines not ticked off.</param>
-/// <param name="Ticked">Lines ticked off.</param>
+/// <param name="ToBuy">Things not ticked off, as the list reads: an entry made of several lines is one (RP.5.3).</param>
+/// <param name="Ticked">Things ticked off, counted the same way.</param>
 public sealed record ShoppingListSummaryServiceModel(Guid Id, string Name, int ToBuy, int Ticked);
 
 public sealed record ShoppingListsServiceModel(IReadOnlyList<ShoppingListSummaryServiceModel> Lists);
@@ -33,12 +44,38 @@ public sealed record ShoppingLineRecipeServiceModel(Guid RecipeId, string Title,
 public sealed record ShoppingListLineServiceModel(
     Guid Id, string Label, string? Amount, bool Checked, ShoppingLineRecipeServiceModel? Recipe);
 
+/// <summary>
+/// One thing to buy (SL-02, RP.5.3): an ingredient, under one name, with every amount of it the list holds — added up
+/// where the units allow, and side by side where they do not. Worked out on every read and stored nowhere.
+/// </summary>
+/// <param name="Key">Names the item in this read, so a page can keep its place; not an id to send back.</param>
+/// <param name="Name">"Milk": the ingredient's name, or a line's own words when it names none.</param>
+/// <param name="Entries">What is ticked off: one, or more where amounts cannot be added up ("2 cups" and "200 g").</param>
+public sealed record ShoppingListItemServiceModel(string Key, string Name, IReadOnlyList<ShoppingListEntryServiceModel> Entries);
+
+/// <summary>One amount of an item, ticked off as one.</summary>
+/// <param name="Key">Names the entry in this read.</param>
+/// <param name="Words">The whole line, when its amount is in its words ("Salt, to taste"); otherwise null.</param>
+/// <param name="Amount">"3 cups", "720 ml", "5 cloves": the total, or the one line's own amount; null when there is none.</param>
+/// <param name="About">The total was rounded more than 10% from the exact sum (the kitchen table's "about").</param>
+/// <param name="Checked">Whether it is ticked off.</param>
+/// <param name="From">The lines it was made of, each with its own amount as it was added and the recipe it came from.</param>
+public sealed record ShoppingListEntryServiceModel(
+    string Key, string? Words, string? Amount, bool About, bool Checked, IReadOnlyList<ShoppingListEntrySourceServiceModel> From);
+
+/// <summary>One line an entry was made of: what to send back to tick it off or take it off.</summary>
+/// <param name="Amount">Its own amount, as the recipe page said it when it was added; null when it had none.</param>
+public sealed record ShoppingListEntrySourceServiceModel(Guid LineId, string? Amount, ShoppingLineRecipeServiceModel? Recipe);
+
 /// <summary>A recipe that has lines on the list, and how many.</summary>
 public sealed record ShoppingListRecipeServiceModel(Guid RecipeId, string Title, string Slug, int Lines);
 
-/// <param name="Lines">Oldest first, as they were added.</param>
+/// <param name="ToBuy">Things not ticked off, as the list reads (<paramref name="Items"/>' entries, RP.5.3).</param>
+/// <param name="Ticked">Things ticked off, counted the same way.</param>
+/// <param name="Lines">Every line as it was added, oldest first.</param>
 /// <param name="Recipes">The recipes the lines came from, so a recipe's page can say it is already on the list.</param>
 /// <param name="MaxLines">How many lines the list holds.</param>
+/// <param name="Items">The list as a cook reads it, the same ingredient from several recipes as one thing (RP.5.3).</param>
 public sealed record ShoppingListServiceModel(
     Guid Id,
     string Name,
@@ -46,7 +83,8 @@ public sealed record ShoppingListServiceModel(
     int Ticked,
     int MaxLines,
     IReadOnlyList<ShoppingListLineServiceModel> Lines,
-    IReadOnlyList<ShoppingListRecipeServiceModel> Recipes);
+    IReadOnlyList<ShoppingListRecipeServiceModel> Recipes,
+    IReadOnlyList<ShoppingListItemServiceModel> Items);
 
 /// <param name="Added">How many lines this request put on the list.</param>
 public sealed record AddedToListServiceModel(int Added, ShoppingListServiceModel List);
@@ -71,7 +109,9 @@ internal sealed record RecipeLineForList(
     string? IngredientKey,
     string? IngredientName,
     string? Item,
-    bool Optional);
+    bool Optional,
+    bool PlainCount,
+    string? CountWord);
 
 public static class ShoppingListErrorCodes
 {

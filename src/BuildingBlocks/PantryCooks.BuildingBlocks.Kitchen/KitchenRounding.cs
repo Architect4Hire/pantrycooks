@@ -1,4 +1,4 @@
-namespace PantryCooks.Recipes.Domain.Managers.Scaling;
+namespace PantryCooks.BuildingBlocks.Kitchen;
 
 /// <summary>An amount the rounding table has made kitchen-friendly, in the unit it chose.</summary>
 /// <param name="UnitKey">Catalog's unit key, or null for a count of things (the author's own word, if any, is kept).</param>
@@ -6,13 +6,14 @@ namespace PantryCooks.Recipes.Domain.Managers.Scaling;
 /// <param name="High">A range's high, greater than its low; null for one amount.</param>
 /// <param name="About">The amount shown is more than <see cref="KitchenRounding.AboutBeyond"/> from the exact one.</param>
 /// <param name="Smallest">The exact amount was below the unit's smallest step, and was raised to it.</param>
-internal sealed record RoundedAmount(string? UnitKey, Exact Low, Exact? High, bool About, bool Smallest);
+public sealed record RoundedAmount(string? UnitKey, Exact Low, Exact? High, bool About, bool Smallest);
 
 /// <summary>
 /// The rounding table (RP.2.1, CK-01, PC-227): how a scaled amount becomes one a cook can measure — "6 oz", not
 /// "0.375 lb"; "1/2 egg", never "0.33 eggs". **One versioned table, on the server**, so the web page, the server's render
-/// and the apps show the same figure (<c>.claude/rules/recipes.md</c>, "Scaling and conversion"). A change to any
-/// figure here is a new <see cref="Version"/>, and the scaling fixture says what it changed.
+/// and the apps show the same figure (<c>.claude/rules/recipes.md</c>, "Scaling and conversion") — and a shopping list's
+/// total the same way as a recipe page's amount, which is why it is a building block since RP.5.3 (PC-421). A change to
+/// any figure here is a new <see cref="Version"/>, and Recipes' scaling fixture says what it changed.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -58,32 +59,6 @@ public static class KitchenRounding
     /// <summary>Between ¼ and ½ cup, a cup measure is used only when it is this close; otherwise tablespoons.</summary>
     public const decimal CupWithin = 0.05m;
 
-    private enum Family
-    {
-        UsVolume,
-        UsWeight,
-        MetricWeight,
-        MetricVolume,
-    }
-
-    /// <summary>Every Catalog unit the table rounds, its family and its size in the family's base unit.</summary>
-    private static readonly Dictionary<string, (Family Family, Exact Size)> Units = new(StringComparer.Ordinal)
-    {
-        ["tsp"] = (Family.UsVolume, Exact.Whole(1)),
-        ["tbsp"] = (Family.UsVolume, Exact.Whole(3)),
-        ["fl-oz"] = (Family.UsVolume, Exact.Whole(6)),
-        ["cup"] = (Family.UsVolume, Exact.Whole(48)),
-        ["pint"] = (Family.UsVolume, Exact.Whole(96)),
-        ["quart"] = (Family.UsVolume, Exact.Whole(192)),
-        ["gallon"] = (Family.UsVolume, Exact.Whole(768)),
-        ["oz"] = (Family.UsWeight, Exact.Whole(1)),
-        ["lb"] = (Family.UsWeight, Exact.Whole(16)),
-        ["g"] = (Family.MetricWeight, Exact.Whole(1)),
-        ["kg"] = (Family.MetricWeight, Exact.Whole(1000)),
-        ["ml"] = (Family.MetricVolume, Exact.Whole(1)),
-        ["l"] = (Family.MetricVolume, Exact.Whole(1000)),
-    };
-
     /// <summary>The fractions of a cup a set of measuring cups holds.</summary>
     private static readonly Exact[] CupFractions =
     [
@@ -96,43 +71,43 @@ public static class KitchenRounding
     private static readonly Exact Twentieth = Exact.Of(1, 20);
 
     /// <summary>The unit keys the table rounds by measure; any other unit, and none, is a count.</summary>
-    public static IReadOnlyCollection<string> MeasuredUnits => Units.Keys;
+    public static IReadOnlyCollection<string> MeasuredUnits => KitchenUnits.Measured;
 
     /// <summary>
     /// Rounds an exact scaled amount — or range — given in the author's unit (<paramref name="unitKey"/>, null or
     /// <c>each</c> for a count) into the unit the table chooses.
     /// </summary>
-    internal static RoundedAmount Round(string? unitKey, Exact low, Exact? high)
+    public static RoundedAmount Round(string? unitKey, Exact low, Exact? high)
     {
-        if (unitKey is null || !Units.TryGetValue(unitKey, out var unit))
+        if (!KitchenUnits.TryGet(unitKey, out var family, out var unitSize))
         {
             return RoundIn(unitKey, low, high, unitKey);
         }
 
-        var baseLow = low * unit.Size;
-        var target = Choose(unitKey, unit.Family, baseLow);
-        var size = Units[target].Size;
+        var baseLow = low * unitSize;
+        var target = Choose(unitKey!, family, baseLow);
+        var size = KitchenUnits.SizeOf(target);
 
-        return RoundIn(target, baseLow / size, high is { } top ? top * unit.Size / size : null, target);
+        return RoundIn(target, baseLow / size, high is { } top ? top * unitSize / size : null, target);
     }
 
     /// <summary>Which unit an exact amount, in its family's base unit, is best measured in.</summary>
-    private static string Choose(string authorKey, Family family, Exact amount)
+    private static string Choose(string authorKey, MeasureFamily family, Exact amount)
     {
         switch (family)
         {
-            case Family.UsWeight:
+            case MeasureFamily.UsWeight:
                 return amount < Exact.Whole(16) ? "oz" : "lb";
 
-            case Family.MetricWeight:
+            case MeasureFamily.MetricWeight:
                 return amount < Exact.Whole(1000) ? "g" : "kg";
 
-            case Family.MetricVolume:
+            case MeasureFamily.MetricVolume:
                 return amount < Exact.Whole(1000) ? "ml" : "l";
         }
 
         // A fluid ounce, a pint, a quart or a gallon is kept while there is at least one of it.
-        if (authorKey is "fl-oz" or "pint" or "quart" or "gallon" && amount >= Units[authorKey].Size)
+        if (authorKey is "fl-oz" or "pint" or "quart" or "gallon" && amount >= KitchenUnits.SizeOf(authorKey))
         {
             return authorKey;
         }
@@ -147,7 +122,7 @@ public static class KitchenRounding
             return "tbsp";
         }
 
-        var cups = amount / Units["cup"].Size;
+        var cups = amount / KitchenUnits.SizeOf("cup");
         var error = cups.RelativeError(Step("cup", cups));
 
         if (amount < Exact.Whole(24))

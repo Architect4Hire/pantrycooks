@@ -78,7 +78,37 @@ describe('PcCheckRowComponent', () => {
     expect(el.querySelector<HTMLElement>('pc-check-row')!.getBoundingClientRect().right).toBeLessThanOrEqual(241);
     el.remove();
   });
+
+  it('keeps a trailing status at the row’s end on a line of its own, and a note where it starts', () => {
+    const fixture = TestBed.createComponent(TrailingStatusHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+
+    const [trailing, note] = [...el.querySelectorAll<HTMLElement>('pc-check-row')];
+    const end = (row: HTMLElement) =>
+      row.getBoundingClientRect().right - row.querySelector('.status')!.getBoundingClientRect().right;
+    const start = (row: HTMLElement) =>
+      row.querySelector('.status')!.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    expect(trailing.hasAttribute('data-trailing')).toBeTrue();
+    expect(end(trailing)).toBeLessThan(1);
+    expect(start(note)).toBeLessThan(1);
+    el.remove();
+  });
 });
+
+@Component({
+  imports: [PcCheckRowComponent],
+  template: `<div style="width: 240px">
+    <pc-check-row label="1 cup plus 2 tbsp all-purpose flour, sifted twice" [trailing]="true">
+      <button pcCheckRowStatus type="button">Remove</button>
+    </pc-check-row>
+    <pc-check-row label="1 cup plus 2 tbsp all-purpose flour, sifted twice">
+      <span pcCheckRowStatus>(not scaled)</span>
+    </pc-check-row>
+  </div>`,
+})
+class TrailingStatusHost {}
 
 @Component({
   imports: [PcCheckRowComponent],

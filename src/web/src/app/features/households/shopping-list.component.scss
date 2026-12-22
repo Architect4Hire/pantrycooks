@@ -2,7 +2,8 @@
   margin: 0 0 var(--pc-space-3);
 }
 
-/* The recipe a line came from and its removal, at the row's end; the recipe gives way first on a narrow screen. */
+/* The recipe a line came from and its removal, at the row's end; the recipe gives way first on a narrow screen. A total's
+   recipes, each with its own amount, wrap among themselves before they push the removal off the line. */
 .end {
   display: flex;
   align-items: center;
@@ -10,13 +11,30 @@
   min-width: 0;
 }
 
+/* An inline block, so a long recipe name ends in an ellipsis rather than mid-letter; its line is the 44px target. */
 .from {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  vertical-align: middle;
   min-block-size: 2.75rem;
+  line-height: 2.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-inline-size: 12rem;
+  font-size: var(--pc-font-size-sm);
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--pc-space-3);
+  min-width: 0;
+}
+
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+  min-width: 0;
   font-size: var(--pc-font-size-sm);
 }

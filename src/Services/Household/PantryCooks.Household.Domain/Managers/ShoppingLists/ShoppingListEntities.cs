@@ -22,8 +22,8 @@ public sealed class ShoppingList : IHouseholdOwned
 
 /// <summary>
 /// One thing to buy, as the page it came from said it (PC-415). Its amount is the one the cook was looking at, kept in
-/// structure beside the words so the next prompt can merge lines; a line whose amount Recipes left in its words is kept
-/// as those words, so no amount is lost.
+/// structure beside the words so a read can add lines up (RP.5.3, <see cref="ShoppingListMerge"/>); a line whose amount
+/// Recipes left in its words is kept as those words, so no amount is lost.
 /// </summary>
 public sealed class ShoppingListLine : IHouseholdOwned
 {
@@ -55,6 +55,18 @@ public sealed class ShoppingListLine : IHouseholdOwned
 
     /// <summary>Catalog's ingredient, when Recipes was sure of it.</summary>
     public string? IngredientKey { get; set; }
+
+    /// <summary>That ingredient's name, which the lines naming it are listed under (RP.5.3); null on a line added before.</summary>
+    public string? IngredientName { get; set; }
+
+    /// <summary>
+    /// Whether <see cref="Amount"/> is nothing but a count — "3", "2 cloves" — and so may be added to another counting in
+    /// the same word (RP.5.3). False on a line added before RP.5.3, which then stands alone rather than be guessed at.
+    /// </summary>
+    public bool PlainCount { get; set; }
+
+    /// <summary>The word a plain count counts in, singular and lower case ("clove"), or null when it counts the thing itself.</summary>
+    public string? CountWord { get; set; }
 
     /// <summary>The recipe it came from: what the list says it is "for".</summary>
     public Guid? RecipeId { get; set; }
@@ -91,6 +103,10 @@ public static class ShoppingListLimits
     public const int Label = 500;
 
     public const int Amount = 80;
+
+    public const int IngredientName = 200;
+
+    public const int CountWord = 50;
 }
 
 internal sealed class ShoppingListConfiguration : IEntityTypeConfiguration<ShoppingList>
@@ -121,6 +137,8 @@ internal sealed class ShoppingListLineConfiguration : IEntityTypeConfiguration<S
         builder.Property(line => line.QuantityKind).HasMaxLength(10);
         builder.Property(line => line.Unit).HasMaxLength(40);
         builder.Property(line => line.IngredientKey).HasMaxLength(120);
+        builder.Property(line => line.IngredientName).HasMaxLength(ShoppingListLimits.IngredientName);
+        builder.Property(line => line.CountWord).HasMaxLength(ShoppingListLimits.CountWord);
         builder.Property(line => line.RecipeTitle).HasMaxLength(200);
         builder.Property(line => line.RecipeSlug).HasMaxLength(200);
 

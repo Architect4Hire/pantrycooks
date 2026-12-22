@@ -20,6 +20,7 @@ public class ServiceBoundaryShapeTests
     private static readonly string[] KnownProjects =
     [
         "src/AppHost/PantryCooks.AppHost/PantryCooks.AppHost.csproj",
+        "src/BuildingBlocks/PantryCooks.BuildingBlocks.Kitchen/PantryCooks.BuildingBlocks.Kitchen.csproj",
         "src/BuildingBlocks/PantryCooks.BuildingBlocks.Mail/PantryCooks.BuildingBlocks.Mail.csproj",
         "src/BuildingBlocks/PantryCooks.BuildingBlocks.Messaging/PantryCooks.BuildingBlocks.Messaging.csproj",
         "src/BuildingBlocks/PantryCooks.BuildingBlocks.Persistence/PantryCooks.BuildingBlocks.Persistence.csproj",

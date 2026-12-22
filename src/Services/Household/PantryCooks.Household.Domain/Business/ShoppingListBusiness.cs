@@ -25,6 +25,12 @@ internal interface IShoppingListBusiness
         Guid listId, Guid lineId, CheckShoppingLineViewModel input, CancellationToken cancellationToken);
 
     Task<OperationResult> RemoveAsync(Guid listId, Guid lineId, CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListServiceModel>> CheckLinesAsync(
+        Guid listId, CheckShoppingLinesViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
+        Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListBusiness(
@@ -34,9 +40,19 @@ internal sealed class ShoppingListBusiness(
     IClock clock,
     ILogger<ShoppingListBusiness> logger) : IShoppingListBusiness
 {
-    public async Task<OperationResult<ShoppingListsServiceModel>> ListsAsync(CancellationToken cancellationToken) =>
-        new ShoppingListsServiceModel(
-            await lists.EnsureListsAsync(household.Require().HouseholdId, clock.UtcNow, cancellationToken).ConfigureAwait(false));
+    public async Task<OperationResult<ShoppingListsServiceModel>> ListsAsync(CancellationToken cancellationToken)
+    {
+        var made = await lists.EnsureListsAsync(household.Require().HouseholdId, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        var lines = (await lists.HouseholdLinesAsync(cancellationToken).ConfigureAwait(false)).ToLookup(line => line.ListId);
+
+        // Counted as each list reads, so the drawer's "3 things to buy" is what the list page shows (RP.5.3).
+        return new ShoppingListsServiceModel([.. made.Select(list =>
+        {
+            var entries = ShoppingListMerge.Items([.. lines[list.Id]]).SelectMany(item => item.Entries).ToList();
+            return new ShoppingListSummaryServiceModel(
+                list.Id, list.Name, entries.Count(entry => !entry.Checked), entries.Count(entry => entry.Checked));
+        })]);
+    }
 
     public async Task<OperationResult<ShoppingListServiceModel>> GetAsync(Guid listId, CancellationToken cancellationToken) =>
         await lists.FindAsync(listId, cancellationToken).ConfigureAwait(false) is { } list
@@ -142,6 +158,60 @@ internal sealed class ShoppingListBusiness(
             ? OperationResult.Success
             : LineNotFound();
 
+    public async Task<OperationResult<ShoppingListServiceModel>> CheckLinesAsync(
+        Guid listId, CheckShoppingLinesViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (Chosen(input.LineIds) is not { } chosen)
+        {
+            return LinesInvalid();
+        }
+
+        if (await lists.FindAsync(listId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return ListNotFound();
+        }
+
+        // Somebody else may have taken one of them off since the page read it; the rest are ticked. None left is said.
+        return await lists.CheckManyAsync(listId, chosen, input.Checked, household.Require().AccountId, clock.UtcNow, cancellationToken)
+            .ConfigureAwait(false) == 0
+            ? LineNotFound()
+            : await GetAsync(listId, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
+        Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (Chosen(input.LineIds) is not { } chosen)
+        {
+            return LinesInvalid();
+        }
+
+        if (await lists.FindAsync(listId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return ListNotFound();
+        }
+
+        // A line somebody else took off first is as gone as the cook wanted it.
+        await lists.RemoveManyAsync(listId, chosen, cancellationToken).ConfigureAwait(false);
+        return await GetAsync(listId, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static List<Guid>? Chosen(IReadOnlyList<Guid>? lineIds)
+    {
+        var chosen = (lineIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
+        return chosen.Count is > 0 and <= ShoppingListLimits.MaxLines ? chosen : null;
+    }
+
+    private static OperationError LinesInvalid() => new(
+        ShoppingListErrorCodes.Invalid,
+        "Check what was sent.",
+        new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["lineIds"] = [$"Say which lines: at least one, and at most {ShoppingListLimits.MaxLines}."],
+        });
+
     /// <summary>
     /// What the list keeps of one recipe line (PC-415). A name with an amount when Recipes gave both — "960 ml · Milk",
     /// leaving "warmed" and the like to the recipe, since a shop sells milk; otherwise the whole line, because its amount
@@ -152,6 +222,7 @@ internal sealed class ShoppingListBusiness(
     {
         var name = line.IngredientName ?? line.Item;
         var named = line.Amount is not null && !string.IsNullOrWhiteSpace(name);
+        var plain = named && line.PlainCount;
 
         return new ShoppingListLine
         {
@@ -167,6 +238,11 @@ internal sealed class ShoppingListBusiness(
             HighDenominator = named ? line.HighDenominator : null,
             Unit = named ? line.Unit : null,
             IngredientKey = line.IngredientKey,
+            IngredientName = line.IngredientKey is null || string.IsNullOrWhiteSpace(name)
+                ? null
+                : Cut(name, ShoppingListLimits.IngredientName),
+            PlainCount = plain && (line.CountWord is null || line.CountWord.Length <= ShoppingListLimits.CountWord),
+            CountWord = plain && line.CountWord is { Length: <= ShoppingListLimits.CountWord } word ? word : null,
             RecipeId = recipe.RecipeId,
             RecipeLineId = line.LineId,
             RecipeTitle = Cut(recipe.Title, 200),
@@ -178,18 +254,27 @@ internal sealed class ShoppingListBusiness(
 
     private static string Cut(string words, int most) => words.Length <= most ? words : words[..most];
 
-    private static ShoppingListServiceModel Read(ShoppingList list, IReadOnlyList<ShoppingListLine> lines) => new(
+    private static ShoppingListServiceModel Read(ShoppingList list, IReadOnlyList<ShoppingListLine> lines)
+    {
+        var items = ShoppingListMerge.Items(lines);
+        var entries = items.SelectMany(item => item.Entries).ToList();
+        return Read(list, lines, items, entries.Count(entry => !entry.Checked), entries.Count(entry => entry.Checked));
+    }
+
+    private static ShoppingListServiceModel Read(
+        ShoppingList list, IReadOnlyList<ShoppingListLine> lines, IReadOnlyList<ShoppingListItemServiceModel> items, int toBuy, int ticked) => new(
         list.Id,
         list.Name,
-        lines.Count(line => line.CheckedAt is null),
-        lines.Count(line => line.CheckedAt is not null),
+        toBuy,
+        ticked,
         ShoppingListLimits.MaxLines,
         [.. lines.Select(ToServiceModel)],
         [.. lines
             .Where(line => line.RecipeId is not null)
             .GroupBy(line => line.RecipeId!.Value)
             .Select(group => new ShoppingListRecipeServiceModel(
-                group.Key, group.Last().RecipeTitle ?? string.Empty, group.Last().RecipeSlug ?? string.Empty, group.Count()))]);
+                group.Key, group.Last().RecipeTitle ?? string.Empty, group.Last().RecipeSlug ?? string.Empty, group.Count()))],
+        items);
 
     private static ShoppingListLineServiceModel ToServiceModel(ShoppingListLine line) => new(
         line.Id,

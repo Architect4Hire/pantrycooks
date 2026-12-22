@@ -34,6 +34,7 @@ src/
 ├── ServiceDefaults/PantryCooks.ServiceDefaults/
 ├── BuildingBlocks/
 │   ├── PantryCooks.BuildingBlocks/            # results, problems, paging, time, idempotency, admin audit, auth token validation
+│   ├── PantryCooks.BuildingBlocks.Kitchen/    # exact amounts, unit sizes, the one rounding table and count words (RP.5.3)
 │   ├── PantryCooks.BuildingBlocks.Mail/       # the mail server and one SMTP delivery, for the services that send email (RP.5.1)
 │   ├── PantryCooks.BuildingBlocks.Persistence/# schema-aware DbContext base, outbox and inbox tables, query filters
 │   └── PantryCooks.BuildingBlocks.Messaging/  # Service Bus publisher, consumer host, outbox dispatcher, envelope

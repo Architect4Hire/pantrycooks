@@ -24,7 +24,17 @@ const LINES: readonly RecipeLine[] = [
 ];
 
 function list(over: Partial<ShoppingList> = {}): ShoppingList {
-  return { id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0, maxLines: 500, lines: [], recipes: [], ...over };
+  return {
+    id: 'list-1',
+    name: 'Shopping list',
+    toBuy: 0,
+    ticked: 0,
+    maxLines: 500,
+    lines: [],
+    recipes: [],
+    items: [],
+    ...over,
+  };
 }
 
 const ok = <T>(value: T): Promise<Outcome<T>> => Promise.resolve({ ok: true, value });

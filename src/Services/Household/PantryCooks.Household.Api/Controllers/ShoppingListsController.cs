@@ -28,7 +28,10 @@ public sealed class ShoppingListsController(IShoppingListFacade lists) : Control
     public async Task<IActionResult> Lists(CancellationToken cancellationToken) =>
         Respond(await lists.ListsAsync(cancellationToken));
 
-    /// <summary>A list and every line on it, oldest first, with the recipes they came from.</summary>
+    /// <summary>
+    /// A list: every line as it was added, oldest first, with the recipes they came from, and the list as a cook reads it —
+    /// the same ingredient from several recipes as one thing, its amounts added up where the units allow (RP.5.3).
+    /// </summary>
     [HttpGet("{listId:guid}")]
     [ProducesResponseType<ShoppingListServiceModel>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(Guid listId, CancellationToken cancellationToken) =>
@@ -67,6 +70,28 @@ public sealed class ShoppingListsController(IShoppingListFacade lists) : Control
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Remove(Guid listId, Guid lineId, CancellationToken cancellationToken) =>
         Respond(await lists.RemoveAsync(listId, lineId, cancellationToken));
+
+    /// <summary>
+    /// Ticks off, or puts back, the lines one thing on the list was made of — an entry's <c>from</c> — in one go (RP.5.3).
+    /// A line added since the page read the list is not among them, and is left as it is. Answers the list as it now reads.
+    /// </summary>
+    [HttpPost("{listId:guid}/lines/check")]
+    [ProducesResponseType<ShoppingListServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> CheckLines(
+        Guid listId, CheckShoppingLinesViewModel input, CancellationToken cancellationToken) =>
+        Respond(await lists.CheckLinesAsync(listId, input, cancellationToken));
+
+    /// <summary>
+    /// Takes the lines one thing on the list was made of off it (RP.5.3). A line already gone is gone, so a second press
+    /// changes nothing. Answers the list as it now reads.
+    /// </summary>
+    [HttpPost("{listId:guid}/lines/remove")]
+    [ProducesResponseType<ShoppingListServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> RemoveLines(
+        Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken) =>
+        Respond(await lists.RemoveLinesAsync(listId, input, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);
