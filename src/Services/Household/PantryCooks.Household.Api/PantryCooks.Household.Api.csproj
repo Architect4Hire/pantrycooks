@@ -11,6 +11,8 @@
 
     <!-- A recipe's lines, read from Recipes when a cook adds them to a list (RP.5.2). -->
     <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+    <!-- And Catalog's ingredients and aisles, which a shopping list groups by (RP.5.4). Only Catalog's Contracts crosses. -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

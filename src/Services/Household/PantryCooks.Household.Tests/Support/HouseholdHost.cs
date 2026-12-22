@@ -8,8 +8,10 @@ using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Household.Api.Consumers;
 using PantryCooks.Household.Domain;
 using PantryCooks.Household.Domain.Facade;
+using PantryCooks.Household.Domain.Gateways.Catalog;
 using PantryCooks.Household.Domain.Gateways.Mail;
 using PantryCooks.Household.Domain.Gateways.Recipes;
+using PantryCooks.Household.Domain.Managers.Catalog;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Identity.Contracts;
 
@@ -21,8 +23,9 @@ namespace PantryCooks.Household.Tests.Support;
 /// </summary>
 public sealed class HouseholdHost : IAsyncDisposable
 {
-    private HouseholdHost(ServiceTestHost<HouseholdDbContext> host, TestCaller caller, RecordingMail mail, FakeRecipes recipes) =>
-        (Host, Caller, Mail, Recipes) = (host, caller, mail, recipes);
+    private HouseholdHost(
+        ServiceTestHost<HouseholdDbContext> host, TestCaller caller, RecordingMail mail, FakeRecipes recipes, FakeCatalog catalog) =>
+        (Host, Caller, Mail, Recipes, Catalog) = (host, caller, mail, recipes, catalog);
 
     public ServiceTestHost<HouseholdDbContext> Host { get; }
 
@@ -33,11 +36,15 @@ public sealed class HouseholdHost : IAsyncDisposable
     /// <summary>Recipes' shopping read, as Household's gateway sees it.</summary>
     internal FakeRecipes Recipes { get; }
 
+    /// <summary>Catalog's ingredients and aisles, as Household's gateway reads them when it fills its copy (RP.5.4).</summary>
+    internal FakeCatalog Catalog { get; }
+
     public static async Task<HouseholdHost> CreateAsync(Action<HouseholdOptions>? configure = null)
     {
         var caller = new TestCaller();
         var mail = new RecordingMail();
         var recipes = new FakeRecipes();
+        var catalog = new FakeCatalog();
         return new(
             await ServiceTestHost<HouseholdDbContext>.CreateAsync(
                 HouseholdDomain.ServiceName,
@@ -48,15 +55,26 @@ public sealed class HouseholdHost : IAsyncDisposable
                     services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
                     services.Replace(ServiceDescriptor.Singleton<IInvitationMailGateway>(mail));
                     services.Replace(ServiceDescriptor.Scoped<IRecipeShoppingGateway>(_ => recipes));
+                    services.Replace(ServiceDescriptor.Scoped<ICatalogGateway>(_ => catalog));
                     services.AddScoped<AccountRegisteredConsumer>();
                     services.AddScoped<AccountDeletionRequestedConsumer>();
+                    services.AddScoped<IngredientChangedConsumer>();
                 },
                 messaging => messaging
                     .Subscribe<AccountRegisteredV1, AccountRegisteredConsumer>()
-                    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
+                    .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()
+                    .Subscribe<Catalog.Contracts.IngredientChangedV1, IngredientChangedConsumer>()),
             caller,
             mail,
-            recipes);
+            recipes,
+            catalog);
+    }
+
+    /// <summary>Fills the copy of Catalog's aisles and ingredients, as the service does when it starts (RP.5.4).</summary>
+    public Task<int> CatalogFilledAsync()
+    {
+        Caller.Anonymous();
+        return Host.InScopeAsync(provider => provider.GetRequiredService<ICatalogCopyFacade>().BackfillAsync(CancellationToken.None));
     }
 
     /// <summary>One request by <paramref name="account"/> that is about no household.</summary>
@@ -258,4 +276,48 @@ internal sealed class FakeRecipes : IRecipeShoppingGateway
             : recipes.TryGetValue(recipeId, out var recipe) ? new RecipeRead(RecipeReadStatus.Found, RecipeShoppingGateway.Map(recipe))
             : new RecipeRead(RecipeReadStatus.NotFound));
     }
+}
+
+/// <summary>
+/// Catalog, as Household's gateway reads it (RP.5.4): its aisles in its own order, and the ingredients a test has put in
+/// it, a page at a time.
+/// </summary>
+internal sealed class FakeCatalog : ICatalogGateway
+{
+    public List<CatalogAisleUpdate> Aisles { get; } =
+    [
+        .. new[]
+        {
+            ("produce", "Produce"), ("meat-seafood", "Meat and seafood"), ("dairy-eggs", "Dairy and eggs"), ("bakery", "Bakery"),
+            ("baking", "Baking"), ("spices", "Spices and seasonings"), ("oils-condiments", "Oils, vinegars and condiments"),
+            ("canned-jarred", "Canned and jarred"), ("pasta-grains", "Pasta, rice and grains"),
+            ("nuts-seeds-dried-fruit", "Nuts, seeds and dried fruit"), ("frozen", "Frozen"), ("beverages", "Beverages"),
+            ("other", "Other"),
+        }.Select((aisle, position) => new CatalogAisleUpdate(aisle.Item1, aisle.Item2, position)),
+    ];
+
+    /// <summary>The ingredients, by key; each a new id at version 1 unless a test says otherwise.</summary>
+    public List<CatalogIngredientUpdate> Ingredients { get; } =
+    [
+        Ingredient("milk", "dairy-eggs"), Ingredient("egg", "dairy-eggs"), Ingredient("flour", "baking"),
+        Ingredient("salt", "spices"), Ingredient("chives", "produce"), Ingredient("olive-oil", "oils-condiments"),
+    ];
+
+    /// <summary>How many ingredients a page holds, small so a test reads more than one.</summary>
+    public int PageSize { get; set; } = 4;
+
+    public static CatalogIngredientUpdate Ingredient(string key, string? aisle, int version = 1, Guid? id = null) =>
+        new(id ?? Guid.NewGuid(), key, "active", null, version, aisle);
+
+    public Task<(IReadOnlyList<CatalogIngredientUpdate> Ingredients, string? Next)> IngredientsAsync(
+        string? after, CancellationToken cancellationToken)
+    {
+        var ordered = Ingredients.OrderBy(ingredient => ingredient.Key, StringComparer.Ordinal).ToList();
+        var page = ordered.Where(ingredient => after is null || string.CompareOrdinal(ingredient.Key, after) > 0).Take(PageSize + 1).ToList();
+        IReadOnlyList<CatalogIngredientUpdate> found = [.. page.Take(PageSize)];
+        return Task.FromResult((found, page.Count > PageSize ? found[^1].Key : null));
+    }
+
+    public Task<IReadOnlyList<CatalogAisleUpdate>> AislesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CatalogAisleUpdate>>([.. Aisles]);
 }

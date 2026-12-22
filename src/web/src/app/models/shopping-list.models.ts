@@ -59,6 +59,29 @@ export interface ShoppingListItem {
   readonly key: string;
   readonly name: string;
   readonly entries: readonly ShoppingListEntry[];
+  /** The key of the aisle it is in, one of the list's `aisles` (RP.5.4). */
+  readonly aisle: string;
+}
+
+/** An aisle, by Catalog's key and name (RP.5.4). */
+export interface Aisle {
+  readonly key: string;
+  readonly name: string;
+}
+
+/** A store a household shops at, and the order it walks every aisle in (RP.5.4). */
+export interface Store {
+  readonly id: string;
+  readonly name: string;
+  readonly version: number;
+  readonly aisles: readonly Aisle[];
+}
+
+export interface Stores {
+  readonly stores: readonly Store[];
+  /** Every aisle in Catalog's order: a list with no store, and a new store, start here. */
+  readonly catalogOrder: readonly Aisle[];
+  readonly maxStores: number;
 }
 
 export interface ShoppingList {
@@ -71,8 +94,12 @@ export interface ShoppingList {
   /** Oldest first, as they were added. */
   readonly lines: readonly ShoppingListLine[];
   readonly recipes: readonly ShoppingListRecipe[];
-  /** The list as a cook reads it. */
+  /** The list as a cook reads it, in the order of `aisles`. */
   readonly items: readonly ShoppingListItem[];
+  /** The store it is being shopped at, whose order it reads in; null for Catalog's. */
+  readonly store: { readonly id: string; readonly name: string } | null;
+  /** The aisles with something on the list, in the order they are walked. */
+  readonly aisles: readonly Aisle[];
 }
 
 export interface AddedToList {
@@ -158,9 +185,44 @@ function decodeEntry(value: unknown): ShoppingListEntry | null {
 function decodeItem(value: unknown): ShoppingListItem | null {
   const body = record(value);
   if (!body) return null;
-  const { key, name } = body;
+  const { key, name, aisle } = body;
   const entries = listOf(body['entries'], decodeEntry);
-  return text(key) && text(name) && entries && entries.length > 0 ? { key, name, entries } : null;
+  return text(key) && text(name) && text(aisle) && entries && entries.length > 0 ? { key, name, entries, aisle } : null;
+}
+
+function decodeAisle(value: unknown): Aisle | null {
+  const body = record(value);
+  if (!body) return null;
+  const { key, name } = body;
+  return text(key) && text(name) ? { key, name } : null;
+}
+
+function decodeStore(value: unknown): Store | null {
+  const body = record(value);
+  if (!body) return null;
+  const { id, name, version } = body;
+  const aisles = listOf(body['aisles'], decodeAisle);
+  return text(id) && text(name) && whole(version) && aisles ? { id, name, version, aisles } : null;
+}
+
+export function decodeStoreAnswer(value: unknown): Store | null {
+  return decodeStore(value);
+}
+
+export function decodeStores(value: unknown): Stores | null {
+  const body = record(value);
+  if (!body) return null;
+  const stores = listOf(body['stores'], decodeStore);
+  const catalogOrder = listOf(body['catalogOrder'], decodeAisle);
+  const maxStores = body['maxStores'];
+  return stores && catalogOrder && whole(maxStores) ? { stores, catalogOrder, maxStores } : null;
+}
+
+function decodeListStore(value: unknown): { readonly id: string; readonly name: string } | null {
+  const body = record(value);
+  if (!body) return null;
+  const { id, name } = body;
+  return text(id) && text(name) ? { id, name } : null;
 }
 
 function decodeListRecipe(value: unknown): ShoppingListRecipe | null {
@@ -176,8 +238,20 @@ export function decodeShoppingList(value: unknown): ShoppingList | null {
   const lines = listOf(body['lines'], decodeLine);
   const recipes = listOf(body['recipes'], decodeListRecipe);
   const items = listOf(body['items'], decodeItem);
-  return text(id) && text(name) && whole(toBuy) && whole(ticked) && whole(maxLines) && lines && recipes && items
-    ? { id, name, toBuy, ticked, maxLines, lines, recipes, items }
+  const aisles = listOf(body['aisles'], decodeAisle);
+  const rawStore = body['store'] ?? null;
+  const store = rawStore === null ? null : decodeListStore(rawStore);
+  return text(id) &&
+    text(name) &&
+    whole(toBuy) &&
+    whole(ticked) &&
+    whole(maxLines) &&
+    lines &&
+    recipes &&
+    items &&
+    aisles &&
+    (rawStore === null || store !== null)
+    ? { id, name, toBuy, ticked, maxLines, lines, recipes, items, store, aisles }
     : null;
 }
 

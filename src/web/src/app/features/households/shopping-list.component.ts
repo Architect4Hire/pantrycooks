@@ -9,30 +9,53 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import {
+  PcAisleGroupComponent,
   PcBackLinkComponent,
   PcButtonComponent,
   PcCheckRowComponent,
+  PcDrawerComponent,
   PcEmptyStateComponent,
+  PcFieldComponent,
   PcIconComponent,
   PcListShellComponent,
   PcListShellState,
+  PcMenuSelectAction,
+  PcMenuSelectComponent,
+  PcMenuSelectOption,
   PcNoticeComponent,
   PcPageHeadComponent,
   PcRuledListComponent,
 } from '@pantry-cooks/ui';
 
 import { Problem } from '../../models/account.models';
-import { ShoppingList, ShoppingListEntry, ShoppingListItem } from '../../models/shopping-list.models';
+import {
+  Aisle,
+  ShoppingList,
+  ShoppingListEntry,
+  ShoppingListItem,
+  Store,
+  Stores,
+} from '../../models/shopping-list.models';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
+import { StoresApiService } from '../../services/stores-api.service';
+
+/** The menu's value for "no particular store": Catalog's own order. */
+const NO_STORE = '';
+
+/** What the store drawer is doing: making a store, or changing one. */
+type StoreDraft = { readonly mode: 'new' } | { readonly mode: 'edit'; readonly store: Store };
 
 /**
  * A household's shopping list (SL-01, RP.5.2), a **library**: everything to buy, with the amount the recipe page showed
  * and the recipe it came from, to tick off as it goes in the basket or take off altogether. Everybody in the household
  * may do both. The same ingredient from several recipes is one line, its total the server's (SL-02, RP.5.3), with each
- * recipe's own amount beside it; amounts that cannot be added up are lines of their own under the same name. Grouping by
- * aisle (RP.5.4), typed items (RP.5.6) and live updates (RP.5.7) arrive with their own prompts.
+ * recipe's own amount beside it; amounts that cannot be added up are lines of their own under the same name. Lines are
+ * grouped by aisle, in the order the store the household is shopping at walks them, and what nobody can place is under
+ * "Other", never hidden (SL-04, RP.5.4); the order is changed in a drawer, by buttons that move an aisle up or down.
+ * Typed items (RP.5.6) and live updates (RP.5.7) arrive with their own prompts.
  *
  * A tick shows at once and is put back if the server refuses it, because a cook in a shop does not wait for a network
  * to see their own tick; what the server answers — the whole list, re-added — is what stays.
@@ -41,13 +64,18 @@ import { ShoppingListsApiService } from '../../services/shopping-lists-api.servi
   selector: 'pc-shopping-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FormsModule,
     RouterLink,
+    PcAisleGroupComponent,
     PcBackLinkComponent,
     PcButtonComponent,
     PcCheckRowComponent,
+    PcDrawerComponent,
     PcEmptyStateComponent,
+    PcFieldComponent,
     PcIconComponent,
     PcListShellComponent,
+    PcMenuSelectComponent,
     PcNoticeComponent,
     PcPageHeadComponent,
     PcRuledListComponent,
@@ -58,6 +86,7 @@ import { ShoppingListsApiService } from '../../services/shopping-lists-api.servi
 export class ShoppingListComponent {
   private readonly lists = inject(ShoppingListsApiService);
   private readonly households = inject(HouseholdsApiService);
+  private readonly storesApi = inject(StoresApiService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -73,6 +102,49 @@ export class ShoppingListComponent {
   protected readonly notice = signal('');
   /** Entries with a change on their way, by their oldest line, so a second press waits for the first. */
   protected readonly pending = signal<ReadonlySet<string>>(new Set());
+
+  /** The household's stores, or null while they have not been read (or could not be): the list still reads. */
+  protected readonly stores = signal<Stores | null>(null);
+  protected readonly draft = signal<StoreDraft | null>(null);
+  protected readonly draftName = signal('');
+  protected readonly draftOrder = signal<readonly Aisle[]>([]);
+  protected readonly draftProblem = signal<Problem | null>(null);
+  protected readonly draftBusy = signal(false);
+  /** The drawer is asking whether to take the store away. */
+  protected readonly confirmingRemoval = signal(false);
+  /** Said after an aisle moves, so a screen reader hears where it went. */
+  protected readonly moved = signal('');
+  protected readonly nameLimit = 60;
+
+  /** Each aisle with what is in it, in the server's order: the server placed every item, this page only draws them. */
+  protected readonly groups = computed(() => {
+    const list = this.list();
+    return list
+      ? list.aisles.map((aisle) => ({ aisle, items: list.items.filter((item) => item.aisle === aisle.key) }))
+      : [];
+  });
+
+  protected readonly storeOptions = computed<readonly PcMenuSelectOption[]>(() => [
+    { value: NO_STORE, label: 'No particular store' },
+    ...(this.stores()?.stores ?? []).map((store) => ({ value: store.id, label: store.name })),
+  ]);
+
+  protected readonly storeActions = computed<readonly PcMenuSelectAction[]>(() => {
+    const chosen = this.list()?.store;
+    const stores = this.stores();
+    return [
+      ...(chosen && stores ? [{ id: 'edit', label: `Aisle order at ${chosen.name}…` }] : []),
+      // A store is offered once Catalog's aisles are here to order; until then the list reads in "Other" alone.
+      ...(stores && stores.stores.length < stores.maxStores && stores.catalogOrder.length > 1
+        ? [{ id: 'new', label: 'New store…' }]
+        : []),
+    ];
+  });
+
+  protected readonly drawerHeading = computed(() => {
+    const draft = this.draft();
+    return draft?.mode === 'edit' ? draft.store.name : 'A new store';
+  });
 
   protected readonly summary = computed(() => {
     const list = this.list();
@@ -100,6 +172,7 @@ export class ShoppingListComponent {
       .get(slug)
       .then((answer) => answer.ok && slug === this.slug && this.householdName.set(answer.value.name));
 
+    void this.loadStores();
     const lists = await this.lists.lists(this.slug);
     const first = lists.ok ? lists.value[0] : undefined;
     const read = first ? await this.lists.get(this.slug, first.id) : null;
@@ -110,6 +183,148 @@ export class ShoppingListComponent {
     }
 
     this.show(read.value);
+  }
+
+  /** The household's stores, for the "Shopping at" menu. A store that cannot be read leaves the list as it is. */
+  protected async loadStores(): Promise<void> {
+    const slug = this.slug;
+    const answer = await this.storesApi.list(slug);
+    if (slug === this.slug) this.stores.set(answer.ok ? answer.value : null);
+  }
+
+  /** The store the list is being shopped at: the server reads the list in its order and answers it. */
+  protected async chooseStore(value: string): Promise<void> {
+    const list = this.list();
+    if (!list || value === (list.store?.id ?? NO_STORE)) return;
+
+    this.clearWords();
+    const answer = await this.lists.chooseStore(this.slug, list.id, value === NO_STORE ? null : value);
+    if (!answer.ok) {
+      this.refusedBy(answer.problem);
+      if (answer.problem.status === 404) void this.loadStores();
+      return;
+    }
+
+    this.show(answer.value);
+    this.notice.set(answer.value.store ? `Shopping at ${answer.value.store.name}.` : 'In the catalogue’s aisle order.');
+  }
+
+  protected storeAction(id: string): void {
+    const stores = this.stores();
+    const chosen = this.list()?.store;
+    if (!stores) return;
+
+    const store = id === 'edit' && chosen ? stores.stores.find((candidate) => candidate.id === chosen.id) : undefined;
+    this.draft.set(store ? { mode: 'edit', store } : { mode: 'new' });
+    this.draftName.set(store?.name ?? '');
+    this.draftOrder.set(store?.aisles ?? stores.catalogOrder);
+    this.draftProblem.set(null);
+    this.confirmingRemoval.set(false);
+    this.moved.set('');
+  }
+
+  protected closeDrawer(): void {
+    if (!this.draftBusy()) this.draft.set(null);
+  }
+
+  /** Moves an aisle one place up or down the draft, and keeps the focus on the button pressed, or its partner at an end. */
+  protected move(index: number, by: -1 | 1): void {
+    const order = [...this.draftOrder()];
+    const to = index + by;
+    if (to < 0 || to >= order.length) return;
+
+    [order[index], order[to]] = [order[to], order[index]];
+    this.draftOrder.set(order);
+    this.moved.set(`${order[to].name} moved to ${to + 1} of ${order.length}.`);
+
+    this.changes.detectChanges();
+    const row = this.host.nativeElement.ownerDocument.querySelector<HTMLElement>(`[data-aisle="${order[to].key}"]`);
+    const atEnd = (by === -1 && to === 0) || (by === 1 && to === order.length - 1);
+    row?.querySelector<HTMLButtonElement>(`[data-move="${atEnd ? -by : by}"]`)?.focus();
+  }
+
+  protected nameError(): string {
+    return this.draftProblem()?.fieldErrors['name']?.[0] ?? '';
+  }
+
+  /** Saves the drawer: a new store is made, ordered and chosen for the list; a store changed is saved against its version. */
+  protected async saveStore(): Promise<void> {
+    const draft = this.draft();
+    const list = this.list();
+    if (!draft || !list || this.draftBusy()) return;
+
+    const name = this.draftName().trim();
+    if (!name) {
+      this.draftProblem.set({
+        status: 400,
+        code: 'household.store.invalid',
+        title: 'Give the store a name.',
+        fieldErrors: { name: ['Give the store a name of at most 60 characters.'] },
+        retry: 'none',
+      });
+      return;
+    }
+
+    this.draftBusy.set(true);
+    this.draftProblem.set(null);
+    const order = this.draftOrder().map((aisle) => aisle.key);
+
+    let store: Store | null = draft.mode === 'edit' ? draft.store : null;
+    if (!store) {
+      const made = await this.storesApi.create(this.slug, name);
+      if (!made.ok) return this.draftRefused(made.problem);
+      store = made.value;
+
+      // Made: a retry after a refusal below changes this store rather than making a second.
+      this.draft.set({ mode: 'edit', store });
+    }
+
+    const saved = await this.storesApi.update(this.slug, store.id, name, order, store.version);
+    if (!saved.ok) return this.draftRefused(saved.problem);
+
+    const read = await this.lists.chooseStore(this.slug, list.id, saved.value.id);
+    this.draftBusy.set(false);
+    this.draft.set(null);
+    void this.loadStores();
+    if (read.ok) this.show(read.value);
+    this.notice.set(`${saved.value.name}’s aisle order is saved.`);
+  }
+
+  /** Takes the store away, once asked; a list shopped at it goes back to the catalogue's order. */
+  protected async removeStore(): Promise<void> {
+    const draft = this.draft();
+    const list = this.list();
+    if (draft?.mode !== 'edit' || !list || this.draftBusy()) return;
+
+    this.draftBusy.set(true);
+    const answer = await this.storesApi.remove(this.slug, draft.store.id);
+    if (!answer.ok && answer.problem.code !== 'household.store.not_found') return this.draftRefused(answer.problem);
+
+    this.draftBusy.set(false);
+    this.draft.set(null);
+    void this.loadStores();
+    const read = await this.lists.get(this.slug, list.id);
+    if (read.ok) this.show(read.value);
+    this.notice.set(`${draft.store.name} is taken away. The list is in the catalogue’s aisle order.`);
+  }
+
+  private draftRefused(problem: Problem): void {
+    this.draftBusy.set(false);
+    this.draftProblem.set(problem);
+
+    // Somebody changed the store meanwhile: their order is read in, and the cook decides again from it.
+    if (problem.retry === 'reread') {
+      void this.storesApi.list(this.slug).then((answer) => {
+        const draft = this.draft();
+        if (!answer.ok || draft?.mode !== 'edit') return;
+        this.stores.set(answer.value);
+        const fresh = answer.value.stores.find((candidate) => candidate.id === draft.store.id);
+        if (fresh) {
+          this.draft.set({ mode: 'edit', store: fresh });
+          this.draftOrder.set(fresh.aisles);
+        }
+      });
+    }
   }
 
   /** An entry's place on the page: its oldest line, which a tick does not change, so the row keeps its focus. */

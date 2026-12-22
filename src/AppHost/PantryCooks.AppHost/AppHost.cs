@@ -629,6 +629,9 @@ catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChang
 // is for. Every term is delivered and only the equipment kept: a subscription filters on the event's type.
 catalogEvents.AddSubscriber("commerce", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
 
+// And Household keeps the ingredients alone (SL-04, RP.5.4): an ingredient's aisle is where a shopping list puts it.
+catalogEvents.AddSubscriber("household", ordered: false, "Catalog.IngredientChanged.v1");
+
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. The gateway's own calls to Identity's internal
 // session routes are not one of these: the gateway mints its own token for them, in process.
@@ -662,6 +665,10 @@ catalogEvents.AddSubscriber("commerce", ordered: false, "Catalog.TaxonomyTermCha
     // Household reads a recipe's lines as the cook's page showed them, when a cook adds the recipe to a shopping list
     // (SL-01, RP.5.2): one hop, inside that request, because Recipes owns the arithmetic that scales and converts them.
     (household, recipes),
+
+    // And Household fills its copy of Catalog's ingredients and aisles when it starts (SL-04, RP.5.4), as Recipes, Search
+    // and Commerce fill theirs. Never inside a request.
+    (household, catalog),
 
     // Commerce reads Catalog's equipment and ingredients when it starts, to fill the copy an affiliate link is for
     // (GR-09, RP.4.6), as Recipes and Search do. Never inside a request.

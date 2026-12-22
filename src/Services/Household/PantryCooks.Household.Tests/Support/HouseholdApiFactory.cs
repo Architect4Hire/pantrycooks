@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Household.Contracts;
 using PantryCooks.Household.Domain;
+using PantryCooks.Household.Domain.Gateways.Catalog;
 using PantryCooks.Household.Domain.Gateways.Recipes;
 
 namespace PantryCooks.Household.Tests.Support;
@@ -27,6 +28,9 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
 
     /// <summary>Recipes, as Household's gateway sees it.</summary>
     internal FakeRecipes Recipes { get; } = new();
+
+    /// <summary>Catalog, as Household's gateway reads it; the startup fill reads it as soon as the host is up (RP.5.4).</summary>
+    internal FakeCatalog Catalog { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -63,6 +67,7 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<HouseholdDbContext>(options => options.UseSqlite(connection));
             services.AddScoped<IRecipeShoppingGateway>(_ => Recipes);
+            services.AddScoped<ICatalogGateway>(_ => Catalog);
         });
     }
 

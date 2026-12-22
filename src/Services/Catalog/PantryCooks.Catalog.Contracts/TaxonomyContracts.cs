@@ -170,6 +170,12 @@ public static class CatalogInternalRoutes
 
     /// <summary>How many ingredients one page of <see cref="Ingredients"/> holds.</summary>
     public const int MaxIngredientsPage = 500;
+
+    /// <summary>
+    /// Every aisle, in the catalogue's order (RP.5.4): what a shopping list groups its lines under, read by Household
+    /// when it starts, beside the ingredients.
+    /// </summary>
+    public const string Aisles = "internal/v1/catalog/aisles";
 }
 
 /// <summary>
@@ -205,5 +211,14 @@ public sealed class CatalogInternalClient(HttpClient http)
         var page = await http.GetFromJsonAsync<IngredientsPageV1>(route, cancellationToken).ConfigureAwait(false);
 
         return page ?? throw new HttpRequestException("Catalog answered the ingredient read with no body.");
+    }
+
+    /// <summary>Every aisle Catalog knows, in its order (RP.5.4).</summary>
+    /// <exception cref="HttpRequestException">Catalog answered with anything but success.</exception>
+    public async Task<AislesV1> GetAislesAsync(CancellationToken cancellationToken)
+    {
+        var aisles = await http.GetFromJsonAsync<AislesV1>(CatalogInternalRoutes.Aisles, cancellationToken).ConfigureAwait(false);
+
+        return aisles ?? throw new HttpRequestException("Catalog answered the aisle read with no body.");
     }
 }

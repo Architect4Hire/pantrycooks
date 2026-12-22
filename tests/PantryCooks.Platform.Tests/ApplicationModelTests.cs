@@ -315,7 +315,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.Equal(
             [
                 "ai->community", "ai->recipes", "commerce->catalog", "community->recipes", "editorial->recipes",
-                "household->recipes", "recipes->catalog",
+                "household->catalog", "household->recipes", "recipes->catalog",
                 "search->catalog", "search->recipes",
             ],
             allowed);
@@ -427,7 +427,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.Equal(
             [
                 "ai-events/community", "ai-events/identity", "ai-events/recipes",
-                "catalog-events/commerce", "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
+                "catalog-events/commerce", "catalog-events/household", "catalog-events/identity", "catalog-events/recipes",
+                "catalog-events/search",
                 "commerce-events/identity",
                 "community-events/identity", "community-events/recipes", "community-events/search",
                 "editorial-events/identity", "editorial-events/recipes",
@@ -460,6 +461,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
             // And Commerce reads what an affiliate link is for: Catalog's equipment and ingredients (GR-09, RP.4.6).
             ("catalog-events", "commerce", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
+
+            // And Household keeps an ingredient's aisle, which a shopping list groups by (SL-04, RP.5.4).
+            ("catalog-events", "household", ["Catalog.IngredientChanged.v1"]),
             ("media-events", "identity", ["Media.AccountDataErased.v1"]),
             ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
             ("editorial-events", "identity", ["Editorial.AccountDataErased.v1"]),
@@ -727,6 +731,9 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // And Household's (AC-02, RP.5.1): its answer to a deletion, and Identity's word of an account made or
             // deleted.
             "household-events", "household-events-identity", "identity-events-household",
+
+            // And its copy of Catalog's ingredients, whose aisles a shopping list groups by (SL-04, RP.5.4).
+            "catalog-events-household",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

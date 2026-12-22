@@ -3,7 +3,9 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Household.Domain.Managers.DataRights;
 using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Household.Domain.Managers.Catalog;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
+using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Domain.Managers.Tenancy;
 
 namespace PantryCooks.Household.Domain;
@@ -80,6 +82,16 @@ public sealed class HouseholdDbContext : ServiceDbContext
     /// <summary>Which accounts are gone. Not filtered: it holds an opaque id and an instant.</summary>
     internal DbSet<HouseholdAccountErasure> HouseholdAccountErasures => Set<HouseholdAccountErasure>();
 
+    /// <summary>The household's stores and each one's aisle order (RP.5.4).</summary>
+    internal DbSet<Store> Stores => Set<Store>();
+
+    internal DbSet<StoreAisle> StoreAisles => Set<StoreAisle>();
+
+    /// <summary>Household's copy of Catalog's ingredients and aisles (RP.5.4): platform reference data, nobody's.</summary>
+    internal DbSet<CatalogIngredient> CatalogIngredients => Set<CatalogIngredient>();
+
+    internal DbSet<CatalogAisle> CatalogAisles => Set<CatalogAisle>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -92,6 +104,11 @@ public sealed class HouseholdDbContext : ServiceDbContext
         modelBuilder.ApplyConfiguration(new HouseholdAccountErasureConfiguration());
         modelBuilder.ApplyConfiguration(new ShoppingListConfiguration());
         modelBuilder.ApplyConfiguration(new ShoppingListLineConfiguration());
+        modelBuilder.ApplyConfiguration(new StoreConfiguration());
+        modelBuilder.ApplyConfiguration(new StoreAisleConfiguration());
+        ShoppingListStoreConfiguration.Configure(modelBuilder);
+        modelBuilder.ApplyConfiguration(new CatalogIngredientConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogAisleConfiguration());
 
         // Before a household is entered: the caller's own places, and the households they are in. After: that household
         // alone, the caller's place in every other one included, so no feature can list members across two.
@@ -112,6 +129,10 @@ public sealed class HouseholdDbContext : ServiceDbContext
             EnteredHouseholdId != null && list.HouseholdId == EnteredHouseholdId);
         modelBuilder.Entity<ShoppingListLine>().HasQueryFilter(line =>
             EnteredHouseholdId != null && line.HouseholdId == EnteredHouseholdId);
+        modelBuilder.Entity<Store>().HasQueryFilter(store =>
+            EnteredHouseholdId != null && store.HouseholdId == EnteredHouseholdId);
+        modelBuilder.Entity<StoreAisle>().HasQueryFilter(aisle =>
+            EnteredHouseholdId != null && aisle.HouseholdId == EnteredHouseholdId);
 
         modelBuilder.Entity<InvitationMade>().HasQueryFilter(made =>
             OwnerAccountId != null && made.AccountId == OwnerAccountId);

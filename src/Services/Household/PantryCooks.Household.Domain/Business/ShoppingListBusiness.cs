@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
+using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Domain.Managers.Tenancy;
 
 namespace PantryCooks.Household.Domain.Business;
@@ -31,11 +32,16 @@ internal interface IShoppingListBusiness
 
     Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
         Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListServiceModel>> ChooseStoreAsync(
+        Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListBusiness(
     IShoppingListDataLayer lists,
     IRecipeShoppingGateway recipes,
+    ICatalogCopyDataLayer catalog,
+    IStoreDataLayer stores,
     HouseholdContext household,
     IClock clock,
     ILogger<ShoppingListBusiness> logger) : IShoppingListBusiness
@@ -56,7 +62,8 @@ internal sealed class ShoppingListBusiness(
 
     public async Task<OperationResult<ShoppingListServiceModel>> GetAsync(Guid listId, CancellationToken cancellationToken) =>
         await lists.FindAsync(listId, cancellationToken).ConfigureAwait(false) is { } list
-            ? Read(list, await lists.LinesAsync(listId, cancellationToken).ConfigureAwait(false))
+            ? await ReadAsync(list, await lists.LinesAsync(listId, cancellationToken).ConfigureAwait(false), cancellationToken)
+                .ConfigureAwait(false)
             : ListNotFound();
 
     public async Task<OperationResult<AddedToListServiceModel>> AddRecipeAsync(
@@ -198,6 +205,18 @@ internal sealed class ShoppingListBusiness(
         return await GetAsync(listId, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<OperationResult<ShoppingListServiceModel>> ChooseStoreAsync(
+        Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return await stores.ChooseAsync(household.Require().HouseholdId, listId, input.StoreId, cancellationToken).ConfigureAwait(false) switch
+        {
+            ChooseStoreOutcome.Done => await GetAsync(listId, cancellationToken).ConfigureAwait(false),
+            ChooseStoreOutcome.StoreNotFound => OperationError.Of(StoreErrorCodes.NotFound, "There is no such store in this household."),
+            _ => ListNotFound(),
+        };
+    }
+
     private static List<Guid>? Chosen(IReadOnlyList<Guid>? lineIds)
     {
         var chosen = (lineIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
@@ -254,15 +273,49 @@ internal sealed class ShoppingListBusiness(
 
     private static string Cut(string words, int most) => words.Length <= most ? words : words[..most];
 
-    private static ShoppingListServiceModel Read(ShoppingList list, IReadOnlyList<ShoppingListLine> lines)
+    /// <summary>
+    /// The list as a cook reads it (RP.5.3), each item in its ingredient's aisle and the aisles in the order its store walks
+    /// them (RP.5.4). An item the catalogue cannot place is in "other", which is never hidden.
+    /// </summary>
+    private async Task<ShoppingListServiceModel> ReadAsync(
+        ShoppingList list, IReadOnlyList<ShoppingListLine> lines, CancellationToken cancellationToken)
     {
-        var items = ShoppingListMerge.Items(lines);
+        // A store deleted a moment ago is no store: the list reads in Catalog's order.
+        var store = list.StoreId is { } storeId ? await stores.FindAsync(storeId, cancellationToken).ConfigureAwait(false) : null;
+        var order = AisleOrder.Of(await catalog.AislesAsync(cancellationToken).ConfigureAwait(false), store?.Order ?? []);
+        var aisleOf = await catalog.AislesOfAsync(
+            [.. lines.Select(line => line.IngredientKey).OfType<string>().Distinct(StringComparer.Ordinal)], cancellationToken)
+            .ConfigureAwait(false);
+        var place = order.Select((aisle, index) => (aisle.Key, index)).ToDictionary(pair => pair.Key, pair => pair.index, StringComparer.Ordinal);
+
+        var items = ShoppingListMerge.Items(lines)
+            .Select(item => item with
+            {
+                Aisle = AisleOrder.For(item.Key.StartsWith("i:", StringComparison.Ordinal) ? item.Key[2..] : null, aisleOf, order),
+            })
+            .OrderBy(item => place[item.Aisle])
+            .ToList();
         var entries = items.SelectMany(item => item.Entries).ToList();
-        return Read(list, lines, items, entries.Count(entry => !entry.Checked), entries.Count(entry => entry.Checked));
+        var used = items.Select(item => item.Aisle).ToHashSet(StringComparer.Ordinal);
+
+        return Read(
+            list,
+            lines,
+            items,
+            entries.Count(entry => !entry.Checked),
+            entries.Count(entry => entry.Checked),
+            store is { Store: var chosen } ? new ShoppingListStoreServiceModel(chosen.Id, chosen.Name) : null,
+            [.. order.Where(aisle => used.Contains(aisle.Key))]);
     }
 
     private static ShoppingListServiceModel Read(
-        ShoppingList list, IReadOnlyList<ShoppingListLine> lines, IReadOnlyList<ShoppingListItemServiceModel> items, int toBuy, int ticked) => new(
+        ShoppingList list,
+        IReadOnlyList<ShoppingListLine> lines,
+        IReadOnlyList<ShoppingListItemServiceModel> items,
+        int toBuy,
+        int ticked,
+        ShoppingListStoreServiceModel? store,
+        IReadOnlyList<AisleServiceModel> aisles) => new(
         list.Id,
         list.Name,
         toBuy,
@@ -274,7 +327,9 @@ internal sealed class ShoppingListBusiness(
             .GroupBy(line => line.RecipeId!.Value)
             .Select(group => new ShoppingListRecipeServiceModel(
                 group.Key, group.Last().RecipeTitle ?? string.Empty, group.Last().RecipeSlug ?? string.Empty, group.Count()))],
-        items);
+        items,
+        store,
+        aisles);
 
     private static ShoppingListLineServiceModel ToServiceModel(ShoppingListLine line) => new(
         line.Id,

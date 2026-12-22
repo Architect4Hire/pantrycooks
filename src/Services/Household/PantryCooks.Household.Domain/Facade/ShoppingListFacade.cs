@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Idempotency;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Household.Domain.Business;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
+using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Domain.Managers.Tenancy;
 
 namespace PantryCooks.Household.Domain.Facade;
@@ -37,6 +38,10 @@ public interface IShoppingListFacade
     /// <summary>Takes the lines one thing on the list was made of off it (RP.5.3); answers the list as it now reads.</summary>
     Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
         Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>The store the list is being shopped at, whose aisle order it is read in, or none (RP.5.4).</summary>
+    Task<OperationResult<ShoppingListServiceModel>> ChooseStoreAsync(
+        Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListFacade(
@@ -99,4 +104,8 @@ internal sealed class ShoppingListFacade(
     public Task<OperationResult<ShoppingListServiceModel>> RemoveLinesAsync(
         Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken) =>
         lists.RemoveLinesAsync(listId, input, cancellationToken);
+
+    public Task<OperationResult<ShoppingListServiceModel>> ChooseStoreAsync(
+        Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken) =>
+        lists.ChooseStoreAsync(listId, input, cancellationToken);
 }

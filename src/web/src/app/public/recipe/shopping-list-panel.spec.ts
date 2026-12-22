@@ -33,6 +33,8 @@ function list(over: Partial<ShoppingList> = {}): ShoppingList {
     lines: [],
     recipes: [],
     items: [],
+    store: null,
+    aisles: [],
     ...over,
   };
 }

@@ -28,6 +28,9 @@ public interface ICatalogFacade
     /// </summary>
     Task<IngredientsPageV1> IngredientsForServicesAsync(string? afterKey, CancellationToken cancellationToken);
 
+    /// <summary>Every aisle, in the catalogue's order, for another service's projection (RP.5.4).</summary>
+    AislesV1 AislesForServices();
+
     OperationResult<CatalogReferenceServiceModel> Reference(string? locale);
 }
 
@@ -152,6 +155,8 @@ internal sealed class CatalogFacade(ICatalogLookupBusiness business, IAnalyticsL
 
     public Task<IngredientsPageV1> IngredientsForServicesAsync(string? afterKey, CancellationToken cancellationToken) =>
         business.PageForServicesAsync(afterKey, cancellationToken);
+
+    public AislesV1 AislesForServices() => business.AislesForServices();
 }
 
 internal sealed class IngredientAdminFacade(IIngredientAdminBusiness business) : IIngredientAdminFacade

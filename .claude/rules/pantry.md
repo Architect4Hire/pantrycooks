@@ -49,7 +49,12 @@ to buy, what to cook this week.
   line that has one, spoons choosing neither (PC-424), rounded once by the kitchen table with "about" past 10%, and
   every line's own amount and recipe is listed beside it (PC-425). Ticked and unticked lines are never one entry, and
   one press ticks or takes off every line of an entry (PC-426).
-- Lines group by aisle, with an aisle order per store; unknown ingredients go to "Other", never hidden.
+- Lines group by aisle, with an aisle order per store; unknown ingredients go to "Other", never hidden (SL-04, RP.5.4,
+  `rp-5-4-group-by-aisle.md`). An ingredient's aisle is Catalog's, read from Household's own copy of Catalog's
+  ingredients and aisles, kept by `Catalog.IngredientChanged` and filled when the service starts, so a list read asks
+  Catalog nothing (PC-430). Anything the copy cannot place is in "Other", which is in every order (PC-432). A household
+  keeps named stores, each with its own order; the list remembers which store it is being shopped at, and an aisle a
+  store has not placed follows its own in Catalog's order (PC-433). A ticked line stays in its aisle (PC-435).
 - Real-time sync reaches every member's devices in under 2 s with who-added attribution; two members checking one
   line leave it checked once; offline edits merge on reconnect.
 

@@ -2,6 +2,67 @@
   margin: 0 0 var(--pc-space-3);
 }
 
+/* The store the list is being shopped at, named in words beside its menu. */
+.shop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2) var(--pc-space-3);
+  margin-block-end: var(--pc-space-3);
+}
+
+.shop-label {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+pc-aisle-group + pc-aisle-group {
+  display: block;
+  margin-block-start: var(--pc-space-5);
+}
+
+/* The drawer's aisle order: a numbered row each, its two buttons at its end. */
+.order-heading {
+  margin: var(--pc-space-5) 0 var(--pc-space-2);
+  font-size: var(--pc-font-size-md);
+}
+
+.order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  min-block-size: var(--pc-target-min);
+  border-block-end: 1px dashed var(--pc-border);
+}
+
+.place-number {
+  min-inline-size: 1.75rem;
+  color: var(--pc-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.place-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.removal {
+  margin-block-start: var(--pc-space-5);
+}
+
+.removal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin-block-start: var(--pc-space-2);
+}
+
 /* The recipe a line came from and its removal, at the row's end; the recipe gives way first on a narrow screen. A total's
    recipes, each with its own amount, wrap among themselves before they push the removal off the line. */
 .end {

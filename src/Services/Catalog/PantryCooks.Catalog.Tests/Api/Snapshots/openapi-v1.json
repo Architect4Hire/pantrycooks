@@ -5,6 +5,35 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/internal/v1/catalog/aisles": {
+      "get": {
+        "tags": [
+          "InternalAisles"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AislesV1"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AislesV1"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AislesV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/catalog/ingredients": {
       "get": {
         "tags": [
@@ -2041,6 +2070,44 @@
           }
         }
       },
+      "AislesV1": {
+        "required": [
+          "aisles"
+        ],
+        "type": "object",
+        "properties": {
+          "aisles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AisleV1"
+            }
+          }
+        }
+      },
+      "AisleV1": {
+        "required": [
+          "key",
+          "name",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "AllergenFlagServiceModel": {
         "required": [
           "allergen",
@@ -2980,6 +3047,12 @@
                 "$ref": "#/components/schemas/IngredientMeasuresV1"
               }
             ]
+          },
+          "aisle": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3706,6 +3779,9 @@
     }
   },
   "tags": [
+    {
+      "name": "InternalAisles"
+    },
     {
       "name": "InternalIngredients"
     },

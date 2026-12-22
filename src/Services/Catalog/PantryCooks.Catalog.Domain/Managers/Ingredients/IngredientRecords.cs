@@ -133,7 +133,8 @@ internal sealed record IngredientForServicesRecord(
     IReadOnlyList<(string Allergen, string Status)> Allergens,
     IReadOnlyList<(string Diet, string Status)> Diets,
     DensityRecord? Density = null,
-    string? Measure = null);
+    string? Measure = null,
+    string? AisleKey = null);
 
 /// <summary>A row of the editors' list.</summary>
 internal sealed record IngredientSummaryRecord(Guid Id, string Key, string Name, string Status, string? AisleKey, DateTimeOffset UpdatedAt);

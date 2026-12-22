@@ -5,6 +5,7 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Household.Api.Tenancy;
 using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
+using PantryCooks.Household.Domain.Managers.Stores;
 
 namespace PantryCooks.Household.Api.Controllers;
 
@@ -92,6 +93,15 @@ public sealed class ShoppingListsController(IShoppingListFacade lists) : Control
     public async Task<IActionResult> RemoveLines(
         Guid listId, RemoveShoppingLinesViewModel input, CancellationToken cancellationToken) =>
         Respond(await lists.RemoveLinesAsync(listId, input, cancellationToken));
+
+    /// <summary>
+    /// The store the list is being shopped at, whose aisle order it is read in, or <c>null</c> for Catalog's own (RP.5.4).
+    /// Answers the list as it now reads.
+    /// </summary>
+    [HttpPut("{listId:guid}/store")]
+    [ProducesResponseType<ShoppingListServiceModel>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChooseStore(Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken) =>
+        Respond(await lists.ChooseStoreAsync(listId, input, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);

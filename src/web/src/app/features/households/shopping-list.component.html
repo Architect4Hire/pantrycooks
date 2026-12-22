@@ -37,59 +37,166 @@
   </pc-empty-state>
 
   @if (list(); as read) {
+    <div class="shop">
+      <span class="shop-label" aria-hidden="true">Shopping at</span>
+      <pc-menu-select
+        label="Shopping at"
+        [options]="storeOptions()"
+        [value]="read.store?.id ?? ''"
+        [actions]="storeActions()"
+        (selected)="chooseStore($event)"
+        (actionChosen)="storeAction($event)"
+      />
+    </div>
     <p class="summary pc-muted">{{ summary() }}</p>
-    <ul pcRuledList class="lines">
-      @for (item of read.items; track item.key) {
-        @for (entry of item.entries; track place(entry)) {
-          <li [attr.data-entry]="place(entry)">
-            <pc-check-row
-              [label]="words(item, entry)"
-              [quantity]="amount(entry)"
-              [checked]="entry.checked"
-              [disabled]="isPending(entry)"
-              [trailing]="true"
-              (checkedChange)="check(entry, $event)"
-            >
-              <span pcCheckRowStatus class="end">
-                @if (entry.from.length === 1) {
-                  @if (entry.from[0].recipe; as from) {
-                    <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
-                  }
-                } @else {
-                  <!-- A total: each recipe beside the amount it asked for, so nothing a recipe said is lost to it. -->
-                  <span class="sources">
-                    @for (source of entry.from; track source.lineId) {
-                      <!-- Spaced by the layout to the eye, and by words to a screen reader: "Pancakes 480 ml, Crepes 2 cups". -->
-                      <span class="source">
-                        @if (!$first) {
-                          <span class="pc-sr-only">, </span>
-                        }
-                        @if (source.recipe; as from) {
-                          <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
-                        }
-                        @if (source.amount) {
-                          <span class="pc-muted"> {{ source.amount }}</span>
+    @for (group of groups(); track group.aisle.key) {
+      <pc-aisle-group [name]="group.aisle.name">
+        <ul pcRuledList class="lines">
+          @for (item of group.items; track item.key) {
+            @for (entry of item.entries; track place(entry)) {
+              <li [attr.data-entry]="place(entry)">
+                <pc-check-row
+                  [label]="words(item, entry)"
+                  [quantity]="amount(entry)"
+                  [checked]="entry.checked"
+                  [disabled]="isPending(entry)"
+                  [trailing]="true"
+                  (checkedChange)="check(entry, $event)"
+                >
+                  <span pcCheckRowStatus class="end">
+                    @if (entry.from.length === 1) {
+                      @if (entry.from[0].recipe; as from) {
+                        <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
+                      }
+                    } @else {
+                      <!-- A total: each recipe beside the amount it asked for, so nothing a recipe said is lost to it. -->
+                      <span class="sources">
+                        @for (source of entry.from; track source.lineId) {
+                          <!-- Spaced by the layout to the eye, and by words to a screen reader: "Pancakes 480 ml, Crepes 2 cups". -->
+                          <span class="source">
+                            @if (!$first) {
+                              <span class="pc-sr-only">, </span>
+                            }
+                            @if (source.recipe; as from) {
+                              <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
+                            }
+                            @if (source.amount) {
+                              <span class="pc-muted"> {{ source.amount }}</span>
+                            }
+                          </span>
                         }
                       </span>
                     }
+                    <button
+                      pcButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="'Remove ' + words(item, entry)"
+                      [attr.aria-disabled]="isPending(entry) || null"
+                      (click)="remove(item, entry)"
+                    >
+                      <pc-icon name="trash" />
+                    </button>
                   </span>
-                }
-                <button
-                  pcButton
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  [attr.aria-label]="'Remove ' + words(item, entry)"
-                  [attr.aria-disabled]="isPending(entry) || null"
-                  (click)="remove(item, entry)"
-                >
-                  <pc-icon name="trash" />
-                </button>
-              </span>
-            </pc-check-row>
-          </li>
-        }
-      }
-    </ul>
+                </pc-check-row>
+              </li>
+            }
+          }
+        </ul>
+      </pc-aisle-group>
+    }
   }
 </pc-list-shell>
+
+<pc-drawer
+  [open]="draft() !== null"
+  [heading]="drawerHeading()"
+  description="The aisles in the order you walk them. The list follows it for everybody in the household while you shop here."
+  (closeRequested)="closeDrawer()"
+>
+  <form id="store-drawer" novalidate (submit)="$event.preventDefault(); saveStore()">
+    <div role="alert">
+      @if (draftProblem(); as problem) {
+        @if (!problem.fieldErrors['name']) {
+          <pc-notice tone="error">{{ problem.title }}</pc-notice>
+        }
+      }
+    </div>
+    <pc-field label="Name" forId="store-name" [required]="true" [error]="nameError()">
+      <input
+        id="store-name"
+        name="name"
+        type="text"
+        autocomplete="off"
+        [attr.maxlength]="nameLimit"
+        [ngModel]="draftName()"
+        (ngModelChange)="draftName.set($event)"
+      />
+    </pc-field>
+
+    <h3 class="order-heading" id="store-order-heading">Aisle order</h3>
+    <p class="pc-sr-only" role="status">{{ moved() }}</p>
+    <ol class="order" aria-labelledby="store-order-heading">
+      @for (aisle of draftOrder(); track aisle.key; let index = $index, first = $first, last = $last) {
+        <li class="place" [attr.data-aisle]="aisle.key">
+          <span class="place-number" aria-hidden="true">{{ index + 1 }}</span>
+          <span class="place-name">{{ aisle.name }}</span>
+          <button
+            pcButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            data-move="-1"
+            [attr.aria-label]="'Move ' + aisle.name + ' up'"
+            [disabled]="first || draftBusy()"
+            (click)="move(index, -1)"
+          >
+            <pc-icon name="chevron-up" />
+          </button>
+          <button
+            pcButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            data-move="1"
+            [attr.aria-label]="'Move ' + aisle.name + ' down'"
+            [disabled]="last || draftBusy()"
+            (click)="move(index, 1)"
+          >
+            <pc-icon name="chevron-down" />
+          </button>
+        </li>
+      }
+    </ol>
+
+    @if (draft()?.mode === 'edit') {
+      <div class="removal">
+        @if (confirmingRemoval()) {
+          <pc-notice tone="warning">
+            Take {{ drawerHeading() }} away? Its aisle order goes with it, and a list shopped there goes back to the
+            catalogue’s order.
+          </pc-notice>
+          <div class="removal-actions">
+            <button pcButton variant="secondary" size="sm" type="button" (click)="confirmingRemoval.set(false)">
+              Keep it
+            </button>
+            <button pcButton variant="danger" size="sm" type="button" [busy]="draftBusy()" (click)="removeStore()">
+              Take it away
+            </button>
+          </div>
+        } @else {
+          <button pcButton variant="text" size="sm" type="button" (click)="confirmingRemoval.set(true)">
+            Take this store away
+          </button>
+        }
+      </div>
+    }
+  </form>
+  <div pcDrawerActions>
+    <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Cancel</button>
+    <button pcButton type="submit" form="store-drawer" [busy]="draftBusy()" [attr.aria-disabled]="draftBusy() || null">
+      {{ draftBusy() ? 'Saving…' : 'Save the order' }}
+    </button>
+  </div>
+</pc-drawer>

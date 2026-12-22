@@ -54,6 +54,16 @@ public static class HouseholdAccountData
         {
             NotExportedBecause = ExportPending,
         },
+        new("Stores", AccountErasure.NotAccountData,
+            "A household's stores (SL-04, RP.5.4): a name its people chose and a version. The household's, names nobody, and "
+            + "goes with the household."),
+        new("StoreAisles", AccountErasure.NotAccountData,
+            "The order a household's store walks its aisles in: a store, an aisle's key and a place. Nobody's."),
+        new("CatalogIngredients", AccountErasure.NotAccountData,
+            "Household's copy of Catalog's ingredients (RP.5.4): a key, a state, a version and an aisle. Platform reference "
+            + "data, the same for everybody."),
+        new("CatalogAisles", AccountErasure.NotAccountData,
+            "Household's copy of Catalog's aisles: a key, a name and a place in the catalogue's order. Platform reference data."),
         new("HouseholdAccountErasures", AccountErasure.Retain,
             "The tombstone: the opaque account id and when it was erased, nothing personal. It is what stops a late "
             + "delivery, or a session that outlived its account, from giving the account a household again.")

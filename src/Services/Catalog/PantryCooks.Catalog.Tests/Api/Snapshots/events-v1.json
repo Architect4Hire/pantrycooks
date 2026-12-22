@@ -166,6 +166,11 @@
             "nullable": true
           }
         ]
+      },
+      {
+        "name": "aisle",
+        "type": "String",
+        "nullable": true
       }
     ]
   },

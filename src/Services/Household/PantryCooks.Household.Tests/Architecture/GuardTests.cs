@@ -147,7 +147,7 @@ public class BulkOperationBoundaryTests
 
 /// <summary>
 /// Another service's types stop at the Gateway that calls it (<c>.claude/rules/backend.md</c>, "Repository and Gateway"):
-/// nothing in Business, Facade, Data or Managers names Recipes' contract.
+/// nothing in Business, Facade, Data or Managers names Recipes' contract, or Catalog's (RP.5.4).
 /// </summary>
 public class GatewayBoundaryTests
 {
@@ -157,7 +157,9 @@ public class GatewayBoundaryTests
         var domain = Path.Combine(Repository.Root(), "src", "Services", "Household", "PantryCooks.Household.Domain");
         var offenders = new[] { "Business", "Facade", "Data", "Managers" }
             .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(domain, folder), "*.cs", SearchOption.AllDirectories))
-            .Where(file => File.ReadAllText(file).Contains("PantryCooks.Recipes.Contracts", StringComparison.Ordinal))
+            .Where(file => File.ReadAllText(file) is var text
+                && (text.Contains("PantryCooks.Recipes.Contracts", StringComparison.Ordinal)
+                    || text.Contains("PantryCooks.Catalog.Contracts", StringComparison.Ordinal)))
             .Select(Path.GetFileName);
 
         Assert.Empty(offenders);

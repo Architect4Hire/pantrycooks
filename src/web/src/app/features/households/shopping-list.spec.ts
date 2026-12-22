@@ -4,14 +4,18 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { NO_ANSWER, Outcome } from '../../models/account.models';
 import {
+  Aisle,
   ShoppingList,
   ShoppingListItem,
+  Store,
+  Stores,
   decodeAddedToList,
   decodeShoppingList,
   decodeShoppingLists,
 } from '../../models/shopping-list.models';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
+import { StoresApiService } from '../../services/stores-api.service';
 import { ShoppingListComponent } from './shopping-list.component';
 
 const PANCAKES = { recipeId: 'r1', title: 'Pancakes', slug: 'pancakes' };
@@ -21,6 +25,7 @@ const CREPES = { recipeId: 'r2', title: 'Crepes', slug: 'crepes' };
 const MILK: ShoppingListItem = {
   key: 'i:milk',
   name: 'Milk',
+  aisle: 'dairy-eggs',
   entries: [
     {
       key: 'i:milk/volume/to-buy',
@@ -39,6 +44,7 @@ const MILK: ShoppingListItem = {
 const FLOUR: ShoppingListItem = {
   key: 'i:flour',
   name: 'Flour',
+  aisle: 'baking',
   entries: [
     {
       key: 'i:flour/volume/to-buy',
@@ -61,6 +67,7 @@ const FLOUR: ShoppingListItem = {
 const SALT: ShoppingListItem = {
   key: 'i:salt',
   name: 'Salt',
+  aisle: 'other',
   entries: [
     {
       key: 'i:salt/e/to-buy',
@@ -73,8 +80,30 @@ const SALT: ShoppingListItem = {
   ],
 };
 
-function list(items: readonly ShoppingListItem[]): ShoppingList {
+/** Catalog's aisles, in its order: the server's names, which the page draws as they come. */
+const AISLES: readonly Aisle[] = [
+  { key: 'produce', name: 'Produce' },
+  { key: 'dairy-eggs', name: 'Dairy and eggs' },
+  { key: 'baking', name: 'Baking' },
+  { key: 'other', name: 'Other' },
+];
+
+const CORNER: Store = {
+  id: 'store-1',
+  name: 'Corner shop',
+  version: 1,
+  aisles: [AISLES[2], AISLES[0], AISLES[1], AISLES[3]],
+};
+
+const STORES: Stores = { stores: [CORNER], catalogOrder: AISLES, maxStores: 20 };
+
+function list(
+  items: readonly ShoppingListItem[],
+  order: readonly Aisle[] = AISLES,
+  store: { id: string; name: string } | null = null,
+): ShoppingList {
   const entries = items.flatMap((item) => item.entries);
+  const aisles = order.filter((aisle) => items.some((item) => item.aisle === aisle.key));
   const ticked = entries.filter((entry) => entry.checked).length;
   return {
     id: 'list-1',
@@ -84,7 +113,9 @@ function list(items: readonly ShoppingListItem[]): ShoppingList {
     maxLines: 500,
     lines: [],
     recipes: [],
-    items,
+    items: aisles.flatMap((aisle) => items.filter((item) => item.aisle === aisle.key)),
+    store,
+    aisles,
   };
 }
 
@@ -113,15 +144,24 @@ describe('shopping list models', () => {
     expect(decodeShoppingList(list([{ ...MILK, entries: [] }]))).toBeNull();
     expect(decodeShoppingList({ ...list([MILK]), toBuy: -1 })).toBeNull();
     expect(decodeAddedToList({ list: list([]) })).toBeNull();
+
+    // An item with no aisle, a list with no aisles or a store that is not one are not the server's answer (RP.5.4).
+    expect(decodeShoppingList({ ...list([MILK]), items: [{ ...MILK, aisle: undefined }] })).toBeNull();
+    expect(decodeShoppingList({ ...list([MILK]), aisles: undefined })).toBeNull();
+    expect(decodeShoppingList({ ...list([MILK]), store: { id: 1 } })).toBeNull();
+    expect(decodeShoppingList(list([MILK], AISLES, { id: 's', name: 'Corner shop' }))?.store?.name).toBe('Corner shop');
   });
 });
 
-describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3)', () => {
+describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', () => {
   let api: jasmine.SpyObj<ShoppingListsApiService>;
+  let stores: jasmine.SpyObj<StoresApiService>;
   let harness: RouterTestingHarness;
 
-  async function open(items: readonly ShoppingListItem[]): Promise<HTMLElement> {
-    api.get.and.returnValue(ok(list(items)));
+  async function open(items: readonly ShoppingListItem[], store?: Store): Promise<HTMLElement> {
+    api.get.and.returnValue(
+      ok(list(items, store?.aisles ?? AISLES, store ? { id: store.id, name: store.name } : null)),
+    );
     harness = await RouterTestingHarness.create('/households/felkins/shopping-list');
     await settle();
     return harness.routeNativeElement!;
@@ -146,7 +186,10 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3)', () => {
       'get',
       'checkLines',
       'removeLines',
+      'chooseStore',
     ]);
+    stores = jasmine.createSpyObj<StoresApiService>('StoresApiService', ['list', 'create', 'update', 'remove']);
+    stores.list.and.returnValue(ok(STORES));
     api.lists.and.returnValue(ok([{ id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0 }]));
     const households = jasmine.createSpyObj<HouseholdsApiService>('HouseholdsApiService', ['get']);
     households.get.and.resolveTo({
@@ -166,6 +209,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3)', () => {
       providers: [
         { provide: ShoppingListsApiService, useValue: api },
         { provide: HouseholdsApiService, useValue: households },
+        { provide: StoresApiService, useValue: stores },
         provideRouter([{ path: 'households/:slug/shopping-list', component: ShoppingListComponent }]),
       ],
     });
@@ -293,5 +337,176 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3)', () => {
 
     expect(said(el)).toContain('There is no such household');
     expect(said(el)).not.toContain('off the list');
+  });
+
+  const groupNames = (el: HTMLElement): string[] =>
+    [...el.querySelectorAll('pc-aisle-group')].map((group) => said(group.querySelector('.name')!).trim());
+  const inGroup = (el: HTMLElement, name: string): string[] =>
+    [...el.querySelectorAll('pc-aisle-group')]
+      .filter((group) => said(group.querySelector('.name')!).trim() === name)
+      .flatMap((group) => [...group.querySelectorAll('pc-check-row')].map(said));
+  const drawer = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
+
+  async function openMenuAndChoose(el: HTMLElement, label: string): Promise<void> {
+    el.querySelector<HTMLButtonElement>('pc-menu-select button')!.click();
+    await settle();
+    [...el.querySelectorAll<HTMLButtonElement>('pc-menu-select [role^="menuitem"]')]
+      .find((item) => said(item).includes(label))!
+      .click();
+    await settle();
+  }
+
+  it('draws each aisle the server sent, in its order, with what is in it, and Other last', async () => {
+    const el = await open([SALT, FLOUR, MILK]);
+
+    expect(groupNames(el)).toEqual(['Dairy and eggs', 'Baking', 'Other']);
+    expect(inGroup(el, 'Dairy and eggs').join()).toContain('Milk');
+    expect(inGroup(el, 'Baking').length).toBe(2);
+    expect(inGroup(el, 'Other').join()).toContain('Salt, to taste');
+    expect(said(el)).toContain('Shopping at');
+    expect(said(el.querySelector('pc-menu-select')!)).toContain('No particular store');
+  });
+
+  it('reads the list in a store the cook chooses, and says so', async () => {
+    api.chooseStore.and.returnValue(ok(list([MILK, FLOUR], CORNER.aisles, { id: CORNER.id, name: CORNER.name })));
+    const el = await open([MILK, FLOUR]);
+
+    await openMenuAndChoose(el, 'Corner shop');
+
+    expect(api.chooseStore).toHaveBeenCalledOnceWith('felkins', 'list-1', 'store-1');
+    expect(groupNames(el)).toEqual(['Baking', 'Dairy and eggs']);
+    expect(said(el)).toContain('Shopping at Corner shop.');
+    expect(said(el.querySelector('pc-menu-select')!)).toContain('Corner shop');
+  });
+
+  it('makes a new store, in the order the cook moved the aisles into, and shops there', async () => {
+    const made: Store = { ...CORNER, id: 'store-2', name: 'Market', aisles: AISLES };
+    stores.create.and.returnValue(ok(made));
+    stores.update.and.callFake((_slug, _id, name, aisles) =>
+      ok({ ...made, name, version: 2, aisles: aisles.map((key) => AISLES.find((aisle) => aisle.key === key)!) }),
+    );
+    api.chooseStore.and.returnValue(ok(list([MILK], AISLES, { id: 'store-2', name: 'Market' })));
+    const el = await open([MILK]);
+
+    await openMenuAndChoose(el, 'New store…');
+    expect(said(drawer())).toContain('A new store');
+    const name = drawer().querySelector<HTMLInputElement>('#store-name')!;
+    name.value = 'Market';
+    name.dispatchEvent(new Event('input'));
+
+    // Baking up one place, by its own button: the focus stays on it, and where it went is said.
+    const up = drawer().querySelector<HTMLButtonElement>('[aria-label="Move Baking up"]')!;
+    up.focus();
+    up.click();
+    await settle();
+    expect([...drawer().querySelectorAll('.place-name')].map(said)).toEqual([
+      'Produce',
+      'Baking',
+      'Dairy and eggs',
+      'Other',
+    ]);
+    expect(document.activeElement).toBe(drawer().querySelector('[aria-label="Move Baking up"]'));
+    expect(said(drawer())).toContain('Baking moved to 2 of 4.');
+
+    drawer().querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle();
+
+    expect(stores.create).toHaveBeenCalledOnceWith('felkins', 'Market');
+    expect(stores.update).toHaveBeenCalledOnceWith(
+      'felkins',
+      'store-2',
+      'Market',
+      ['produce', 'baking', 'dairy-eggs', 'other'],
+      1,
+    );
+    expect(api.chooseStore).toHaveBeenCalledOnceWith('felkins', 'list-1', 'store-2');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(said(el)).toContain('Market’s aisle order is saved.');
+  });
+
+  it('moves the focus to the other button when an aisle reaches an end', async () => {
+    const el = await open([MILK]);
+    await openMenuAndChoose(el, 'New store…');
+
+    const up = drawer().querySelector<HTMLButtonElement>('[aria-label="Move Dairy and eggs up"]')!;
+    up.focus();
+    up.click();
+    await settle();
+
+    expect(drawer().querySelector<HTMLButtonElement>('[aria-label="Move Dairy and eggs up"]')!.disabled).toBeTrue();
+    expect(document.activeElement).toBe(drawer().querySelector('[aria-label="Move Dairy and eggs down"]'));
+  });
+
+  it('asks for a name before anything is sent', async () => {
+    const el = await open([MILK]);
+    await openMenuAndChoose(el, 'New store…');
+
+    drawer().querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle();
+
+    expect(stores.create).not.toHaveBeenCalled();
+    expect(said(drawer())).toContain('Give the store a name');
+  });
+
+  it('reads the store again when somebody changed it meanwhile, and keeps the drawer open', async () => {
+    const theirs: Store = { ...CORNER, version: 2, aisles: [AISLES[3], AISLES[0], AISLES[1], AISLES[2]] };
+    stores.update.and.resolveTo({
+      ok: false,
+      problem: {
+        status: 409,
+        code: 'household.store.changed.conflict',
+        title: 'Somebody changed this store a moment ago. Open it again to see their order.',
+        fieldErrors: {},
+        retry: 'reread',
+      },
+    });
+    const el = await open([MILK], CORNER);
+    stores.list.and.returnValue(ok({ ...STORES, stores: [theirs] }));
+
+    await openMenuAndChoose(el, 'Aisle order at Corner shop…');
+    drawer().querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle();
+
+    expect(said(drawer())).toContain('Somebody changed this store');
+    expect([...drawer().querySelectorAll('.place-name')].map(said)[0]).toBe('Other');
+  });
+
+  it('takes a store away only once asked, and the list goes back to the catalogue’s order', async () => {
+    stores.remove.and.returnValue(ok(true as const));
+    const el = await open([MILK], CORNER);
+    api.get.and.returnValue(ok(list([MILK])));
+
+    await openMenuAndChoose(el, 'Aisle order at Corner shop…');
+    [...drawer().querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => said(b).includes('Take this store away'))!
+      .click();
+    await settle();
+    expect(stores.remove).not.toHaveBeenCalled();
+    expect(said(drawer())).toContain('Take Corner shop away?');
+
+    [...drawer().querySelectorAll<HTMLButtonElement>('button')].find((b) => said(b).includes('Take it away'))!.click();
+    await settle();
+
+    expect(stores.remove).toHaveBeenCalledOnceWith('felkins', 'store-1');
+    expect(said(el)).toContain('Corner shop is taken away.');
+  });
+
+  it('offers no new store until the aisles are here to order', async () => {
+    stores.list.and.returnValue(ok({ ...STORES, stores: [], catalogOrder: [AISLES[3]] }));
+    const el = await open([MILK]);
+
+    el.querySelector<HTMLButtonElement>('pc-menu-select button')!.click();
+    await settle();
+    expect(said(el.querySelector('pc-menu-select')!)).not.toContain('New store');
+  });
+
+  it('still reads the list when the stores cannot be read, offering no store to change', async () => {
+    stores.list.and.resolveTo({ ok: false, problem: NO_ANSWER });
+    const el = await open([MILK]);
+
+    expect(groupNames(el)).toEqual(['Dairy and eggs']);
+    el.querySelector<HTMLButtonElement>('pc-menu-select button')!.click();
+    await settle();
+    expect(said(el.querySelector('pc-menu-select')!)).not.toContain('New store');
   });
 });

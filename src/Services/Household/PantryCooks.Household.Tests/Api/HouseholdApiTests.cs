@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
+using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Tests.Support;
 
 namespace PantryCooks.Household.Tests.Api;
@@ -255,6 +258,73 @@ public sealed class ShoppingListApiTests(HouseholdApiFactory api) : IClassFixtur
 
         using var removed = await robert.PostAsJsonAsync($"{lists}/{listId}/lines/remove", new { lineIds }, Cancel);
         Assert.Equal((HttpStatusCode.OK, 0), (removed.StatusCode, (await removed.Content.ReadFromJsonAsync<ShoppingListServiceModel>(Json, Cancel))!.Items.Count));
+    }
+}
+
+/// <summary>A household's stores over HTTP (SL-04, RP.5.4): made, reordered against a version, chosen for a list.</summary>
+public sealed class StoreApiTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
+{
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task A_store_is_made_reordered_and_chosen_and_a_stranger_finds_nothing()
+    {
+        // Catalog's aisles, read as the service reads them when it starts, so an order can be checked.
+        using (var scope = api.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ICatalogCopyFacade>().BackfillAsync(Cancel);
+        }
+
+        using var robert = api.AsUser();
+        using var stranger = api.AsUser();
+        using var made = await robert.PostAsJsonAsync("/api/v1/households", new { name = "Store Street", yourName = "Robert" }, Cancel);
+        var slug = (await made.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!.Slug;
+        var stores = $"/api/v1/households/{slug}/stores";
+        var lists = $"/api/v1/households/{slug}/shopping-lists";
+        var listId = (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(lists, Json, Cancel))!.Lists[0].Id;
+
+        using var created = await robert.PostAsJsonAsync(stores, new { name = "Corner shop" }, Cancel);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var store = (await created.Content.ReadFromJsonAsync<StoreServiceModel>(Json, Cancel))!;
+
+        using var taken = await robert.PostAsJsonAsync(stores, new { name = "corner SHOP" }, Cancel);
+        var problem = JsonDocument.Parse(await taken.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal((HttpStatusCode.Conflict, StoreErrorCodes.NameTaken, "none"),
+            (taken.StatusCode, problem.GetProperty("code").GetString(), problem.GetProperty("retry").GetString()));
+
+        using var saved = await robert.PutAsJsonAsync($"{stores}/{store.Id}", new { name = "Corner shop", aisles = new[] { "other" }, version = store.Version }, Cancel);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var stale = await robert.PutAsJsonAsync($"{stores}/{store.Id}", new { name = "Corner shop", aisles = Array.Empty<string>(), version = store.Version }, Cancel);
+        var staleProblem = JsonDocument.Parse(await stale.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal((HttpStatusCode.Conflict, StoreErrorCodes.Changed, "reread"),
+            (stale.StatusCode, staleProblem.GetProperty("code").GetString(), staleProblem.GetProperty("retry").GetString()));
+
+        using var chosen = await robert.PutAsJsonAsync($"{lists}/{listId}/store", new { storeId = store.Id }, Cancel);
+        var read = JsonDocument.Parse(await chosen.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal((HttpStatusCode.OK, "Corner shop"), (chosen.StatusCode, read.GetProperty("store").GetProperty("name").GetString()));
+
+        // A stranger is told of no household on any of the five routes.
+        foreach (var response in new[]
+        {
+            await stranger.GetAsync(stores, Cancel),
+            await stranger.PostAsJsonAsync(stores, new { name = "Mine" }, Cancel),
+            await stranger.PutAsJsonAsync($"{stores}/{store.Id}", new { name = "Mine", aisles = Array.Empty<string>(), version = 2 }, Cancel),
+            await stranger.DeleteAsync($"{stores}/{store.Id}", Cancel),
+            await stranger.PutAsJsonAsync($"{lists}/{listId}/store", new { storeId = (Guid?)null }, Cancel),
+        })
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                Assert.Equal(HouseholdErrorCodes.NotFound, JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement.GetProperty("code").GetString());
+            }
+        }
+
+        using var deleted = await robert.DeleteAsync($"{stores}/{store.Id}", Cancel);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Null((await robert.GetFromJsonAsync<ShoppingListServiceModel>($"{lists}/{listId}", Json, Cancel))!.Store);
     }
 }
 

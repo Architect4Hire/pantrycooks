@@ -1,4 +1,5 @@
 using PantryCooks.BuildingBlocks.Problems;
+using PantryCooks.Household.Domain.Managers.Stores;
 
 namespace PantryCooks.Household.Domain.Managers.ShoppingLists;
 
@@ -51,7 +52,12 @@ public sealed record ShoppingListLineServiceModel(
 /// <param name="Key">Names the item in this read, so a page can keep its place; not an id to send back.</param>
 /// <param name="Name">"Milk": the ingredient's name, or a line's own words when it names none.</param>
 /// <param name="Entries">What is ticked off: one, or more where amounts cannot be added up ("2 cups" and "200 g").</param>
-public sealed record ShoppingListItemServiceModel(string Key, string Name, IReadOnlyList<ShoppingListEntryServiceModel> Entries);
+/// <param name="Aisle">
+/// The key of the aisle it is in, one of the list's <c>aisles</c> (RP.5.4): its ingredient's, or "other" for anything the
+/// catalogue cannot place, which is never hidden.
+/// </param>
+public sealed record ShoppingListItemServiceModel(
+    string Key, string Name, IReadOnlyList<ShoppingListEntryServiceModel> Entries, string Aisle = "other");
 
 /// <summary>One amount of an item, ticked off as one.</summary>
 /// <param name="Key">Names the entry in this read.</param>
@@ -75,7 +81,12 @@ public sealed record ShoppingListRecipeServiceModel(Guid RecipeId, string Title,
 /// <param name="Lines">Every line as it was added, oldest first.</param>
 /// <param name="Recipes">The recipes the lines came from, so a recipe's page can say it is already on the list.</param>
 /// <param name="MaxLines">How many lines the list holds.</param>
-/// <param name="Items">The list as a cook reads it, the same ingredient from several recipes as one thing (RP.5.3).</param>
+/// <param name="Items">
+/// The list as a cook reads it, the same ingredient from several recipes as one thing (RP.5.3), in the order of
+/// <paramref name="Aisles"/> and, inside an aisle, in the order they were added (RP.5.4).
+/// </param>
+/// <param name="Store">The store it is being shopped at, whose aisle order it is read in; null for Catalog's own.</param>
+/// <param name="Aisles">The aisles that have something on the list, in the order they are walked.</param>
 public sealed record ShoppingListServiceModel(
     Guid Id,
     string Name,
@@ -84,7 +95,9 @@ public sealed record ShoppingListServiceModel(
     int MaxLines,
     IReadOnlyList<ShoppingListLineServiceModel> Lines,
     IReadOnlyList<ShoppingListRecipeServiceModel> Recipes,
-    IReadOnlyList<ShoppingListItemServiceModel> Items);
+    IReadOnlyList<ShoppingListItemServiceModel> Items,
+    ShoppingListStoreServiceModel? Store,
+    IReadOnlyList<AisleServiceModel> Aisles);
 
 /// <param name="Added">How many lines this request put on the list.</param>
 public sealed record AddedToListServiceModel(int Added, ShoppingListServiceModel List);

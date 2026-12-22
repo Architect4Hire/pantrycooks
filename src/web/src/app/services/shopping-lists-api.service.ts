@@ -70,6 +70,11 @@ export class ShoppingListsApiService {
     return call(this.http.post<unknown>(`${list(slug, listId)}/lines/check`, { lineIds, checked }), decodeShoppingList);
   }
 
+  /** The store the list is being shopped at, or none for Catalog's order (RP.5.4); answers the list as it now reads. */
+  chooseStore(slug: string, listId: string, storeId: string | null): Promise<Outcome<ShoppingList>> {
+    return call(this.http.put<unknown>(`${list(slug, listId)}/store`, { storeId }), decodeShoppingList);
+  }
+
   /** Takes every line one entry was made of off the list (RP.5.3); answers the list as it now reads. */
   removeLines(slug: string, listId: string, lineIds: readonly string[]): Promise<Outcome<ShoppingList>> {
     return call(this.http.post<unknown>(`${list(slug, listId)}/lines/remove`, { lineIds }), decodeShoppingList);

@@ -18,6 +18,9 @@ public sealed class ShoppingList : IHouseholdOwned
     public string Name { get; set; } = ShoppingListLimits.DefaultName;
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The household's store it is being shopped at, whose aisle order it is read in; null for Catalog's (RP.5.4).</summary>
+    public Guid? StoreId { get; set; }
 }
 
 /// <summary>

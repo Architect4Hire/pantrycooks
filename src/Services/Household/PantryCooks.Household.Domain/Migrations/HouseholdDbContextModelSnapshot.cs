@@ -312,6 +312,57 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.ToTable("OutboxMessages", "household");
                 });
 
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Catalog.CatalogAisle", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("CatalogAisles", "household");
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Catalog.CatalogIngredient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AisleKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key");
+
+                    b.ToTable("CatalogIngredients", "household");
+                });
+
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Households.HouseholdAccountErasure", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -522,10 +573,15 @@ namespace PantryCooks.Household.Domain.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<Guid?>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("HouseholdId")
                         .IsUnique();
+
+                    b.HasIndex("StoreId");
 
                     b.ToTable("ShoppingLists", "household");
                 });
@@ -624,6 +680,54 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.ToTable("ShoppingListLines", "household");
                 });
 
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Stores.Store", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.ToTable("Stores", "household");
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Stores.StoreAisle", b =>
+                {
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AisleKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("StoreId", "AisleKey");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.ToTable("StoreAisles", "household");
+                });
+
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Households.HouseholdActivity", b =>
                 {
                     b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
@@ -658,6 +762,11 @@ namespace PantryCooks.Household.Domain.Migrations
                         .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Stores.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingListLine", b =>
@@ -671,6 +780,30 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.HasOne("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingList", null)
                         .WithMany()
                         .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Stores.Store", b =>
+                {
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Stores.StoreAisle", b =>
+                {
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Stores.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });

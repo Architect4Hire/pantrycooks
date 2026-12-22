@@ -7,6 +7,7 @@ using PantryCooks.BuildingBlocks.Problems;
 using PantryCooks.Household.Domain.Business;
 using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Facade;
+using PantryCooks.Household.Domain.Gateways.Catalog;
 using PantryCooks.Household.Domain.Gateways.Mail;
 using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.Households;
@@ -61,6 +62,16 @@ public static class HouseholdDomain
         services.AddScoped<IShoppingListFacade, ShoppingListFacade>();
         services.AddScoped<IShoppingListBusiness, ShoppingListBusiness>();
         services.AddScoped<IShoppingListDataLayer, ShoppingListDataLayer>();
+        services.AddScoped<IStoreFacade, StoreFacade>();
+        services.AddScoped<IStoreBusiness, StoreBusiness>();
+        services.AddScoped<IStoreDataLayer, StoreDataLayer>();
+
+        // The copy of Catalog's ingredients and aisles a list groups by (RP.5.4), read through Catalog's typed internal
+        // client, which the Api registers; a test host gives the gateway a stand-in instead.
+        services.AddScoped<ICatalogCopyFacade, CatalogCopyFacade>();
+        services.AddScoped<ICatalogCopyBusiness, CatalogCopyBusiness>();
+        services.AddScoped<ICatalogCopyDataLayer, CatalogCopyDataLayer>();
+        services.AddScoped<ICatalogGateway, CatalogGateway>();
 
         // Over Recipes' typed internal client, which the Api registers with its service token and discovery; a test host
         // gives the gateway a stand-in instead.

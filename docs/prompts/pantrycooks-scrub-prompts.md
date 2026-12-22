@@ -4189,7 +4189,7 @@ report anything that differs from what was asked.
   browser against the real Household API on SQL Server, at three widths in both themes, by keyboard. **Not run:** the
   live AppHost, as before.
 
-## RP.5.4 Group by aisle — MVP
+## RP.5.4 Group by aisle — MVP — done
 
 ```text
 SCOPE: Group lines by aisle, with an aisle order the user can change per store.
@@ -4200,6 +4200,26 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the aisle model; wait for approval; implement; verify with specs; report
 anything that differs from what was asked.
 ```
+
+- Delivered: a household's shopping list in aisles, walked in the order of the store it is being shopped at, with
+  anything the catalogue cannot place under "Other". The decisions are in
+  `docs/architecture-decisions/rp-5-4-group-by-aisle.md` (PC-430..PC-436). The owner was shown the aisle model before
+  implementation and chose on four questions: Household keeps **its own copy** of Catalog's ingredients and aisles
+  (PC-430); the household's **own stores**, each with an order, the list remembering which (PC-433); **up and down
+  buttons** in a drawer (PC-434); and a ticked line **stays in its aisle** (PC-435).
+- The rest: Catalog carries an ingredient's aisle on its event and internal read, and answers its aisles (PC-431); "Other"
+  is in every order and takes whatever cannot be placed (PC-432); until Catalog's aisles are read an order is not
+  refused as the cook's mistake (PC-436).
+- Differs from the prompt: **it names one service and touches two** — Catalog says where an ingredient is shopped for,
+  which only it knows — and it adds a subscription (`catalog-events/household`) and an internal call edge
+  (`household → catalog`), both in the AppHost.
+- Review: `@test-gap-analyzer`. Taken: Catalog's aisles are now read again every hour; an order before they are read is a
+  503, not a refusal; choosing a store takes the household's row; a rename keeps the order; a bad row in the startup
+  read. Declined, with reasons in the record: dead-lettering a startup read's row, live updates, and the reread showing
+  the other person's order.
+- Verified: Household **139** tests, Catalog **349**, Platform **279**, Recipes **887**, Search **202**, Commerce **72**,
+  and the web's **658** app specs and **626** library specs. Also checked in a browser against the real Household API on
+  SQL Server, at three widths in both themes, by keyboard. **Not run:** the live AppHost, as before.
 
 ## RP.5.5 Multiple named lists — MVP
 
