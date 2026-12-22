@@ -124,7 +124,7 @@ public class BulkOperationBoundaryTests
     /// <summary>Each file, how many times it does it, and why. The count is what makes one more a reviewed change.</summary>
     public static readonly IReadOnlyDictionary<string, (int Times, string Why)> Exemptions = new Dictionary<string, (int, string)>(StringComparer.Ordinal)
     {
-        ["HouseholdErasureDataLayer.cs"] = (8, "Erasure: the person was in several households, and nobody is asking."),
+        ["HouseholdErasureDataLayer.cs"] = (10, "Erasure: the person was in several households, and nobody is asking."),
         ["HouseholdDataLayer.cs"] = (1,
             "Whether one named account has its personal household, which a consumer asks with no caller at all."),
         ["InvitationDataLayer.cs"] = (5,
@@ -142,6 +142,25 @@ public class BulkOperationBoundaryTests
             .OrderBy(file => file.Name, StringComparer.Ordinal);
 
         Assert.Equal(Exemptions.Select(file => (file.Key, file.Value.Times)).OrderBy(file => file.Key, StringComparer.Ordinal), found);
+    }
+}
+
+/// <summary>
+/// Another service's types stop at the Gateway that calls it (<c>.claude/rules/backend.md</c>, "Repository and Gateway"):
+/// nothing in Business, Facade, Data or Managers names Recipes' contract.
+/// </summary>
+public class GatewayBoundaryTests
+{
+    [Fact]
+    public void Only_a_gateway_names_another_services_contract()
+    {
+        var domain = Path.Combine(Repository.Root(), "src", "Services", "Household", "PantryCooks.Household.Domain");
+        var offenders = new[] { "Business", "Facade", "Data", "Managers" }
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(domain, folder), "*.cs", SearchOption.AllDirectories))
+            .Where(file => File.ReadAllText(file).Contains("PantryCooks.Recipes.Contracts", StringComparison.Ordinal))
+            .Select(Path.GetFileName);
+
+        Assert.Empty(offenders);
     }
 }
 

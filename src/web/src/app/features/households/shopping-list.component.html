@@ -1,0 +1,72 @@
+<pc-page-head
+  heading="Shopping list"
+  [lede]="householdName() ? 'For ' + householdName() + '. Everybody in the household shares this list.' : ''"
+>
+  <a pcPageHeadBreadcrumb pcBackLink [routerLink]="['/households', slug]">{{ householdName() || 'Household' }}</a>
+</pc-page-head>
+
+<!-- Present before they have words, so what is said later is announced; one block, so silence takes one gap. -->
+<div>
+  <pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+  <div role="alert">
+    @if (refused()) {
+      <pc-notice tone="error">{{ refused() }}</pc-notice>
+    }
+  </div>
+</div>
+
+<pc-list-shell
+  heading="To buy"
+  [state]="listState()"
+  [errorMessage]="problem()?.title ?? 'This list could not be loaded.'"
+>
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <pc-empty-state
+    pcListShellEmpty
+    variant="first-use"
+    illustration="basket"
+    title="Nothing on the list"
+    description="Open a recipe and add its ingredients. Everybody in the household will see them here."
+  >
+    <a pcEmptyStateActions pcButton href="/search">Find a recipe</a>
+  </pc-empty-state>
+
+  @if (list(); as read) {
+    <p class="summary pc-muted">{{ summary() }}</p>
+    <ul pcRuledList class="lines">
+      @for (line of read.lines; track line.id) {
+        <li>
+          <pc-check-row
+            [label]="line.label"
+            [quantity]="line.amount ?? ''"
+            [checked]="line.checked"
+            [disabled]="isPending(line)"
+            (checkedChange)="check(line, $event)"
+          >
+            <span pcCheckRowStatus class="end">
+              @if (line.recipe; as from) {
+                <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
+              }
+              <button
+                pcButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                [attr.aria-label]="'Remove ' + line.label"
+                [attr.aria-disabled]="isPending(line) || null"
+                (click)="remove(line)"
+              >
+                <pc-icon name="trash" />
+              </button>
+            </span>
+          </pc-check-row>
+        </li>
+      }
+    </ul>
+  }
+</pc-list-shell>

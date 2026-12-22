@@ -9,6 +9,7 @@ using PantryCooks.Household.Api.Consumers;
 using PantryCooks.Household.Domain;
 using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Gateways.Mail;
+using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Identity.Contracts;
 
@@ -20,8 +21,8 @@ namespace PantryCooks.Household.Tests.Support;
 /// </summary>
 public sealed class HouseholdHost : IAsyncDisposable
 {
-    private HouseholdHost(ServiceTestHost<HouseholdDbContext> host, TestCaller caller, RecordingMail mail) =>
-        (Host, Caller, Mail) = (host, caller, mail);
+    private HouseholdHost(ServiceTestHost<HouseholdDbContext> host, TestCaller caller, RecordingMail mail, FakeRecipes recipes) =>
+        (Host, Caller, Mail, Recipes) = (host, caller, mail, recipes);
 
     public ServiceTestHost<HouseholdDbContext> Host { get; }
 
@@ -29,10 +30,14 @@ public sealed class HouseholdHost : IAsyncDisposable
 
     internal RecordingMail Mail { get; }
 
+    /// <summary>Recipes' shopping read, as Household's gateway sees it.</summary>
+    internal FakeRecipes Recipes { get; }
+
     public static async Task<HouseholdHost> CreateAsync(Action<HouseholdOptions>? configure = null)
     {
         var caller = new TestCaller();
         var mail = new RecordingMail();
+        var recipes = new FakeRecipes();
         return new(
             await ServiceTestHost<HouseholdDbContext>.CreateAsync(
                 HouseholdDomain.ServiceName,
@@ -42,6 +47,7 @@ public sealed class HouseholdHost : IAsyncDisposable
                     services.Configure<HouseholdOptions>(options => configure?.Invoke(options));
                     services.Replace(ServiceDescriptor.Singleton<ICurrentCaller>(caller));
                     services.Replace(ServiceDescriptor.Singleton<IInvitationMailGateway>(mail));
+                    services.Replace(ServiceDescriptor.Scoped<IRecipeShoppingGateway>(_ => recipes));
                     services.AddScoped<AccountRegisteredConsumer>();
                     services.AddScoped<AccountDeletionRequestedConsumer>();
                 },
@@ -49,7 +55,8 @@ public sealed class HouseholdHost : IAsyncDisposable
                     .Subscribe<AccountRegisteredV1, AccountRegisteredConsumer>()
                     .Subscribe<AccountDeletionRequestedV1, AccountDeletionRequestedConsumer>()),
             caller,
-            mail);
+            mail,
+            recipes);
     }
 
     /// <summary>One request by <paramref name="account"/> that is about no household.</summary>
@@ -208,5 +215,41 @@ internal sealed class RecordingMail : IInvitationMailGateway
         }
 
         return Task.FromResult(!Down);
+    }
+}
+
+/// <summary>Recipes, as the shopping read answers: the recipes a test has published, at the count and system asked.</summary>
+internal sealed class FakeRecipes : IRecipeShoppingGateway
+{
+    private readonly Dictionary<Guid, Recipes.Contracts.RecipeShoppingV1> recipes = [];
+
+    /// <summary>What the next read answers instead of a recipe, when set.</summary>
+    public RecipeReadStatus? Next { get; set; }
+
+    /// <summary>Every read Household made: the recipe, the count and the system.</summary>
+    public List<(Guid RecipeId, int? Servings, string? Units)> Reads { get; } = [];
+
+    public Recipes.Contracts.RecipeShoppingV1 Publish(string title, params Recipes.Contracts.RecipeShoppingLineV1[] lines)
+    {
+        var recipe = new Recipes.Contracts.RecipeShoppingV1(Guid.NewGuid(), title.ToLowerInvariant().Replace(' ', '-'), title, 4, lines);
+        recipes[recipe.RecipeId] = recipe;
+        return recipe;
+    }
+
+    public void Unpublish(Guid recipeId) => recipes.Remove(recipeId);
+
+    public static Recipes.Contracts.RecipeShoppingLineV1 Line(
+        string shown, string? amount = null, string? ingredient = null, bool optional = false, string? unit = null) =>
+        new(Guid.NewGuid(), shown, amount,
+            amount is null ? null : new Recipes.Contracts.RecipeShoppingQuantityV1("amount", 2, 1, null, null),
+            unit, ingredient?.ToLowerInvariant(), ingredient, null, optional);
+
+    public Task<RecipeRead> ReadAsync(Guid recipeId, int? servings, string? units, CancellationToken cancellationToken)
+    {
+        Reads.Add((recipeId, servings, units));
+        return Task.FromResult(
+            Next is { } status ? new RecipeRead(status)
+            : recipes.TryGetValue(recipeId, out var recipe) ? new RecipeRead(RecipeReadStatus.Found, RecipeShoppingGateway.Map(recipe))
+            : new RecipeRead(RecipeReadStatus.NotFound));
     }
 }

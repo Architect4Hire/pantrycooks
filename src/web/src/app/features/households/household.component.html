@@ -10,11 +10,12 @@
     "
   >
     <a pcPageHeadBreadcrumb pcBackLink routerLink="/households">Your households</a>
-    @if (owner()) {
-      <button pcPageHeadActions pcButton variant="secondary" type="button" (click)="startRenaming('household')">
-        Rename
-      </button>
-    }
+    <div pcPageHeadActions class="pc-actions">
+      <a pcButton [routerLink]="['/households', read.slug, 'shopping-list']">Shopping list</a>
+      @if (owner()) {
+        <button pcButton variant="secondary" type="button" (click)="startRenaming('household')">Rename</button>
+      }
+    </div>
   </pc-page-head>
 } @else {
   <pc-page-head heading="Household">

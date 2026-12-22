@@ -50,6 +50,7 @@ public static class RecipesDomain
     internal static IServiceCollection AddRecipes(IServiceCollection services)
     {
         services.AddScoped<IRecipeFacade, RecipeFacade>();
+        services.AddScoped<IRecipeShoppingFacade, RecipeShoppingFacade>();
         services.AddScoped<IRecipeViewRankingFacade, RecipeViewRankingFacade>();
         services.AddScoped<IRecipeAdminFacade, RecipeAdminFacade>();
         services.AddScoped<IRecipePictureFacade, RecipePictureFacade>();

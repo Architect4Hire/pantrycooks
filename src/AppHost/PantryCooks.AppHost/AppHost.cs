@@ -462,8 +462,8 @@ bool HasSuppliedDeployment() =>
 
 // Household (AC-02, RP.5.1): households, the people in them and the invitations into them, which is the scope every
 // shopping list, meal plan and pantry will belong to. It sends its own invitation email through `mail`, as Identity
-// sends account email (PC-33), until Notifications exists; the link in one leads to the gateway. It calls no other
-// service and none calls it.
+// sends account email (PC-33), until Notifications exists; the link in one leads to the gateway. It reads a recipe's lines
+// from Recipes when a cook adds them to a list (RP.5.2).
 var household = builder.AddPantryService(
     platform, "household", "../../Services/Household/PantryCooks.Household.Api/PantryCooks.Household.Api.csproj");
 household.Api
@@ -658,6 +658,10 @@ catalogEvents.AddSubscriber("commerce", ordered: false, "Catalog.TaxonomyTermCha
     // Editorial reads which recipe a slug names from Recipes, for the test kitchen's desk (ED-01, RP.4.2): one hop,
     // made when a member of the desk looks a recipe up or records a verdict about it, and never on a list.
     (editorial, recipes),
+
+    // Household reads a recipe's lines as the cook's page showed them, when a cook adds the recipe to a shopping list
+    // (SL-01, RP.5.2): one hop, inside that request, because Recipes owns the arithmetic that scales and converts them.
+    (household, recipes),
 
     // Commerce reads Catalog's equipment and ingredients when it starts, to fill the copy an affiliate link is for
     // (GR-09, RP.4.6), as Recipes and Search do. Never inside a request.

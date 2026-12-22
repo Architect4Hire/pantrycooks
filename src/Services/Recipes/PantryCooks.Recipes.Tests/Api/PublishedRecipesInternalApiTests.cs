@@ -67,4 +67,39 @@ public sealed class PublishedRecipesInternalApiTests(RecipesApiFactory api) : IC
         Assert.Equal(HttpStatusCode.Forbidden, asUser.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, asEditor.StatusCode);
     }
+
+    [Fact]
+    public async Task A_service_reads_a_recipes_lines_for_a_list_through_the_typed_client_and_never_a_draft()
+    {
+        using var editor = api.AsEditor();
+        using var created = await editor.PostAsJsonAsync(
+            Admin,
+            new
+            {
+                title = "Shopping Read Recipe",
+                yield = new { text = "Serves 4", servings = 4 },
+                ingredientGroups = new[] { new { lines = new[] { new { text = "2 tbsp olive oil" } } } },
+            },
+            Cancel);
+        var recipe = await created.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel);
+        using var draft = await editor.PostAsJsonAsync(Admin, new { title = "Shopping Read Draft" }, Cancel);
+        var unpublished = await draft.Content.ReadFromJsonAsync<AdminRecipeServiceModel>(Json, Cancel);
+        using (var published = await editor.PostAsJsonAsync($"{Admin}/{recipe!.Id}/publish", new { version = recipe.Version }, Cancel))
+        {
+            Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        }
+
+        using var household = api.AsService("household");
+        var client = new RecipesInternalClient(household);
+
+        var read = await client.GetShoppingAsync(recipe.Id, 8, "us", Cancel);
+        Assert.Equal((8, "Shopping Read Recipe"), (read!.Servings, read.Title));
+        Assert.Single(read.Lines);
+        Assert.Null(await client.GetShoppingAsync(unpublished!.Id, null, null, Cancel));
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetShoppingAsync(recipe.Id, 0, null, Cancel));
+
+        using var person = api.AsUser();
+        using var asUser = await person.GetAsync($"/{RecipeShoppingRoutes.For(recipe.Id, null, null)}", Cancel);
+        Assert.Equal(HttpStatusCode.Forbidden, asUser.StatusCode);
+    }
 }

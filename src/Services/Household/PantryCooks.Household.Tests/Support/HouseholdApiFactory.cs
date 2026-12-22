@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Household.Contracts;
 using PantryCooks.Household.Domain;
+using PantryCooks.Household.Domain.Gateways.Recipes;
 
 namespace PantryCooks.Household.Tests.Support;
 
@@ -24,6 +25,9 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
 
     public TestGatewayTokens Tokens { get; } = new();
 
+    /// <summary>Recipes, as Household's gateway sees it.</summary>
+    internal FakeRecipes Recipes { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         connection.Open();
@@ -36,6 +40,10 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Idempotency:FingerprintKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 
         builder.UseSetting("InvitationMail:LinkBaseUrl", "https://pantrycooks.test");
+
+        // The credential Household asks the gateway for a token for Recipes with. Nothing here calls Recipes, but the
+        // identity is validated when the host starts.
+        builder.UseSetting("ServiceIdentity:Secret", Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)));
 
         builder.ConfigureTestServices(services =>
         {
@@ -54,6 +62,7 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
             }
 
             services.AddDbContext<HouseholdDbContext>(options => options.UseSqlite(connection));
+            services.AddScoped<IRecipeShoppingGateway>(_ => Recipes);
         });
     }
 

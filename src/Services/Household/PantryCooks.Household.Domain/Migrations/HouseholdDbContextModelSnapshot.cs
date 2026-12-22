@@ -506,6 +506,113 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.ToTable("InvitationsMade", "household");
                 });
 
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId")
+                        .IsUnique();
+
+                    b.ToTable("ShoppingLists", "household");
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingListLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("AddedByAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Amount")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CheckedByAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("Denominator")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("HighDenominator")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("HighNumerator")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IngredientKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("Numerator")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("QuantityKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid?>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RecipeLineId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecipeSlug")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RecipeTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddedByAccountId");
+
+                    b.HasIndex("CheckedByAccountId");
+
+                    b.HasIndex("ListId");
+
+                    b.HasIndex("HouseholdId", "ListId", "AddedAt");
+
+                    b.ToTable("ShoppingListLines", "household");
+                });
+
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Households.HouseholdActivity", b =>
                 {
                     b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
@@ -530,6 +637,30 @@ namespace PantryCooks.Household.Domain.Migrations
                         .WithMany()
                         .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingList", b =>
+                {
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingListLine", b =>
+                {
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingList", null)
+                        .WithMany()
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

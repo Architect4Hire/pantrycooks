@@ -74,6 +74,16 @@ internal sealed class HouseholdErasureDataLayer(HouseholdDbContext context, IOut
                 .ExecuteUpdateAsync(set => set.SetProperty(activity => activity.ActorAccountId, (Guid?)null), cancellationToken)
                 .ConfigureAwait(false);
 
+            // A line on a list outlives whoever added or ticked it, as a household outlives one of its people.
+            await context.ShoppingListLines.IgnoreQueryFilters()
+                .Where(line => line.AddedByAccountId == accountId)
+                .ExecuteUpdateAsync(set => set.SetProperty(line => line.AddedByAccountId, (Guid?)null), cancellationToken)
+                .ConfigureAwait(false);
+            await context.ShoppingListLines.IgnoreQueryFilters()
+                .Where(line => line.CheckedByAccountId == accountId)
+                .ExecuteUpdateAsync(set => set.SetProperty(line => line.CheckedByAccountId, (Guid?)null), cancellationToken)
+                .ConfigureAwait(false);
+
             await AdminAuditDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);
             await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
             await AnalyticsDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);

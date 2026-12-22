@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Household.Domain.Managers.DataRights;
 using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Domain.Managers.Tenancy;
 
 namespace PantryCooks.Household.Domain;
@@ -70,6 +71,12 @@ public sealed class HouseholdDbContext : ServiceDbContext
 
     internal DbSet<HouseholdActivity> HouseholdActivity => Set<HouseholdActivity>();
 
+    /// <summary>The household's shopping lists (SL-01, RP.5.2).</summary>
+    internal DbSet<ShoppingList> ShoppingLists => Set<ShoppingList>();
+
+    /// <summary>What is on them.</summary>
+    internal DbSet<ShoppingListLine> ShoppingListLines => Set<ShoppingListLine>();
+
     /// <summary>Which accounts are gone. Not filtered: it holds an opaque id and an instant.</summary>
     internal DbSet<HouseholdAccountErasure> HouseholdAccountErasures => Set<HouseholdAccountErasure>();
 
@@ -83,6 +90,8 @@ public sealed class HouseholdDbContext : ServiceDbContext
         modelBuilder.ApplyConfiguration(new InvitationMadeConfiguration());
         modelBuilder.ApplyConfiguration(new HouseholdActivityConfiguration());
         modelBuilder.ApplyConfiguration(new HouseholdAccountErasureConfiguration());
+        modelBuilder.ApplyConfiguration(new ShoppingListConfiguration());
+        modelBuilder.ApplyConfiguration(new ShoppingListLineConfiguration());
 
         // Before a household is entered: the caller's own places, and the households they are in. After: that household
         // alone, the caller's place in every other one included, so no feature can list members across two.
@@ -98,6 +107,11 @@ public sealed class HouseholdDbContext : ServiceDbContext
             EnteredHouseholdId != null && invitation.HouseholdId == EnteredHouseholdId);
         modelBuilder.Entity<HouseholdActivity>().HasQueryFilter(activity =>
             EnteredHouseholdId != null && activity.HouseholdId == EnteredHouseholdId);
+
+        modelBuilder.Entity<ShoppingList>().HasQueryFilter(list =>
+            EnteredHouseholdId != null && list.HouseholdId == EnteredHouseholdId);
+        modelBuilder.Entity<ShoppingListLine>().HasQueryFilter(line =>
+            EnteredHouseholdId != null && line.HouseholdId == EnteredHouseholdId);
 
         modelBuilder.Entity<InvitationMade>().HasQueryFilter(made =>
             OwnerAccountId != null && made.AccountId == OwnerAccountId);

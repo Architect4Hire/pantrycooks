@@ -95,6 +95,8 @@ export interface RecipeLine {
   readonly scaled: ScaledLine | null;
   /** Catalog's key for the ingredient it names, or null where the server is not sure of one. */
   readonly ingredientKey: string | null;
+  /** Whether the author marked it optional, where the server is sure of its parse; false otherwise. */
+  readonly optional: boolean;
 }
 
 /**
@@ -348,10 +350,17 @@ function line(value: unknown): RecipeLine | null {
   const raw = orNull(body['scaled']);
   const scaled = raw === null ? null : scaledLine(raw);
   // Read leniently: a parse this page cannot read costs the line's affiliate link and never the recipe.
-  const key = record(record(body['structure'])?.['ingredient'])?.['key'];
+  const structure = record(body['structure']);
+  const key = record(structure?.['ingredient'])?.['key'];
   return raw !== null && scaled === null
     ? null
-    : { id: body['id'], text: body['text'], scaled, ingredientKey: text(key) ? key : null };
+    : {
+        id: body['id'],
+        text: body['text'],
+        scaled,
+        ingredientKey: text(key) ? key : null,
+        optional: structure?.['optional'] === true,
+      };
 }
 
 function scaling(value: unknown): RecipeScaling | null {

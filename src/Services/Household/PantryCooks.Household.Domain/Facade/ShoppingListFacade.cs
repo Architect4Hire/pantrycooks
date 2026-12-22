@@ -1,0 +1,86 @@
+using PantryCooks.BuildingBlocks.Analytics;
+using PantryCooks.BuildingBlocks.Idempotency;
+using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.Household.Domain.Business;
+using PantryCooks.Household.Domain.Managers.ShoppingLists;
+using PantryCooks.Household.Domain.Managers.Tenancy;
+
+namespace PantryCooks.Household.Domain.Facade;
+
+/// <summary>
+/// The household's shopping lists (SL-01, RP.5.2), inside the household the request entered. Anybody in it may read,
+/// add, tick off and take off.
+/// </summary>
+public interface IShoppingListFacade
+{
+    /// <summary>The household's lists, made the first time anybody asks.</summary>
+    Task<OperationResult<ShoppingListsServiceModel>> ListsAsync(CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListServiceModel>> GetAsync(Guid listId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The chosen lines of a recipe, as the cook's page showed them. With an <c>Idempotency-Key</c>, a second press or a
+    /// retry adds nothing more and answers the first.
+    /// </summary>
+    Task<IdempotentOutcome<AddedToListServiceModel>> AddRecipeAsync(
+        Guid listId, AddRecipeToListViewModel input, string? idempotencyKey, CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListLineServiceModel>> CheckAsync(
+        Guid listId, Guid lineId, CheckShoppingLineViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult> RemoveAsync(Guid listId, Guid lineId, CancellationToken cancellationToken);
+}
+
+internal sealed class ShoppingListFacade(
+    IShoppingListBusiness lists,
+    IIdempotentCommandExecutor idempotent,
+    IHouseholdContext household,
+    IAnalyticsLog analytics) : IShoppingListFacade
+{
+    /// <summary>The operation name an idempotency key is kept under.</summary>
+    internal const string AddRecipeOperation = "household.shopping_list.add_recipe";
+
+    public Task<OperationResult<ShoppingListsServiceModel>> ListsAsync(CancellationToken cancellationToken) =>
+        lists.ListsAsync(cancellationToken);
+
+    public Task<OperationResult<ShoppingListServiceModel>> GetAsync(Guid listId, CancellationToken cancellationToken) =>
+        lists.GetAsync(listId, cancellationToken);
+
+    public async Task<IdempotentOutcome<AddedToListServiceModel>> AddRecipeAsync(
+        Guid listId, AddRecipeToListViewModel input, string? idempotencyKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        // The household was entered, and so the caller authorised, before this runs; a replay is answered only to
+        // somebody still in the household.
+        var scope = household.Current!;
+        var outcome = await idempotent.ExecuteAsync(
+            new IdempotentCommand(
+                scope.AccountId.ToString(),
+                scope.HouseholdId,
+                AddRecipeOperation,
+                idempotencyKey,
+                new { listId, input.RecipeId, input.Servings, input.Units, LineIds = (input.LineIds ?? []).Order().ToList() },
+                KeyRequired: false),
+            ct => lists.AddRecipeAsync(listId, input, ct),
+            cancellationToken).ConfigureAwait(false);
+
+        // One add is one funnel event, and a replay is not another (NF-11).
+        if (outcome is { Replayed: false, Result.Succeeded: true })
+        {
+            analytics.Record(AnalyticsEventNames.ListLinesAdded, fields => fields
+                .Id("recipeId", input.RecipeId!.Value)
+                .Count("lineCount", outcome.Result.Value.Added)
+                .Choice("origin", "recipe"));
+        }
+
+        return outcome;
+    }
+
+    public Task<OperationResult<ShoppingListLineServiceModel>> CheckAsync(
+        Guid listId, Guid lineId, CheckShoppingLineViewModel input, CancellationToken cancellationToken) =>
+        lists.CheckAsync(listId, lineId, input, cancellationToken);
+
+    public Task<OperationResult> RemoveAsync(Guid listId, Guid lineId, CancellationToken cancellationToken) =>
+        lists.RemoveAsync(listId, lineId, cancellationToken);
+}

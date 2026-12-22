@@ -1,0 +1,62 @@
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { Outcome } from '../models/account.models';
+import {
+  AddedToList,
+  ShoppingList,
+  ShoppingListLine,
+  ShoppingListSummary,
+  decodeAddedToList,
+  decodeShoppingLine,
+  decodeShoppingList,
+  decodeShoppingLists,
+} from '../models/shopping-list.models';
+import { anyBody, call } from './gateway-call';
+
+const lists = (slug: string): string => `/api/v1/households/${encodeURIComponent(slug)}/shopping-lists`;
+const list = (slug: string, listId: string): string => `${lists(slug)}/${encodeURIComponent(listId)}`;
+
+/** What a recipe page sends to put a recipe's lines on a list: the page's own count and system, and the chosen lines. */
+export interface RecipeToAdd {
+  readonly recipeId: string;
+  readonly servings: number | null;
+  readonly units: string | null;
+  readonly lineIds: readonly string[];
+}
+
+/** A household's shopping lists, through the gateway (SL-01, RP.5.2). The household is the route's; nothing else is sent. */
+@Injectable({ providedIn: 'root' })
+export class ShoppingListsApiService {
+  private readonly http = inject(HttpClient);
+
+  /** The household's lists, made the first time anybody asks. */
+  lists(slug: string): Promise<Outcome<readonly ShoppingListSummary[]>> {
+    return call(this.http.get<unknown>(lists(slug)), decodeShoppingLists);
+  }
+
+  get(slug: string, listId: string): Promise<Outcome<ShoppingList>> {
+    return call(this.http.get<unknown>(list(slug, listId)), decodeShoppingList);
+  }
+
+  /** `key` is the press's own: a second press, or a retry, with the same key adds nothing more. */
+  addRecipe(slug: string, listId: string, recipe: RecipeToAdd, key: string): Promise<Outcome<AddedToList>> {
+    return call(
+      this.http.post<unknown>(`${list(slug, listId)}/recipes`, recipe, {
+        headers: new HttpHeaders({ 'Idempotency-Key': key }),
+      }),
+      decodeAddedToList,
+    );
+  }
+
+  check(slug: string, listId: string, lineId: string, checked: boolean): Promise<Outcome<ShoppingListLine>> {
+    return call(
+      this.http.put<unknown>(`${list(slug, listId)}/lines/${encodeURIComponent(lineId)}`, { checked }),
+      decodeShoppingLine,
+    );
+  }
+
+  remove(slug: string, listId: string, lineId: string): Promise<Outcome<true>> {
+    return call(this.http.delete<unknown>(`${list(slug, listId)}/lines/${encodeURIComponent(lineId)}`), anyBody);
+  }
+}

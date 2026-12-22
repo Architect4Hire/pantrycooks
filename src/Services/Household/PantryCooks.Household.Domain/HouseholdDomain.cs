@@ -8,6 +8,7 @@ using PantryCooks.Household.Domain.Business;
 using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Gateways.Mail;
+using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Household.Domain.Managers.Tenancy;
 
@@ -57,6 +58,13 @@ public static class HouseholdDomain
         services.AddScoped<IHouseholdFacade, HouseholdFacade>();
         services.AddScoped<IInvitationFacade, InvitationFacade>();
         services.AddScoped<IHouseholdAccountFacade, HouseholdAccountFacade>();
+        services.AddScoped<IShoppingListFacade, ShoppingListFacade>();
+        services.AddScoped<IShoppingListBusiness, ShoppingListBusiness>();
+        services.AddScoped<IShoppingListDataLayer, ShoppingListDataLayer>();
+
+        // Over Recipes' typed internal client, which the Api registers with its service token and discovery; a test host
+        // gives the gateway a stand-in instead.
+        services.AddScoped<IRecipeShoppingGateway, RecipeShoppingGateway>();
 
         services.AddScoped<IHouseholdBusiness, HouseholdBusiness>();
         services.AddScoped<IInvitationBusiness, InvitationBusiness>();

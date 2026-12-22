@@ -4122,7 +4122,7 @@ two-household isolation tests; report anything that differs from what was asked.
   invitation to leaving. **Not run:** the live AppHost, for want of memory beside a developer's running one, so
   `HouseholdJourneyTests` compiles and has never executed.
 
-## RP.5.2 Add a recipe to a list — MVP
+## RP.5.2 Add a recipe to a list — MVP — done
 
 ```text
 SCOPE: Add a recipe's ingredients to a list in one tap, choosing which to include.
@@ -4134,6 +4134,25 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; verify with specs; report anything
 that differs from what was asked.
 ```
+
+- Delivered: a household's shopping list, and a recipe's chosen lines onto it from the recipe page. The decisions are in
+  `docs/architecture-decisions/rp-5-2-add-recipe-to-list.md` (PC-414..PC-420). The owner was shown the flow before
+  implementation and chose on four questions: the list gets **the amounts on screen** (PC-414); the household is
+  **chosen in the drawer**, starting on the last one used (PC-416); a list page that **reads, ticks off and takes off**
+  (PC-419); and only **optional lines** start unticked (PC-417).
+- The rest: Recipes answers a recipe's lines as the page showed them on a new internal route, Household's one hop, so the
+  browser never sends a line (PC-414); a line keeps a name and an amount, or its whole words, so no amount is lost
+  (PC-415); one list to a household, made when first asked for, and an add that is idempotent (PC-418).
+- Differs from the prompt: **it names one service and touches two**, because the amounts on screen are Recipes' to work
+  out. It also fixes `pc-check-row`, which squeezed a line Recipes left unscaled to one letter a line on the recipe page
+  (PC-420), found while checking this in a browser.
+- Review: `@test-gap-analyzer`. Taken: the drawer could add to the household being left mid-switch, and the list page
+  kept the first household's lines when the route changed (both fixed); HTTP and gateway tests, the 500-line edge, the
+  refused count's message, a line already taken off, the gateway boundary, and the key's fallback. Declined, with reasons
+  in the record: SQL Server concurrency, a reused key, imported recipes, the preparation words, a binding spec, and E2E.
+- Verified: Household **92** tests, Recipes **939**, Platform **279**, and the web's **648** app specs and **625** library
+  specs. Also checked in a browser, through the built SSR recipe page and the real Household API on SQL Server, at three
+  widths in both themes. **Not run:** the live AppHost, as before.
 
 ## RP.5.3 Merge duplicates across recipes — MVP
 

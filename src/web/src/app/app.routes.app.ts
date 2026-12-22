@@ -78,6 +78,15 @@ const pages: Routes = [
           import('./features/households/join-household.component').then((m) => m.JoinHouseholdComponent),
       },
       {
+        // A household's shopping list (SL-01, RP.5.2): the orange of the shopping area.
+        path: ':slug/shopping-list',
+        title: 'Shopping list · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { tone: 'orange' },
+        loadComponent: () =>
+          import('./features/households/shopping-list.component').then((m) => m.ShoppingListComponent),
+      },
+      {
         path: ':slug',
         title: 'Household · PantryCooks',
         canActivate: [signedInGuard],

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Tests.Support;
 
 namespace PantryCooks.Household.Tests.Api;
@@ -130,6 +131,90 @@ public sealed class HouseholdApiTests(HouseholdApiFactory api) : IClassFixture<H
 
         Assert.Equal(HttpStatusCode.NotFound, dead.StatusCode);
         Assert.Equal((HouseholdErrorCodes.InvitationNotFound, "none"), await ProblemAsync(dead));
+    }
+}
+
+/// <summary>A household's shopping list over HTTP (SL-01, RP.5.2): the routes, the idempotency header, the problems.</summary>
+public sealed class ShoppingListApiTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_recipe_goes_on_once_however_often_the_same_press_arrives_and_a_stranger_finds_nothing()
+    {
+        using var robert = api.AsUser();
+        using var stranger = api.AsUser();
+        using var made = await robert.PostAsJsonAsync("/api/v1/households", new { name = "List Street", yourName = "Robert" }, Cancel);
+        var slug = (await made.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!.Slug;
+        var lists = $"/api/v1/households/{slug}/shopping-lists";
+        var listId = (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(lists, Json, Cancel))!.Lists[0].Id;
+        var recipe = api.Recipes.Publish("Pancakes", FakeRecipes.Line("2 cups milk", "2 cups", "Milk"), FakeRecipes.Line("2 eggs", "2", "Egg"));
+        var body = new { recipeId = recipe.RecipeId, servings = (int?)null, units = (string?)null, lineIds = new[] { recipe.Lines[0].LineId } };
+
+        HttpRequestMessage Press() => new(HttpMethod.Post, $"{lists}/{listId}/recipes")
+        {
+            Content = JsonContent.Create(body),
+            Headers = { { "Idempotency-Key", "press-1" } },
+        };
+
+        using var first = await robert.SendAsync(Press(), Cancel);
+        using var again = await robert.SendAsync(Press(), Cancel);
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (first.StatusCode, again.StatusCode));
+        Assert.True(again.Headers.Contains("Idempotent-Replayed"));
+        Assert.Equal(1, (await robert.GetFromJsonAsync<ShoppingListServiceModel>($"{lists}/{listId}", Json, Cancel))!.ToBuy);
+
+        // A stranger is told of no household on any of the five routes.
+        var line = (await robert.GetFromJsonAsync<ShoppingListServiceModel>($"{lists}/{listId}", Json, Cancel))!.Lines[0].Id;
+        foreach (var response in new[]
+        {
+            await stranger.GetAsync(lists, Cancel),
+            await stranger.GetAsync($"{lists}/{listId}", Cancel),
+            await stranger.PostAsJsonAsync($"{lists}/{listId}/recipes", body, Cancel),
+            await stranger.PutAsJsonAsync($"{lists}/{listId}/lines/{line}", new { @checked = true }, Cancel),
+            await stranger.DeleteAsync($"{lists}/{listId}/lines/{line}", Cancel),
+        })
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                Assert.Equal(HouseholdErrorCodes.NotFound, JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement.GetProperty("code").GetString());
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_recipe_that_changed_says_to_read_it_again_and_recipes_being_down_is_a_503()
+    {
+        using var robert = api.AsUser();
+        using var made = await robert.PostAsJsonAsync("/api/v1/households", new { name = "Changed Street", yourName = "Robert" }, Cancel);
+        var slug = (await made.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!.Slug;
+        var lists = $"/api/v1/households/{slug}/shopping-lists";
+        var listId = (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(lists, Json, Cancel))!.Lists[0].Id;
+        var recipe = api.Recipes.Publish("Soup", FakeRecipes.Line("1 onion", "1", "Onion"));
+
+        using var changed = await robert.PostAsJsonAsync(
+            $"{lists}/{listId}/recipes", new { recipeId = recipe.RecipeId, lineIds = new[] { Guid.NewGuid() } }, Cancel);
+        var problem = JsonDocument.Parse(await changed.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal((HttpStatusCode.Conflict, ShoppingListErrorCodes.RecipeChanged, "reread"),
+            (changed.StatusCode, problem.GetProperty("code").GetString(), problem.GetProperty("retry").GetString()));
+
+        using var nothing = await robert.PostAsJsonAsync($"{lists}/{listId}/recipes", new { recipeId = recipe.RecipeId }, Cancel);
+        Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode);
+
+        api.Recipes.Next = Domain.Gateways.Recipes.RecipeReadStatus.Unavailable;
+        try
+        {
+            using var down = await robert.PostAsJsonAsync(
+                $"{lists}/{listId}/recipes", new { recipeId = recipe.RecipeId, lineIds = new[] { recipe.Lines[0].LineId } }, Cancel);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, down.StatusCode);
+        }
+        finally
+        {
+            api.Recipes.Next = null;
+        }
     }
 }
 

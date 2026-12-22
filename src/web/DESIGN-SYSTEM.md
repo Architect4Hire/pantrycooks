@@ -731,7 +731,7 @@ errors"). The page contract's `kitchen-part` and `badge` rules fail a feature th
 | `pc-timer-button` | A step's timer on tomato; emits `start`, `pause`, `resume` or `reset` by state; `duration` names a length that is not whole minutes | `idle`, `running`, `paused`, `done` (announced once, assertively) |
 | `pc-rating` | Stars: a read-out (`role="img"`, "4.8 out of 5") or a radio group | display; input with one radio per star |
 | `pc-token-chip` | An active filter with a 44px remove button ("Remove filter: chicken") | `include` (+, teal), `exclude` (−, tomato), `active` |
-| `pc-check-row` | A drawn checkbox line: quantity, words, a trailing status outside the label; in a ruled list its box takes the row's dot | unchecked, checked (struck through, dimmed, still announced), disabled; on paper its words alone |
+| `pc-check-row` | A drawn checkbox line: quantity, words, a trailing status outside the label, on a line of its own when there is no room beside the words; in a ruled list its box takes the row's dot | unchecked, checked (struck through, dimmed, still announced), disabled; on paper its words alone |
 | `pc-aisle-group` | A list's aisle: an uppercase name over its rows, a named group | — |
 | `pc-plan-day` | One day of a plan: day, projected meal, note | `today` (`aria-current="date"`, toned edge), `empty` (dashed) |
 | `pc-count-badge` | The header's count on `--pc-orange`, read with its button's name | hidden at 0, `99+` above `max` |

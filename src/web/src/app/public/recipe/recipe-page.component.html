@@ -325,11 +325,13 @@
           signedOut="Sign in to plan this recipe into your week."
           signedIn="Meal plans aren’t open yet. When they are, you’ll add this recipe to your week from here."
         />
-        <pc-kitchen-panel
-          heading="Shopping list"
-          purpose="to add to your shopping list"
-          signedOut="Sign in to put what you need for this recipe on a shared shopping list."
-          signedIn="Shopping lists aren’t open yet. When they are, you’ll add this recipe’s ingredients from here."
+        <!-- The lines as they are on screen, at the count and in the units on screen (SL-01, RP.5.2). -->
+        <pc-shopping-list-panel
+          [recipeId]="recipe.id"
+          [title]="recipe.title"
+          [lines]="shownLines()"
+          [servings]="scaled() ? shownServings() : null"
+          [units]="converted() ? shownSystem() : null"
         />
       </aside>
     </div>

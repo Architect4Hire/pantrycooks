@@ -262,6 +262,29 @@ public sealed class RecipesInternalClient(HttpClient http)
     public Task<RecipeTestSubjectV1?> GetTestSubjectBySlugAsync(string slug, CancellationToken cancellationToken) =>
         TestSubjectAsync(RecipesInternalRoutes.TestSubjectForSlug(slug), cancellationToken);
 
+    /// <summary>
+    /// A published recipe's lines at the serving count and in the system a cook's page showed (SL-01, RP.5.2), or null
+    /// when there is no published recipe with that id — a draft, a hidden one and an account's own private copy look the
+    /// same.
+    /// </summary>
+    /// <exception cref="HttpRequestException">Recipes could not be reached, or refused the serving count or the system.</exception>
+    public async Task<RecipeShoppingV1?> GetShoppingAsync(
+        Guid recipeId, int? servings, string? units, CancellationToken cancellationToken)
+    {
+        using var answer = await http
+            .GetAsync(new Uri(RecipeShoppingRoutes.For(recipeId, servings, units), UriKind.Relative), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (answer.StatusCode is System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        answer.EnsureSuccessStatusCode();
+
+        return await answer.Content.ReadFromJsonAsync<RecipeShoppingV1>(cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task<RecipeTestSubjectV1?> TestSubjectAsync(string route, CancellationToken cancellationToken)
     {
         using var answer = await http

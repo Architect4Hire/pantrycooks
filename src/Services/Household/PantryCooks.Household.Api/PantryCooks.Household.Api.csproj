@@ -8,6 +8,9 @@
     <!-- An account gets its personal household on Identity's AccountRegistered, and loses everything on its
          AccountDeletionRequested (PC-53). -->
     <ProjectReference Include="..\..\Identity\PantryCooks.Identity.Contracts\PantryCooks.Identity.Contracts.csproj" />
+
+    <!-- A recipe's lines, read from Recipes when a cook adds them to a list (RP.5.2). -->
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

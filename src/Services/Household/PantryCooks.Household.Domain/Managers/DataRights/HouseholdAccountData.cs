@@ -45,6 +45,15 @@ public static class HouseholdAccountData
         {
             NotExportedBecause = ExportPending,
         },
+        new("ShoppingLists", AccountErasure.NotAccountData,
+            "A household's shopping list (SL-01, RP.5.2): its name and when it was made. It is the household's, names nobody, "
+            + "and goes with the household."),
+        new("ShoppingListLines", AccountErasure.Anonymize,
+            "What is on a household's list and the recipe it came from. The line stays for the people still in the "
+            + "household and loses who added it and who ticked it off.")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("HouseholdAccountErasures", AccountErasure.Retain,
             "The tombstone: the opaque account id and when it was erased, nothing personal. It is what stops a late "
             + "delivery, or a session that outlived its account, from giving the account a household again.")

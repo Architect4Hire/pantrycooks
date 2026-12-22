@@ -17,6 +17,9 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Mail\PantryCooks.BuildingBlocks.Mail.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
     <ProjectReference Include="..\PantryCooks.Household.Contracts\PantryCooks.Household.Contracts.csproj" />
+
+    <!-- Recipes' typed internal client and the shape of a recipe read for a shopping list (RP.5.2). -->
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

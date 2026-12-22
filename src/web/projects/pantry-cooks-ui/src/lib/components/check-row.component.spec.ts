@@ -63,4 +63,29 @@ describe('PcCheckRowComponent', () => {
     expect(el.querySelector('label')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     el.remove();
   });
+
+  it('gives a long status a line of its own in a narrow column, and never squeezes the words', () => {
+    const fixture = TestBed.createComponent(LongStatusHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+
+    const words = el.querySelector<HTMLElement>('.text')!.getBoundingClientRect();
+    const status = el.querySelector<HTMLElement>('.status')!.getBoundingClientRect();
+    expect(words.width).toBeGreaterThan(150);
+    expect(words.height).toBeLessThan(80);
+    expect(status.top).toBeGreaterThanOrEqual(words.bottom - 1);
+    expect(el.querySelector<HTMLElement>('pc-check-row')!.getBoundingClientRect().right).toBeLessThanOrEqual(241);
+    el.remove();
+  });
 });
+
+@Component({
+  imports: [PcCheckRowComponent],
+  template: `<div style="width: 240px">
+    <pc-check-row label="1 cup plus 2 tbsp all-purpose flour">
+      <span pcCheckRowStatus>(not scaled: adjust it for 8 servings)</span>
+    </pc-check-row>
+  </div>`,
+})
+class LongStatusHost {}

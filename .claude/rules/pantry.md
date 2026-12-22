@@ -33,6 +33,14 @@ to buy, what to cook this week.
 - A household has several named lists. Lines are canonical ingredients or free text (including non-food items).
 - Adding a recipe lets the user choose lines; each line remembers the recipes it came from, and removing a recipe
   removes only what that recipe added.
+- A recipe's lines reach a list **as the cook's page showed them** — the serving count and the system on screen (SL-01,
+  RP.5.2, `rp-5-2-add-recipe-to-list.md`, PC-414). The page sends which recipe, its count, its system and which lines;
+  Household reads the lines from Recipes' internal shopping read, its one hop, so nothing the browser sends becomes a line.
+  A line keeps a name with its amount, in words and in structure, where Recipes gave both, and **its whole words**
+  otherwise, so no amount is ever lost (PC-415). Only the lines the author marked optional start unticked (PC-417).
+- One list to a household until named lists arrive (RP.5.5), made the first time anybody asks (PC-418). An add carries an
+  idempotency key, so a second press adds nothing more; anybody in the household adds, ticks off and takes off, and a line
+  ticked twice keeps its first tick.
 - Merging converts units within a dimension and never loses an amount; incompatible units stay separate lines under
   one name.
 - Lines group by aisle, with an aisle order per store; unknown ingredients go to "Other", never hidden.

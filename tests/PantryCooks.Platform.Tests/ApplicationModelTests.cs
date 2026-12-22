@@ -310,10 +310,12 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // member's own draft it was asked to read over from Recipes (AI-04, RP.3.6); and Community reads Recipes'
         // published recipes to fill the copy a rating is allowed against (CM-03, RP.3.7); and Editorial reads which
         // recipe a slug names, for the test kitchen's desk (ED-01, RP.4.2). Commerce reads Catalog's equipment and
-        // ingredients when it starts, which is what an affiliate link is for (GR-09, RP.4.6).
+        // ingredients when it starts, which is what an affiliate link is for (GR-09, RP.4.6). Household reads a recipe's
+        // lines as the cook's page showed them, when a cook adds them to a shopping list (SL-01, RP.5.2).
         Assert.Equal(
             [
-                "ai->community", "ai->recipes", "commerce->catalog", "community->recipes", "editorial->recipes", "recipes->catalog",
+                "ai->community", "ai->recipes", "commerce->catalog", "community->recipes", "editorial->recipes",
+                "household->recipes", "recipes->catalog",
                 "search->catalog", "search->recipes",
             ],
             allowed);

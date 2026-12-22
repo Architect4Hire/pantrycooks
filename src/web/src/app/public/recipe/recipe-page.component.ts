@@ -46,6 +46,7 @@ import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService, unitsParam } from '../..
 import { SessionService } from '../../services/session.service';
 import { KitchenPanelComponent } from './kitchen-panel.component';
 import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
+import { ShoppingListPanelComponent } from './shopping-list-panel.component';
 import { MadeItPanelComponent } from './made-it-panel.component';
 import { RecipeMadeItsComponent } from './recipe-made-its.component';
 import { RecipeReviewsComponent } from './recipe-reviews.component';
@@ -132,6 +133,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     TimersTrayComponent,
     KitchenPanelComponent,
     RecipeBoxPanelComponent,
+    ShoppingListPanelComponent,
     MadeItPanelComponent,
     RecipeMadeItsComponent,
     RecipeReviewsComponent,
@@ -192,6 +194,10 @@ export class RecipePageComponent {
   protected readonly shownSystem = computed<MeasuringSystem>(() => this.shown()?.units.asked ?? this.writtenSystem());
   /** The system on the toggle: the one asked for, ahead of the amounts while they are on their way. */
   protected readonly system = linkedSignal<MeasuringSystem>(() => this.shownSystem());
+  /** Every ingredient line as it is on screen, in order: what the shopping list panel offers (RP.5.2). */
+  protected readonly shownLines = computed(() =>
+    (this.shown()?.ingredientGroups ?? []).flatMap((group) => group.lines),
+  );
   /** Whether the amounts on screen were converted into the other system. */
   protected readonly converted = computed(() => this.shownSystem() !== this.writtenSystem());
   protected readonly systems: readonly PcSegmentedOption[] = [

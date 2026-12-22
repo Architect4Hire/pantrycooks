@@ -1,0 +1,22 @@
+.summary {
+  margin: 0 0 var(--pc-space-3);
+}
+
+/* The recipe a line came from and its removal, at the row's end; the recipe gives way first on a narrow screen. */
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  min-width: 0;
+}
+
+.from {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 12rem;
+  font-size: var(--pc-font-size-sm);
+}

@@ -86,7 +86,8 @@ tests/
   reading a recipe for the kitchen assistant; Recipes reading every taxonomy term (RP.1.6, the first such call) and
   every canonical ingredient, a page at a time (RP.1.8), from Catalog when it starts, to backfill the projections
   their events keep; Search reading the same from Catalog, and Recipes' published recipes while its copy is empty
-  (RP.1.13, PC-179); Commerce reading Catalog's equipment and ingredients when it starts, for what an affiliate link is
+  (RP.1.13, PC-179); Household reading a recipe's lines as the cook's page showed them, when a cook adds them to a shopping list
+(SL-01, RP.5.2, PC-414); Commerce reading Catalog's equipment and ingredients when it starts, for what an affiliate link is
   for (RP.4.6); Community reading Recipes' published recipes when it starts, to fill the copy a rating is
   allowed against (RP.3.7, PC-327); Editorial reading which recipe a slug names, for the test kitchen's desk, when a
   member of it looks one up or records a verdict (RP.4.2, PC-370); the AI service reading the queued item it was asked to score from Community (RP.3.4) and the member's own draft it
