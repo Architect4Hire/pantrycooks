@@ -41,6 +41,19 @@
   </ItemGroup>
 
   <!--
+    Security pin. YamlDotNet arrives transitively from Aspire's hosting packages (Aspire.Hosting.AppHost in the
+    AppHost, Aspire.Hosting.Testing in the two projects that start it) at 18.1.0, under GHSA-r5w3-c3gf-w53h
+    (NU1903, high: recursive node hashing can exhaust the stack), which warnings-as-errors turns into a failed
+    restore. A direct reference lifts those three to the patched 18.1.2. Unlike the pin above, this one names its
+    projects rather than every project: nothing else in the repository parses YAML, and a YAML parser does not
+    belong in each service's output. Remove it once Aspire's hosting packages depend on a patched version
+    themselves.
+  -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'PantryCooks.AppHost' Or '$(MSBuildProjectName)' == 'PantryCooks.EndToEnd' Or '$(MSBuildProjectName)' == 'PantryCooks.Platform.Tests'">
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+
+  <!--
     The outbox is the only way to publish (.claude/rules/messaging.md): outside BuildingBlocks.Messaging, no code
     may name the Service Bus client, sender, processor or receiver, even though the client is in DI.
   -->
