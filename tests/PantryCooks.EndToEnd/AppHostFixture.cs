@@ -30,7 +30,18 @@ public sealed class AppHostFixture : IAsyncLifetime
     {
         using var startup = new CancellationTokenSource(StartupTimeout);
 
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(startup.Token);
+        // No model account, and none needed: no journey here asks the AI service for anything. Models:AzureOpenAi
+        // defaults to true (the AppHost's appsettings.json, PC-280), which declares azure-openai-endpoint, -key and
+        // the two deployment names as parameters a person answers in the dashboard. There is nobody to answer them
+        // here, so each fails to initialize with MissingParameterValueException, ai-api waits for parameter resources
+        // that will never reach Running, and the gateway — which WaitFor's every service it routes to — never starts
+        // either. The fixture then waits twenty minutes for a gateway that cannot come up and every journey fails in
+        // this fixture. Off, the Api and the Worker register the model clients that report "not configured"
+        // (.claude/rules/aspire.md), which is the state this suite wants: the whole application, minus an account
+        // nobody here spends. The switch travels as a command-line argument because the AppHost reads its
+        // configuration from DistributedApplication.CreateBuilder(args).
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(
+            ["--Models:AzureOpenAi=false"], startup.Token);
 
         // Session-scoped and without data volumes: an empty database and an empty namespace every run, and never a
         // developer's own containers or volumes. Every resource that runs as a container, not only ContainerResource:
