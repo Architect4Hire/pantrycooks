@@ -108,7 +108,10 @@ to buy, what to cook this week.
   (PC-473). A meal nobody is cooking contributes nothing, because it holds no recipes (PC-469). Each planned recipe is
   one read of Recipes, four at a time — a fan-out of Household's one hop, never a chain (PC-471) — and one that could
   not be read is left out and named in `warnings`, with nothing written for it, so pressing again picks up exactly that
-  (PC-476). **Nothing is subtracted for the pantry yet:** that is SL-03's (RP.6.6).
+  (PC-476). Two limits of keying on the meal are recorded and pinned (PC-477): a planned meal taken out and planned
+  again is a new meal, so its first build's lines stay on the list beside the new ones, and a line a cook added from a
+  recipe's own page has no planned meal, so a build adds the plan's copy beside it. **Nothing is subtracted for the
+  pantry yet:** that is SL-03's (RP.6.6).
 - Generated plans and swaps use existing recipes only; every member's allergens are hard constraints checked by code;
   the user accepts a plan before anything reaches a list.
 - Calendar feeds use secret, revocable links. A public plan template shows recipes only, never household details.

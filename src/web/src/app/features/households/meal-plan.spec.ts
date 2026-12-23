@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { Outcome } from '../../models/account.models';
 import {
+  BuiltFromPlan,
   MealMarker,
   MealPlanWeek,
   PlannedDay,
@@ -529,6 +530,58 @@ describe('MealPlanComponent (MP-01, RP.5.8)', () => {
     // The server's own figures, in words, and the drawer closed.
     expect(said(el)).toContain('Added 7 things from 3 recipes; the rest was on the list already.');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('presses the build once, with a fresh key each time the drawer opens', async () => {
+    const el = await open();
+    const list = {
+      id: 'list-1',
+      name: 'Shopping list',
+      toBuy: 2,
+      ticked: 0,
+      maxLines: 500,
+      lines: [],
+      recipes: [],
+      items: [],
+      store: null,
+      aisles: [],
+    };
+    let answer: (value: Outcome<BuiltFromPlan>) => void = () => undefined;
+    api.buildList.and.returnValue(new Promise<Outcome<BuiltFromPlan>>((resolve) => (answer = resolve)));
+
+    const press = (): void =>
+      [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => said(b) === 'Build the shopping list')!.click();
+
+    press();
+    await settle();
+    const submit = (): void => {
+      drawer()
+        .querySelector<HTMLFormElement>('#build-list')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+
+    submit();
+    await settle();
+    // A second submit while the first is on its way is not a second build.
+    submit();
+    await settle();
+    expect(api.buildList).toHaveBeenCalledTimes(1);
+    expect(drawer().querySelector('button[type="submit"]')!.getAttribute('aria-disabled')).toBe('true');
+
+    answer({ ok: true, value: { added: 2, alreadyThere: 0, recipes: 1, warnings: [], list } });
+    await settle();
+
+    // The next press is its own press, with its own key: pressing again later is a new build, not a retry.
+    api.buildList.and.returnValue(ok({ added: 0, alreadyThere: 2, recipes: 1, warnings: [], list }));
+    press();
+    await settle();
+    submit();
+    await settle();
+
+    const keys = api.buildList.calls.allArgs().map((args) => args[3]);
+    expect(keys.length).toBe(2);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(said(el)).toContain('Everything this week asks for is on the list already.');
   });
 
   it('says the recipe a build could not read, and keeps the drawer open when it is refused', async () => {

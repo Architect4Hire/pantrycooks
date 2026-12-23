@@ -304,13 +304,22 @@ internal sealed class FakeRecipes : IRecipeShoppingGateway
                 "amount", long.TryParse(amount.Split(' ')[0], out var figure) ? figure : 2, 1, null, null),
             unit, ingredient?.ToLowerInvariant(), ingredient, null, optional, plainCount, countWord);
 
-    public Task<RecipeRead> ReadAsync(Guid recipeId, int? servings, string? units, CancellationToken cancellationToken)
+    /// <summary>What somebody else does while a week is being read: run once, on the next read, then cleared.</summary>
+    public Func<Task>? WhileReading { get; set; }
+
+    public async Task<RecipeRead> ReadAsync(Guid recipeId, int? servings, string? units, CancellationToken cancellationToken)
     {
         Reads.Add((recipeId, servings, units));
-        return Task.FromResult(
-            Next is { } status ? new RecipeRead(status)
+
+        if (WhileReading is { } meanwhile)
+        {
+            WhileReading = null;
+            await meanwhile();
+        }
+
+        return Next is { } status ? new RecipeRead(status)
             : recipes.TryGetValue(recipeId, out var recipe) ? new RecipeRead(RecipeReadStatus.Found, RecipeShoppingGateway.Map(recipe))
-            : new RecipeRead(RecipeReadStatus.NotFound));
+            : new RecipeRead(RecipeReadStatus.NotFound);
     }
 
     /// <summary>As the real gateway reads a week's planned recipes (RP.5.10): each one, in the order it was asked for.</summary>

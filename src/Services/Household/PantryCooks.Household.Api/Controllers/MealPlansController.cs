@@ -94,8 +94,9 @@ public sealed class MealPlansController(IMealPlanFacade plans) : ControllerBase
     /// <remarks>
     /// <b>Pressing it twice does not double the list.</b> A line the build has already put on that list for the same
     /// planned meal is not added again, which the answer counts as <c>alreadyThere</c>; an <c>Idempotency-Key</c>
-    /// answers a retry with the first build. A recipe that could not be read is left out and named in
-    /// <c>warnings</c> — pressing again picks it up — and a week none of whose recipes could be read answers
+    /// answers a <i>retry of the same press</i> with that press's own figures, warnings and all, rather than building
+    /// again. A recipe that could not be read is left out and named in <c>warnings</c> — a later press, with its own
+    /// key, picks up exactly what was missed — and a week none of whose recipes could be read answers
     /// <c>household.meal_plan.recipes_unavailable</c> with nothing written.
     /// </remarks>
     [HttpPost("{weekStart}/shopping-list")]

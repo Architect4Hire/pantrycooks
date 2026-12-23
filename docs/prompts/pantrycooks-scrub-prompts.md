@@ -4477,12 +4477,22 @@ test; report anything that differs from what was asked.
   skill, and not the frontend rules, unlike RP.5.8's and RP.5.9's; the owner chose to have it rather than ship an
   action nobody could take, since MP-02 has no later prompt. Also, as the scope itself says, **nothing is subtracted
   for pantry stock** — SL-03 (RP.6.6) is where that arrives.
-- Review: `@test-gap-analyzer`, as the prompt asks.
-- Verified: Household's **225** tests (10 new, the idempotency test the prompt asks for among them) and the platform's
-  **288**; the web's **730** app specs (3 new) and **626** library specs, the page contract, `npm run format:check` and
-  `npm run build`; the OpenAPI snapshot regenerated — one path and two schemas added, nothing existing changed.
-  **Not run:** the live AppHost, as for RP.5.7 through RP.5.9, so the fan-out runs against the test host's gateway and
-  the unique index behind the idempotency is a fact about the migration rather than something the SQLite suite races.
+- Review: `@test-gap-analyzer`, as the prompt asks, which found no way through to a doubled list past the owner's own
+  decisions, and **four real defects**, all fixed: two recipes' lines could **share an instant** (`built.Count` was read
+  lazily inside the `AddRange`, so the built order was decided by an id rather than by the build); a **retired recipe
+  was told to try again for ever**, the unreachable and the gone having had one warning between them; the **count of
+  recipes counted planned meals**, so one recipe planned twice read as "from 2 recipes"; and a **planned meal taken out
+  while Recipes was being read was still bought for**, the plan having been read before reads that take seconds. It
+  also named two limits of keying on the planned meal, now recorded and pinned by tests (PC-477): a meal taken out and
+  planned again is a new meal, and a line a cook added from a recipe's own page has no meal, so in both cases the build
+  adds beside what is there. Three findings were not taken, each with its reason — a two-build concurrency test needs
+  SQL Server rather than the suite's SQLite (the database backstop is tested instead), a recipe whose line ids change
+  is Recipes' question, and an overall time budget for the fan-out is recorded rather than guessed at.
+- Verified: Household's **238** tests (23 new, the idempotency test the prompt asks for among them, and the route's
+  own HTTP test) and the platform's **288**; the web's **731** app specs (4 new) and **626** library specs, the page
+  contract, `npm run format:check` and `npm run build`; the OpenAPI snapshot regenerated — one path and two schemas
+  added, nothing existing changed. **Not run:** the live AppHost, as for RP.5.7 through RP.5.9, so two builds at once
+  are not raced against a real database and the fan-out runs against the test host's own Recipes.
 
 ## RP.5.11 MVP release audit — MVP
 

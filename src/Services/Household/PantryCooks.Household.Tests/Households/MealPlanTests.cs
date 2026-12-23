@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Testing;
+using PantryCooks.Household.Domain;
 using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.Households;
@@ -772,6 +774,19 @@ public sealed class MealPlanTests : IAsyncLifetime
 
     // --- The week's list (MP-02, RP.5.10) ------------------------------------------------------------------------
 
+    /// <summary>Plans <paramref name="recipes"/> recipes of <paramref name="lines"/> lines each across the week.</summary>
+    private async Task PlanManyAsync(int recipes, int lines)
+    {
+        for (var at = 0; at < recipes; at++)
+        {
+            var recipe = host.Recipes.Publish(
+                $"Dinner {at}",
+                [.. Enumerable.Range(0, lines).Select(line => FakeRecipes.Line($"{line + 1} g thing {line}", $"{line + 1} g", $"Thing {at}-{line}", unit: "g"))]);
+            Succeeded(await PlanAsync(
+                robert, slug, Monday.AddDays(at % 7), MealPlanMeals.All[(at / 7) % MealPlanMeals.All.Count], recipe.RecipeId));
+        }
+    }
+
     /// <summary>A recipe whose lines a build can put on a list: one optional, which a build leaves off.</summary>
     private RecipeShoppingV1 Traybake() => host.Recipes.Publish(
         "Chicken traybake",
@@ -976,6 +991,182 @@ public sealed class MealPlanTests : IAsyncLifetime
         Assert.Equal(1, again.AlreadyThere);
         Assert.Equal(2, again.List.Lines.Count);
         Assert.Single(again.List.Lines, line => line.Checked);
+    }
+
+    [Fact]
+    public async Task Moving_a_planned_recipe_and_building_again_does_not_double_the_list()
+    {
+        var listId = await ListAsync(robert, slug);
+        var planned = Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+        Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        // A move keeps the planned meal's own id, which is what the list's lines remember (PC-472).
+        Succeeded(await MoveAsync(robert, slug, planned.Slot.Id, Monday.AddDays(3), MealPlanMeals.Lunch));
+        var again = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        Assert.Equal(0, again.Added);
+        Assert.Equal(2, again.AlreadyThere);
+        Assert.Equal(2, again.List.Lines.Count);
+    }
+
+    [Fact]
+    public async Task A_recipe_taken_out_of_the_plan_and_planned_again_is_built_again_as_a_new_meal()
+    {
+        // A known limit of keying on the planned meal (PC-477): the lines of a meal that was taken out stay on the
+        // list, and planning the same recipe again is a new meal, so its lines are added again. The cook takes the
+        // recipe off the list to undo it. Pinned here, so a change to it is a decision somebody makes.
+        var listId = await ListAsync(robert, slug);
+        var traybake = Traybake();
+        var planned = Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, traybake.RecipeId));
+        Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        Assert.True((await RemoveAsync(robert, slug, planned.Slot.Id)).Succeeded);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, traybake.RecipeId));
+        var again = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        Assert.Equal(2, again.Added);
+        Assert.Equal(4, again.List.Lines.Count);
+    }
+
+    [Fact]
+    public async Task A_recipe_a_cook_added_themselves_is_not_what_a_build_counts_as_already_there()
+    {
+        // The other side of the same limit (PC-477): a line a cook put on the list from the recipe's own page has no
+        // planned meal, so a build does not see it. Pinned, rather than discovered at the shop.
+        var listId = await ListAsync(robert, slug);
+        var traybake = Traybake();
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, traybake.RecipeId));
+
+        var byHand = Succeeded((await host.AsAsync(robert, async provider =>
+        {
+            Assert.True((await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(slug, None)).Succeeded);
+            return await provider.GetRequiredService<IShoppingListFacade>().AddRecipeAsync(
+                listId,
+                new AddRecipeToListViewModel(traybake.RecipeId, null, null, [.. traybake.Lines.Select(line => line.LineId)]),
+                null,
+                None);
+        })).Result);
+
+        // A cook's own add carries no planned meal, so neither the build's skipping nor its index covers it.
+        Assert.All(await host.RowsAsync<ShoppingListLine>(), line => Assert.Null(line.PlanSlotId));
+
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+        Assert.Equal(2, built.Added);
+        Assert.Equal(0, built.AlreadyThere);
+        Assert.Equal(byHand.Added + 2, built.List.Lines.Count);
+    }
+
+    [Fact]
+    public async Task A_week_of_more_recipes_than_one_build_reads_is_refused_before_anything_is_read()
+    {
+        var listId = await ListAsync(robert, slug);
+        await PlanManyAsync(MealPlanLimits.MaxRecipesInOneBuild + 1, lines: 1);
+
+        host.Recipes.Reads.Clear();
+        Refused((await BuildAsync(robert, slug, listId)).Result, MealPlanErrorCodes.Invalid);
+
+        // Nothing was asked of Recipes and nothing was written: the week is too big before it is read.
+        Assert.Empty(host.Recipes.Reads);
+        Assert.Empty(await host.RowsAsync<ShoppingListLine>());
+    }
+
+    [Fact]
+    public async Task A_build_that_would_pass_what_the_list_holds_writes_nothing_and_says_so()
+    {
+        var listId = await ListAsync(robert, slug);
+
+        // Forty recipes of thirteen lines is 520, which is more than one list holds.
+        await PlanManyAsync(MealPlanLimits.MaxRecipesInOneBuild, lines: 13);
+
+        Refused((await BuildAsync(robert, slug, listId)).Result, ShoppingListErrorCodes.Full);
+
+        // Whole, not half: the lines are read first and written once.
+        Assert.Empty(await host.RowsAsync<ShoppingListLine>());
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_second_line_for_one_planned_meal_and_recipe_line()
+    {
+        var listId = await ListAsync(robert, slug);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+        Succeeded((await BuildAsync(robert, slug, listId)).Result);
+        var line = (await host.RowsAsync<ShoppingListLine>())[0];
+
+        // The backstop behind the build's own skipping (PC-472): were two builds ever to get past the household's row,
+        // the database is what keeps the list to one line per planned meal per recipe line.
+        await Assert.ThrowsAnyAsync<DbUpdateException>(() => host.AsAsync(robert, async provider =>
+        {
+            Assert.True((await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(slug, None)).Succeeded);
+            var context = provider.GetRequiredService<HouseholdDbContext>();
+            context.Set<ShoppingListLine>().Add(new ShoppingListLine
+            {
+                Id = Guid.CreateVersion7(),
+                HouseholdId = line.HouseholdId,
+                ListId = line.ListId,
+                Label = line.Label,
+                RecipeId = line.RecipeId,
+                RecipeLineId = line.RecipeLineId,
+                PlanSlotId = line.PlanSlotId,
+                AddedAt = host.Host.Clock.UtcNow,
+            });
+
+            return await context.SaveChangesAsync(None);
+        }));
+    }
+
+    [Fact]
+    public async Task A_planned_meal_taken_out_while_the_week_is_being_read_is_not_bought_for()
+    {
+        var listId = await ListAsync(robert, slug);
+        var keep = Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+        var going = Succeeded(await PlanAsync(robert, slug, Monday.AddDays(1), MealPlanMeals.Dinner, Gnocchi().RecipeId));
+
+        // Somebody takes the second meal out of the plan while Recipes is being asked about the week.
+        host.Recipes.WhileReading = async () => await RemoveAsync(robert, slug, going.Slot.Id);
+
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        Assert.Equal(1, built.Recipes);
+        Assert.Equal(2, built.Added);
+        Assert.All(await host.RowsAsync<ShoppingListLine>(), line => Assert.Equal(keep.Slot.Id, line.PlanSlotId));
+    }
+
+    [Fact]
+    public async Task A_build_with_a_warning_replayed_under_its_key_says_the_same_and_a_new_press_picks_the_recipe_up()
+    {
+        var listId = await ListAsync(robert, slug);
+        const string key = "0199b0d0-4444-7000-8000-00000000abcd";
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+        var gnocchi = Gnocchi();
+        Succeeded(await PlanAsync(robert, slug, Monday.AddDays(1), MealPlanMeals.Dinner, gnocchi.RecipeId));
+        host.Recipes.Unpublish(gnocchi.RecipeId);
+
+        var first = await BuildAsync(robert, slug, listId, key);
+        host.Recipes.Restore(gnocchi);
+        var replay = await BuildAsync(robert, slug, listId, key);
+        var pressedAgain = await BuildAsync(robert, slug, listId);
+
+        // A retry of the same press answers that press, warnings and all; it does not build again.
+        Assert.True(replay.Replayed);
+        Assert.Equal(
+            Succeeded(first.Result).Warnings.Select(warning => warning.Message),
+            Succeeded(replay.Result).Warnings.Select(warning => warning.Message));
+
+        // A fresh press is what picks up exactly what the first one missed.
+        Assert.False(pressedAgain.Replayed);
+        Assert.Equal(1, Succeeded(pressedAgain.Result).Added);
+        Assert.Empty(Succeeded(pressedAgain.Result).Warnings);
+    }
+
+    [Fact]
+    public async Task Two_presses_with_different_keys_add_each_line_once()
+    {
+        var listId = await ListAsync(robert, slug);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+
+        Assert.Equal(2, Succeeded((await BuildAsync(robert, slug, listId, "0199b0d0-5555-7000-8000-00000000abcd")).Result).Added);
+        Assert.Equal(0, Succeeded((await BuildAsync(robert, slug, listId, "0199b0d0-6666-7000-8000-00000000abcd")).Result).Added);
+        Assert.Equal(2, (await host.RowsAsync<ShoppingListLine>()).Count);
     }
 
     /// <summary>An outcome and whether it was a replay, carried out of a scope the host closes.</summary>

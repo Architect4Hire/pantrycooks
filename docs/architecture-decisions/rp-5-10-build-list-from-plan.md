@@ -127,15 +127,69 @@ build that silently added nothing would read as a plan with nothing in it.
 
 A week with nothing planned builds nothing and is **not** a refusal: it is an answer, with `recipes: 0`.
 
+## PC-477 Two limits of keying on the planned meal
+
+Keying the dedupe on the **planned meal** (PC-472) is what makes a recipe planned twice buy twice. It also means the
+build cannot see two kinds of line that a cook might expect it to, and both are now pinned by a test so that changing
+either is somebody's decision rather than a surprise:
+
+- **A planned meal taken out and planned again is a new meal.** Its first build's lines stay on the list, and the new
+  meal's lines are added beside them, so that week's recipe is bought twice. Taking the recipe off the list is how a
+  cook undoes it.
+- **A line a cook added from a recipe's own page has no planned meal**, so a build does not count it as already there
+  and adds the plan's own copy beside it.
+
+Both are the same trade: identity by the meal is what keeps a week that cooks one recipe twice honest at the shop, and
+the price is that identity by the recipe is not also available. The fix for either, if it is wanted, is to take a
+planned meal's unticked lines off the list when that meal leaves the plan — a rule about the list that this prompt did
+not ask for, and the first thing to reach for if cooks trip on it.
+
 ## Bounds
 
 `MealPlanLimits.MaxRecipesInOneBuild` is 40 — more than any week a household cooks, and a bound on the reads one press
 makes of Recipes. The list's own 500-line cap refuses a build **whole**, because the lines are read first and written
 once: a half-filled list from a build that stopped in the middle would be worse than one that did not run.
 
+## Review
+
+`@test-gap-analyzer`, as the prompt asks. It found no way to break the restriction through the paths the owner's
+decisions cover, and **four real defects**, all fixed:
+
+- **Two recipes' lines could share an instant.** The lines were timestamped `now.AddTicks(built.Count + index)`, and
+  `built.Count` was read lazily as `AddRange` enumerated, so a second recipe's first line took the same tick as the
+  first recipe's last. A list reads in the order its lines were added, so the order of a built list was decided by an
+  id rather than by the build. It is a plain counter now.
+- **A retired recipe was told to try again for ever.** A read that answered "not found" and one that could not be
+  reached produced the same warning — "couldn't be read just now … try again in a moment". A recipe Recipes no longer
+  serves now says it is gone and asks the cook to take it out of the plan.
+- **The count of recipes counted planned meals.** One recipe planned twice read as "Added 4 things from 2 recipes".
+  The figure is the distinct recipes it was built from, which is what its name says.
+- **A planned meal taken out while Recipes was being read was still bought for.** The reads can take seconds, and the
+  plan was read before them: the week's planned meals are now read again before the write, and a meal that has left the
+  plan is not written for.
+
+Tests taken with them, each for something the suite could not have caught: the gateway's own fan-out — the order it
+keeps when the last recipe answers first, that no more than four reads are ever in flight, and that one unreachable
+recipe does not cost the rest; the two caps, 41 recipes refused before anything is read and a week of 520 lines refused
+whole with nothing written; the unique index as the backstop it is; the race above; a replay under one key answering
+that press's own warnings while a fresh press picks up what it missed; two presses with different keys adding once; a
+moved meal still deduping; the page's double-press guard and a fresh key per press; and the two limits of PC-477.
+
+Not taken, with reasons:
+
+- **A concurrency test of two builds at once.** The household's row serialises them, and SQLite cannot show that a lock
+  is needed — the same gap RP.5.9 recorded. It needs SQL Server, which means `tests/PantryCooks.EndToEnd` and Docker.
+  What is tested here instead is the database backstop behind the lock.
+- **A recipe edited so its line ids change.** A line whose id changed is a new line to every part of this system, and
+  re-adding it is right; whether an editor's save should keep an id it was not sent is Recipes' question, not this
+  build's.
+- **An overall time budget for the fan-out.** Ten batches of four, each bounded only by the client's own timeout, is
+  the worst case at the 40-recipe cap. It is recorded here rather than guessed at: the batch read of PC-471's
+  alternative is what to reach for if a build is ever slow enough to matter.
+
 ## Verified
 
-Household's **225** tests (10 new) and the platform's **288**; the web's **730** app specs (3 new) and **626** library
+Household's **238** tests (23 new) and the platform's **288**; the web's **731** app specs (4 new) and **626** library
 specs; the page contract, `npm run format:check` and `npm run build`; and the OpenAPI snapshot regenerated — one new
 path and two new schemas, nothing existing changed.
 

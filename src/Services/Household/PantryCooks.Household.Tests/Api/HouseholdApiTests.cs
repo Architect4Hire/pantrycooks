@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Household.Domain.Managers.MealPlans;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Tests.Support;
@@ -134,6 +135,79 @@ public sealed class HouseholdApiTests(HouseholdApiFactory api) : IClassFixture<H
 
         Assert.Equal(HttpStatusCode.NotFound, dead.StatusCode);
         Assert.Equal((HouseholdErrorCodes.InvitationNotFound, "none"), await ProblemAsync(dead));
+    }
+}
+
+/// <summary>
+/// A household's meal plan over HTTP (MP-01, RP.5.8; MP-13, RP.5.9; MP-02, RP.5.10): the routes, the idempotency
+/// header, and the week's list built from the plan.
+/// </summary>
+public sealed class MealPlanApiTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_weeks_plan_builds_a_list_once_however_often_the_same_press_arrives()
+    {
+        using var robert = api.AsUser();
+        using var stranger = api.AsUser();
+        using var made = await robert.PostAsJsonAsync(
+            "/api/v1/households", new { name = "Plan Street", yourName = "Robert" }, Cancel);
+        var slug = (await made.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!.Slug;
+        var listId = (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(
+            $"/api/v1/households/{slug}/shopping-lists", Json, Cancel))!.Lists[0].Id;
+
+        // The Monday of the week the test is in, which is the page's to choose.
+        var monday = MealPlanWeek.StartOf(DateOnly.FromDateTime(DateTime.UtcNow)).ToString(MealPlanWeek.Format);
+        var plans = $"/api/v1/households/{slug}/meal-plans/{monday}";
+        var recipe = api.Recipes.Publish(
+            "Traybake", FakeRecipes.Line("480 ml stock", "480 ml", "Stock", unit: "ml"), FakeRecipes.Line("2 onions", "2", "Onion"));
+
+        using var planned = await robert.PostAsJsonAsync(
+            $"{plans}/recipes",
+            new { date = monday, meal = "dinner", recipeId = recipe.RecipeId, servings = (int?)null, units = (string?)null },
+            Cancel);
+        Assert.Equal(HttpStatusCode.Created, planned.StatusCode);
+
+        HttpRequestMessage Press() => new(HttpMethod.Post, $"{plans}/shopping-list")
+        {
+            Content = JsonContent.Create(new { listId }),
+            Headers = { { "Idempotency-Key", "build-1" } },
+        };
+
+        using var first = await robert.SendAsync(Press(), Cancel);
+        using var again = await robert.SendAsync(Press(), Cancel);
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (first.StatusCode, again.StatusCode));
+        Assert.True(again.Headers.Contains("Idempotent-Replayed"));
+        var built = (await first.Content.ReadFromJsonAsync<BuiltFromPlanServiceModel>(Json, Cancel))!;
+        Assert.Equal((2, 0, 1), (built.Added, built.AlreadyThere, built.Recipes));
+
+        // A fresh press adds nothing, because the list already holds what that planned meal asks for.
+        using var third = await robert.PostAsJsonAsync($"{plans}/shopping-list", new { listId }, Cancel);
+        Assert.Equal(0, (await third.Content.ReadFromJsonAsync<BuiltFromPlanServiceModel>(Json, Cancel))!.Added);
+        Assert.Equal(2, (await robert.GetFromJsonAsync<ShoppingListServiceModel>(
+            $"/api/v1/households/{slug}/shopping-lists/{listId}", Json, Cancel))!.ToBuy);
+
+        // A list of no household the caller is in: the same answer as a household that is not there.
+        using var refused = await robert.PostAsJsonAsync($"{plans}/shopping-list", new { listId = Guid.CreateVersion7() }, Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+
+        // And a stranger is told of no plan at all, on either of its writing routes.
+        foreach (var response in new[]
+        {
+            await stranger.GetAsync(plans, Cancel),
+            await stranger.PostAsJsonAsync($"{plans}/shopping-list", new { listId }, Cancel),
+            await stranger.PutAsJsonAsync($"{plans}/markers", new { date = monday, meal = "dinner", marker = "skipped" }, Cancel),
+        })
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+        }
     }
 }
 

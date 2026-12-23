@@ -343,33 +343,48 @@ internal sealed class MealPlanBusiness(
             [.. planned.Select(slot => new RecipeToRead(slot.RecipeId, slot.Servings, slot.Units))], cancellationToken)
             .ConfigureAwait(false);
 
+        // The week again, after reads that may have taken seconds: a meal somebody took out of the plan meanwhile is a
+        // meal nobody is cooking, and nothing is bought for it.
+        var stillPlanned = (await plans.WeekAsync(week, cancellationToken).ConfigureAwait(false))
+            .Select(slot => slot.Id)
+            .ToHashSet();
+
         var now = clock.UtcNow;
         var warnings = new List<MealPlanWarningServiceModel>();
         var built = new List<ShoppingListLine>();
-        var read = 0;
+        var from = new HashSet<Guid>();
+        var ticks = 0;
 
         for (var at = 0; at < planned.Count; at++)
         {
             var slot = planned[at];
-            if (reads[at] is not { Status: RecipeReadStatus.Found, Recipe: { } recipe })
+            if (!stillPlanned.Contains(slot.Id))
             {
-                // A recipe that could not be read is left out and said, so the rest of the week still reaches the list;
-                // the build adds it the next time it is pressed, because nothing of it was written.
-                warnings.Add(new MealPlanWarningServiceModel(
-                    "listId",
-                    $"“{slot.RecipeTitle}” couldn’t be read just now, so nothing was added for it. "
-                    + "Try again in a moment."));
                 continue;
             }
 
-            read++;
+            if (reads[at] is not { Status: RecipeReadStatus.Found, Recipe: { } recipe })
+            {
+                // A recipe that could not be read is left out and said, so the rest of the week still reaches the list;
+                // nothing of it was written, so a later build adds exactly what was missed. A recipe Recipes no longer
+                // serves is gone rather than slow, and is not something to press again for.
+                warnings.Add(new MealPlanWarningServiceModel(
+                    "listId",
+                    reads[at].Status is RecipeReadStatus.Unavailable
+                        ? $"“{slot.RecipeTitle}” couldn’t be read just now, so nothing was added for it. "
+                          + "Try again in a moment."
+                        : $"“{slot.RecipeTitle}” isn’t on PantryCooks any more, so nothing was added for it. "
+                          + "Take it out of the plan, or plan something else."));
+                continue;
+            }
+
+            from.Add(recipe.RecipeId);
             built.AddRange(recipe.Lines
                 .Where(line => !line.Optional)
-                .Select((line, index) => ShoppingListLines.From(
-                    line, recipe, listId, scope, now.AddTicks(built.Count + index), slot.Id)));
+                .Select(line => ShoppingListLines.From(line, recipe, listId, scope, now.AddTicks(ticks++), slot.Id)));
         }
 
-        if (read == 0)
+        if (from.Count == 0)
         {
             return OperationError.Of(
                 MealPlanErrorCodes.NothingToBuildWith,
@@ -388,8 +403,8 @@ internal sealed class MealPlanBusiness(
         }
 
         logger.LogInformation(
-            "Built {Added} lines from {Recipes} planned recipes into list {ListId}.", written.Added, read, listId);
-        return await BuiltAsync(listId, written, read, warnings, cancellationToken).ConfigureAwait(false);
+            "Built {Added} lines from {Recipes} recipes into list {ListId}.", written.Added, from.Count, listId);
+        return await BuiltAsync(listId, written, from.Count, warnings, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>What the build came to, with the list as it now reads.</summary>
