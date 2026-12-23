@@ -380,6 +380,50 @@ public sealed class NamedListApiTests(HouseholdApiFactory api) : IClassFixture<H
     }
 }
 
+/// <summary>Something typed onto a list (SL-07, RP.5.6), over HTTP.</summary>
+public sealed class TypedItemApiTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
+{
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task Typed_words_are_added_once_per_key_an_unknown_ingredient_is_refused_and_a_stranger_finds_nothing()
+    {
+        using var robert = api.AsUser();
+        using var stranger = api.AsUser();
+        using var made = await robert.PostAsJsonAsync("/api/v1/households", new { name = "Typing Lane", yourName = "Robert" }, Cancel);
+        var slug = (await made.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!.Slug;
+        var lists = $"/api/v1/households/{slug}/shopping-lists";
+        var list = (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(lists, Json, Cancel))!.Lists[0];
+        var lines = $"{lists}/{list.Id}/lines";
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, lines) { Content = JsonContent.Create(new { text = "Paper towels" }) };
+        request.Headers.Add("Idempotency-Key", "typed-paper-towels");
+        using var added = await robert.SendAsync(request, Cancel);
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var read = (await added.Content.ReadFromJsonAsync<AddedToListServiceModel>(Json, Cancel))!;
+        Assert.Equal((1, "Paper towels", "other"), (read.Added, Assert.Single(read.List.Items).Name, read.List.Items[0].Aisle));
+
+        using var again = new HttpRequestMessage(HttpMethod.Post, lines) { Content = JsonContent.Create(new { text = "Paper towels" }) };
+        again.Headers.Add("Idempotency-Key", "typed-paper-towels");
+        using var replayed = await robert.SendAsync(again, Cancel);
+        Assert.Equal(HttpStatusCode.Created, replayed.StatusCode);
+        Assert.Single((await robert.GetFromJsonAsync<ShoppingListServiceModel>($"{lists}/{list.Id}", Json, Cancel))!.Lines);
+
+        using var unknown = await robert.PostAsJsonAsync(lines, new { text = "lovage", ingredientKey = "no-such-ingredient" }, Cancel);
+        var problem = JsonDocument.Parse(await unknown.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, ShoppingListErrorCodes.IngredientUnknown),
+            (unknown.StatusCode, problem.GetProperty("code").GetString()));
+
+        using var empty = await robert.PostAsJsonAsync(lines, new { text = " " }, Cancel);
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+
+        using var theirs = await stranger.PostAsJsonAsync(lines, new { text = "Dish soap" }, Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, theirs.StatusCode);
+    }
+}
+
 /// <summary>The served OpenAPI document is the reviewed one (<c>.claude/rules/api-contract.md</c>, "Compatibility").</summary>
 public sealed class OpenApiContractTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
 {

@@ -9,7 +9,8 @@ import { AddedToList, ShoppingList } from '../../models/shopping-list.models';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
-import { ShoppingListPanelComponent, pressKey, shownWords, toBuyWords } from './shopping-list-panel.component';
+import { pressKey } from '../../core/household/press-key';
+import { ShoppingListPanelComponent, shownWords, toBuyWords } from './shopping-list-panel.component';
 
 const LINES: readonly RecipeLine[] = [
   {

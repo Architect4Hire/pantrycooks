@@ -13,6 +13,13 @@ namespace PantryCooks.Household.Domain.Managers.ShoppingLists;
 /// <param name="LineIds">The recipe's lines the cook kept ticked.</param>
 public sealed record AddRecipeToListViewModel(Guid? RecipeId, int? Servings, string? Units, IReadOnlyList<Guid>? LineIds);
 
+/// <summary>
+/// Something a cook typed onto the list (SL-07, RP.5.6) — "paper towels", "2 packs of dish soap" — kept as they wrote it.
+/// <c>IngredientKey</c> is Catalog's ingredient the cook <b>chose</b> for those words, and only then is the line an
+/// ingredient: it is never worked out from the words.
+/// </summary>
+public sealed record AddItemToListViewModel(string? Text, string? IngredientKey);
+
 /// <summary>Ticks a line off, or puts it back.</summary>
 public sealed record CheckShoppingLineViewModel(bool Checked);
 
@@ -165,6 +172,12 @@ public static class ShoppingListErrorCodes
 
     /// <summary>The household's only list, which stays so a recipe always has somewhere to go (RP.5.5).</summary>
     public const string Last = "household.shopping_list.last.unprocessable";
+
+    /// <summary>
+    /// The ingredient the cook chose is not one the list can name — Household's copy of Catalog does not hold it yet, or
+    /// it was retired. The words alone can still be added.
+    /// </summary>
+    public const string IngredientUnknown = "household.shopping_list.ingredient_unknown.unprocessable";
 
     /// <summary>Recipes did not answer. Nothing was written; the same request may succeed.</summary>
     public const string RecipesUnavailable = "household.recipes.unavailable";

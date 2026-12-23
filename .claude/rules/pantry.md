@@ -31,6 +31,12 @@ to buy, what to cook this week.
 ## Shopping lists
 
 - A household has several named lists. Lines are canonical ingredients or free text (including non-food items).
+- A cook types anything onto a list, and it goes on **as written**, amount and all, never parsed or added up (SL-07,
+  RP.5.6, `rp-5-6-typed-items.md`, PC-444). It is an ingredient **only when the cook pressed one** of Catalog's offers
+  for those very words; the server takes `ingredientKey` as that choice and never matches words itself (PC-445). A line
+  nobody matched stands alone under "Other" (PC-446). A chosen ingredient is checked against Household's own copy of
+  Catalog, which keeps each ingredient's name — a merged one is added as its survivor, a retired or unknown one refused
+  (PC-447) — and the line sits under it, in its aisle, beside what recipes asked for, in no total (PC-448).
 - Adding a recipe lets the user choose lines; each line remembers the recipes it came from, and removing a recipe
   removes only what that recipe added.
 - A recipe's lines reach a list **as the cook's page showed them** — the serving count and the system on screen (SL-01,

@@ -7,9 +7,10 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import {
   PcAisleGroupComponent,
   PcBackLinkComponent,
@@ -30,6 +31,7 @@ import {
 } from '@pantry-cooks/ui';
 
 import { Problem } from '../../models/account.models';
+import { IngredientMatch } from '../../models/catalog.models';
 import {
   Aisle,
   ShoppingList,
@@ -39,6 +41,8 @@ import {
   Store,
   Stores,
 } from '../../models/shopping-list.models';
+import { pressKey } from '../../core/household/press-key';
+import { CatalogApiService } from '../../services/catalog-api.service';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
 import { StoresApiService } from '../../services/stores-api.service';
@@ -52,6 +56,24 @@ type ListDraft = 'new' | 'rename' | 'delete';
 /** The most a list's name may be, as the server says it. */
 const LIST_NAME_LIMIT = 60;
 
+/** The most a typed thing may be, as the server says it (RP.5.6). */
+const TYPED_LIMIT = 200;
+
+/** What was typed, as the server keeps it: trimmed, each run of space one space. */
+function tidy(words: string): string {
+  return words.trim().replace(/\s+/g, ' ');
+}
+
+/** How many of Catalog's ingredients are offered for what was typed: a choice, not a search page. */
+const MATCHES = 3;
+
+/** An add the server has not answered yet, or refused: tried again as it was, it keeps its key, so it adds once. */
+interface TypedAttempt {
+  readonly text: string;
+  readonly ingredientKey: string | null;
+  readonly key: string;
+}
+
 /** What the store drawer is doing: making a store, or changing one. */
 type StoreDraft = { readonly mode: 'new' } | { readonly mode: 'edit'; readonly store: Store };
 
@@ -64,7 +86,9 @@ type StoreDraft = { readonly mode: 'new' } | { readonly mode: 'edit'; readonly s
  * recipe's own amount beside it; amounts that cannot be added up are lines of their own under the same name. Lines are
  * grouped by aisle, in the order the store the household is shopping at walks them, and what nobody can place is under
  * "Other", never hidden (SL-04, RP.5.4); the order is changed in a drawer, by buttons that move an aisle up or down.
- * Typed items (RP.5.6) and live updates (RP.5.7) arrive with their own prompts.
+ * Anything at all — paper towels, dish soap — is typed in above the list and goes on as written (SL-07, RP.5.6); Catalog's
+ * ingredients that the words begin are offered beside it as buttons, and only pressing one makes the line that
+ * ingredient, in its aisle beside what recipes asked for. Live updates (RP.5.7) arrive with their own prompt.
  *
  * A tick shows at once and is put back if the server refuses it, because a cook in a shop does not wait for a network
  * to see their own tick; what the server answers — the whole list, re-added — is what stays.
@@ -96,6 +120,7 @@ export class ShoppingListComponent {
   private readonly lists = inject(ShoppingListsApiService);
   private readonly households = inject(HouseholdsApiService);
   private readonly storesApi = inject(StoresApiService);
+  private readonly catalog = inject(CatalogApiService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -152,6 +177,23 @@ export class ShoppingListComponent {
   protected readonly notice = signal('');
   /** Entries with a change on their way, by their oldest line, so a second press waits for the first. */
   protected readonly pending = signal<ReadonlySet<string>>(new Set());
+
+  /** What the cook is typing onto the list (RP.5.6), and Catalog's ingredients those words begin. */
+  protected readonly typed = signal('');
+  /** Catalog's answer and the words it was for: offered only while the field still says exactly those words. */
+  private readonly offer = signal<{ readonly words: string; readonly items: readonly IngredientMatch[] }>({
+    words: '',
+    items: [],
+  });
+  protected readonly matches = computed(() => {
+    const offer = this.offer();
+    return offer.words !== '' && offer.words === tidy(this.typed()) ? offer.items : [];
+  });
+  protected readonly addBusy = signal(false);
+  /** Why the last add was refused, said under the field: what was typed is kept to be tried again. */
+  protected readonly addError = signal('');
+  protected readonly typedLimit = TYPED_LIMIT;
+  private attempt: TypedAttempt | null = null;
 
   /** The household's stores, or null while they have not been read (or could not be): the list still reads. */
   protected readonly stores = signal<Stores | null>(null);
@@ -211,6 +253,90 @@ export class ShoppingListComponent {
       this.householdName.set('');
       void this.load();
     });
+
+    // Catalog's ingredients for what is typed, once the cook pauses; an answer for words since changed is dropped, and a
+    // Catalog that does not answer leaves the words to go on as they are.
+    toObservable(this.typed)
+      .pipe(map(tidy), debounceTime(250), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((words) => void this.suggest(words));
+  }
+
+  protected onTyped(words: string): void {
+    this.typed.set(words);
+    this.addError.set('');
+  }
+
+  /**
+   * Puts what was typed on the list (RP.5.6): as the words alone, or — only when the cook pressed one of the offered
+   * ingredients — as that ingredient, the words kept beside it.
+   */
+  protected async addTyped(match: IngredientMatch | null): Promise<void> {
+    const list = this.list();
+    if (!list || this.addBusy()) return;
+
+    const text = tidy(this.typed());
+    if (!text) {
+      this.addError.set('Type what to add: anything at all, food or not.');
+      this.focusTyped();
+      return;
+    }
+
+    // A match is the cook's choice for these words and no others: one offered for words since changed is not sent.
+    if (match && !this.matches().some((offered) => offered.key === match.key)) return;
+
+    const ingredientKey = match?.key ?? null;
+    const same = this.attempt && this.attempt.text === text && this.attempt.ingredientKey === ingredientKey;
+    const attempt: TypedAttempt = same ? this.attempt! : { text, ingredientKey, key: pressKey() };
+    this.attempt = attempt;
+
+    this.addBusy.set(true);
+    this.addError.set('');
+    this.clearWords();
+    const answer = await this.lists.addItem(this.slug, list.id, text, ingredientKey, attempt.key);
+    this.addBusy.set(false);
+
+    if (!answer.ok) {
+      const problem = answer.problem;
+      if (problem.fieldErrors['text'] || problem.code === 'household.shopping_list.ingredient_unknown.unprocessable') {
+        this.addError.set(problem.fieldErrors['text']?.[0] ?? problem.title);
+        this.focusTyped();
+        return;
+      }
+
+      // A full list, a list gone: said above the list, as a refused tick is; the words stay to try elsewhere.
+      this.refusedBy(problem);
+      return;
+    }
+
+    this.attempt = null;
+    this.show(answer.value.list);
+    this.summaries.update((all) =>
+      all.map((one) =>
+        one.id === answer.value.list.id
+          ? { ...one, toBuy: answer.value.list.toBuy, ticked: answer.value.list.ticked }
+          : one,
+      ),
+    );
+    this.typed.set('');
+    this.offer.set({ words: '', items: [] });
+    this.notice.set(match ? `Added ${text}, as ${match.name}.` : `Added ${text}.`);
+    this.focusTyped();
+  }
+
+  private async suggest(words: string): Promise<void> {
+    if (words.length < 2) {
+      this.offer.set({ words: '', items: [] });
+      return;
+    }
+
+    const answer = await this.catalog.suggest(words, MATCHES);
+    if (tidy(this.typed()) !== words) return;
+    this.offer.set({ words, items: answer.ok ? answer.value.items.slice(0, MATCHES) : [] });
+  }
+
+  /** Back to the field for the next thing: a list is typed in one thing after another. */
+  private focusTyped(): void {
+    this.host.nativeElement.querySelector<HTMLInputElement>('#typed-item')?.focus();
   }
 
   protected async load(): Promise<void> {

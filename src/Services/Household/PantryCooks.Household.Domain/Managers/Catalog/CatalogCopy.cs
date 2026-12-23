@@ -25,6 +25,12 @@ public sealed class CatalogIngredient
 
     /// <summary>Catalog's aisle key, or null when an editor has not placed it.</summary>
     public string? AisleKey { get; set; }
+
+    /// <summary>
+    /// Its name in the catalogue's default locale — "Milk" — which a line a cook typed and matched to it is listed under
+    /// (SL-07, RP.5.6); null on a copy kept before RP.5.6 until the next read fills it.
+    /// </summary>
+    public string? Name { get; set; }
 }
 
 /// <summary>One of Catalog's aisles, with its name and its place in the catalogue's own order (RP.5.4).</summary>
@@ -38,7 +44,8 @@ public sealed class CatalogAisle
 }
 
 /// <summary>One ingredient's facts as they arrive, by event or by the backfill: Household's own shape, mapped at the edge.</summary>
-internal sealed record CatalogIngredientUpdate(Guid Id, string Key, string State, Guid? MergedIntoId, int Version, string? AisleKey)
+internal sealed record CatalogIngredientUpdate(
+    Guid Id, string Key, string State, Guid? MergedIntoId, int Version, string? AisleKey, string? Name = null)
 {
     /// <summary>Why the update cannot be kept, or null: a producer defect no retry will cure.</summary>
     public string? Problem() =>
@@ -47,6 +54,7 @@ internal sealed record CatalogIngredientUpdate(Guid Id, string Key, string State
         : string.IsNullOrWhiteSpace(State) || State.Length > CatalogCopyLimits.State ? "no usable state"
         : Version < 1 ? "no version"
         : AisleKey is { Length: > CatalogCopyLimits.Key } ? "an aisle key too long"
+        : Name is { Length: > CatalogCopyLimits.Name } ? "a name too long"
         : null;
 }
 
@@ -69,6 +77,17 @@ public static class CatalogCopyLimits
 
     public const int AisleName = 120;
 
+    /// <summary>An ingredient's name: Catalog's own bound on one.</summary>
+    public const int Name = 200;
+
+    /// <summary>Catalog's states an ingredient is in that a cook's choice reads (<c>IngredientStates</c>, mapped at the edge).</summary>
+    public const string Active = "active";
+
+    public const string Merged = "merged";
+
+    /// <summary>The locale an ingredient's name is kept in: the catalogue's default, which every ingredient has.</summary>
+    public const string Locale = "en-US";
+
     /// <summary>The aisle every line nobody can place goes to, never hidden (RP.5.4). Catalog's own key for it.</summary>
     public const string OtherAisle = "other";
 
@@ -86,6 +105,7 @@ internal sealed class CatalogIngredientConfiguration : IEntityTypeConfiguration<
         builder.Property(ingredient => ingredient.Key).HasMaxLength(CatalogCopyLimits.Key).IsRequired();
         builder.Property(ingredient => ingredient.State).HasMaxLength(CatalogCopyLimits.State).IsRequired();
         builder.Property(ingredient => ingredient.AisleKey).HasMaxLength(CatalogCopyLimits.Key);
+        builder.Property(ingredient => ingredient.Name).HasMaxLength(CatalogCopyLimits.Name);
 
         // Not unique: a key is never reused in Catalog, but two deliveries out of order may briefly disagree.
         builder.HasIndex(ingredient => ingredient.Key);

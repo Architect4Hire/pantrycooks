@@ -91,13 +91,23 @@ internal static class ShoppingListMerge
             var own = lines.Count == 1 ? key : $"{key}/{line.Id:N}";
             yield return (line.AddedAt, new ShoppingListEntryServiceModel(
                 own,
-                line.Amount is null && line.IngredientKey is not null ? line.Label : null,
+                OwnWords(line),
                 line.Amount,
                 About: false,
                 isChecked,
                 Sources([line])));
         }
     }
+
+    /// <summary>
+    /// The words an entry under an ingredient says for itself: a recipe line whose amount is in its words, or what a cook
+    /// typed and matched (RP.5.6) — "whole milk" under Milk. Words that are only the ingredient's name say nothing more.
+    /// </summary>
+    private static string? OwnWords(ShoppingListLine line) =>
+        line.Amount is null && line.IngredientKey is not null
+            && !string.Equals(line.Label, line.IngredientName, StringComparison.OrdinalIgnoreCase)
+            ? line.Label
+            : null;
 
     private static IReadOnlyList<ShoppingListEntrySourceServiceModel> Sources(IReadOnlyList<ShoppingListLine> lines) =>
         [.. lines.Select(line => new ShoppingListEntrySourceServiceModel(

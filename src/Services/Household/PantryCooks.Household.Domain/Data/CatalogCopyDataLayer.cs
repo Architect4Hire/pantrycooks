@@ -27,6 +27,12 @@ internal interface ICatalogCopyDataLayer
     /// does not hold is not in the answer.
     /// </summary>
     Task<IReadOnlyDictionary<string, string?>> AislesOfAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The ingredient a cook chose for words they typed (RP.5.6): its key and name, a merged one answering as its
+    /// survivor; null for a key the copy does not hold, a retired ingredient, and one whose name it has not been told.
+    /// </summary>
+    Task<(string Key, string Name)?> IngredientAsync(string key, CancellationToken cancellationToken);
 }
 
 internal sealed class CatalogCopyDataLayer(HouseholdDbContext context, ICatalogGateway catalog) : ICatalogCopyDataLayer
@@ -43,6 +49,14 @@ internal sealed class CatalogCopyDataLayer(HouseholdDbContext context, ICatalogG
             held.TryGetValue(update.Id, out var ingredient);
             if (!ProjectionGuard.IsNewer(ingredient?.Version, update.Version))
             {
+                // A copy kept before RP.5.6 has no names: the next read of the same version fills them, and changes
+                // nothing else, so an older delivery still cannot move an aisle or a state back.
+                if (ingredient is { Name: null } && update.Version == ingredient.Version && update.Name is { } name)
+                {
+                    ingredient.Name = name;
+                    changed++;
+                }
+
                 continue;
             }
 
@@ -53,8 +67,8 @@ internal sealed class CatalogCopyDataLayer(HouseholdDbContext context, ICatalogG
                 held.Add(update.Id, ingredient);
             }
 
-            (ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.AisleKey) =
-                (update.Key, update.State, update.MergedIntoId, update.Version, update.AisleKey);
+            (ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.AisleKey, ingredient.Name) =
+                (update.Key, update.State, update.MergedIntoId, update.Version, update.AisleKey, update.Name);
             changed++;
         }
 
@@ -101,6 +115,24 @@ internal sealed class CatalogCopyDataLayer(HouseholdDbContext context, ICatalogG
 
     public Task<List<CatalogAisle>> AislesAsync(CancellationToken cancellationToken) =>
         context.CatalogAisles.AsNoTracking().OrderBy(aisle => aisle.Position).ThenBy(aisle => aisle.Key).ToListAsync(cancellationToken);
+
+    public async Task<(string Key, string Name)?> IngredientAsync(string key, CancellationToken cancellationToken)
+    {
+        // The newest row for the key: two deliveries out of order may briefly hold two (the index is not unique).
+        var named = await context.CatalogIngredients.AsNoTracking()
+            .Where(ingredient => ingredient.Key == key)
+            .OrderByDescending(ingredient => ingredient.Version)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+        // One step, as Catalog merges into a live ingredient only.
+        if (named is { State: CatalogCopyLimits.Merged, MergedIntoId: { } survivorId })
+        {
+            named = await context.CatalogIngredients.AsNoTracking()
+                .FirstOrDefaultAsync(ingredient => ingredient.Id == survivorId, cancellationToken).ConfigureAwait(false);
+        }
+
+        return named is { State: CatalogCopyLimits.Active, Name: { } name } ? (named.Key, name) : null;
+    }
 
     public async Task<IReadOnlyDictionary<string, string?>> AislesOfAsync(
         IReadOnlyCollection<string> keys, CancellationToken cancellationToken)

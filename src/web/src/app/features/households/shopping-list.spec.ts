@@ -14,6 +14,8 @@ import {
   decodeShoppingList,
   decodeShoppingLists,
 } from '../../models/shopping-list.models';
+import { IngredientSuggestions } from '../../models/catalog.models';
+import { CatalogApiService } from '../../services/catalog-api.service';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
 import { StoresApiService } from '../../services/stores-api.service';
@@ -77,6 +79,23 @@ const SALT: ShoppingListItem = {
       about: false,
       checked: false,
       from: [{ lineId: 'e', amount: null, recipe: null }],
+    },
+  ],
+};
+
+/** Something a cook typed (RP.5.6): its own item, under "Other", with no amount and no recipe. */
+const TOWELS: ShoppingListItem = {
+  key: 'l:towels',
+  name: '2 packs of paper towels',
+  aisle: 'other',
+  entries: [
+    {
+      key: 'l:towels/towels/to-buy',
+      words: null,
+      amount: null,
+      about: false,
+      checked: false,
+      from: [{ lineId: 't', amount: null, recipe: null }],
     },
   ],
 };
@@ -160,6 +179,7 @@ describe('shopping list models', () => {
 describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', () => {
   let api: jasmine.SpyObj<ShoppingListsApiService>;
   let stores: jasmine.SpyObj<StoresApiService>;
+  let catalog: jasmine.SpyObj<CatalogApiService>;
   let harness: RouterTestingHarness;
 
   async function open(items: readonly ShoppingListItem[], store?: Store): Promise<HTMLElement> {
@@ -194,7 +214,10 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
       'createList',
       'renameList',
       'deleteList',
+      'addItem',
     ]);
+    catalog = jasmine.createSpyObj<CatalogApiService>('CatalogApiService', ['suggest']);
+    catalog.suggest.and.callFake((query) => ok<IngredientSuggestions>({ query, items: [] }));
     stores = jasmine.createSpyObj<StoresApiService>('StoresApiService', ['list', 'create', 'update', 'remove']);
     stores.list.and.returnValue(ok(STORES));
     api.lists.and.returnValue(ok([{ id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0 }]));
@@ -217,6 +240,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
         { provide: ShoppingListsApiService, useValue: api },
         { provide: HouseholdsApiService, useValue: households },
         { provide: StoresApiService, useValue: stores },
+        { provide: CatalogApiService, useValue: catalog },
         provideRouter([
           { path: 'households/:slug/shopping-list', component: ShoppingListComponent },
           { path: 'households/:slug/shopping-lists/:listId', component: ShoppingListComponent },
@@ -695,5 +719,189 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
 
     expect(TestBed.inject(Router).url).toBe('/households/felkins/shopping-lists/list-2');
     expect(said(harness.routeNativeElement!)).toContain('That list is not here any more. This is Costco.');
+  });
+  describe('typing onto the list (SL-07, RP.5.6)', () => {
+    const field = (el: HTMLElement): HTMLInputElement => el.querySelector<HTMLInputElement>('#typed-item')!;
+    const add = (el: HTMLElement): HTMLButtonElement =>
+      el.querySelector<HTMLButtonElement>('form.add button[type="submit"]')!;
+    const offered = (el: HTMLElement): HTMLButtonElement[] => [
+      ...el.querySelectorAll<HTMLButtonElement>('.matches button'),
+    ];
+    const MILK_MATCH = { id: 'i1', key: 'milk', name: 'Milk', plural: null, matchedBy: 'name', matchedText: 'milk' };
+    const BUTTER_MATCH = {
+      id: 'i2',
+      key: 'buttermilk',
+      name: 'Buttermilk',
+      plural: null,
+      matchedBy: 'name',
+      matchedText: 'buttermilk',
+    };
+
+    async function type(el: HTMLElement, words: string): Promise<void> {
+      field(el).value = words;
+      field(el).dispatchEvent(new Event('input'));
+      await settle();
+      // Catalog is asked once the cook pauses.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await settle();
+    }
+
+    it('adds what was typed as it was written, keeps the field for the next thing, and says what went on', async () => {
+      api.addItem.and.returnValue(ok({ added: 1, list: list([MILK, TOWELS]) }));
+      const el = await open([MILK]);
+
+      expect(field(el).labels?.[0].textContent).toContain('Add to the list');
+      await type(el, '  2 packs   of paper towels ');
+      add(el).click();
+      await settle();
+
+      expect(api.addItem).toHaveBeenCalledOnceWith(
+        'felkins',
+        'list-1',
+        '2 packs of paper towels',
+        null,
+        jasmine.any(String),
+      );
+      expect(rows(el).some((row) => row.includes('2 packs of paper towels'))).toBeTrue();
+      expect(said(el.querySelector('pc-aisle-group:last-of-type')!)).toContain('2 packs of paper towels');
+      expect(said(el)).toContain('Added 2 packs of paper towels.');
+      expect(field(el).value).toBe('');
+      expect(document.activeElement).toBe(field(el));
+    });
+
+    it('offers Catalog’s ingredients for the words, and makes the line one only when the cook presses it', async () => {
+      catalog.suggest.and.callFake((query) => ok({ query, items: [MILK_MATCH, BUTTER_MATCH] }));
+      api.addItem.and.returnValue(ok({ added: 1, list: list([MILK]) }));
+      const el = await open([SALT]);
+
+      await type(el, 'milk');
+      expect(catalog.suggest).toHaveBeenCalledWith('milk', 3);
+      expect(offered(el).map((button) => said(button).trim())).toEqual(['Add as Milk', 'Add as Buttermilk']);
+      expect(said(el.querySelector('.matches')!)).toContain('Or add it as an ingredient');
+      expect(el.querySelector('.matches')!.getAttribute('role')).toBe('group');
+
+      // "milk" typed and added with the Add button is the words alone, however exactly they name an ingredient.
+      add(el).click();
+      await settle();
+      expect(api.addItem.calls.mostRecent().args.slice(2, 4)).toEqual(['milk', null]);
+
+      await type(el, 'whole milk');
+      offered(el)[0].click();
+      await settle();
+      expect(api.addItem.calls.mostRecent().args.slice(2, 4)).toEqual(['whole milk', 'milk']);
+      expect(said(el)).toContain('Added whole milk, as Milk.');
+      expect(offered(el).length).toBe(0);
+    });
+
+    it('takes a match away the moment the words change, so it is never sent for words it was not offered for', async () => {
+      catalog.suggest.and.callFake((query) => ok({ query, items: query === 'milk' ? [MILK_MATCH] : [] }));
+      api.addItem.and.returnValue(ok({ added: 1, list: list([MILK]) }));
+      const el = await open([SALT]);
+
+      await type(el, 'milk');
+      const stale = offered(el)[0];
+      expect(said(stale).trim()).toBe('Add as Milk');
+
+      // Changed before Catalog has answered for the new words: nothing is offered, and the old button sends nothing.
+      field(el).value = 'bread';
+      field(el).dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      expect(offered(el).length).toBe(0);
+      stale.click();
+      await settle();
+      expect(api.addItem).not.toHaveBeenCalled();
+
+      // Spacing is not a change of words: "milk " still means milk.
+      await type(el, 'milk ');
+      expect(offered(el).length).toBe(1);
+    });
+
+    it('adds the words alone when Enter is pressed, whatever is offered beside them', async () => {
+      catalog.suggest.and.callFake((query) => ok({ query, items: [MILK_MATCH] }));
+      api.addItem.and.returnValue(ok({ added: 1, list: list([MILK]) }));
+      const el = await open([SALT]);
+
+      await type(el, 'milk');
+      expect(offered(el).length).toBe(1);
+      field(el).form!.requestSubmit();
+      await settle();
+
+      expect(api.addItem.calls.mostRecent().args.slice(2, 4)).toEqual(['milk', null]);
+    });
+
+    it('offers nothing for one letter, and nothing when Catalog does not answer', async () => {
+      catalog.suggest.and.resolveTo({ ok: false, problem: NO_ANSWER });
+      const el = await open([MILK]);
+
+      await type(el, 'm');
+      expect(catalog.suggest).not.toHaveBeenCalled();
+      await type(el, 'mi');
+      expect(catalog.suggest).toHaveBeenCalledOnceWith('mi', 3);
+      expect(el.querySelector('.matches')).toBeNull();
+      expect(add(el).getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('asks for words, rather than sending nothing', async () => {
+      const el = await open([MILK]);
+
+      add(el).click();
+      await settle();
+
+      expect(api.addItem).not.toHaveBeenCalled();
+      expect(said(el)).toContain('Type what to add');
+      expect(field(el).getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(field(el));
+    });
+
+    it('keeps the words and the press’s key when the answer is lost, and a new key for something else', async () => {
+      api.addItem.and.resolveTo({ ok: false, problem: { ...NO_ANSWER, title: 'PantryCooks could not be reached.' } });
+      const el = await open([MILK]);
+
+      await type(el, 'dish soap');
+      add(el).click();
+      await settle();
+      expect(said(el)).toContain('PantryCooks could not be reached.');
+      expect(field(el).value).toBe('dish soap');
+
+      add(el).click();
+      await settle();
+      const [first, again] = api.addItem.calls.all().map((call) => call.args[4]);
+      expect(again).toBe(first);
+
+      await type(el, 'dish soap, the big one');
+      add(el).click();
+      await settle();
+      expect(api.addItem.calls.mostRecent().args[4]).not.toBe(first);
+    });
+
+    it('says, under the field, when the ingredient cannot be used, and keeps the words to add as written', async () => {
+      catalog.suggest.and.callFake((query) => ok({ query, items: [MILK_MATCH] }));
+      api.addItem.and.resolveTo({
+        ok: false,
+        problem: {
+          status: 422,
+          code: 'household.shopping_list.ingredient_unknown.unprocessable',
+          title: 'We can’t put that on the list as an ingredient just now. Add it as you wrote it instead.',
+          fieldErrors: { ingredientKey: ['That ingredient is not one the list knows.'] },
+          retry: 'none',
+        },
+      });
+      const el = await open([SALT]);
+
+      await type(el, 'milk');
+      offered(el)[0].click();
+      await settle();
+
+      expect(said(el.querySelector('pc-field')!)).toContain('Add it as you wrote it instead.');
+      expect(field(el).value).toBe('milk');
+      expect(document.activeElement).toBe(field(el));
+    });
+
+    it('is offered on an empty list, which says to type something', async () => {
+      const el = await open([]);
+
+      expect(field(el)).not.toBeNull();
+      expect(said(el)).toContain('Type something above');
+    });
   });
 });

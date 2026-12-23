@@ -64,6 +64,27 @@ export class ShoppingListsApiService {
     );
   }
 
+  /**
+   * Something the cook typed, as they wrote it (RP.5.6). `ingredientKey` is Catalog's ingredient only when the cook chose
+   * one for those words; otherwise the words stand alone. `key` is the press's own, as for a recipe.
+   */
+  addItem(
+    slug: string,
+    listId: string,
+    text: string,
+    ingredientKey: string | null,
+    key: string,
+  ): Promise<Outcome<AddedToList>> {
+    return call(
+      this.http.post<unknown>(
+        `${list(slug, listId)}/lines`,
+        ingredientKey === null ? { text } : { text, ingredientKey },
+        { headers: new HttpHeaders({ 'Idempotency-Key': key }) },
+      ),
+      decodeAddedToList,
+    );
+  }
+
   check(slug: string, listId: string, lineId: string, checked: boolean): Promise<Outcome<ShoppingListLine>> {
     return call(
       this.http.put<unknown>(`${list(slug, listId)}/lines/${encodeURIComponent(lineId)}`, { checked }),

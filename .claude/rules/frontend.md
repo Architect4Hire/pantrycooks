@@ -76,6 +76,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   button pressed (PC-434).
   The same ingredient from several recipes is one row with the server's total, "about" where the server says so, and
   each recipe beside the amount it asked for; a press sends the row's line ids (RP.5.3, PC-425, PC-426).
+  Under the menus, "Add to the list" takes anything typed, food or not, and Add or Enter puts the words on as written;
+  Catalog's ingredients the words begin are offered beneath as "Add as Milk" buttons, which go the moment the words
+  change, and only a press on one sends an ingredient (SL-07, RP.5.6, PC-445).
   The recipe page's "Shopping list" card adds the recipe in a drawer, every line ticked but the optional ones, with an
   "Add to" choice of every list, grouped by household, starting on the one used last on that browser (PC-416, PC-441).
 - **A cook's profile** is a detail page about one person (RP.3.9): the page head with their picture, their name and

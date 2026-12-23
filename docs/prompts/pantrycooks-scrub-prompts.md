@@ -4250,7 +4250,7 @@ anything that differs from what was asked.
   against the real Household API on SQL Server, the recipe page server-rendered, at three widths in both themes. **Not
   run:** the live AppHost, as before.
 
-## RP.5.6 Free-text and non-food items — MVP
+## RP.5.6 Free-text and non-food items — MVP — done
 
 ```text
 SCOPE: Add free-text and non-food items (paper towels, dish soap) to a list.
@@ -4261,6 +4261,24 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the add field; wait for approval; implement; verify with specs; report
 anything that differs from what was asked.
 ```
+
+- Delivered: "Add to the list" on the list page, which puts anything typed on the list as written, and an ingredient only
+  when the cook presses one of Catalog's offers for those words. The decisions are in
+  `docs/architecture-decisions/rp-5-6-typed-items.md` (PC-444..PC-449). The owner was shown the add field before
+  implementation and chose on three questions: offers are **buttons under the field**, and Add and Enter add the words
+  alone (PC-445); a typed amount **stays in the words** (PC-444); an unmatched line goes to **"Other"** (PC-446).
+- The rest: Household's copy of Catalog keeps each ingredient's name, which a chosen ingredient is checked against and
+  listed under (PC-447); a matched line sits beside what recipes asked for and in no total (PC-448); the offers are
+  Catalog's own public suggestions, so Household gains no call to Catalog in a request (PC-449).
+- Differs from the prompt: no new library part. The field is a feature composition of `pc-field`, a native input and
+  `pcButton`s. `pressKey` moved to `core/household/` for both pages that use it.
+- Review: `@test-gap-analyzer`. Taken: an offer made for words since changed could be pressed, and send an ingredient
+  for words the cook never matched — the prompt's one rule; offers now belong to the exact words they were made for.
+  Also the repeated-press guard compares the words as kept, and Enter with offers showing has a spec. Declined, with
+  reasons in the record: a retry test for the backfill, a Catalog rename, two adds racing at the 500th line, and the
+  press key's fallback.
+- Verified: Household **158** tests, and the web's **682** app specs and **626** library specs. Also checked in a browser
+  against the real Household API on SQL Server, at three widths in both themes. **Not run:** the live AppHost, as before.
 
 ## RP.5.7 Shared lists in real time — MVP
 

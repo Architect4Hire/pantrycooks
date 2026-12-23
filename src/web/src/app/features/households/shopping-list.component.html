@@ -42,6 +42,58 @@
       />
     </span>
   </div>
+
+  <!-- Anything at all goes on as typed (RP.5.6). Catalog's ingredients the words begin are offered as buttons, and only
+       pressing one makes the line that ingredient: nothing is matched for the cook. Above the list, so an empty list
+       takes its first thing here too. -->
+  <form class="add" novalidate (submit)="$event.preventDefault(); addTyped(null)">
+    <pc-field
+      label="Add to the list"
+      forId="typed-item"
+      hint="Anything at all: paper towels, dish soap, 2 packs of napkins."
+      [error]="addError()"
+    >
+      <span class="add-row">
+        <input
+          id="typed-item"
+          name="typed"
+          type="text"
+          autocomplete="off"
+          enterkeyhint="done"
+          [attr.maxlength]="typedLimit"
+          [ngModel]="typed()"
+          (ngModelChange)="onTyped($event)"
+        />
+        <button pcButton type="submit" [busy]="addBusy()" [attr.aria-disabled]="addBusy() || null">
+          <pc-icon name="plus" />
+          Add
+        </button>
+      </span>
+    </pc-field>
+
+    @if (matches().length > 0) {
+      <div class="matches" role="group" aria-labelledby="typed-matches">
+        <p id="typed-matches" class="matches-label pc-muted">
+          Or add it as an ingredient, in its aisle beside what recipes ask for:
+        </p>
+        <span class="matches-buttons">
+          @for (match of matches(); track match.key) {
+            <button
+              pcButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              [attr.data-ingredient]="match.key"
+              [attr.aria-disabled]="addBusy() || null"
+              (click)="addTyped(match)"
+            >
+              Add as {{ match.name }}
+            </button>
+          }
+        </span>
+      </div>
+    }
+  </form>
 }
 
 <pc-list-shell
@@ -60,7 +112,7 @@
     variant="first-use"
     illustration="basket"
     title="Nothing on the list"
-    description="Open a recipe and add its ingredients. Everybody in the household will see them here."
+    description="Type something above, or open a recipe and add its ingredients. Everybody in the household will see them here."
   >
     <a pcEmptyStateActions pcButton href="/search">Find a recipe</a>
   </pc-empty-state>

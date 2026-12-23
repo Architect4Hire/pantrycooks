@@ -26,6 +26,13 @@ public interface IShoppingListFacade
     Task<IdempotentOutcome<AddedToListServiceModel>> AddRecipeAsync(
         Guid listId, AddRecipeToListViewModel input, string? idempotencyKey, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Something a cook typed, as they wrote it, and an ingredient only when they chose one (RP.5.6). With an
+    /// <c>Idempotency-Key</c>, a second press or a retry adds nothing more and answers the first.
+    /// </summary>
+    Task<IdempotentOutcome<AddedToListServiceModel>> AddItemAsync(
+        Guid listId, AddItemToListViewModel input, string? idempotencyKey, CancellationToken cancellationToken);
+
     Task<OperationResult<ShoppingListLineServiceModel>> CheckAsync(
         Guid listId, Guid lineId, CheckShoppingLineViewModel input, CancellationToken cancellationToken);
 
@@ -62,6 +69,8 @@ internal sealed class ShoppingListFacade(
     /// <summary>The operation name an idempotency key is kept under.</summary>
     internal const string AddRecipeOperation = "household.shopping_list.add_recipe";
 
+    internal const string AddItemOperation = "household.shopping_list.add_item";
+
     public Task<OperationResult<ShoppingListsServiceModel>> ListsAsync(CancellationToken cancellationToken) =>
         lists.ListsAsync(cancellationToken);
 
@@ -94,6 +103,34 @@ internal sealed class ShoppingListFacade(
                 .Id("recipeId", input.RecipeId!.Value)
                 .Count("lineCount", outcome.Result.Value.Added)
                 .Choice("origin", "recipe"));
+        }
+
+        return outcome;
+    }
+
+    public async Task<IdempotentOutcome<AddedToListServiceModel>> AddItemAsync(
+        Guid listId, AddItemToListViewModel input, string? idempotencyKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var scope = household.Current!;
+        var outcome = await idempotent.ExecuteAsync(
+            new IdempotentCommand(
+                scope.AccountId.ToString(),
+                scope.HouseholdId,
+                AddItemOperation,
+                idempotencyKey,
+                // The words as they are kept, so the same words spaced differently are the same press.
+                new { listId, Text = GivenName.Tidy(input.Text, ShoppingListLimits.Typed) ?? input.Text, input.IngredientKey },
+                KeyRequired: false),
+            ct => lists.AddItemAsync(listId, input, ct),
+            cancellationToken).ConfigureAwait(false);
+
+        // What was typed is never recorded (.claude/rules/analytics.md): one line, typed.
+        if (outcome is { Replayed: false, Result.Succeeded: true })
+        {
+            analytics.Record(AnalyticsEventNames.ListLinesAdded, fields => fields
+                .Count("lineCount", outcome.Result.Value.Added)
+                .Choice("origin", "manual"));
         }
 
         return outcome;

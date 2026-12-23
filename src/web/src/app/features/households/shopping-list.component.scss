@@ -23,6 +23,43 @@
   font-size: var(--pc-font-size-sm);
 }
 
+/* What the cook types: the field takes the line's room up to its measure, the button stays beside it. */
+.add {
+  margin-block-end: var(--pc-space-4);
+}
+
+.add-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--pc-space-2);
+  max-inline-size: var(--pc-measure-field);
+}
+
+.add-row input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.add-row button {
+  flex: none;
+}
+
+/* The ingredients offered for the words, each one press; they wrap rather than run off a phone. */
+.matches {
+  margin-block-start: var(--pc-space-2);
+}
+
+.matches-label {
+  margin: 0 0 var(--pc-space-2);
+  font-size: var(--pc-font-size-sm);
+}
+
+.matches-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+}
+
 pc-aisle-group + pc-aisle-group {
   display: block;
   margin-block-start: var(--pc-space-5);

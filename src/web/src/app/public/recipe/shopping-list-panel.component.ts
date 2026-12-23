@@ -30,6 +30,7 @@ import { ShoppingList, ShoppingListSummary } from '../../models/shopping-list.mo
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { SessionService } from '../../services/session.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
+import { pressKey } from '../../core/household/press-key';
 import { SIGN_IN_HREF } from './kitchen-panel.component';
 
 type PanelState = 'idle' | 'loading' | 'failed' | 'ready';
@@ -53,16 +54,6 @@ export function shownWords(line: RecipeLine): string {
   return line.scaled?.state === 'scaled' && line.scaled.amount !== null
     ? `${line.scaled.amount} ${line.scaled.rest ?? ''}`.trim()
     : line.text;
-}
-
-/**
- * A press's idempotency key. `randomUUID` exists only on a secure origin, and a phone on a local address is not one, so
- * random bytes stand in for it there.
- */
-export function pressKey(): string {
-  const crypto = globalThis.crypto;
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** "Nothing to buy yet", "1 thing to buy", "12 things to buy": the server's count in words. */

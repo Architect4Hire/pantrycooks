@@ -306,8 +306,11 @@ internal sealed class FakeCatalog : ICatalogGateway
     /// <summary>How many ingredients a page holds, small so a test reads more than one.</summary>
     public int PageSize { get; set; } = 4;
 
+    /// <summary>An active ingredient, named as Catalog would name it: "olive-oil" is "Olive oil" (RP.5.6).</summary>
     public static CatalogIngredientUpdate Ingredient(string key, string? aisle, int version = 1, Guid? id = null) =>
-        new(id ?? Guid.NewGuid(), key, "active", null, version, aisle);
+        new(id ?? Guid.NewGuid(), key, "active", null, version, aisle, NameOf(key));
+
+    public static string NameOf(string key) => char.ToUpperInvariant(key[0]) + key[1..].Replace('-', ' ');
 
     public Task<(IReadOnlyList<CatalogIngredientUpdate> Ingredients, string? Next)> IngredientsAsync(
         string? after, CancellationToken cancellationToken)

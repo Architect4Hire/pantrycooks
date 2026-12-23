@@ -36,7 +36,10 @@ public sealed class ShoppingListLine : IHouseholdOwned
 
     public Guid ListId { get; set; }
 
-    /// <summary>What it is: an ingredient's name, or the whole line when the amount is in its words.</summary>
+    /// <summary>
+    /// What it is: an ingredient's name, the whole line when the amount is in its words, or what a cook typed, as they
+    /// typed it (RP.5.6).
+    /// </summary>
     public string Label { get; set; } = string.Empty;
 
     /// <summary>The measure as the cook read it — "480 ml", "3" — or null when there is none apart from the words.</summary>
@@ -56,7 +59,7 @@ public sealed class ShoppingListLine : IHouseholdOwned
     /// <summary>Catalog's unit key the amount is in, or null for a count of things.</summary>
     public string? Unit { get; set; }
 
-    /// <summary>Catalog's ingredient, when Recipes was sure of it.</summary>
+    /// <summary>Catalog's ingredient, when Recipes was sure of it, or when the cook who typed the line chose it (RP.5.6).</summary>
     public string? IngredientKey { get; set; }
 
     /// <summary>That ingredient's name, which the lines naming it are listed under (RP.5.3); null on a line added before.</summary>
@@ -71,7 +74,7 @@ public sealed class ShoppingListLine : IHouseholdOwned
     /// <summary>The word a plain count counts in, singular and lower case ("clove"), or null when it counts the thing itself.</summary>
     public string? CountWord { get; set; }
 
-    /// <summary>The recipe it came from: what the list says it is "for".</summary>
+    /// <summary>The recipe it came from: what the list says it is "for". Null on a line a cook typed (RP.5.6).</summary>
     public Guid? RecipeId { get; set; }
 
     public Guid? RecipeLineId { get; set; }
@@ -107,6 +110,9 @@ public static class ShoppingListLimits
     public const int MaxLinesFromOneRecipe = 200;
 
     public const int Label = 500;
+
+    /// <summary>How long one thing a cook types may be (RP.5.6): a line of a list, not a note.</summary>
+    public const int Typed = 200;
 
     public const int Amount = 80;
 

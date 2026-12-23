@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Gateways.Recipes;
+using PantryCooks.Household.Domain.Managers.Catalog;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Domain.Managers.Stores;
@@ -22,6 +23,9 @@ internal interface IShoppingListBusiness
 
     Task<OperationResult<AddedToListServiceModel>> AddRecipeAsync(
         Guid listId, AddRecipeToListViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AddedToListServiceModel>> AddItemAsync(
+        Guid listId, AddItemToListViewModel input, CancellationToken cancellationToken);
 
     Task<OperationResult<ShoppingListLineServiceModel>> CheckAsync(
         Guid listId, Guid lineId, CheckShoppingLineViewModel input, CancellationToken cancellationToken);
@@ -152,6 +156,80 @@ internal sealed class ShoppingListBusiness(
         logger.LogInformation("Added {Count} lines from recipe {RecipeId} to list {ListId}.", added.Count, recipe.RecipeId, listId);
         var after = await GetAsync(listId, cancellationToken).ConfigureAwait(false);
         return after.Succeeded ? new AddedToListServiceModel(added.Count, after.Value) : after.Error;
+    }
+
+    /// <summary>
+    /// One thing a cook typed (SL-07, RP.5.6): their words, kept as they wrote them, amount and all. It is an ingredient
+    /// only when the cook chose one for it — then it is listed under that ingredient, in its aisle, beside what recipes
+    /// asked for — and otherwise it stands alone in "other", paper towels and dish soap included. Nothing about the words
+    /// is matched, parsed or added up here.
+    /// </summary>
+    public async Task<OperationResult<AddedToListServiceModel>> AddItemAsync(
+        Guid listId, AddItemToListViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var scope = household.Require();
+
+        if (GivenName.Tidy(input.Text, ShoppingListLimits.Typed) is not { } text)
+        {
+            return new OperationError(
+                ShoppingListErrorCodes.Invalid,
+                "Check what was sent.",
+                new Dictionary<string, string[]>(StringComparer.Ordinal)
+                {
+                    ["text"] = [$"Say what to add, in at most {ShoppingListLimits.Typed} characters."],
+                });
+        }
+
+        if (await lists.FindAsync(listId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return ListNotFound();
+        }
+
+        (string Key, string Name)? ingredient = null;
+        if (!string.IsNullOrWhiteSpace(input.IngredientKey))
+        {
+            ingredient = input.IngredientKey.Length <= CatalogCopyLimits.Key
+                ? await catalog.IngredientAsync(input.IngredientKey, cancellationToken).ConfigureAwait(false)
+                : null;
+            if (ingredient is null)
+            {
+                return new OperationError(
+                    ShoppingListErrorCodes.IngredientUnknown,
+                    "We can't put that on the list as an ingredient just now. Add it as you wrote it instead.",
+                    new Dictionary<string, string[]>(StringComparer.Ordinal)
+                    {
+                        ["ingredientKey"] = ["That ingredient is not one the list knows."],
+                    });
+            }
+        }
+
+        var now = clock.UtcNow;
+        var line = new ShoppingListLine
+        {
+            Id = Guid.CreateVersion7(now),
+            HouseholdId = scope.HouseholdId,
+            ListId = listId,
+            Label = text,
+            IngredientKey = ingredient?.Key,
+            IngredientName = ingredient is { Name: var name } ? Cut(name, ShoppingListLimits.IngredientName) : null,
+            AddedAt = now,
+            AddedByAccountId = scope.AccountId,
+        };
+
+        switch (await lists.AddAsync(listId, [line], cancellationToken).ConfigureAwait(false))
+        {
+            case AddLinesOutcome.ListNotFound:
+                return ListNotFound();
+            case AddLinesOutcome.Full:
+                return OperationError.Of(
+                    ShoppingListErrorCodes.Full,
+                    $"The list holds {ShoppingListLimits.MaxLines} things already. Tick off or remove some first.");
+        }
+
+        logger.LogInformation("Added a typed line to list {ListId}, {Matched}.", listId, ingredient is null ? "as words" : "as an ingredient");
+        var after = await GetAsync(listId, cancellationToken).ConfigureAwait(false);
+        return after.Succeeded ? new AddedToListServiceModel(1, after.Value) : after.Error;
     }
 
     public async Task<OperationResult<ShoppingListLineServiceModel>> CheckAsync(

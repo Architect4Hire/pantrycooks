@@ -28,8 +28,17 @@ internal sealed class CatalogGateway(CatalogInternalClient catalog) : ICatalogGa
             .Select(aisle => new CatalogAisleUpdate(aisle.Key, aisle.Name, aisle.Position))];
 
     internal static CatalogIngredientUpdate Map(IngredientV1 ingredient) =>
-        new(ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.Aisle);
+        new(ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.Aisle,
+            NameOf(ingredient.Names));
 
     internal static CatalogIngredientUpdate Map(IngredientChangedV1 ingredient) =>
-        new(ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.Aisle);
+        new(ingredient.IngredientId, ingredient.Key, ingredient.State, ingredient.MergedIntoId, ingredient.Version, ingredient.Aisle,
+            NameOf(ingredient.Names));
+
+    /// <summary>Its singular name in the default locale (RP.5.6); null when Catalog gave none, as for a merged one's history.</summary>
+    private static string? NameOf(IReadOnlyList<IngredientNameV1>? names) =>
+        (names ?? []).FirstOrDefault(name => string.Equals(name?.Locale, CatalogCopyLimits.Locale, StringComparison.OrdinalIgnoreCase))
+            ?.Singular is { } singular && !string.IsNullOrWhiteSpace(singular)
+            ? singular.Trim()
+            : null;
 }

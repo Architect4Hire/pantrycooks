@@ -59,6 +59,26 @@ public sealed class ShoppingListsController(IShoppingListFacade lists) : Control
             await lists.AddRecipeAsync(listId, input, idempotencyKey, cancellationToken),
             added => StatusCode(StatusCodes.Status201Created, added));
 
+    /// <summary>
+    /// Puts something a cook typed on the list, as they wrote it — "paper towels", "2 packs of dish soap" (SL-07, RP.5.6).
+    /// It is an ingredient only when <c>ingredientKey</c> names the one the cook chose for it; the words are never matched
+    /// to one here. One the list cannot name is refused with <c>household.shopping_list.ingredient_unknown.unprocessable</c>,
+    /// and the words alone may still be added. Takes an optional <c>Idempotency-Key</c>, so a second press adds nothing more.
+    /// </summary>
+    [HttpPost("{listId:guid}/lines")]
+    [ProducesResponseType<AddedToListServiceModel>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> AddItem(
+        Guid listId,
+        AddItemToListViewModel input,
+        [FromHeader(Name = IdempotencyPolicy.KeyHeader)] string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        this.IdempotentResult(
+            await lists.AddItemAsync(listId, input, idempotencyKey, cancellationToken),
+            added => StatusCode(StatusCodes.Status201Created, added));
+
     /// <summary>Ticks a line off, or puts it back. Two people ticking one line leave it ticked once.</summary>
     [HttpPut("{listId:guid}/lines/{lineId:guid}")]
     [ProducesResponseType<ShoppingListLineServiceModel>(StatusCodes.Status200OK)]
