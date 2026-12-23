@@ -83,6 +83,9 @@ public sealed class HouseholdDbContext : ServiceDbContext
     /// <summary>What is planned for each meal of each day (MP-01, RP.5.8).</summary>
     internal DbSet<MealPlanSlot> MealPlanSlots => Set<MealPlanSlot>();
 
+    /// <summary>The meals the household is not cooking: eating out, or skipped (MP-13, RP.5.9).</summary>
+    internal DbSet<MealPlanMarker> MealPlanMarkers => Set<MealPlanMarker>();
+
     /// <summary>Which accounts are gone. Not filtered: it holds an opaque id and an instant.</summary>
     internal DbSet<HouseholdAccountErasure> HouseholdAccountErasures => Set<HouseholdAccountErasure>();
 
@@ -112,6 +115,7 @@ public sealed class HouseholdDbContext : ServiceDbContext
         modelBuilder.ApplyConfiguration(new StoreAisleConfiguration());
         ShoppingListStoreConfiguration.Configure(modelBuilder);
         modelBuilder.ApplyConfiguration(new MealPlanSlotConfiguration());
+        modelBuilder.ApplyConfiguration(new MealPlanMarkerConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogIngredientConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogAisleConfiguration());
 
@@ -140,6 +144,8 @@ public sealed class HouseholdDbContext : ServiceDbContext
             EnteredHouseholdId != null && aisle.HouseholdId == EnteredHouseholdId);
         modelBuilder.Entity<MealPlanSlot>().HasQueryFilter(slot =>
             EnteredHouseholdId != null && slot.HouseholdId == EnteredHouseholdId);
+        modelBuilder.Entity<MealPlanMarker>().HasQueryFilter(marker =>
+            EnteredHouseholdId != null && marker.HouseholdId == EnteredHouseholdId);
 
         modelBuilder.Entity<InvitationMade>().HasQueryFilter(made =>
             OwnerAccountId != null && made.AccountId == OwnerAccountId);

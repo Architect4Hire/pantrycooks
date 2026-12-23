@@ -60,16 +60,30 @@ public sealed class MealPlansController(IMealPlanFacade plans) : ControllerBase
             planned => StatusCode(StatusCodes.Status201Created, planned));
 
     /// <summary>
-    /// Moves a planned recipe to another day or meal of the same week. Answers the week as it now reads. A recipe
-    /// somebody else took out in the meantime answers <c>household.meal_plan.not_found</c>.
+    /// Moves a planned recipe to another day or meal of the same week. Answers where it now is, the week as it now
+    /// reads, and what the move cost — a mark on the meal it moved into is cleared by it, which <c>warnings</c> says
+    /// (MP-13, RP.5.9). A recipe somebody else took out in the meantime answers <c>household.meal_plan.not_found</c>.
     /// </summary>
     [HttpPut("{weekStart}/recipes/{slotId:guid}")]
-    [ProducesResponseType<MealPlanWeekServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PlannedServiceModel>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
     public async Task<IActionResult> Move(
         string weekStart, Guid slotId, MovePlannedRecipeViewModel input, CancellationToken cancellationToken) =>
         Respond(await plans.MoveAsync(weekStart, slotId, input, cancellationToken));
+
+    /// <summary>
+    /// Marks a meal as one the household is not cooking — <c>eating-out</c> or <c>skipped</c> — or clears the mark with
+    /// a null <c>marker</c> (MP-13, RP.5.9). A meal a recipe is planned for answers
+    /// <c>household.meal_plan.meal_planned.unprocessable</c>: taking the recipe out is the cook's own hand. Marking a
+    /// meal that is marked already replaces the mark, so pressing twice marks once. Answers the week as it now reads.
+    /// </summary>
+    [HttpPut("{weekStart}/markers")]
+    [ProducesResponseType<MealPlanWeekServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> Mark(string weekStart, MarkMealViewModel input, CancellationToken cancellationToken) =>
+        Respond(await plans.MarkAsync(weekStart, input, cancellationToken));
 
     /// <summary>Takes a planned recipe out of the week.</summary>
     [HttpDelete("{weekStart}/recipes/{slotId:guid}")]

@@ -38,7 +38,7 @@
                 [dayName]="row.day.dayName"
                 [today]="row.day.date === today()"
                 [empty]="row.titles === ''"
-                [note]="row.day.date === today() ? 'Today' : ''"
+                [note]="row.day.date === today() ? 'Today' : row.marked ? 'Not cooking' : ''"
               >
                 {{ row.titles || 'Nothing planned' }}
               </pc-plan-day>

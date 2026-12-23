@@ -17,6 +17,18 @@ public sealed record PlanRecipeViewModel(DateOnly? Date, string? Meal, Guid? Rec
 /// <summary>Moves a planned recipe to another day or meal — the same week's, because the week is the route's.</summary>
 public sealed record MovePlannedRecipeViewModel(DateOnly? Date, string? Meal);
 
+/// <summary>
+/// Marks a meal as one the household is not cooking (MP-13, RP.5.9), or clears the mark.
+/// </summary>
+/// <param name="Date">The day, inside the week the route names.</param>
+/// <param name="Meal">One of <see cref="MealPlanMeals"/>.</param>
+/// <param name="Marker">One of <see cref="MealMarkers"/>, or null to clear whatever is there.</param>
+public sealed record MarkMealViewModel(DateOnly? Date, string? Meal, string? Marker);
+
+/// <summary>What a write cost the cook, having been made anyway (<c>.claude/rules/api-contract.md</c>, "Shapes").</summary>
+/// <param name="Path">The request field it is about.</param>
+public sealed record MealPlanWarningServiceModel(string Path, string Message);
+
 /// <summary>One recipe planned into a meal.</summary>
 /// <param name="Id">Names it in a request, to move it or take it out.</param>
 /// <param name="Servings">The count it is planned for, or null for the recipe's own.</param>
@@ -27,10 +39,25 @@ public sealed record MovePlannedRecipeViewModel(DateOnly? Date, string? Meal);
 public sealed record PlannedRecipeServiceModel(
     Guid Id, Guid RecipeId, string Title, string Slug, int? Servings, string? AddedBy);
 
-/// <summary>One meal of a planned day, whether or not anything is in it.</summary>
+/// <summary>
+/// One meal of a planned day, whether or not anything is in it: the recipes planned into it, or the mark saying the
+/// household is not cooking it (MP-13, RP.5.9). Never both — a marked meal holds no recipes.
+/// </summary>
 /// <param name="Meal">One of <see cref="MealPlanMeals"/>, which a request names it by.</param>
 /// <param name="Name">What it is called on screen: the server's word, so no page keeps a list of them.</param>
-public sealed record MealPlanMealServiceModel(string Meal, string Name, IReadOnlyList<PlannedRecipeServiceModel> Recipes);
+/// <param name="Marker">One of <see cref="MealMarkers"/>, or null when the household is cooking it (or has not said).</param>
+/// <param name="MarkerName">That marker in words — "Eating out" — or null, as the server's words throughout.</param>
+/// <param name="MarkedBy">
+/// Who marked it, by the name they chose in this household (PC-410); null where they have left, their account is gone,
+/// or nothing is marked.
+/// </param>
+public sealed record MealPlanMealServiceModel(
+    string Meal,
+    string Name,
+    IReadOnlyList<PlannedRecipeServiceModel> Recipes,
+    string? Marker = null,
+    string? MarkerName = null,
+    string? MarkedBy = null);
 
 /// <summary>
 /// One day of the week, with its four meals in the order a day is eaten. The day's words are the server's, as an
@@ -56,6 +83,7 @@ public sealed record MealPlanDayServiceModel(
 /// <param name="PreviousWeekStart">The week before, or null at the earliest week a plan may be written for.</param>
 /// <param name="NextWeekStart">The week after, or null at the latest.</param>
 /// <param name="Planned">How many recipes are planned this week.</param>
+/// <param name="Marked">How many of its meals are marked as ones the household is not cooking (MP-13, RP.5.9).</param>
 /// <param name="MaxPerMeal">How many recipes one meal holds.</param>
 public sealed record MealPlanWeekServiceModel(
     DateOnly WeekStart,
@@ -64,12 +92,24 @@ public sealed record MealPlanWeekServiceModel(
     DateOnly? PreviousWeekStart,
     DateOnly? NextWeekStart,
     int Planned,
+    int Marked,
     int MaxPerMeal,
     IReadOnlyList<MealPlanDayServiceModel> Days);
 
-/// <param name="Slot">What was planned.</param>
+/// <summary>
+/// A recipe is now in one cell of the week: the answer to planning one and to moving one, which are the same fact
+/// about the plan and cost the same thing (MP-13, RP.5.9).
+/// </summary>
+/// <param name="Slot">The recipe, where it now is.</param>
 /// <param name="Week">The week as it now reads, so a page draws one server answer.</param>
-public sealed record PlannedServiceModel(PlannedRecipeServiceModel Slot, MealPlanWeekServiceModel Week);
+/// <param name="Warnings">
+/// What the write cost: today, only that it cleared the meal's mark (MP-13, RP.5.9). Empty otherwise, and empty on
+/// every read.
+/// </param>
+public sealed record PlannedServiceModel(
+    PlannedRecipeServiceModel Slot,
+    MealPlanWeekServiceModel Week,
+    IReadOnlyList<MealPlanWarningServiceModel> Warnings);
 
 /// <summary>
 /// A week of a plan, by the Monday it starts on (MP-01, RP.5.8). The page names the week it wants — it knows what day
@@ -134,6 +174,12 @@ public static class MealPlanErrorCodes
 
     /// <summary>That meal holds as many recipes as it may.</summary>
     public const string MealFull = "household.meal_plan.meal_full.unprocessable";
+
+    /// <summary>
+    /// A recipe is planned for that meal, so it is not one the household is skipping (MP-13, RP.5.9): taking the
+    /// recipe out is the cook's own hand, never a marker's.
+    /// </summary>
+    public const string MealPlanned = "household.meal_plan.meal_planned.unprocessable";
 
     /// <summary>
     /// A published recipe with that id is not there: never one, or not public any more, or an account's own private

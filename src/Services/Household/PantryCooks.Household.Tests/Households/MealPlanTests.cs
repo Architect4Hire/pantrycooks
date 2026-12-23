@@ -84,9 +84,13 @@ public sealed class MealPlanTests : IAsyncLifetime
             return planned.Replayed;
         }));
 
-    private Task<OperationResult<MealPlanWeekServiceModel>> MoveAsync(
+    private Task<OperationResult<PlannedServiceModel>> MoveAsync(
         Guid account, string household, Guid slotId, DateOnly? date, string? meal) =>
         In(account, household, plans => plans.MoveAsync(Week, slotId, new MovePlannedRecipeViewModel(date, meal), None));
+
+    private Task<OperationResult<MealPlanWeekServiceModel>> MarkAsync(
+        Guid account, string household, DateOnly? date, string? meal, string? marker) =>
+        In(account, household, plans => plans.MarkAsync(Week, new MarkMealViewModel(date, meal, marker), None));
 
     private Task<OperationResult> RemoveAsync(Guid account, string household, Guid slotId) =>
         host.InAsync(account, household, provider =>
@@ -273,8 +277,11 @@ public sealed class MealPlanTests : IAsyncLifetime
     {
         var planned = Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Tikka().RecipeId));
 
-        var week = Succeeded(await MoveAsync(sam, slug, planned.Slot.Id, Monday.AddDays(2), MealPlanMeals.Lunch));
+        var moved = Succeeded(await MoveAsync(sam, slug, planned.Slot.Id, Monday.AddDays(2), MealPlanMeals.Lunch));
+        var week = moved.Week;
 
+        Assert.Equal(planned.Slot.Id, moved.Slot.Id);
+        Assert.Empty(moved.Warnings);
         Assert.Empty(MealOf(week, Monday, MealPlanMeals.Dinner).Recipes);
         Assert.Equal([planned.Slot.Id], MealOf(week, Monday.AddDays(2), MealPlanMeals.Lunch).Recipes.Select(row => row.Id));
 
@@ -293,8 +300,9 @@ public sealed class MealPlanTests : IAsyncLifetime
 
         Refused(await MoveAsync(robert, slug, planned.Slot.Id, Monday, MealPlanMeals.Lunch), MealPlanErrorCodes.MealFull);
 
-        var week = Succeeded(await MoveAsync(robert, slug, planned.Slot.Id, Monday, MealPlanMeals.Dinner));
-        Assert.Equal([planned.Slot.Id], MealOf(week, Monday, MealPlanMeals.Dinner).Recipes.Select(row => row.Id));
+        var back = Succeeded(await MoveAsync(robert, slug, planned.Slot.Id, Monday, MealPlanMeals.Dinner));
+        Assert.Equal(
+            [planned.Slot.Id], MealOf(back.Week, Monday, MealPlanMeals.Dinner).Recipes.Select(row => row.Id));
     }
 
     [Fact]
@@ -382,6 +390,358 @@ public sealed class MealPlanTests : IAsyncLifetime
         Assert.Equal([planned.Slot.Id], dinner.Select(row => row.Id));
         Assert.Null(dinner[0].AddedBy);
         Assert.All(await host.RowsAsync<MealPlanSlot>(), slot => Assert.Null(slot.AddedByAccountId));
+    }
+
+    // --- Eating out and skipped (MP-13, RP.5.9) ----------------------------------------------------------------
+
+    [Fact]
+    public async Task A_meal_is_marked_as_one_the_household_is_not_cooking()
+    {
+        var week = Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+
+        var dinner = MealOf(week, Monday, MealPlanMeals.Dinner);
+        Assert.Equal(MealMarkers.EatingOut, dinner.Marker);
+        Assert.Equal("Eating out", dinner.MarkerName);
+        Assert.Equal("Robert", dinner.MarkedBy);
+        Assert.Equal(1, week.Marked);
+
+        // The mark is a fact about that one cell: every other meal of the week is as it was.
+        Assert.Single(week.Days.SelectMany(day => day.Meals), meal => meal.Marker is not null);
+        Assert.Null(MealOf(week, Monday, MealPlanMeals.Lunch).Marker);
+        Assert.Null(MealOf(week, Monday.AddDays(1), MealPlanMeals.Dinner).Marker);
+
+        // And everybody in the household reads it.
+        Assert.Equal("Eating out", MealOf(Succeeded(await ReadAsync(sam, slug)), Monday, MealPlanMeals.Dinner).MarkerName);
+    }
+
+    [Fact]
+    public async Task A_marked_meal_holds_no_recipes_and_so_adds_nothing_to_a_list()
+    {
+        var week = Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.Skipped));
+
+        // The restriction, as a fact about the answer rather than a rule the list builder must remember: there is
+        // nothing in a marked meal to buy for (MP-02, RP.5.10).
+        Assert.Empty(MealOf(week, Monday, MealPlanMeals.Dinner).Recipes);
+        Assert.Equal(0, week.Planned);
+        Assert.DoesNotContain(
+            week.Days.SelectMany(day => day.Meals), meal => meal.Marker is not null && meal.Recipes.Count > 0);
+    }
+
+    [Fact]
+    public async Task Marking_a_meal_twice_marks_it_once_and_the_second_mark_replaces_the_first()
+    {
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+        var week = Succeeded(await MarkAsync(sam, slug, Monday, MealPlanMeals.Dinner, MealMarkers.Skipped));
+
+        Assert.Equal(MealMarkers.Skipped, MealOf(week, Monday, MealPlanMeals.Dinner).Marker);
+        Assert.Equal("Sam", MealOf(week, Monday, MealPlanMeals.Dinner).MarkedBy);
+        Assert.Equal(1, week.Marked);
+        Assert.Single(await host.RowsAsync<MealPlanMarker>());
+    }
+
+    [Fact]
+    public async Task A_mark_is_cleared_by_sending_none_and_clearing_twice_changes_nothing()
+    {
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+
+        var week = Succeeded(await MarkAsync(sam, slug, Monday, MealPlanMeals.Dinner, null));
+        Assert.Null(MealOf(week, Monday, MealPlanMeals.Dinner).Marker);
+        Assert.Equal(0, week.Marked);
+
+        // A meal that was not marked is a meal that is not marked.
+        Assert.Equal(0, Succeeded(await MarkAsync(sam, slug, Monday, MealPlanMeals.Lunch, null)).Marked);
+        Assert.Empty(await host.RowsAsync<MealPlanMarker>());
+    }
+
+    [Fact]
+    public async Task A_meal_a_recipe_is_planned_for_is_not_marked_and_the_recipe_is_left_alone()
+    {
+        var planned = Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Tikka().RecipeId));
+
+        Refused(
+            await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut),
+            MealPlanErrorCodes.MealPlanned);
+
+        // Nothing a cook planned is destroyed by a mark: the recipe is where it was, and nothing is marked.
+        var week = Succeeded(await ReadAsync(robert, slug));
+        Assert.Equal([planned.Slot.Id], MealOf(week, Monday, MealPlanMeals.Dinner).Recipes.Select(row => row.Id));
+        Assert.Equal(0, week.Marked);
+
+        // Taking it out first is what makes the mark possible, which is what the refusal says to do.
+        Assert.True((await RemoveAsync(robert, slug, planned.Slot.Id)).Succeeded);
+        Assert.Equal("Eating out", MealOf(
+            Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut)),
+            Monday,
+            MealPlanMeals.Dinner).MarkerName);
+    }
+
+    [Fact]
+    public async Task Planning_a_recipe_into_a_marked_meal_clears_the_mark_and_says_so()
+    {
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+
+        var planned = Succeeded(await PlanAsync(sam, slug, Monday, MealPlanMeals.Dinner, Tikka().RecipeId));
+
+        Assert.Null(MealOf(planned.Week, Monday, MealPlanMeals.Dinner).Marker);
+        Assert.Equal(0, planned.Week.Marked);
+        Assert.Equal(1, planned.Week.Planned);
+
+        // What the write cost is said on the answer, against the field it is about (.claude/rules/api-contract.md).
+        var warning = Assert.Single(planned.Warnings);
+        Assert.Equal("meal", warning.Path);
+        Assert.Contains("Eating out", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("Monday", warning.Message, StringComparison.Ordinal);
+
+        // And a plan that cost nothing says nothing.
+        Assert.Empty(Succeeded(await PlanAsync(sam, slug, Monday, MealPlanMeals.Lunch, Gnocchi().RecipeId)).Warnings);
+    }
+
+    [Fact]
+    public async Task Moving_a_recipe_into_a_marked_meal_clears_that_mark_too()
+    {
+        var planned = Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Tikka().RecipeId));
+        Succeeded(await MarkAsync(robert, slug, Monday.AddDays(2), MealPlanMeals.Lunch, MealMarkers.Skipped));
+
+        var moved = Succeeded(await MoveAsync(sam, slug, planned.Slot.Id, Monday.AddDays(2), MealPlanMeals.Lunch));
+        var week = moved.Week;
+
+        Assert.Null(MealOf(week, Monday.AddDays(2), MealPlanMeals.Lunch).Marker);
+        Assert.Equal([planned.Slot.Id], MealOf(week, Monday.AddDays(2), MealPlanMeals.Lunch).Recipes.Select(row => row.Id));
+        Assert.Equal(0, week.Marked);
+
+        // And the cook is told which mark the move took off, as planning tells them (PC-467).
+        var warning = Assert.Single(moved.Warnings);
+        Assert.Equal("meal", warning.Path);
+        Assert.Contains("Skipped", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("Wednesday", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("elevenses")]
+    [InlineData("")]
+    [InlineData("eating out")]
+    public async Task A_mark_nobody_knows_is_refused_by_name(string marker)
+    {
+        Refused(
+            await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, marker), MealPlanErrorCodes.Invalid, "marker");
+
+        // And so are the day and the meal it would have been about.
+        Refused(
+            await MarkAsync(robert, slug, Monday.AddDays(7), MealPlanMeals.Dinner, MealMarkers.EatingOut),
+            MealPlanErrorCodes.Invalid,
+            "date");
+        Refused(
+            await MarkAsync(robert, slug, Monday, "elevenses", MealMarkers.EatingOut),
+            MealPlanErrorCodes.Invalid,
+            "meal");
+    }
+
+    [Fact]
+    public async Task One_households_marks_are_not_another_households()
+    {
+        var theirs = await host.SharedAsync(alex, "The Other House", "Alex");
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+
+        // Alex is in no household of Robert's, and their own week knows nothing of his.
+        Refused(await MarkAsync(alex, slug, Monday, MealPlanMeals.Dinner, MealMarkers.Skipped), HouseholdErrorCodes.NotFound);
+        Assert.Equal(0, Succeeded(await ReadAsync(alex, theirs)).Marked);
+
+        // Alex marking the same cell in their own household leaves Robert's exactly as it was.
+        Succeeded(await MarkAsync(alex, theirs, Monday, MealPlanMeals.Dinner, MealMarkers.Skipped));
+        Assert.Equal(MealMarkers.EatingOut, MealOf(Succeeded(await ReadAsync(robert, slug)), Monday, MealPlanMeals.Dinner).Marker);
+        Assert.Equal(MealMarkers.Skipped, MealOf(Succeeded(await ReadAsync(alex, theirs)), Monday, MealPlanMeals.Dinner).Marker);
+    }
+
+    [Fact]
+    public async Task The_households_open_pages_are_told_a_meal_was_marked()
+    {
+        Succeeded(await MarkAsync(sam, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+        Refused(
+            await MarkAsync(sam, slug, Monday, "elevenses", MealMarkers.EatingOut), MealPlanErrorCodes.Invalid, "meal");
+
+        var plans = host.Live.Told.Where(told => told.Notice.Change == HouseholdChangeKinds.Plan).ToList();
+
+        Assert.Single(plans);
+        Assert.Equal("Sam", plans[0].Notice.By);
+    }
+
+    [Fact]
+    public async Task A_deleted_account_keeps_the_mark_and_loses_who_made_it()
+    {
+        Succeeded(await MarkAsync(sam, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Lunch, MealMarkers.Skipped));
+
+        Assert.Equal(DeliveryKind.Completed, (await host.DeletedAsync(sam)).Kind);
+
+        var week = Succeeded(await ReadAsync(robert, slug));
+        var dinner = MealOf(week, Monday, MealPlanMeals.Dinner);
+        Assert.Equal(MealMarkers.EatingOut, dinner.Marker);
+        Assert.Null(dinner.MarkedBy);
+
+        // And only that account's name goes: the people still in the household are still named.
+        Assert.Equal("Robert", MealOf(week, Monday, MealPlanMeals.Lunch).MarkedBy);
+        Assert.Equal(2, week.Marked);
+    }
+
+    [Fact]
+    public async Task A_marked_meal_never_holds_a_recipe_through_any_sequence_of_writes()
+    {
+        // The invariant the prompt's restriction rests on (PC-469), put to every write that could break it: whatever
+        // order they come in, no cell of the week ends with both a recipe in it and a mark on it.
+        var recipes = new[] { Tikka().RecipeId, Gnocchi().RecipeId };
+        var days = new[] { Monday, Monday.AddDays(1) };
+        var meals = new[] { MealPlanMeals.Breakfast, MealPlanMeals.Dinner };
+        var slots = new List<Guid>();
+        var random = new Random(5_9);
+
+        for (var step = 0; step < 60; step++)
+        {
+            var day = days[random.Next(days.Length)];
+            var meal = meals[random.Next(meals.Length)];
+
+            switch (random.Next(5))
+            {
+                case 0:
+                    var planned = await PlanAsync(robert, slug, day, meal, recipes[random.Next(recipes.Length)]);
+                    if (planned.Succeeded)
+                    {
+                        slots.Add(planned.Value.Slot.Id);
+                    }
+
+                    break;
+                case 1 when slots.Count > 0:
+                    await MoveAsync(sam, slug, slots[random.Next(slots.Count)], day, meal);
+                    break;
+                case 2:
+                    await MarkAsync(sam, slug, day, meal, MealMarkers.EatingOut);
+                    break;
+                case 3:
+                    await MarkAsync(robert, slug, day, meal, MealMarkers.Skipped);
+                    break;
+                default:
+                    if (slots.Count > 0)
+                    {
+                        var at = random.Next(slots.Count);
+                        await RemoveAsync(robert, slug, slots[at]);
+                        slots.RemoveAt(at);
+                    }
+                    else
+                    {
+                        await MarkAsync(robert, slug, day, meal, null);
+                    }
+
+                    break;
+            }
+
+            // Read from the rows themselves, not from the answer that was just drawn from them.
+            var rows = await host.RowsAsync<MealPlanSlot>();
+            var marks = await host.RowsAsync<MealPlanMarker>();
+            Assert.DoesNotContain(
+                marks, mark => rows.Exists(row => row.Date == mark.Date && row.Meal == mark.Meal));
+
+            // And the week a cook reads says the same thing.
+            var week = Succeeded(await ReadAsync(robert, slug));
+            Assert.DoesNotContain(
+                week.Days.SelectMany(each => each.Meals), each => each.Marker is not null && each.Recipes.Count > 0);
+            Assert.Equal(marks.Count(mark => MealPlanWeek.Holds(Monday, mark.Date)), week.Marked);
+        }
+    }
+
+    [Fact]
+    public async Task A_mark_counts_in_its_own_week_and_no_other()
+    {
+        var sunday = Monday.AddDays(6);
+        var nextMonday = Monday.AddDays(7);
+        var next = nextMonday.ToString(MealPlanWeek.Format);
+
+        Succeeded(await MarkAsync(robert, slug, sunday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+        Succeeded(await host.InAsync(robert, slug, provider => provider.GetRequiredService<IMealPlanFacade>()
+            .MarkAsync(next, new MarkMealViewModel(nextMonday, MealPlanMeals.Dinner, MealMarkers.Skipped), None)));
+
+        // This week holds the Sunday and not the Monday after it.
+        var week = Succeeded(await ReadAsync(robert, slug));
+        Assert.Equal(1, week.Marked);
+        Assert.Equal(MealMarkers.EatingOut, MealOf(week, sunday, MealPlanMeals.Dinner).Marker);
+
+        // And next week holds its own.
+        var after = Succeeded(await WeekAsync(robert, slug, next));
+        Assert.Equal(1, after.Marked);
+        Assert.Equal(MealMarkers.Skipped, MealOf(after, nextMonday, MealPlanMeals.Dinner).Marker);
+    }
+
+    [Fact]
+    public async Task A_mark_is_kept_as_this_service_writes_it_whatever_case_it_was_sent_in()
+    {
+        var week = Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, "EATING-OUT"));
+
+        Assert.Equal(MealMarkers.EatingOut, MealOf(week, Monday, MealPlanMeals.Dinner).Marker);
+        Assert.Equal(MealMarkers.EatingOut, Assert.Single(await host.RowsAsync<MealPlanMarker>()).Marker);
+    }
+
+    [Fact]
+    public async Task Clearing_a_mark_outside_the_week_or_of_a_meal_nobody_eats_clears_nothing()
+    {
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+
+        Refused(await MarkAsync(robert, slug, Monday.AddDays(7), MealPlanMeals.Dinner, null), MealPlanErrorCodes.Invalid, "date");
+        Refused(await MarkAsync(robert, slug, Monday, "elevenses", null), MealPlanErrorCodes.Invalid, "meal");
+
+        Assert.Single(await host.RowsAsync<MealPlanMarker>());
+    }
+
+    [Fact]
+    public async Task Another_households_clearing_leaves_this_households_mark_where_it_is()
+    {
+        var theirs = await host.SharedAsync(alex, "The Other House", "Alex");
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+
+        // The same cell, cleared in another household: it is not this household's cell at all.
+        Succeeded(await MarkAsync(alex, theirs, Monday, MealPlanMeals.Dinner, null));
+
+        Assert.Equal(
+            MealMarkers.EatingOut, MealOf(Succeeded(await ReadAsync(robert, slug)), Monday, MealPlanMeals.Dinner).Marker);
+        Assert.Single(await host.RowsAsync<MealPlanMarker>());
+    }
+
+    [Fact]
+    public async Task The_households_open_pages_are_told_a_mark_was_cleared_too()
+    {
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+        host.Live.Told.Clear();
+
+        Succeeded(await MarkAsync(sam, slug, Monday, MealPlanMeals.Dinner, null));
+
+        var told = Assert.Single(host.Live.Told, each => each.Notice.Change == HouseholdChangeKinds.Plan);
+        Assert.Equal("Sam", told.Notice.By);
+    }
+
+    [Fact]
+    public async Task A_replayed_plan_that_cleared_a_mark_says_the_same_thing_and_writes_nothing_more()
+    {
+        var recipe = Tikka();
+        const string key = "0199b0d0-2222-7000-8000-00000000abcd";
+        Succeeded(await MarkAsync(robert, slug, Monday, MealPlanMeals.Dinner, MealMarkers.EatingOut));
+
+        var first = await host.AsAsync(robert, async provider =>
+        {
+            Assert.True((await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(slug, None)).Succeeded);
+            return await provider.GetRequiredService<IMealPlanFacade>().PlanAsync(
+                Week, new PlanRecipeViewModel(Monday, MealPlanMeals.Dinner, recipe.RecipeId, null, null), key, None);
+        });
+        var again = await host.AsAsync(robert, async provider =>
+        {
+            Assert.True((await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(slug, None)).Succeeded);
+            return await provider.GetRequiredService<IMealPlanFacade>().PlanAsync(
+                Week, new PlanRecipeViewModel(Monday, MealPlanMeals.Dinner, recipe.RecipeId, null, null), key, None);
+        });
+
+        Assert.False(first.Replayed);
+        Assert.True(again.Replayed);
+        Assert.Equal(
+            Succeeded(first.Result).Warnings.Select(warning => warning.Message),
+            Succeeded(again.Result).Warnings.Select(warning => warning.Message));
+        Assert.Empty(await host.RowsAsync<MealPlanMarker>());
+        Assert.Single(await host.RowsAsync<MealPlanSlot>());
     }
 
     /// <summary>An outcome and whether it was a replay, carried out of a scope the host closes.</summary>

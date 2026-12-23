@@ -93,7 +93,20 @@
                 <li>
                   <p class="meal-name" [id]="day.date + '-' + meal.meal">{{ meal.name }}</p>
                   @if (meal.recipes.length === 0) {
-                    <p class="nothing pc-muted">Nothing planned</p>
+                    <!-- A meal with nothing in it says what is happening instead, and is where it is said (MP-13,
+                         RP.5.9). A meal a recipe is planned for is not offered one: taking the recipe out comes
+                         first, which is what the server answers if somebody plans one meanwhile. -->
+                    <span class="marker">
+                      <pc-menu-select
+                        [label]="'What is happening for ' + day.dayName + '’s ' + meal.name.toLowerCase()"
+                        [options]="markerOptions"
+                        [value]="markerOf(meal)"
+                        (selected)="mark(day, meal, $event)"
+                      />
+                      @if (meal.markedBy; as who) {
+                        <span class="marked-by pc-muted">{{ who }}</span>
+                      }
+                    </span>
                   } @else {
                     <ul class="planned" role="list" [attr.aria-labelledby]="day.date + '-' + meal.meal">
                       @for (recipe of meal.recipes; track recipe.id) {

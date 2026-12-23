@@ -112,14 +112,18 @@ export class PlanPanelComponent {
       : null;
   });
 
-  /** This week's dinners, one row a day, as the mockup's card reads them. */
-  protected readonly dinners = computed<readonly { readonly day: PlannedDay; readonly titles: string }[]>(() =>
-    (this.week()?.days ?? []).map((day) => ({
-      day,
-      titles: (day.meals.find((meal) => meal.meal === 'dinner')?.recipes ?? [])
-        .map((recipe) => recipe.title)
-        .join(', '),
-    })),
+  /**
+   * This week's dinners, one row a day, as the mockup's card reads them. A dinner the household is not cooking says so
+   * in the server's own words — "Eating out", "Skipped" (MP-13, RP.5.9) — rather than reading as nothing planned.
+   */
+  protected readonly dinners = computed<
+    readonly { readonly day: PlannedDay; readonly titles: string; readonly marked: boolean }[]
+  >(() =>
+    (this.week()?.days ?? []).map((day) => {
+      const dinner = day.meals.find((meal) => meal.meal === 'dinner');
+      const titles = (dinner?.recipes ?? []).map((recipe) => recipe.title).join(', ');
+      return { day, titles: titles || (dinner?.markerName ?? ''), marked: titles === '' && dinner?.marker != null };
+    }),
   );
 
   /** How many days of the week this recipe is planned into: the server's own answer, counted off the week. */
@@ -272,7 +276,11 @@ export class PlanPanelComponent {
     const day = planned.value.week.days.find((row) => row.date === this.day());
     const meal = day?.meals.find((row) => row.meal === this.meal());
     this.notice.set(
-      day && meal ? `Planned for ${day.dayName}’s ${meal.name.toLowerCase()}.` : 'Planned for this week.',
+      [
+        day && meal ? `Planned for ${day.dayName}’s ${meal.name.toLowerCase()}.` : 'Planned for this week.',
+        // What planning it cost, in the server's own words: a mark the household had on that meal (MP-13, RP.5.9).
+        ...planned.value.warnings.map((warning) => warning.message),
+      ].join(' '),
     );
   }
 }

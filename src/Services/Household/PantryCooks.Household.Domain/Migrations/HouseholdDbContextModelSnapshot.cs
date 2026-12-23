@@ -561,6 +561,43 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.ToTable("InvitationsMade", "household");
                 });
 
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.MealPlans.MealPlanMarker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("MarkedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("MarkedByAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Marker")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Meal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MarkedByAccountId");
+
+                    b.HasIndex("HouseholdId", "Date", "Meal")
+                        .IsUnique();
+
+                    b.ToTable("MealPlanMarkers", "household");
+                });
+
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.MealPlans.MealPlanSlot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -807,6 +844,15 @@ namespace PantryCooks.Household.Domain.Migrations
                 });
 
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Households.HouseholdMember", b =>
+                {
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.MealPlans.MealPlanMarker", b =>
                 {
                     b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
                         .WithMany()

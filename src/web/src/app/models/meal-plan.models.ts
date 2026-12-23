@@ -13,6 +13,11 @@ export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 
 export type Meal = (typeof MEALS)[number];
 
+/** What a household is doing instead of cooking a meal (MP-13, RP.5.9). */
+export const MEAL_MARKERS = ['eating-out', 'skipped'] as const;
+
+export type MealMarker = (typeof MEAL_MARKERS)[number];
+
 /** One recipe planned into a meal. */
 export interface PlannedRecipe {
   /** Names it in a request, to move it or take it out. */
@@ -26,12 +31,21 @@ export interface PlannedRecipe {
   readonly addedBy: string | null;
 }
 
-/** One meal of a planned day, whether or not anything is in it. */
+/**
+ * One meal of a planned day: what is planned in it, or the mark saying the household is not cooking it (MP-13,
+ * RP.5.9). Never both.
+ */
 export interface PlannedMeal {
   readonly meal: Meal;
   /** What it is called on screen: the server's word. */
   readonly name: string;
   readonly recipes: readonly PlannedRecipe[];
+  /** `eating-out` or `skipped`, or null when the household is cooking it (or has not said). */
+  readonly marker: MealMarker | null;
+  /** That mark in words — "Eating out" — as every other word here is the server's. */
+  readonly markerName: string | null;
+  /** Who marked it, by the name they chose in this household; null where nobody is left to name. */
+  readonly markedBy: string | null;
 }
 
 /** One day of the week, with its four meals in order. */
@@ -56,14 +70,24 @@ export interface MealPlanWeek {
   readonly previousWeekStart: string | null;
   readonly nextWeekStart: string | null;
   readonly planned: number;
+  /** How many of the week's meals are marked as ones the household is not cooking (MP-13, RP.5.9). */
+  readonly marked: number;
   readonly maxPerMeal: number;
   readonly days: readonly PlannedDay[];
 }
 
-/** What was planned, and the week as it now reads. */
+/** What a write cost the cook, having been made anyway. */
+export interface MealPlanWarning {
+  /** The request field it is about. */
+  readonly path: string;
+  readonly message: string;
+}
+
+/** What was planned, the week as it now reads, and what planning it cost (a mark it cleared, RP.5.9). */
 export interface Planned {
   readonly slot: PlannedRecipe;
   readonly week: MealPlanWeek;
+  readonly warnings: readonly MealPlanWarning[];
 }
 
 /** The Monday of the week `date` falls in, as `yyyy-MM-dd`: the one date the page works out for itself. */
@@ -118,8 +142,17 @@ function decodeMeal(value: unknown): PlannedMeal | null {
   if (!body) return null;
   const { meal, name } = body;
   const recipes = listOf(body['recipes'], decodePlannedRecipe);
-  return text(meal) && MEALS.includes(meal as Meal) && text(name) && recipes
-    ? { meal: meal as Meal, name, recipes }
+  const marker = body['marker'] ?? null;
+  const markerName = body['markerName'] ?? null;
+  const markedBy = body['markedBy'] ?? null;
+  return text(meal) &&
+    MEALS.includes(meal as Meal) &&
+    text(name) &&
+    recipes &&
+    (marker === null || (text(marker) && MEAL_MARKERS.includes(marker as MealMarker))) &&
+    (markerName === null || text(markerName)) &&
+    (markedBy === null || text(markedBy))
+    ? { meal: meal as Meal, name, recipes, marker: marker as MealMarker | null, markerName, markedBy }
     : null;
 }
 
@@ -136,7 +169,7 @@ function decodeDay(value: unknown): PlannedDay | null {
 export function decodeMealPlanWeek(value: unknown): MealPlanWeek | null {
   const body = record(value);
   if (!body) return null;
-  const { weekStart, weekEnd, label, planned, maxPerMeal } = body;
+  const { weekStart, weekEnd, label, planned, marked, maxPerMeal } = body;
   const previousWeekStart = body['previousWeekStart'] ?? null;
   const nextWeekStart = body['nextWeekStart'] ?? null;
   const days = listOf(body['days'], decodeDay);
@@ -144,18 +177,27 @@ export function decodeMealPlanWeek(value: unknown): MealPlanWeek | null {
     text(weekEnd) &&
     text(label) &&
     whole(planned) &&
+    whole(marked) &&
     whole(maxPerMeal) &&
     (previousWeekStart === null || text(previousWeekStart)) &&
     (nextWeekStart === null || text(nextWeekStart)) &&
     days &&
     days.length === 7
-    ? { weekStart, weekEnd, label, previousWeekStart, nextWeekStart, planned, maxPerMeal, days }
+    ? { weekStart, weekEnd, label, previousWeekStart, nextWeekStart, planned, marked, maxPerMeal, days }
     : null;
+}
+
+function decodeWarning(value: unknown): MealPlanWarning | null {
+  const body = record(value);
+  if (!body) return null;
+  const { path, message } = body;
+  return text(path) && text(message) ? { path, message } : null;
 }
 
 export function decodePlanned(value: unknown): Planned | null {
   const body = record(value);
   const slot = decodePlannedRecipe(body?.['slot']);
   const week = decodeMealPlanWeek(body?.['week']);
-  return slot && week ? { slot, week } : null;
+  const warnings = listOf(body?.['warnings'], decodeWarning);
+  return slot && week && warnings ? { slot, week, warnings } : null;
 }

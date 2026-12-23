@@ -26,12 +26,22 @@ public interface IMealPlanFacade
     Task<IdempotentOutcome<PlannedServiceModel>> PlanAsync(
         string? weekStart, PlanRecipeViewModel input, string? idempotencyKey, CancellationToken cancellationToken);
 
-    /// <summary>Moves a planned recipe to another day or meal of the same week; answers the week as it now reads.</summary>
-    Task<OperationResult<MealPlanWeekServiceModel>> MoveAsync(
+    /// <summary>
+    /// Moves a planned recipe to another day or meal of the same week; answers where it now is, the week as it now
+    /// reads, and what the move cost — the mark it cleared on the meal it moved into (MP-13, RP.5.9).
+    /// </summary>
+    Task<OperationResult<PlannedServiceModel>> MoveAsync(
         string? weekStart, Guid slotId, MovePlannedRecipeViewModel input, CancellationToken cancellationToken);
 
     /// <summary>Takes a planned recipe out. A second press changes nothing.</summary>
     Task<OperationResult> RemoveAsync(string? weekStart, Guid slotId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Marks a meal as one the household is not cooking — eating out, or skipped — or clears the mark (MP-13, RP.5.9);
+    /// answers the week as it now reads.
+    /// </summary>
+    Task<OperationResult<MealPlanWeekServiceModel>> MarkAsync(
+        string? weekStart, MarkMealViewModel input, CancellationToken cancellationToken);
 }
 
 internal sealed class MealPlanFacade(
@@ -81,9 +91,16 @@ internal sealed class MealPlanFacade(
         return outcome;
     }
 
-    public Task<OperationResult<MealPlanWeekServiceModel>> MoveAsync(
+    public Task<OperationResult<PlannedServiceModel>> MoveAsync(
         string? weekStart, Guid slotId, MovePlannedRecipeViewModel input, CancellationToken cancellationToken) =>
         AnnouncedAsync(() => plans.MoveAsync(weekStart, slotId, input, cancellationToken), cancellationToken);
+
+    // A mark is nothing a model or a figure is drawn from, so nothing of it is recorded in the funnel: there is no
+    // event for it in the catalogue, and a page's own screen is not a thing the server may invent one from
+    // (.claude/rules/analytics.md).
+    public Task<OperationResult<MealPlanWeekServiceModel>> MarkAsync(
+        string? weekStart, MarkMealViewModel input, CancellationToken cancellationToken) =>
+        AnnouncedAsync(() => plans.MarkAsync(weekStart, input, cancellationToken), cancellationToken);
 
     public async Task<OperationResult> RemoveAsync(string? weekStart, Guid slotId, CancellationToken cancellationToken)
     {

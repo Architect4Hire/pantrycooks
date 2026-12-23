@@ -79,7 +79,13 @@ to buy, what to cook this week.
 
 ## Meal plans
 
-- A weekly plan with breakfast, lunch, dinner and snack slots; eating-out and skip markers add nothing to a list.
+- A weekly plan with breakfast, lunch, dinner and snack slots. **Eating-out and skip markers add nothing to a list**
+  (MP-13, RP.5.9, `rp-5-9-meal-markers.md`), which holds because a marked meal holds no recipes: a mark is its own row
+  per cell (PC-465), marking a meal a recipe is planned for is refused and the recipe left alone (PC-466), and planning
+  or moving one into a marked meal clears the mark and says so in the answer's `warnings` (PC-467). So a meal nobody is
+  cooking has nothing in it to buy for, rather than the list builder having a rule to remember (PC-469). The two marks
+  are `eating-out` and `skipped`, set at `PUT …/meal-plans/{weekStart}/markers` and cleared by sending none; the page
+  offers a menu on each meal with nothing planned in it (PC-468), and nothing of a mark reaches the funnel (PC-470).
 - A week is named by the **Monday** it starts on, and the **page** chooses which (MP-01, RP.5.8,
   `rp-5-8-meal-plan.md`, PC-459): it is the only part that knows what day it is where the cook is standing, because a
   household has no time zone of its own. The server refuses anything that is not that week's Monday, or is more than a

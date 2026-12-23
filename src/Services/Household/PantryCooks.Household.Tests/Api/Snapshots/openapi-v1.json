@@ -953,17 +953,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/MealPlanWeekServiceModel"
+                  "$ref": "#/components/schemas/PlannedServiceModel"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MealPlanWeekServiceModel"
+                  "$ref": "#/components/schemas/PlannedServiceModel"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MealPlanWeekServiceModel"
+                  "$ref": "#/components/schemas/PlannedServiceModel"
                 }
               }
             }
@@ -1041,6 +1041,103 @@
               "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/households/{householdSlug}/meal-plans/{weekStart}/markers": {
+      "put": {
+        "tags": [
+          "MealPlans"
+        ],
+        "parameters": [
+          {
+            "name": "weekStart",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "householdSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkMealViewModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkMealViewModel"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkMealViewModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanWeekServiceModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanWeekServiceModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanWeekServiceModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2899,6 +2996,35 @@
           }
         }
       },
+      "MarkMealViewModel": {
+        "required": [
+          "date",
+          "meal",
+          "marker"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "meal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "marker": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "MealPlanDayServiceModel": {
         "required": [
           "date",
@@ -2949,6 +3075,39 @@
             "items": {
               "$ref": "#/components/schemas/PlannedRecipeServiceModel"
             }
+          },
+          "marker": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "markerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "markedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MealPlanWarningServiceModel": {
+        "required": [
+          "path",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         }
       },
@@ -2960,6 +3119,7 @@
           "previousWeekStart",
           "nextWeekStart",
           "planned",
+          "marked",
           "maxPerMeal",
           "days"
         ],
@@ -2991,6 +3151,14 @@
             "format": "date"
           },
           "planned": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "marked": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -3081,7 +3249,8 @@
       "PlannedServiceModel": {
         "required": [
           "slot",
-          "week"
+          "week",
+          "warnings"
         ],
         "type": "object",
         "properties": {
@@ -3090,6 +3259,12 @@
           },
           "week": {
             "$ref": "#/components/schemas/MealPlanWeekServiceModel"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanWarningServiceModel"
+            }
           }
         }
       },

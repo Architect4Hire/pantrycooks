@@ -36,8 +36,15 @@
   text-transform: uppercase;
 }
 
-.nothing {
-  margin: 0;
+/* What is happening instead of cooking, and who said so: the menu, with the name beside it where there is room. */
+.marker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-1) var(--pc-space-2);
+}
+
+.marked-by {
   font-size: var(--pc-font-size-sm);
 }
 

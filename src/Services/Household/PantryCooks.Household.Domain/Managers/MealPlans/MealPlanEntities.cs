@@ -61,6 +61,65 @@ public sealed class MealPlanSlot : IHouseholdOwned
 }
 
 /// <summary>
+/// That a household is not cooking a meal (MP-13, RP.5.9): eating out, or skipping it altogether. One row per cell of
+/// the week, which the database holds to one.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A marker is a fact about a <b>cell</b> — a day and a meal — where a <see cref="MealPlanSlot"/> is a recipe in one;
+/// so it is its own row rather than a slot with no recipe, and nothing on a slot is nullable for its sake.
+/// </para>
+/// <para>
+/// <b>A marked meal holds no recipes</b>, which is what makes "a marked slot adds nothing to a list" a fact about the
+/// data rather than a rule the list builder must remember (MP-02): marking a meal that has one is refused, and planning
+/// a recipe into a marked meal clears the marker and says so.
+/// </para>
+/// </remarks>
+public sealed class MealPlanMarker : IHouseholdOwned
+{
+    public Guid Id { get; set; }
+
+    public Guid HouseholdId { get; set; }
+
+    public DateOnly Date { get; set; }
+
+    /// <summary>One of <see cref="MealPlanMeals"/>.</summary>
+    public string Meal { get; set; } = string.Empty;
+
+    /// <summary>One of <see cref="MealMarkers"/>.</summary>
+    public string Marker { get; set; } = string.Empty;
+
+    public DateTimeOffset MarkedAt { get; set; }
+
+    /// <summary>Who marked it, by the name they chose in this household (PC-410); cleared by their account's erasure.</summary>
+    public Guid? MarkedByAccountId { get; set; }
+}
+
+/// <summary>What a household is doing instead of cooking a meal (MP-13, RP.5.9).</summary>
+public static class MealMarkers
+{
+    /// <summary>Eating out, so the meal is had and nothing is bought for it.</summary>
+    public const string EatingOut = "eating-out";
+
+    /// <summary>Not eaten at home at all: skipped.</summary>
+    public const string Skipped = "skipped";
+
+    public static readonly IReadOnlyList<string> All = [EatingOut, Skipped];
+
+    /// <summary>What each is called on screen. The server's words, as a meal's name is.</summary>
+    public static string NameOf(string marker) => marker switch
+    {
+        EatingOut => "Eating out",
+        Skipped => "Skipped",
+        _ => marker,
+    };
+
+    /// <summary>The marker that word names, or null: a request never sets one this does not know.</summary>
+    public static string? Parse(string? marker) =>
+        All.FirstOrDefault(known => string.Equals(known, marker?.Trim(), StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>
 /// The meals of a day, in the order a day is read. The same closed list the funnel's <c>recipe_planned</c> names
 /// (<c>AnalyticsChoices.MealSlots</c>), because they are the same four meals.
 /// </summary>
@@ -111,6 +170,25 @@ public static class MealPlanLimits
     public const int MinServings = 1;
 
     public const int MaxServings = 100;
+}
+
+internal sealed class MealPlanMarkerConfiguration : IEntityTypeConfiguration<MealPlanMarker>
+{
+    public void Configure(EntityTypeBuilder<MealPlanMarker> builder)
+    {
+        builder.ToTable("MealPlanMarkers");
+        builder.HasKey(marker => marker.Id);
+        builder.Property(marker => marker.Id).ValueGeneratedNever();
+        builder.Property(marker => marker.Meal).HasMaxLength(20).IsRequired();
+        builder.Property(marker => marker.Marker).HasMaxLength(20).IsRequired();
+
+        builder.HasOne<HouseholdRoot>().WithMany().HasForeignKey(marker => marker.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+
+        // One marker to a cell, which is what makes setting one twice set one.
+        builder.HasIndex(marker => new { marker.HouseholdId, marker.Date, marker.Meal }).IsUnique();
+
+        builder.HasIndex(marker => marker.MarkedByAccountId);
+    }
 }
 
 internal sealed class MealPlanSlotConfiguration : IEntityTypeConfiguration<MealPlanSlot>

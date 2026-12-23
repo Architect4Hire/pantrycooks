@@ -3,7 +3,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { LastHousehold } from '../../core/household/last-household';
 import { Outcome } from '../../models/account.models';
-import { MealPlanWeek, PlannedDay, PlannedRecipe, mondayOf, todayHere } from '../../models/meal-plan.models';
+import {
+  MealMarker,
+  MealPlanWeek,
+  PlannedDay,
+  PlannedRecipe,
+  mondayOf,
+  todayHere,
+} from '../../models/meal-plan.models';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { MealPlansApiService } from '../../services/meal-plans-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
@@ -25,7 +32,11 @@ const PANCAKES: PlannedRecipe = {
   addedBy: 'Robert',
 };
 
-function dayAt(offset: number, planned: Record<string, readonly PlannedRecipe[]> = {}): PlannedDay {
+function dayAt(
+  offset: number,
+  planned: Record<string, readonly PlannedRecipe[]> = {},
+  marks: Record<string, MealMarker | undefined> = {},
+): PlannedDay {
   const date = new Date(`${MONDAY}T00:00:00`);
   date.setDate(date.getDate() + offset);
   return {
@@ -37,12 +48,18 @@ function dayAt(offset: number, planned: Record<string, readonly PlannedRecipe[]>
       meal,
       name: MEAL_NAMES[meal],
       recipes: planned[meal] ?? [],
+      marker: marks[meal] ?? null,
+      markerName: marks[meal] ? (marks[meal] === 'eating-out' ? 'Eating out' : 'Skipped') : null,
+      markedBy: marks[meal] ? 'Sam' : null,
     })),
   };
 }
 
-function week(planned: Record<string, readonly PlannedRecipe[]> = {}): MealPlanWeek {
-  const days = [dayAt(0, planned), ...[1, 2, 3, 4, 5, 6].map((offset) => dayAt(offset))];
+function week(
+  planned: Record<string, readonly PlannedRecipe[]> = {},
+  marks: Record<string, MealMarker | undefined> = {},
+): MealPlanWeek {
+  const days = [dayAt(0, planned, marks), ...[1, 2, 3, 4, 5, 6].map((offset) => dayAt(offset))];
   return {
     weekStart: MONDAY,
     weekEnd: days[6].date,
@@ -50,6 +67,7 @@ function week(planned: Record<string, readonly PlannedRecipe[]> = {}): MealPlanW
     previousWeekStart: null,
     nextWeekStart: days[6].date,
     planned: Object.values(planned).reduce((count, recipes) => count + recipes.length, 0),
+    marked: Object.values(marks).filter((mark) => mark !== undefined).length,
     maxPerMeal: 6,
     days,
   };
@@ -158,6 +176,17 @@ describe('PlanPanelComponent (MP-01, RP.5.8)', () => {
     );
   });
 
+  it('reads a dinner the household is not cooking as what it is (MP-13, RP.5.9)', async () => {
+    plans.week.and.returnValue(ok(week({}, { dinner: 'eating-out' })));
+    const el = await render();
+
+    const monday = [...el.querySelectorAll('pc-plan-day')][0];
+    expect(said(monday)).toContain('Eating out');
+    expect(said(monday)).not.toContain('Nothing planned');
+    // The server's word, and the row is still drawn as a day with no meal cooking in it.
+    expect(said(monday)).toContain(todayHere(new Date()) === MONDAY ? 'Today' : 'Not cooking');
+  });
+
   it('starts on the household this browser last put a recipe in', async () => {
     remembered = 'felkins/list-3';
     const el = await render();
@@ -168,7 +197,9 @@ describe('PlanPanelComponent (MP-01, RP.5.8)', () => {
 
   it('plans the recipe into the day and meal chosen, at the servings and units on screen', async () => {
     const el = await render();
-    plans.plan.and.returnValue(ok({ slot: PANCAKES, week: week({ dinner: [PANCAKES], lunch: [PANCAKES] }) }));
+    plans.plan.and.returnValue(
+      ok({ slot: PANCAKES, week: week({ dinner: [PANCAKES], lunch: [PANCAKES] }), warnings: [] }),
+    );
 
     button('Add to plan').click();
     await settle();
@@ -226,6 +257,28 @@ describe('PlanPanelComponent (MP-01, RP.5.8)', () => {
       .dispatchEvent(new Event('submit', { cancelable: true }));
     await settle();
     expect(plans.plan).not.toHaveBeenCalled();
+  });
+
+  it('says the mark that planning took off (MP-13, RP.5.9)', async () => {
+    const el = await render();
+    plans.plan.and.returnValue(
+      ok({
+        slot: PANCAKES,
+        week: week({ dinner: [PANCAKES] }),
+        warnings: [
+          { path: 'meal', message: 'Monday’s dinner was marked “Eating out”. Planning this took that mark off.' },
+        ],
+      }),
+    );
+
+    button('Add to plan').click();
+    await settle();
+    drawer()
+      .querySelector<HTMLFormElement>('#add-to-plan')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+
+    expect(said(el)).toContain('took that mark off');
   });
 
   it('says what the server refused and keeps the drawer open', async () => {

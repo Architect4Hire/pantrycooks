@@ -90,6 +90,11 @@ internal sealed class HouseholdErasureDataLayer(HouseholdDbContext context, IOut
                 .ExecuteUpdateAsync(set => set.SetProperty(slot => slot.AddedByAccountId, (Guid?)null), cancellationToken)
                 .ConfigureAwait(false);
 
+            await context.MealPlanMarkers.IgnoreQueryFilters()
+                .Where(marker => marker.MarkedByAccountId == accountId)
+                .ExecuteUpdateAsync(set => set.SetProperty(marker => marker.MarkedByAccountId, (Guid?)null), cancellationToken)
+                .ConfigureAwait(false);
+
             await AdminAuditDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);
             await TransportDataErasure.EraseAccountAsync(context, accountId.ToString(), cancellationToken).ConfigureAwait(false);
             await AnalyticsDataErasure.EraseAccountAsync(context, accountId, cancellationToken).ConfigureAwait(false);

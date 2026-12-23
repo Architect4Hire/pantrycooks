@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { Outcome } from '../../models/account.models';
 import {
+  MealMarker,
   MealPlanWeek,
   PlannedDay,
   PlannedRecipe,
@@ -34,7 +35,11 @@ const TIKKA: PlannedRecipe = {
 /** The Monday of the week the test is running in: the page asks for it, so a spec works it out the same way. */
 const MONDAY = mondayOf(new Date());
 
-function dayAt(offset: number, planned: Record<string, readonly PlannedRecipe[]> = {}): PlannedDay {
+function dayAt(
+  offset: number,
+  planned: Record<string, readonly PlannedRecipe[]> = {},
+  marks: Record<string, MealMarker | undefined> = {},
+): PlannedDay {
   const date = new Date(`${MONDAY}T00:00:00`);
   date.setDate(date.getDate() + offset);
   return {
@@ -46,13 +51,19 @@ function dayAt(offset: number, planned: Record<string, readonly PlannedRecipe[]>
       meal,
       name: MEAL_NAMES[meal],
       recipes: planned[meal] ?? [],
+      marker: marks[meal] ?? null,
+      markerName: marks[meal] ? (marks[meal] === 'eating-out' ? 'Eating out' : 'Skipped') : null,
+      markedBy: marks[meal] ? 'Sam' : null,
     })),
   };
 }
 
-/** A week as the server answers it: seven days, four meals each, with whatever a spec plans into Monday. */
-function week(planned: Record<string, readonly PlannedRecipe[]> = {}): MealPlanWeek {
-  const days = [dayAt(0, planned), ...[1, 2, 3, 4, 5, 6].map((offset) => dayAt(offset))];
+/** A week as the server answers it: seven days, four meals each, with whatever a spec plans or marks on Monday. */
+function week(
+  planned: Record<string, readonly PlannedRecipe[]> = {},
+  marks: Record<string, MealMarker | undefined> = {},
+): MealPlanWeek {
+  const days = [dayAt(0, planned, marks), ...[1, 2, 3, 4, 5, 6].map((offset) => dayAt(offset))];
   return {
     weekStart: MONDAY,
     weekEnd: days[6].date,
@@ -60,6 +71,7 @@ function week(planned: Record<string, readonly PlannedRecipe[]> = {}): MealPlanW
     previousWeekStart: days[0].date,
     nextWeekStart: days[6].date,
     planned: Object.values(planned).reduce((count, recipes) => count + recipes.length, 0),
+    marked: Object.values(marks).filter((mark) => mark !== undefined).length,
     maxPerMeal: 6,
     days,
   };
@@ -81,7 +93,27 @@ class FakeLive {
 describe('meal plan models (MP-01, RP.5.8)', () => {
   it('decode what the server answers and refuse what is not one', () => {
     expect(decodeMealPlanWeek(week({ dinner: [TIKKA] }))).toEqual(week({ dinner: [TIKKA] }));
-    expect(decodePlanned({ slot: TIKKA, week: week({ dinner: [TIKKA] }) })?.slot.title).toBe('Chicken tikka masala');
+    expect(decodePlanned({ slot: TIKKA, week: week({ dinner: [TIKKA] }), warnings: [] })?.slot.title).toBe(
+      'Chicken tikka masala',
+    );
+
+    // What planning cost, where it cost something: a mark it cleared (MP-13, RP.5.9).
+    expect(
+      decodePlanned({
+        slot: TIKKA,
+        week: week({ dinner: [TIKKA] }),
+        warnings: [{ path: 'meal', message: 'Monday’s dinner was marked “Eating out”.' }],
+      })?.warnings[0].path,
+    ).toBe('meal');
+    expect(decodePlanned({ slot: TIKKA, week: week({ dinner: [TIKKA] }) })).toBeNull();
+    expect(decodePlanned({ slot: TIKKA, week: week(), warnings: [{ path: 'meal' }] })).toBeNull();
+
+    // A marked meal, and a mark nobody knows (MP-13, RP.5.9).
+    const marked = decodeMealPlanWeek(week({}, { dinner: 'eating-out' }));
+    expect(marked?.days[0].meals[2].marker).toBe('eating-out');
+    expect(marked?.days[0].meals[2].markerName).toBe('Eating out');
+    expect(marked?.marked).toBe(1);
+    expect(decodeMealPlanWeek(week({}, { dinner: 'fasting' as unknown as 'skipped' }))).toBeNull();
 
     // A week of any length but seven, a meal nobody eats, a count that is not one: not the server's answer.
     expect(decodeMealPlanWeek({ ...week(), days: week().days.slice(0, 6) })).toBeNull();
@@ -140,7 +172,7 @@ describe('MealPlanComponent (MP-01, RP.5.8)', () => {
   const drawer = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
 
   beforeEach(() => {
-    api = jasmine.createSpyObj<MealPlansApiService>('MealPlansApiService', ['week', 'plan', 'move', 'remove']);
+    api = jasmine.createSpyObj<MealPlansApiService>('MealPlansApiService', ['week', 'plan', 'move', 'remove', 'mark']);
     live = new FakeLive();
     const households = jasmine.createSpyObj<HouseholdsApiService>('HouseholdsApiService', ['get']);
     households.get.and.resolveTo({
@@ -221,7 +253,7 @@ describe('MealPlanComponent (MP-01, RP.5.8)', () => {
       planned: 1,
       days: after.days.map((day) => (day.date === wednesday.date ? wednesday : day)),
     };
-    api.move.and.returnValue(ok(moved));
+    api.move.and.returnValue(ok({ slot: TIKKA, week: moved, warnings: [] }));
 
     el.querySelector<HTMLButtonElement>('[aria-label="Move Chicken tikka masala from Monday Dinner"]')!.click();
     await settle();
@@ -289,6 +321,146 @@ describe('MealPlanComponent (MP-01, RP.5.8)', () => {
     await settle();
 
     expect(said(el)).toContain('Nothing planned this week yet.');
+  });
+
+  it('says a meal is one the household is not cooking, and draws the server’s answer (MP-13, RP.5.9)', async () => {
+    const el = await open(week());
+    api.mark.and.returnValue(ok(week({}, { dinner: 'eating-out' })));
+
+    // One menu per meal with nothing planned in it, each named for the meal it is about and showing its answer.
+    expect(cards(el)[0].querySelectorAll('pc-menu-select').length).toBe(4);
+    const trigger = cards(el)[0].querySelectorAll<HTMLElement>('pc-menu-select')[2].querySelector('button')!;
+    expect(said(trigger)).toContain('Nothing planned');
+    expect(trigger.getAttribute('aria-label')).toBe('What is happening for Monday’s dinner, current: Nothing planned');
+
+    // Choosing "Eating out" for Monday's dinner.
+    const dinnerMenu = cards(el)[0].querySelectorAll<HTMLElement>('pc-menu-select')[2];
+    dinnerMenu.querySelector('button')!.click();
+    await settle();
+    [...dinnerMenu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+      .find((item) => said(item).includes('Eating out'))!
+      .click();
+    await settle();
+
+    expect(api.mark).toHaveBeenCalledWith('felkins', MONDAY, MONDAY, 'dinner', 'eating-out');
+    expect(said(el)).toContain('Monday’s dinner: eating out.');
+    expect(said(cards(el)[0])).toContain('Eating out');
+    expect(said(el)).toContain('1 you are not cooking');
+  });
+
+  it('says who marked a meal, and the mark a move took off (MP-13, RP.5.9)', async () => {
+    // Monday's dinner holds the tikka; Wednesday's lunch is marked, and moving it there takes that mark off.
+    const el = await open(week({ dinner: [TIKKA] }));
+    api.move.and.returnValue(
+      ok({
+        slot: TIKKA,
+        week: week({ dinner: [TIKKA] }),
+        warnings: [
+          { path: 'meal', message: 'Wednesday’s lunch was marked “Skipped”. Planning this took that mark off.' },
+        ],
+      }),
+    );
+
+    el.querySelector<HTMLButtonElement>('[aria-label="Move Chicken tikka masala from Monday Dinner"]')!.click();
+    await settle();
+    drawer()
+      .querySelector<HTMLFormElement>('#move-planned')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+
+    expect(said(el)).toContain('took that mark off');
+  });
+
+  it('says who marked a meal', async () => {
+    const el = await open(week({}, { dinner: 'skipped' }));
+
+    expect(said(cards(el)[0])).toContain('Skipped');
+    expect(said(cards(el)[0])).toContain('Sam');
+  });
+
+  it('does not draw a mark answered after the cook has gone to another week', async () => {
+    const el = await open(week());
+
+    // The mark is left unanswered while the cook walks to the next week.
+    let answer: (value: Outcome<MealPlanWeek>) => void = () => undefined;
+    api.mark.and.returnValue(new Promise<Outcome<MealPlanWeek>>((resolve) => (answer = resolve)));
+
+    const dinnerMenu = cards(el)[0].querySelectorAll<HTMLElement>('pc-menu-select')[2];
+    dinnerMenu.querySelector('button')!.click();
+    await settle();
+    [...dinnerMenu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+      .find((item) => said(item).includes('Eating out'))!
+      .click();
+
+    const next = week().nextWeekStart!;
+    api.week.and.returnValue(ok({ ...week(), weekStart: next, label: 'The week after' }));
+    await harness.navigateByUrl(`/households/felkins/meal-plans/${next}`);
+    await settle();
+
+    // The answer for the week they left lands last, and is dropped rather than drawn under the new week's heading.
+    answer({ ok: true, value: week({}, { dinner: 'eating-out' }) });
+    await settle();
+
+    expect(said(harness.routeNativeElement!)).toContain('The week after');
+    expect(said(harness.routeNativeElement!)).not.toContain('Eating out');
+  });
+
+  it('says so rather than dropping a second choice made while the first is still saving', async () => {
+    const el = await open(week());
+    let answer: (value: Outcome<MealPlanWeek>) => void = () => undefined;
+    api.mark.and.returnValue(new Promise<Outcome<MealPlanWeek>>((resolve) => (answer = resolve)));
+
+    const dinnerMenu = cards(el)[0].querySelectorAll<HTMLElement>('pc-menu-select')[2];
+    const choose = async (words: string): Promise<void> => {
+      dinnerMenu.querySelector('button')!.click();
+      await settle();
+      [...dinnerMenu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+        .find((item) => said(item).includes(words))!
+        .click();
+      await settle();
+    };
+
+    await choose('Eating out');
+    await choose('Skipped');
+
+    expect(api.mark).toHaveBeenCalledTimes(1);
+    expect(said(el)).toContain('still saving');
+
+    answer({ ok: true, value: week({}, { dinner: 'eating-out' }) });
+    await settle();
+    expect(said(el)).toContain('Monday’s dinner: eating out.');
+  });
+
+  it('offers no mark on a meal a recipe is planned for, and says what the server refused', async () => {
+    const el = await open();
+
+    // Monday's dinner holds the tikka, so it has no marker menu: taking the recipe out comes first.
+    expect(cards(el)[0].querySelectorAll('pc-menu-select').length).toBe(3);
+
+    // And when somebody plans one into a meal this page still thinks is empty, the server's refusal is said.
+    api.mark.and.resolveTo({
+      ok: false,
+      problem: {
+        status: 422,
+        code: 'household.meal_plan.meal_planned.unprocessable',
+        title: 'Something is planned for that meal.',
+        fieldErrors: {},
+        retry: 'reread',
+      },
+    });
+    api.week.and.returnValue(ok(week({ lunch: [TIKKA] })));
+
+    const lunchMenu = cards(el)[0].querySelectorAll<HTMLElement>('pc-menu-select')[1];
+    lunchMenu.querySelector('button')!.click();
+    await settle();
+    [...lunchMenu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+      .find((item) => said(item).includes('Skipped'))!
+      .click();
+    await settle();
+
+    expect(said(el)).toContain('Something is planned for that meal.');
+    // And the week is read again, so the page shows what is actually there.
+    expect(api.week).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a way to another week when this one could not be read', async () => {

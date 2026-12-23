@@ -21,6 +21,8 @@ import {
   PcIconComponent,
   PcListShellComponent,
   PcListShellState,
+  PcMenuSelectComponent,
+  PcMenuSelectOption,
   PcNoticeComponent,
   PcPageHeadComponent,
   PcRuledListComponent,
@@ -28,7 +30,16 @@ import {
 } from '@pantry-cooks/ui';
 
 import { Problem } from '../../models/account.models';
-import { Meal, MealPlanWeek, PlannedDay, PlannedRecipe, todayHere, mondayOf } from '../../models/meal-plan.models';
+import {
+  Meal,
+  MealMarker,
+  MealPlanWeek,
+  PlannedDay,
+  PlannedMeal,
+  PlannedRecipe,
+  mondayOf,
+  todayHere,
+} from '../../models/meal-plan.models';
 import { HouseholdChange, HouseholdLiveService } from '../../core/household/household-live';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { MealPlansApiService } from '../../services/meal-plans-api.service';
@@ -41,6 +52,9 @@ const COALESCE_MS = 300;
 
 /** How long after this page's own successful write a notice is taken to be its own echo, and so says nothing. */
 const OWN_ECHO_MS = 1_000;
+
+/** The menu's value for a meal nobody has marked: the server is sent `null` for it. */
+const NOTHING = '';
 
 /** A planned recipe being moved, with where it is going. */
 interface Move {
@@ -78,6 +92,7 @@ interface Move {
     PcFieldComponent,
     PcIconComponent,
     PcListShellComponent,
+    PcMenuSelectComponent,
     PcNoticeComponent,
     PcPageHeadComponent,
     PcRuledListComponent,
@@ -120,6 +135,19 @@ export class MealPlanComponent {
   protected readonly moveBusy = signal(false);
   protected readonly moveProblem = signal<Problem | null>(null);
 
+  /**
+   * What a meal with nothing planned in it may be said to be (MP-13, RP.5.9): cooking (nothing marked), eating out, or
+   * skipped. `NOTHING` is the menu's own value for "no mark", which the server takes as `marker: null`.
+   */
+  protected readonly markerOptions: readonly PcMenuSelectOption[] = [
+    { value: NOTHING, label: 'Nothing planned' },
+    { value: 'eating-out', label: 'Eating out' },
+    { value: 'skipped', label: 'Skipped' },
+  ];
+
+  /** Meals with a mark on its way, by the cell it is about, so a second press waits for the first. */
+  protected readonly marking = signal<ReadonlySet<string>>(new Set());
+
   /** Today where the cook is standing: what this page marks, and nothing the server decides. */
   protected readonly today = signal(todayHere(new Date()));
 
@@ -128,11 +156,15 @@ export class MealPlanComponent {
   protected readonly summary = computed(() => {
     const week = this.week();
     if (!week) return '';
-    return week.planned === 0
-      ? 'Nothing planned this week yet.'
-      : week.planned === 1
-        ? '1 meal planned this week.'
-        : `${week.planned} meals planned this week.`;
+
+    const planned =
+      week.planned === 0
+        ? 'Nothing planned this week yet'
+        : week.planned === 1
+          ? '1 meal planned this week'
+          : `${week.planned} meals planned this week`;
+    const marked = week.marked === 1 ? '1 you are not cooking' : `${week.marked} you are not cooking`;
+    return week.marked === 0 ? `${planned}.` : `${planned}, ${marked}.`;
   });
 
   protected readonly moveHeading = computed(() => {
@@ -253,6 +285,7 @@ export class MealPlanComponent {
     this.moveBusy.set(true);
     this.moveProblem.set(null);
     this.wrote();
+    const mine = ++this.reads;
     const moved = await this.plans.move(this.slug, week.weekStart, move.slot.id, this.moveDate(), this.moveMeal());
     this.moveBusy.set(false);
 
@@ -261,12 +294,21 @@ export class MealPlanComponent {
       return;
     }
 
-    this.show(moved.value);
+    // An answer for a week the cook has since left is not drawn over the one they are looking at (PC-454).
+    if (!this.drawable(mine, moved.value.week)) return;
+
+    this.show(moved.value.week);
     this.moving.set(null);
-    const day = moved.value.days.find((row) => row.date === this.moveDate());
+    const day = moved.value.week.days.find((row) => row.date === this.moveDate());
     const meal = day?.meals.find((row) => row.meal === this.moveMeal());
     this.notice.set(
-      day && meal ? `${move.slot.title} is now ${day.dayName}’s ${meal.name.toLowerCase()}.` : 'The plan was changed.',
+      [
+        day && meal
+          ? `${move.slot.title} is now ${day.dayName}’s ${meal.name.toLowerCase()}.`
+          : 'The plan was changed.',
+        // What the move cost, in the server's own words: a mark on the meal it moved into (MP-13, RP.5.9).
+        ...moved.value.warnings.map((warning) => warning.message),
+      ].join(' '),
     );
 
     // The row the drawer was opened from has been drawn again in another day, so the button the drawer would hand
@@ -296,6 +338,79 @@ export class MealPlanComponent {
 
     this.notice.set(`${slot.title} is off ${day.dayName}’s ${meal.toLowerCase()}.`);
     await this.readWeek();
+  }
+
+  /**
+   * Whether an answer that has just landed is still the page's to draw: the newest read it asked for, and for the week
+   * it is on. A write answered after the cook has gone to another week is dropped rather than drawn under its heading.
+   */
+  private drawable(mine: number, week: MealPlanWeek): boolean {
+    return mine === this.reads && week.weekStart === (this.weekStart ?? week.weekStart);
+  }
+
+  /** Which menu answer a meal is showing: its mark, or "Nothing planned". */
+  protected markerOf(meal: PlannedMeal): string {
+    return meal.marker ?? NOTHING;
+  }
+
+  protected isMarking(day: PlannedDay, meal: PlannedMeal): boolean {
+    return this.marking().has(`${day.date}/${meal.meal}`);
+  }
+
+  /**
+   * Says a meal is one the household is not cooking, or that it is cooking it after all (MP-13, RP.5.9). The server
+   * answers the week as it now reads, which is what the page draws: nothing is assumed here and corrected later.
+   */
+  protected async mark(day: PlannedDay, meal: PlannedMeal, chosen: string): Promise<void> {
+    const week = this.week();
+    if (!week) return;
+
+    // A second choice while the first is still on its way is said rather than dropped: the menu is showing the answer
+    // the server has not been given yet, and a cook who hears nothing presses again.
+    if (this.isMarking(day, meal)) {
+      this.notice.set(`Just a moment — ${day.dayName}’s ${meal.name.toLowerCase()} is still saving.`);
+      return;
+    }
+
+    const marker = chosen === NOTHING ? null : (chosen as MealMarker);
+    const cell = `${day.date}/${meal.meal}`;
+    this.holdMeal(cell, true);
+    this.refused.set('');
+    this.wrote();
+    const mine = ++this.reads;
+    const marked = await this.plans.mark(this.slug, week.weekStart, day.date, meal.meal, marker);
+    this.holdMeal(cell, false);
+
+    if (!marked.ok) {
+      // A recipe planned into it since the page read the week, a week gone: said above the days, and the week is read
+      // again so the menu shows what is actually there.
+      this.refused.set(marked.problem.title);
+      await this.readWeek();
+      return;
+    }
+
+    if (!this.drawable(mine, marked.value)) return;
+
+    this.show(marked.value);
+    this.notice.set(
+      marker === null
+        ? `${day.dayName}’s ${meal.name.toLowerCase()} is open again.`
+        : `${day.dayName}’s ${meal.name.toLowerCase()}: ${this.wordsFor(marker).toLowerCase()}.`,
+    );
+  }
+
+  /** The server's own word for a mark, taken from the week it answered rather than kept here. */
+  private wordsFor(marker: MealMarker): string {
+    return this.markerOptions.find((option) => option.value === marker)?.label ?? marker;
+  }
+
+  private holdMeal(cell: string, held: boolean): void {
+    this.marking.update((all) => {
+      const next = new Set(all);
+      if (held) next.add(cell);
+      else next.delete(cell);
+      return next;
+    });
   }
 
   private hold(slotId: string, held: boolean): void {

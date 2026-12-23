@@ -60,6 +60,12 @@ public static class HouseholdAccountData
         {
             NotExportedBecause = ExportPending,
         },
+        new("MealPlanMarkers", AccountErasure.Anonymize,
+            "The meals a household said it was not cooking — eating out, or skipped (MP-13, RP.5.9). The mark stays "
+            + "for the people still in the household and loses who made it.")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("Stores", AccountErasure.NotAccountData,
             "A household's stores (SL-04, RP.5.4): a name its people chose and a version. The household's, names nobody, and "
             + "goes with the household."),

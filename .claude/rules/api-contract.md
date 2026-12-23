@@ -39,8 +39,9 @@ where `.claude/rules/services.md` allows a synchronous read, and are versioned a
 - Errors use `ProblemDetails` plus a stable machine-readable error code and correlation id.
 - A write that succeeded but cost the caller something says so in `warnings` on its own answer — `{ path, message }`,
   the path being the request field it is about, as a field error's is, and empty on a read. A warning is a fact
-  about one write and never about the record, so the next read answers none. There is one today: a step reference
-  dropped because the line it named is going (`.claude/rules/recipes.md`, PC-118).
+  about one write and never about the record, so the next read answers none. There are two today: a step reference
+  dropped because the line it named is going (`.claude/rules/recipes.md`, PC-118), and a meal's eating-out or skip mark
+  cleared because a recipe was planned into it (`.claude/rules/pantry.md`, MP-13, RP.5.9, PC-467).
 - Every problem also carries `retry` — `none`, `reread`, `same` or `later` — set centrally by
   `ProblemResults.RetryFor`, never by a controller. A new `.conflict` code goes into `ProblemResults.RereadCodes` or
   `SameRequestCodes`, or onto `ProblemCatalogTests.ReviewedStateConflicts`, and that test fails until it does.

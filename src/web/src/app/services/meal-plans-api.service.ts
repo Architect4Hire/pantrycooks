@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Outcome } from '../models/account.models';
-import { MealPlanWeek, Meal, Planned, decodeMealPlanWeek, decodePlanned } from '../models/meal-plan.models';
+import { Meal, MealMarker, MealPlanWeek, Planned, decodeMealPlanWeek, decodePlanned } from '../models/meal-plan.models';
 import { anyBody, call } from './gateway-call';
 
 const plans = (slug: string): string => `/api/v1/households/${encodeURIComponent(slug)}/meal-plans`;
@@ -40,12 +40,29 @@ export class MealPlansApiService {
     );
   }
 
-  /** Moves a planned recipe to another day or meal of the same week; answers the week as it now reads. */
-  move(slug: string, weekStart: string, slotId: string, date: string, meal: Meal): Promise<Outcome<MealPlanWeek>> {
+  /**
+   * Moves a planned recipe to another day or meal of the same week; answers where it now is, the week as it now reads,
+   * and what the move cost — a mark on the meal it moved into, which the move clears (MP-13, RP.5.9).
+   */
+  move(slug: string, weekStart: string, slotId: string, date: string, meal: Meal): Promise<Outcome<Planned>> {
     return call(
       this.http.put<unknown>(`${week(slug, weekStart)}/recipes/${encodeURIComponent(slotId)}`, { date, meal }),
-      decodeMealPlanWeek,
+      decodePlanned,
     );
+  }
+
+  /**
+   * Marks a meal as one the household is not cooking, or clears the mark with `null` (MP-13, RP.5.9); answers the week
+   * as it now reads.
+   */
+  mark(
+    slug: string,
+    weekStart: string,
+    date: string,
+    meal: Meal,
+    marker: MealMarker | null,
+  ): Promise<Outcome<MealPlanWeek>> {
+    return call(this.http.put<unknown>(`${week(slug, weekStart)}/markers`, { date, meal, marker }), decodeMealPlanWeek);
   }
 
   remove(slug: string, weekStart: string, slotId: string): Promise<Outcome<true>> {

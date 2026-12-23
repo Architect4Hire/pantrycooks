@@ -4394,7 +4394,7 @@ report anything that differs from what was asked.
   AppHost, as for RP.5.7, so the plan's live notice is exercised by its facade and its recorded transport rather than
   by two running instances.
 
-## RP.5.9 Eating-out and skip markers — MVP
+## RP.5.9 Eating-out and skip markers — MVP — done
 
 ```text
 SCOPE: Mark a slot as eating out or skipped.
@@ -4405,6 +4405,42 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the markers; wait for approval; implement; verify with specs; report
 anything that differs from what was asked.
 ```
+
+- Delivered: a meal of a day marked as one the household is not cooking — **eating out** or **skipped** — at
+  `PUT /api/v1/households/{slug}/meal-plans/{weekStart}/markers`, cleared by sending no marker; the mark, its words and
+  who made it on every meal of the week's read, with `marked` beside `planned`; a `pc-menu-select` on each meal of the
+  plan page that has nothing planned in it; and the recipe page's card reading a dinner the household is not cooking as
+  what it is. The decisions are in `docs/architecture-decisions/rp-5-9-meal-markers.md` (PC-465..PC-470). The owner was
+  shown the markers before implementation and chose on four questions: a mark is **its own row per cell** rather than a
+  slot with no recipe (PC-465); marking a meal a recipe is planned for is **refused**, and the recipe left alone
+  (PC-466); planning or moving a recipe into a marked meal **clears the mark** and says so in the answer's `warnings`
+  (PC-467); and a cook sets one from **a menu on each unplanned meal** rather than a drawer per day (PC-468).
+- The restriction holds **structurally**: because of PC-466 and PC-467 together, no path leaves a meal both marked and
+  planned, so a marked meal has nothing in it to buy for and RP.5.10 has no rule to remember (PC-469). A test holds the
+  week's answer to it. Nothing of a mark reaches the funnel: a mark is no step of it, and the screen it was set from is
+  something only the browser knows (PC-470).
+- Also: the plan's answer gained a required `warnings` array — additive on an answer the server always sends, and the
+  second warning in PantryCooks after RP.1.4's dropped step reference, which `.claude/rules/api-contract.md` now names
+  beside it. `MealPlanMarkers` joins Household's account-data list as `Anonymize`: the mark stays for the people still
+  in the household and loses who made it.
+- Differs from the prompt: nothing. The prompt's word is "slot", and a mark is on one meal of one day, which is what a
+  slot is here.
+- Review: `@test-gap-analyzer`, as the prompt asks, which held the invariant sound — every write that puts a recipe in
+  a cell and every write that marks one runs under the household's row lock and checks or clears the cell inside that
+  transaction — and found **one real defect**: a move that cleared a mark said nothing, because `MoveAsync` dropped the
+  data layer's answer and the week it returned had nowhere to say it. The move now answers the same shape a plan does —
+  the slot, the week and what it cost — and the page says the mark that went. Taken with it: the **clear was unlocked**
+  (a mark written between its read and its delete was lost); **three writes could draw a stale week**, having skipped
+  the read-sequence guard the reads use; a **second menu choice while the first was saving vanished** without a word;
+  and seven tests for real gaps, the invariant now put to a sequence of sixty mixed writes checked against the rows
+  themselves. Three findings were not taken, each recorded with its reason — a concurrency test and a cascade test both
+  need SQL Server rather than the suite's SQLite, and requiring the `marker` key would depart from how "null means
+  none" already works on the store route.
+- Verified: Household's **215** tests (20 new) and the platform's **288**; the web's **728** app specs (8 new) and
+  **626** library specs, the page contract, `npm run format:check` and `npm run build`; the OpenAPI snapshot
+  regenerated — one path, two schemas and the marker fields added, `warnings` now required on a plan's answer and the
+  move answering that shape too. **Not run:** the live AppHost, as for RP.5.7 and RP.5.8, and so no test shows the
+  household row lock is what keeps marking and planning the same cell apart.
 
 ## RP.5.10 Build the week's list from the plan — MVP
 
