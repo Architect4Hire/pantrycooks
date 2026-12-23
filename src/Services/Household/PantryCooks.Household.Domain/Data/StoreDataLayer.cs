@@ -139,7 +139,10 @@ internal sealed class StoreDataLayer(HouseholdDbContext context, IHouseholdTrans
                 await context.StoreAisles.Where(aisle => aisle.StoreId == storeId).ExecuteDeleteAsync(ct).ConfigureAwait(false);
                 context.StoreAisles.AddRange(order.Select((key, position) => new StoreAisle
                 {
-                    StoreId = storeId, HouseholdId = householdId, AisleKey = key, Position = position,
+                    StoreId = storeId,
+                    HouseholdId = householdId,
+                    AisleKey = key,
+                    Position = position,
                 }));
             }
 

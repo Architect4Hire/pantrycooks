@@ -201,7 +201,13 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
             .Take(take)
             .Select(ingredient => new
             {
-                ingredient.Id, ingredient.Key, ingredient.Status, ingredient.MergedIntoId, ingredient.Version, ingredient.Measure, ingredient.AisleKey,
+                ingredient.Id,
+                ingredient.Key,
+                ingredient.Status,
+                ingredient.MergedIntoId,
+                ingredient.Version,
+                ingredient.Measure,
+                ingredient.AisleKey,
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 

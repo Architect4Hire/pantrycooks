@@ -48,7 +48,10 @@ internal sealed class StoreBusiness(
         var scope = household.Require();
         var store = new Store
         {
-            Id = Guid.CreateVersion7(clock.UtcNow), HouseholdId = scope.HouseholdId, Name = name, CreatedAt = clock.UtcNow,
+            Id = Guid.CreateVersion7(clock.UtcNow),
+            HouseholdId = scope.HouseholdId,
+            Name = name,
+            CreatedAt = clock.UtcNow,
         };
 
         return await stores.CreateAsync(store, cancellationToken).ConfigureAwait(false) switch

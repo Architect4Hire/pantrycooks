@@ -293,15 +293,15 @@ internal sealed class AffiliateLinkBusiness(
 
     private async Task<OperationResult<AffiliateLinkDeskServiceModel>> AfterAsync(
         Guid id, AffiliateWriteOutcome outcome, CancellationToken cancellationToken) => outcome switch
-    {
-        AffiliateWriteOutcome.Written => await GetAsync(editable: true, id, cancellationToken).ConfigureAwait(false),
-        AffiliateWriteOutcome.NotFound => NotFound(),
-        _ => OperationError.ForField(
-            AffiliateErrorCodes.Stale,
-            "Somebody else changed this link while you had it open. Nothing was written.",
-            "version",
-            "Read it again, then make your change."),
-    };
+        {
+            AffiliateWriteOutcome.Written => await GetAsync(editable: true, id, cancellationToken).ConfigureAwait(false),
+            AffiliateWriteOutcome.NotFound => NotFound(),
+            _ => OperationError.ForField(
+                AffiliateErrorCodes.Stale,
+                "Somebody else changed this link while you had it open. Nothing was written.",
+                "version",
+                "Read it again, then make your change."),
+        };
 
     private async Task<IReadOnlyList<AffiliateLinkDeskServiceModel>> DescribeAsync(
         IReadOnlyList<AffiliateRow> rows, bool editable, CancellationToken cancellationToken)

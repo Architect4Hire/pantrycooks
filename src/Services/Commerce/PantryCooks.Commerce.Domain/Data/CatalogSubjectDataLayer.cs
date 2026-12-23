@@ -49,7 +49,11 @@ internal sealed class CatalogSubjectDataLayer(
             {
                 subject = new CatalogSubject
                 {
-                    Id = update.Id, Kind = update.Kind, Key = update.Key, Name = update.Name, State = update.State,
+                    Id = update.Id,
+                    Kind = update.Kind,
+                    Key = update.Key,
+                    Name = update.Name,
+                    State = update.State,
                 };
                 subjects.Add(subject);
                 held.Add(subject.Id, subject);
