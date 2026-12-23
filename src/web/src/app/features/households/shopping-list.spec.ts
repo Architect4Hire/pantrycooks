@@ -1015,6 +1015,20 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
       expect(said(el)).toContain('Somebody in the household changed where the household shops.');
     });
 
+    it('ignores a change to the household’s meal plan, which nothing here reads', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+      api.get.calls.reset();
+      api.lists.calls.reset();
+
+      live.notices.next({ change: 'plan', listId: null, by: 'Sam' });
+      await afterNotice();
+
+      expect(api.get).not.toHaveBeenCalled();
+      expect(api.lists).not.toHaveBeenCalled();
+      expect(said(el)).not.toContain('Sam changed');
+    });
+
     it('gathers notices for different things rather than keeping only the last', async () => {
       const el = await open([SALT]);
       await pastOwnWrite();

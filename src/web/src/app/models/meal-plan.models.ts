@@ -1,0 +1,161 @@
+/**
+ * A household's weekly meal plan as the Household service answers it
+ * (`/api/v1/households/{slug}/meal-plans/{weekStart}`, MP-01, RP.5.8), decoded at the boundary.
+ *
+ * **Every word is the server's.** The days, their names, the day labels and the week's own label come down written:
+ * a browser formatting `2026-12-28` would read it as midnight UTC and, west of Greenwich, name the day before. The
+ * page picks which Monday to ask for — it is the only part that knows what day it is where the cook is standing —
+ * and draws what comes back.
+ */
+
+/** The four meals of a day, in the order a day is eaten: what a request names a meal by. */
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+
+export type Meal = (typeof MEALS)[number];
+
+/** One recipe planned into a meal. */
+export interface PlannedRecipe {
+  /** Names it in a request, to move it or take it out. */
+  readonly id: string;
+  readonly recipeId: string;
+  readonly title: string;
+  readonly slug: string;
+  /** The count it is planned for, or null for the recipe's own. */
+  readonly servings: number | null;
+  /** Who planned it, by the name they chose in this household (RP.5.7); null where nobody is left to name. */
+  readonly addedBy: string | null;
+}
+
+/** One meal of a planned day, whether or not anything is in it. */
+export interface PlannedMeal {
+  readonly meal: Meal;
+  /** What it is called on screen: the server's word. */
+  readonly name: string;
+  readonly recipes: readonly PlannedRecipe[];
+}
+
+/** One day of the week, with its four meals in order. */
+export interface PlannedDay {
+  /** `2026-12-28`, as a request names a day. */
+  readonly date: string;
+  /** "Mon". */
+  readonly day: string;
+  /** "Monday". */
+  readonly dayName: string;
+  /** "28 December". */
+  readonly dateLabel: string;
+  readonly meals: readonly PlannedMeal[];
+}
+
+export interface MealPlanWeek {
+  readonly weekStart: string;
+  readonly weekEnd: string;
+  /** "28 December – 3 January". */
+  readonly label: string;
+  /** The week before, or null at the earliest a plan may be written for. */
+  readonly previousWeekStart: string | null;
+  readonly nextWeekStart: string | null;
+  readonly planned: number;
+  readonly maxPerMeal: number;
+  readonly days: readonly PlannedDay[];
+}
+
+/** What was planned, and the week as it now reads. */
+export interface Planned {
+  readonly slot: PlannedRecipe;
+  readonly week: MealPlanWeek;
+}
+
+/** The Monday of the week `date` falls in, as `yyyy-MM-dd`: the one date the page works out for itself. */
+export function mondayOf(date: Date): string {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const month = `${monday.getMonth() + 1}`.padStart(2, '0');
+  const day = `${monday.getDate()}`.padStart(2, '0');
+  return `${monday.getFullYear()}-${month}-${day}`;
+}
+
+/** Today where the cook is standing, as `yyyy-MM-dd`: what the plan page marks, and nothing the server decides. */
+export function todayHere(date: Date): string {
+  const month = `${date.getMonth() + 1}`.padStart(2, '0');
+  const day = `${date.getDate()}`.padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+const text = (value: unknown): value is string => typeof value === 'string';
+const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+function listOf<T>(value: unknown, decode: (item: unknown) => T | null): readonly T[] | null {
+  if (!Array.isArray(value)) return null;
+  const items = value.map(decode);
+  return items.every((item) => item !== null) ? (items as T[]) : null;
+}
+
+function decodePlannedRecipe(value: unknown): PlannedRecipe | null {
+  const body = record(value);
+  if (!body) return null;
+  const { id, recipeId, title, slug } = body;
+  const servings = body['servings'] ?? null;
+  const addedBy = body['addedBy'] ?? null;
+  return text(id) &&
+    text(recipeId) &&
+    text(title) &&
+    text(slug) &&
+    (servings === null || whole(servings)) &&
+    (addedBy === null || text(addedBy))
+    ? { id, recipeId, title, slug, servings, addedBy }
+    : null;
+}
+
+function decodeMeal(value: unknown): PlannedMeal | null {
+  const body = record(value);
+  if (!body) return null;
+  const { meal, name } = body;
+  const recipes = listOf(body['recipes'], decodePlannedRecipe);
+  return text(meal) && MEALS.includes(meal as Meal) && text(name) && recipes
+    ? { meal: meal as Meal, name, recipes }
+    : null;
+}
+
+function decodeDay(value: unknown): PlannedDay | null {
+  const body = record(value);
+  if (!body) return null;
+  const { date, day, dayName, dateLabel } = body;
+  const meals = listOf(body['meals'], decodeMeal);
+  return text(date) && text(day) && text(dayName) && text(dateLabel) && meals
+    ? { date, day, dayName, dateLabel, meals }
+    : null;
+}
+
+export function decodeMealPlanWeek(value: unknown): MealPlanWeek | null {
+  const body = record(value);
+  if (!body) return null;
+  const { weekStart, weekEnd, label, planned, maxPerMeal } = body;
+  const previousWeekStart = body['previousWeekStart'] ?? null;
+  const nextWeekStart = body['nextWeekStart'] ?? null;
+  const days = listOf(body['days'], decodeDay);
+  return text(weekStart) &&
+    text(weekEnd) &&
+    text(label) &&
+    whole(planned) &&
+    whole(maxPerMeal) &&
+    (previousWeekStart === null || text(previousWeekStart)) &&
+    (nextWeekStart === null || text(nextWeekStart)) &&
+    days &&
+    days.length === 7
+    ? { weekStart, weekEnd, label, previousWeekStart, nextWeekStart, planned, maxPerMeal, days }
+    : null;
+}
+
+export function decodePlanned(value: unknown): Planned | null {
+  const body = record(value);
+  const slot = decodePlannedRecipe(body?.['slot']);
+  const week = decodeMealPlanWeek(body?.['week']);
+  return slot && week ? { slot, week } : null;
+}

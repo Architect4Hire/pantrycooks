@@ -1,0 +1,192 @@
+<pc-page-head
+  heading="Meal plan"
+  [lede]="
+    householdName()
+      ? 'For ' + householdName() + '. Everybody in the household plans this week together.'
+      : 'Breakfast, lunch, dinner and snack, every day of the week.'
+  "
+>
+  <a pcPageHeadBreadcrumb pcBackLink [routerLink]="['/households', slug]">{{ householdName() || 'Household' }}</a>
+  <a pcPageHeadActions pcButton variant="secondary" href="/search">Find a recipe to plan</a>
+</pc-page-head>
+
+<!-- Present before they have words, so what is said later is announced; one block, so silence takes one gap. -->
+<div>
+  <pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+  <!-- What somebody else in the household has just done (RP.5.7): its own region, so it never speaks over the cook's
+       own action, and quiet until it has words. -->
+  <pc-notice tone="neutral" role="status" [quiet]="live() === ''">{{ live() }}</pc-notice>
+  <div role="alert">
+    @if (refused()) {
+      <pc-notice tone="error">{{ refused() }}</pc-notice>
+    }
+    @if (stale()) {
+      <pc-notice tone="warning">
+        The plan changed, and this week couldn’t be read again. What is below may be behind it.
+        <button pcButton type="button" variant="text" size="sm" (click)="readWeek()">Read it again</button>
+      </pc-notice>
+    }
+  </div>
+</div>
+
+<!-- Which week, above the days. It is drawn whenever the page knows which week it is on — while the next one is being
+     read, and when a week could not be read at all — so the button a cook presses is never unmounted under them, and a
+     week that will not load is never a dead end. -->
+<nav class="weeks" aria-label="Which week">
+  @if (week(); as current) {
+    <button
+      pcButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      [disabled]="current.previousWeekStart === null"
+      (click)="openWeek(current.previousWeekStart)"
+    >
+      Earlier week
+    </button>
+    <p class="week-label">{{ current.label }}</p>
+    <button
+      pcButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      [disabled]="current.nextWeekStart === null"
+      (click)="openWeek(current.nextWeekStart)"
+    >
+      Later week
+    </button>
+  }
+  @if (week()?.weekStart !== thisWeek()) {
+    <button pcButton variant="text" size="sm" type="button" (click)="openWeek(thisWeek())">This week</button>
+  }
+</nav>
+
+<pc-list-shell
+  heading="The week"
+  loadingLayout="cards"
+  [state]="state()"
+  [errorMessage]="problem()?.title ?? 'This week could not be loaded.'"
+>
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  @if (week(); as current) {
+    <p class="summary pc-muted">{{ summary() }}</p>
+    <ul pcCardGrid minColumn="16rem">
+      <!-- Today is marked by its own word and by `aria-current`, never by featuring the card: a list never features
+           one of its items (DESIGN-SYSTEM.md, "At most one featured card per page"). The day's name heads the card at
+           level 3, under the list shell's own heading. -->
+      @for (day of current.days; track day.date) {
+        <li [attr.aria-current]="isToday(day) ? 'date' : null">
+          <pc-topic-card [heading]="day.dayName" [headingLevel]="3">
+            <p class="day-date pc-muted">
+              {{ day.dateLabel }}
+              @if (isToday(day)) {
+                <span> · Today</span>
+              }
+            </p>
+            <ul pcRuledList class="meals">
+              @for (meal of day.meals; track meal.meal) {
+                <li>
+                  <p class="meal-name" [id]="day.date + '-' + meal.meal">{{ meal.name }}</p>
+                  @if (meal.recipes.length === 0) {
+                    <p class="nothing pc-muted">Nothing planned</p>
+                  } @else {
+                    <ul class="planned" role="list" [attr.aria-labelledby]="day.date + '-' + meal.meal">
+                      @for (recipe of meal.recipes; track recipe.id) {
+                        <li class="planned-row" [attr.data-slot]="recipe.id">
+                          <a class="planned-title" [href]="'/recipes/' + encoded(recipe.slug)">{{ recipe.title }}</a>
+                          <p class="planned-facts pc-muted">
+                            @if (recipe.servings !== null) {
+                              <span>Serves {{ recipe.servings }}</span>
+                            }
+                            @if (recipe.addedBy; as who) {
+                              <span>{{ recipe.servings !== null ? ' · ' : '' }}{{ who }}</span>
+                            }
+                          </p>
+                          <span class="planned-actions">
+                            <button
+                              pcButton
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              data-move
+                              [attr.aria-label]="'Move ' + recipe.title + ' from ' + day.dayName + ' ' + meal.name"
+                              [attr.aria-disabled]="isPending(recipe) || null"
+                              (click)="openMove(day, recipe, meal.meal)"
+                            >
+                              Move
+                            </button>
+                            <button
+                              pcButton
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              [attr.aria-label]="'Take ' + recipe.title + ' out of ' + day.dayName + ' ' + meal.name"
+                              [attr.aria-disabled]="isPending(recipe) || null"
+                              (click)="remove(day, recipe, meal.name)"
+                            >
+                              <pc-icon name="trash" />
+                            </button>
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </li>
+              }
+            </ul>
+          </pc-topic-card>
+        </li>
+      }
+    </ul>
+  }
+</pc-list-shell>
+
+<pc-drawer
+  [open]="moving() !== null"
+  [heading]="moveHeading()"
+  description="Choose the day and the meal it moves to. It stays in this week."
+  (closeRequested)="closeMove()"
+>
+  @if (moving(); as move) {
+    <form id="move-planned" novalidate (submit)="$event.preventDefault(); saveMove()">
+      <div role="alert">
+        @if (moveProblem(); as problem) {
+          <pc-notice tone="error">{{ problem.title }}</pc-notice>
+        }
+      </div>
+
+      <pc-field label="Day" forId="move-day" [error]="moveProblem()?.fieldErrors?.['date']?.[0] ?? ''">
+        <select id="move-day" name="day" [ngModel]="moveDate()" (ngModelChange)="moveDate.set($event)">
+          @for (day of week()?.days ?? []; track day.date) {
+            <option [value]="day.date">{{ day.dayName }}, {{ day.dateLabel }}</option>
+          }
+        </select>
+      </pc-field>
+
+      <pc-field label="Meal" forId="move-meal" [error]="moveProblem()?.fieldErrors?.['meal']?.[0] ?? ''">
+        <select id="move-meal" name="meal" [ngModel]="moveMeal()" (ngModelChange)="moveMeal.set($event)">
+          @for (meal of move.from.meals; track meal.meal) {
+            <option [value]="meal.meal">{{ meal.name }}</option>
+          }
+        </select>
+      </pc-field>
+    </form>
+  }
+
+  <button
+    pcDrawerActions
+    pcButton
+    type="submit"
+    form="move-planned"
+    [busy]="moveBusy()"
+    [attr.aria-disabled]="moveBusy() || null"
+  >
+    Move it
+  </button>
+  <button pcDrawerActions pcButton variant="secondary" type="button" (click)="closeMove()">Cancel</button>
+</pc-drawer>

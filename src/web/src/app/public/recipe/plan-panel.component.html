@@ -1,0 +1,132 @@
+<pc-topic-card heading="This week’s dinners">
+  <!-- One block per slot, each the slot's only root: projection looks through one control-flow block, not one inside
+       another (NG8011). -->
+  @if (mode() === 'signed-out') {
+    <p class="words">Sign in to plan this recipe into your week.</p>
+  }
+  @if (mode() === 'signed-out') {
+    <a pcTopicCardActions pcButton variant="secondary" [href]="signInHref"
+      >Sign in<span class="pc-sr-only"> to plan this recipe</span></a
+    >
+  }
+
+  @if (mode() === 'loading') {
+    <div aria-busy="true">
+      <p class="pc-sr-only" role="status">Opening your meal plan.</p>
+      <pc-skeleton shape="line" [count]="3" />
+    </div>
+  }
+
+  @if (mode() === 'failed') {
+    <pc-notice tone="error" role="alert">
+      Your meal plan couldn’t be opened.
+      <button pcButton type="button" variant="text" size="sm" (click)="load()">Try again</button>
+    </pc-notice>
+  }
+
+  @if (mode() === 'ready') {
+    <div class="state">
+      @if (week(); as read) {
+        <p class="words pc-muted">
+          {{ read.label }}{{ choices().length > 1 ? ' · ' + (choice()?.household?.name ?? '') : '' }}
+        </p>
+        <ul pcRuledList class="week">
+          @for (row of dinners(); track row.day.date) {
+            <li>
+              <pc-plan-day
+                [day]="row.day.day"
+                [dayName]="row.day.dayName"
+                [today]="row.day.date === today()"
+                [empty]="row.titles === ''"
+                [note]="row.day.date === today() ? 'Today' : ''"
+              >
+                {{ row.titles || 'Nothing planned' }}
+              </pc-plan-day>
+            </li>
+          }
+        </ul>
+      }
+      @if (alreadyPlanned(); as days) {
+        <p class="words pc-muted">
+          This recipe is in {{ days === 1 ? 'one day' : days + ' days' }} of this week already.
+        </p>
+      }
+      <pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+    </div>
+  }
+  @if (mode() === 'ready') {
+    <div pcTopicCardActions class="pc-actions">
+      <button pcButton type="button" (click)="startPlanning()">Add to plan</button>
+      @if (planHref(); as href) {
+        <a pcButton variant="secondary" [href]="href">Open plan</a>
+      }
+    </div>
+  }
+</pc-topic-card>
+
+@if (mode() === 'ready') {
+  <pc-drawer
+    [open]="open()"
+    heading="Add to your meal plan"
+    [description]="title() + ', at the servings and units this page is showing.'"
+    (closeRequested)="closeDrawer()"
+  >
+    <form id="add-to-plan" class="form" novalidate (submit)="$event.preventDefault(); plan()">
+      @if (choices().length > 1) {
+        <pc-field label="Household" forId="plan-household">
+          <select
+            id="plan-household"
+            name="household"
+            [ngModel]="chosen()"
+            (ngModelChange)="choose($event)"
+            [attr.aria-busy]="switching() || null"
+          >
+            @for (one of choices(); track one.household.slug) {
+              <option [value]="one.household.slug">{{ one.household.name }}</option>
+            }
+          </select>
+        </pc-field>
+      }
+
+      @if (partial()) {
+        <pc-notice tone="neutral"
+          >The plan of one of your households couldn’t be read just now, so it isn’t here.</pc-notice
+        >
+      }
+
+      <pc-field label="Day" forId="plan-day" [error]="problem()?.fieldErrors?.['date']?.[0] ?? ''">
+        <select id="plan-day" name="day" [ngModel]="day()" (ngModelChange)="day.set($event)">
+          @for (one of week()?.days ?? []; track one.date) {
+            <option [value]="one.date">{{ one.dayName }}, {{ one.dateLabel }}</option>
+          }
+        </select>
+      </pc-field>
+
+      <pc-field label="Meal" forId="plan-meal" [error]="problem()?.fieldErrors?.['meal']?.[0] ?? ''">
+        <select id="plan-meal" name="meal" [ngModel]="meal()" (ngModelChange)="meal.set($event)">
+          @for (one of week()?.days?.[0]?.meals ?? []; track one.meal) {
+            <option [value]="one.meal">{{ one.name }}</option>
+          }
+        </select>
+      </pc-field>
+
+      <div role="alert">
+        @if (problem(); as refused) {
+          <pc-notice tone="error">{{ refused.title }}</pc-notice>
+        }
+      </div>
+    </form>
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Cancel</button>
+      <button
+        pcButton
+        type="submit"
+        form="add-to-plan"
+        [busy]="planning()"
+        [attr.aria-disabled]="planning() || !ready() || null"
+      >
+        {{ planning() ? 'Planning…' : 'Add to plan' }}
+      </button>
+    </div>
+  </pc-drawer>
+}

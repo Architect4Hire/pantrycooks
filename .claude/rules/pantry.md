@@ -80,6 +80,19 @@ to buy, what to cook this week.
 ## Meal plans
 
 - A weekly plan with breakfast, lunch, dinner and snack slots; eating-out and skip markers add nothing to a list.
+- A week is named by the **Monday** it starts on, and the **page** chooses which (MP-01, RP.5.8,
+  `rp-5-8-meal-plan.md`, PC-459): it is the only part that knows what day it is where the cook is standing, because a
+  household has no time zone of its own. The server refuses anything that is not that week's Monday, or is more than a
+  year either side of this one, on `weekStart`; a household's time zone is the calendar export's to add (MP-12). Every
+  word of a day and a week — "Mon", "Monday", "29 December", the week's label, each meal's name — is the server's, and
+  the page formats no date (PC-463).
+- A planned meal is one recipe in one cell, with the **title and slug Recipes answered** when it was planned (PC-458),
+  as a list line keeps them (PC-415): a recipe that is not public is refused at the door, with the words a list uses. A
+  meal holds several recipes, up to six, and `(household, date, meal, recipe)` is unique, so planning one dinner twice
+  plans one (PC-462). A recipe is planned **from its own page**, at the count and in the system that page was showing;
+  the plan page shows the week, moves a meal by a control rather than a drag (PC-460), and takes one out (PC-464).
+- A change to the plan reaches the household's open pages as a change to a list does (PC-461): `plan`, a fourth notice
+  of RP.5.7's, carrying no content and not even which week, so a page re-reads the week it has open.
 - Building the week's list is **idempotent**.
 - Generated plans and swaps use existing recipes only; every member's allergens are hard constraints checked by code;
   the user accepts a plan before anything reaches a list.

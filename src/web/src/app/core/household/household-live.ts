@@ -10,10 +10,11 @@ import { Observable, Subject } from 'rxjs';
 export interface HouseholdChange {
   /**
    * `list` — something on or about one list; `lists` — one made or deleted; `stores` — a store or an aisle order;
-   * `reconnect` — the connection was away and is back, so whatever happened meanwhile has to be read again. The server
-   * sends the first three; `reconnect` is this service's own, because nobody did it.
+   * `plan` — a recipe planned, moved or taken out of the meal plan (MP-01, RP.5.8); `reconnect` — the connection was
+   * away and is back, so whatever happened meanwhile has to be read again. The server sends the first four;
+   * `reconnect` is this service's own, because nobody did it.
    */
-  readonly change: 'list' | 'lists' | 'stores' | 'reconnect';
+  readonly change: 'list' | 'lists' | 'stores' | 'plan' | 'reconnect';
   readonly listId: string | null;
   /** What this household calls whoever did it, or null where there is nobody left to name. */
   readonly by: string | null;
@@ -38,7 +39,7 @@ export function decodeHouseholdChange(value: unknown): HouseholdChange | null {
   const change = body['change'];
   const listId = body['listId'] ?? null;
   const by = body['by'] ?? null;
-  return (change === 'list' || change === 'lists' || change === 'stores') &&
+  return (change === 'list' || change === 'lists' || change === 'stores' || change === 'plan') &&
     (listId === null || typeof listId === 'string') &&
     (by === null || typeof by === 'string')
     ? { change, listId, by }

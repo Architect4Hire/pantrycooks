@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.Household.Domain.Managers.DataRights;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Household.Domain.Managers.Catalog;
+using PantryCooks.Household.Domain.Managers.MealPlans;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Domain.Managers.Tenancy;
@@ -79,6 +80,9 @@ public sealed class HouseholdDbContext : ServiceDbContext
     /// <summary>What is on them.</summary>
     internal DbSet<ShoppingListLine> ShoppingListLines => Set<ShoppingListLine>();
 
+    /// <summary>What is planned for each meal of each day (MP-01, RP.5.8).</summary>
+    internal DbSet<MealPlanSlot> MealPlanSlots => Set<MealPlanSlot>();
+
     /// <summary>Which accounts are gone. Not filtered: it holds an opaque id and an instant.</summary>
     internal DbSet<HouseholdAccountErasure> HouseholdAccountErasures => Set<HouseholdAccountErasure>();
 
@@ -107,6 +111,7 @@ public sealed class HouseholdDbContext : ServiceDbContext
         modelBuilder.ApplyConfiguration(new StoreConfiguration());
         modelBuilder.ApplyConfiguration(new StoreAisleConfiguration());
         ShoppingListStoreConfiguration.Configure(modelBuilder);
+        modelBuilder.ApplyConfiguration(new MealPlanSlotConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogIngredientConfiguration());
         modelBuilder.ApplyConfiguration(new CatalogAisleConfiguration());
 
@@ -133,6 +138,8 @@ public sealed class HouseholdDbContext : ServiceDbContext
             EnteredHouseholdId != null && store.HouseholdId == EnteredHouseholdId);
         modelBuilder.Entity<StoreAisle>().HasQueryFilter(aisle =>
             EnteredHouseholdId != null && aisle.HouseholdId == EnteredHouseholdId);
+        modelBuilder.Entity<MealPlanSlot>().HasQueryFilter(slot =>
+            EnteredHouseholdId != null && slot.HouseholdId == EnteredHouseholdId);
 
         modelBuilder.Entity<InvitationMade>().HasQueryFilter(made =>
             OwnerAccountId != null && made.AccountId == OwnerAccountId);

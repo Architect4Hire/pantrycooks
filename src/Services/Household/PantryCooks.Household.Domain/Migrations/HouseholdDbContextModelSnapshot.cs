@@ -561,6 +561,63 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.ToTable("InvitationsMade", "household");
                 });
 
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.MealPlans.MealPlanSlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("AddedByAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Meal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecipeSlug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RecipeTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("Servings")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Units")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddedByAccountId");
+
+                    b.HasIndex("HouseholdId", "Date", "Meal", "Position");
+
+                    b.HasIndex("HouseholdId", "Date", "Meal", "RecipeId")
+                        .IsUnique();
+
+                    b.ToTable("MealPlanSlots", "household");
+                });
+
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.ShoppingLists.ShoppingList", b =>
                 {
                     b.Property<Guid>("Id")
@@ -750,6 +807,15 @@ namespace PantryCooks.Household.Domain.Migrations
                 });
 
             modelBuilder.Entity("PantryCooks.Household.Domain.Managers.Households.HouseholdMember", b =>
+                {
+                    b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PantryCooks.Household.Domain.Managers.MealPlans.MealPlanSlot", b =>
                 {
                     b.HasOne("PantryCooks.Household.Domain.Managers.Households.HouseholdRoot", null)
                         .WithMany()

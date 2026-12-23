@@ -1,8 +1,8 @@
 namespace PantryCooks.Household.Domain.Managers.Realtime;
 
 /// <summary>
-/// What a live notice is about (SL-06, NF-05, RP.5.7). Three kinds, because there are three things a page reads: the
-/// list it has open, the household's set of lists, and the household's stores.
+/// What a live notice is about (SL-06, NF-05, RP.5.7). One kind per thing a page reads: the list it has open, the
+/// household's set of lists, the household's stores, and the week of the plan it has open (MP-01, RP.5.8).
 /// </summary>
 public static class HouseholdChangeKinds
 {
@@ -14,6 +14,13 @@ public static class HouseholdChangeKinds
 
     /// <summary>The household's stores and their aisle orders (RP.5.4).</summary>
     public const string Stores = "stores";
+
+    /// <summary>
+    /// The household's meal plan (MP-01, RP.5.8): a recipe planned, moved or taken out. It does not say which week, as
+    /// it does not say which line: a page re-reads the week it has open, and a page open on another week has nothing to
+    /// correct.
+    /// </summary>
+    public const string Plan = "plan";
 }
 
 /// <summary>

@@ -31,7 +31,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * recipe pages and articles show.
  *
  * `households` (AC-02, RP.5.1) is who this account shares with: the library of its households, the page of each, and
- * `households/join`, where an invitation's link leads.
+ * `households/join`, where an invitation's link leads. `households/:slug/meal-plan` (MP-01, RP.5.8) is the week the
+ * household is planning: breakfast, lunch, dinner and snack, every day.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
@@ -95,6 +96,23 @@ const pages: Routes = [
         data: { tone: 'orange' },
         loadComponent: () =>
           import('./features/households/shopping-list.component').then((m) => m.ShoppingListComponent),
+      },
+      {
+        // The household's weekly meal plan (MP-01, RP.5.8): the amber of the planning area. With no week named, the
+        // Monday the cook is in, whose own address the page then takes.
+        path: ':slug/meal-plan',
+        title: 'Meal plan · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { tone: 'amber' },
+        loadComponent: () => import('./features/households/meal-plan.component').then((m) => m.MealPlanComponent),
+      },
+      {
+        // One week of it (MP-01, RP.5.8).
+        path: ':slug/meal-plans/:weekStart',
+        title: 'Meal plan · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { tone: 'amber' },
+        loadComponent: () => import('./features/households/meal-plan.component').then((m) => m.MealPlanComponent),
       },
       {
         path: ':slug',

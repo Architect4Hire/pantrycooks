@@ -319,11 +319,13 @@
         <pc-your-rating-panel [recipeId]="recipe.id" />
         <pc-made-it-panel [recipeId]="recipe.id" />
         <pc-recipe-box-panel [recipeId]="recipe.id" [title]="recipe.title" />
-        <pc-kitchen-panel
-          heading="This week’s plan"
-          purpose="to plan this recipe"
-          signedOut="Sign in to plan this recipe into your week."
-          signedIn="Meal plans aren’t open yet. When they are, you’ll add this recipe to your week from here."
+        <!-- This week's dinners, and this recipe into a day of it (MP-01, RP.5.8), at the count and in the units on
+             screen. -->
+        <pc-plan-panel
+          [recipeId]="recipe.id"
+          [title]="recipe.title"
+          [servings]="scaled() ? shownServings() : null"
+          [units]="converted() ? shownSystem() : null"
         />
         <!-- The lines as they are on screen, at the count and in the units on screen (SL-01, RP.5.2). -->
         <pc-shopping-list-panel

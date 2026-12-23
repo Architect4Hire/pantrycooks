@@ -12,6 +12,7 @@
     <a pcPageHeadBreadcrumb pcBackLink routerLink="/households">Your households</a>
     <div pcPageHeadActions class="pc-actions">
       <a pcButton [routerLink]="['/households', read.slug, 'shopping-list']">Shopping list</a>
+      <a pcButton variant="secondary" [routerLink]="['/households', read.slug, 'meal-plan']">Meal plan</a>
       @if (owner()) {
         <button pcButton variant="secondary" type="button" (click)="startRenaming('household')">Rename</button>
       }

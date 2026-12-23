@@ -1,0 +1,14 @@
+.state,
+.form {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.words {
+  margin: 0;
+}
+
+/* The week's dinners, one row a day: each row is a `pc-plan-day`, which draws itself. */
+.week {
+  margin: 0;
+}

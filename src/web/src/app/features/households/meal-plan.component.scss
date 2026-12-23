@@ -1,0 +1,73 @@
+/* Which week is on screen, above the days: the label between the two ways out of it. */
+.weeks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2) var(--pc-space-4);
+  margin-block-end: var(--pc-space-3);
+}
+
+.week-label {
+  margin: 0;
+  font-weight: 600;
+}
+
+.summary {
+  margin: 0 0 var(--pc-space-3);
+}
+
+/* The day's date under its name, so the card's heading stays the day a cook thinks in. */
+.day-date {
+  margin: 0 0 var(--pc-space-2);
+  font-size: var(--pc-font-size-sm);
+}
+
+/* The four meals of a day, each a row of the card's ruled list. */
+.meals {
+  margin: 0;
+}
+
+.meal-name {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-xs);
+  font-weight: 700;
+  letter-spacing: var(--pc-tracking-kicker);
+  text-transform: uppercase;
+}
+
+.nothing {
+  margin: 0;
+  font-size: var(--pc-font-size-sm);
+}
+
+/* What is planned in one meal: one entry under another, since a meal may hold a main and a pudding. */
+.planned {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--pc-space-2);
+}
+
+.planned-row {
+  display: grid;
+  gap: var(--pc-space-1);
+}
+
+.planned-title {
+  font-weight: 600;
+}
+
+.planned-facts {
+  margin: 0;
+  font-size: var(--pc-font-size-sm);
+}
+
+/* Move and take out, at the row's end; they wrap under the title on a narrow card rather than squeeze it. */
+.planned-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-1);
+}

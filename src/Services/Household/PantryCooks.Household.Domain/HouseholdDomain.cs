@@ -63,6 +63,9 @@ public static class HouseholdDomain
         services.AddScoped<IShoppingListFacade, ShoppingListFacade>();
         services.AddScoped<IShoppingListBusiness, ShoppingListBusiness>();
         services.AddScoped<IShoppingListDataLayer, ShoppingListDataLayer>();
+        services.AddScoped<IMealPlanFacade, MealPlanFacade>();
+        services.AddScoped<IMealPlanBusiness, MealPlanBusiness>();
+        services.AddScoped<IMealPlanDataLayer, MealPlanDataLayer>();
         services.AddScoped<IStoreFacade, StoreFacade>();
         services.AddScoped<IStoreBusiness, StoreBusiness>();
         services.AddScoped<IStoreDataLayer, StoreDataLayer>();

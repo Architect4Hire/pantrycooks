@@ -54,6 +54,12 @@ public static class HouseholdAccountData
         {
             NotExportedBecause = ExportPending,
         },
+        new("MealPlanSlots", AccountErasure.Anonymize,
+            "What a household planned to eat, and when (MP-01, RP.5.8). The plan stays for the people still in the "
+            + "household and loses who planned each meal.")
+        {
+            NotExportedBecause = ExportPending,
+        },
         new("Stores", AccountErasure.NotAccountData,
             "A household's stores (SL-04, RP.5.4): a name its people chose and a version. The household's, names nobody, and "
             + "goes with the household."),

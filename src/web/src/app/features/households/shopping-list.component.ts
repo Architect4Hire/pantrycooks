@@ -330,6 +330,9 @@ export class ShoppingListComponent {
    * because dropping the earlier notice would leave it stale with nothing to correct it.
    */
   private changedElsewhere(change: HouseholdChange): void {
+    // The household's plan is not this page's (MP-01, RP.5.8): nothing here reads it, so there is nothing to re-read.
+    if (change.change === 'plan') return;
+
     const open = this.list()?.id ?? null;
     const everything = change.change === 'reconnect';
 

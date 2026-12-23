@@ -4337,7 +4337,7 @@ from what was asked.
   backplane itself is exercised only by its configuration, not by two running instances, and the gateway's WebSocket
   hop is tested by its route and its token rather than by a socket end to end.
 
-## RP.5.8 Weekly meal plan calendar — MVP
+## RP.5.8 Weekly meal plan calendar — MVP — done
 
 ```text
 SCOPE: A weekly plan with breakfast, lunch, dinner and snack slots; drag or add recipes from anywhere; the "This
@@ -4349,6 +4349,50 @@ UTILIZATION: design-review after implementation.
 BEHAVIOR: Inspect what exists; show the plan model and UI; wait for approval; implement; verify with specs;
 report anything that differs from what was asked.
 ```
+
+- Delivered: one week of a household's plan at `/api/v1/households/{slug}/meal-plans/{weekStart}` — seven days, four
+  meals each — with a recipe planned into a meal, moved and taken out; the plan page at
+  `/app/households/{slug}/meal-plan`, a library of day cards on the amber tone; and the recipe page's **"This week's
+  dinners"** card, which replaces the `pc-kitchen-panel` placeholder RP.1.10 left and plans the recipe into a day at the
+  count and in the units the page is showing. The decisions are in
+  `docs/architecture-decisions/rp-5-8-meal-plan.md` (PC-458..PC-464). The owner was shown the plan model and the UI
+  before implementation and chose on four questions: a planned meal keeps **the title and slug Recipes answered**,
+  rather than the recipe's id alone with its card read from Search (PC-458); **the page names the week**, a Monday the
+  server refuses anything else in place of, rather than giving the household a time zone now (PC-459); a planned recipe
+  **moves by a control**, not by dragging (PC-460); and a change to the plan **reaches the household's open pages**, as
+  a change to a list does (PC-461).
+- The rest: a row is one recipe in one cell and `(household, date, meal, recipe)` is unique, so planning one dinner
+  twice plans one, with no idempotency key at all (PC-462); every word of a day and a week comes down written, because
+  a browser formatting `2026-12-28` reads it as midnight UTC and west of Greenwich draws the day before (PC-463); and
+  planning happens **from a recipe's own page**, which is how MP-01's "from anywhere" is read here, while the plan page
+  shows, moves and takes out (PC-464). Household makes RP.5.2's one hop for it, so a recipe that is not public is
+  refused at the door with the words a shopping list uses.
+- Differs from the prompt: **no dragging** (PC-460), which is the prompt's own word for how a recipe reaches a slot. A
+  "Move" control and a drawer do it instead, by one path for a pointer and a keyboard; it is what this codebase already
+  does for an article's blocks and a store's aisles, and WCAG 2.2's dragging rule requires the single-pointer
+  alternative in any case. Dragging is its own prompt, over a model that already has everywhere to put a meal. And
+  **the plan page carries no recipe picker**: its head links to search, because a second search surface in the
+  signed-in half belongs to MP-04's generated plans.
+- Also: **today is still UTC's** on the server, in the two places it is read — how far ahead a week may be planned, and
+  whether the week's label says its year. A household's time zone is the calendar export's to add (MP-12, RP.8.12),
+  where a reminder fires at an hour; `.claude/rules/pantry.md` now says so. `MealPlanSlots` joins Household's
+  account-data list as `Anonymize`: the plan stays for the people still in the household and loses who planned each
+  meal.
+- Review: `@design-review`, which found no blocker and nine things worth fixing. Taken, each with a spec where one
+  could hold it: today's card **no longer takes `featured`** (a list never features its items), the days head their
+  cards at **level 3**, the **week navigation stays mounted** — it was unmounted under the finger that pressed it, and
+  a week that would not load left no way out — **focus follows a moved meal** to where it landed, a **re-read that
+  failed is said** rather than leaving a removed recipe on screen beside "it is off Monday's dinner", a row with a
+  change on its way is **refused and not only marked**, the plan drawer **does not close mid-write**, and a household
+  whose week could not be read is **not switched to**, with nothing plannable until the cook chooses again. Four
+  findings were not taken, each recorded with its reason in the decision record — the day card's shell, an empty
+  week's empty state, the signed-out card while the session is unknown (which is `pc-kitchen-panel`'s own documented
+  behaviour, shared by every panel beside it), and a discard check on two selects.
+- Verified: Household's **195** tests (22 new) and the platform's **288**; the web's **720** app specs (21 new) and
+  **626** library specs, the page contract, `npm run format:check` and `npm run build` (library, app and SSR); the
+  OpenAPI snapshot regenerated, three paths and five schemas added and nothing existing changed. **Not run:** the live
+  AppHost, as for RP.5.7, so the plan's live notice is exercised by its facade and its recorded transport rather than
+  by two running instances.
 
 ## RP.5.9 Eating-out and skip markers — MVP
 

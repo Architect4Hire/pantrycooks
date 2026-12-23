@@ -1092,11 +1092,11 @@ describe('RecipePageComponent', () => {
 
     it('asks a visitor who is not signed in to sign in for the pantry, the plan and the list', async () => {
       const el = await open();
-      const panels = Array.from(el.querySelectorAll('pc-kitchen-panel, pc-shopping-list-panel'));
+      const panels = Array.from(el.querySelectorAll('pc-kitchen-panel, pc-plan-panel, pc-shopping-list-panel'));
 
       expect(panels.map((p) => text(p.querySelector('h2')))).toEqual([
         'From your pantry',
-        'This week’s plan',
+        'This week’s dinners',
         'Shopping list',
       ]);
       for (const panel of panels) {

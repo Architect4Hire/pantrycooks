@@ -60,8 +60,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   then, where our own kitchen has cooked it, a "From our test kitchen" card with the tester's notes (RP.4.2), the
   diet and allergen labels, a "Where to buy" card of affiliate links where any are for what the recipe uses (RP.4.6),
   at most two ads — after "About this recipe" and at the foot of the column (RP.4.7) — and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
-  check-ins, each picture opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", this week's plan, the shopping list and
-  "Use it up". `index.html` in the mockups is the reference.
+  check-ins, each picture opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", **"This week's dinners"** — seven `pc-plan-day` rows and a drawer
+  that plans this recipe into a day and a meal, at the count and in the units on screen (MP-01, RP.5.8) — the shopping
+  list and "Use it up". `index.html` in the mockups is the reference.
 - **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
   time, diet, allergens, cuisine, course, equipment, difficulty), active filter tokens, sort, a `ul[pcCardGrid]` of
   `pc-recipe-card`, and "Show more". Every facet value carries the count the server worked out for it, 0 included; the
@@ -93,7 +94,12 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   detail page at reading width — its people, the owner's invitations, the way out — where a change that takes somebody out,
   hands over or leaves asks first, in place; and `/app/households/join`, where an invitation's link leads, is a flow of one
   step. That page has no guard and holds the token in memory, so the token is never in an address a server is sent.
-- **Meal plan** is a library of days; plan generation is a flow.
+- **Meal plan** is a library of days (MP-01, RP.5.8): `/app/households/{slug}/meal-plan` opens the Monday the cook is
+  in at its own address, `…/meal-plans/{weekStart}` is one week, and the week is seven `pc-topic-card`s in a
+  `ul[pcCardGrid]`, each holding breakfast, lunch, dinner and snack as a ruled list, today's the page's one `featured`
+  card. A planned recipe links to it, says the count it is planned for and who planned it, and carries **Move** — a
+  drawer picking a day and a meal, never a drag (PC-460) — and a remove. The week's own words are the server's
+  (PC-463). It is live on the household's own connection (RP.5.7). Plan generation is a flow (MP-04).
 - **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
 - **An article** (`/articles/:slug`, RP.4.4) is a detail page at reading width: the page head with the title and the
   standfirst, the names under it (each a link only where that contributor's page is published), then the blocks the

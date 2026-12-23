@@ -45,6 +45,7 @@ import { PreferencesApiService } from '../../services/preferences-api.service';
 import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService, unitsParam } from '../../services/recipes-api.service';
 import { SessionService } from '../../services/session.service';
 import { KitchenPanelComponent } from './kitchen-panel.component';
+import { PlanPanelComponent } from './plan-panel.component';
 import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
 import { ShoppingListPanelComponent } from './shopping-list-panel.component';
 import { MadeItPanelComponent } from './made-it-panel.component';
@@ -132,6 +133,7 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     IngredientChecklistComponent,
     TimersTrayComponent,
     KitchenPanelComponent,
+    PlanPanelComponent,
     RecipeBoxPanelComponent,
     ShoppingListPanelComponent,
     MadeItPanelComponent,

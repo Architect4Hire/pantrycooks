@@ -169,7 +169,7 @@ public class BulkOperationBoundaryTests
     /// <summary>Each file, how many times it does it, and why. The count is what makes one more a reviewed change.</summary>
     public static readonly IReadOnlyDictionary<string, (int Times, string Why)> Exemptions = new Dictionary<string, (int, string)>(StringComparer.Ordinal)
     {
-        ["HouseholdErasureDataLayer.cs"] = (10, "Erasure: the person was in several households, and nobody is asking."),
+        ["HouseholdErasureDataLayer.cs"] = (11, "Erasure: the person was in several households, and nobody is asking."),
         ["HouseholdDataLayer.cs"] = (1,
             "Whether one named account has its personal household, which a consumer asks with no caller at all."),
         ["InvitationDataLayer.cs"] = (5,

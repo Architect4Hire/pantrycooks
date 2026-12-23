@@ -47,7 +47,8 @@ directly.
   limit), `/api/v1/affiliates` (RP.4.6, the affiliate links a recipe or an article shows, anonymous and on
   the public-read limit) and `/api/v1/admin/commerce` (RP.4.6, the desk's affiliate links, and `PlatformAdmin`'s read of
   this service's admin audit log, on the account limit) → Commerce; `/api/v1/households/{slug}/grocery` → Commerce;
-  `/api/v1/households/**` and `/api/v1/me/household-invitations` (RP.5.1, an invitation from the side of the person who
+  `/api/v1/households/**` (RP.5.8's `…/meal-plans/{weekStart}`, the week a household is planning, among them) and
+  `/api/v1/me/household-invitations` (RP.5.1, an invitation from the side of the person who
   holds it, whose token is always in the body) → Household, both on the account limit; `/api/v1/me/billing` → Commerce; `/api/v1/me/notifications` → Notifications;
   `/api/v1/me/preferences`, `/api/v1/me/consent`, `/api/v1/me/data-exports`, `/api/v1/account/**` → Identity
   (`/api/v1/account/consent-policy`, which every visitor's banner reads, on the public-read limit);
