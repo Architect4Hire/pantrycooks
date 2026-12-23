@@ -162,6 +162,12 @@ public static class MealPlanLimits
     /// </summary>
     public const int Weeks = 53;
 
+    /// <summary>
+    /// How many planned recipes one build of the week's list reads (MP-02, RP.5.10). More than any week a household
+    /// cooks, and a bound on the reads one press makes of Recipes.
+    /// </summary>
+    public const int MaxRecipesInOneBuild = 40;
+
     public const int RecipeTitle = 200;
 
     public const int RecipeSlug = 200;

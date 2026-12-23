@@ -289,6 +289,9 @@ internal sealed class FakeRecipes : IRecipeShoppingGateway
 
     public void Unpublish(Guid recipeId) => recipes.Remove(recipeId);
 
+    /// <summary>Puts a recipe back as it was: a service that could not be read answering again.</summary>
+    public void Restore(Recipes.Contracts.RecipeShoppingV1 recipe) => recipes[recipe.RecipeId] = recipe;
+
     /// <summary>
     /// A line as Recipes would answer it: its amount's leading figure is its quantity ("480 ml" is 480), and a count is
     /// plain only when the test says so (RP.5.3).
@@ -308,6 +311,19 @@ internal sealed class FakeRecipes : IRecipeShoppingGateway
             Next is { } status ? new RecipeRead(status)
             : recipes.TryGetValue(recipeId, out var recipe) ? new RecipeRead(RecipeReadStatus.Found, RecipeShoppingGateway.Map(recipe))
             : new RecipeRead(RecipeReadStatus.NotFound));
+    }
+
+    /// <summary>As the real gateway reads a week's planned recipes (RP.5.10): each one, in the order it was asked for.</summary>
+    public async Task<IReadOnlyList<RecipeRead>> ReadManyAsync(
+        IReadOnlyList<RecipeToRead> recipes, CancellationToken cancellationToken)
+    {
+        var reads = new List<RecipeRead>();
+        foreach (var recipe in recipes)
+        {
+            reads.Add(await ReadAsync(recipe.RecipeId, recipe.Servings, recipe.Units, cancellationToken));
+        }
+
+        return reads;
     }
 }
 

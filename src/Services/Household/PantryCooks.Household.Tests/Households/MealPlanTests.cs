@@ -6,6 +6,7 @@ using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Household.Domain.Managers.MealPlans;
 using PantryCooks.Household.Domain.Managers.Realtime;
+using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Tests.Support;
 using PantryCooks.Recipes.Contracts;
 using static PantryCooks.Household.Tests.Support.HouseholdHost;
@@ -91,6 +92,31 @@ public sealed class MealPlanTests : IAsyncLifetime
     private Task<OperationResult<MealPlanWeekServiceModel>> MarkAsync(
         Guid account, string household, DateOnly? date, string? meal, string? marker) =>
         In(account, household, plans => plans.MarkAsync(Week, new MarkMealViewModel(date, meal, marker), None));
+
+    /// <summary>Builds the week into a list, as a press of the button does. Answers the build and whether it replayed.</summary>
+    private async Task<(OperationResult<BuiltFromPlanServiceModel> Result, bool Replayed)> BuildAsync(
+        Guid account, string household, Guid? listId, string? key = null, string? week = null) =>
+        await host.AsAsync(account, async provider =>
+        {
+            var entered = await provider.GetRequiredService<IHouseholdAccessFacade>().EnterAsync(household, None);
+            if (!entered.Succeeded)
+            {
+                return (OperationResult<BuiltFromPlanServiceModel>.Failure(entered.Error!), false);
+            }
+
+            var built = await provider.GetRequiredService<IMealPlanFacade>().BuildListAsync(
+                week ?? Week, new BuildListFromPlanViewModel(listId), key, None);
+            return (built.Result, built.Replayed);
+        });
+
+    /// <summary>The household's first list, made the first time anybody asks for its lists.</summary>
+    private async Task<Guid> ListAsync(Guid account, string household) =>
+        Succeeded(await host.InAsync(account, household, provider =>
+            provider.GetRequiredService<IShoppingListFacade>().ListsAsync(None))).Lists[0].Id;
+
+    private async Task<ShoppingListServiceModel> ReadListAsync(Guid account, string household, Guid listId) =>
+        Succeeded(await host.InAsync(account, household, provider =>
+            provider.GetRequiredService<IShoppingListFacade>().GetAsync(listId, None)));
 
     private Task<OperationResult> RemoveAsync(Guid account, string household, Guid slotId) =>
         host.InAsync(account, household, provider =>
@@ -742,6 +768,214 @@ public sealed class MealPlanTests : IAsyncLifetime
             Succeeded(again.Result).Warnings.Select(warning => warning.Message));
         Assert.Empty(await host.RowsAsync<MealPlanMarker>());
         Assert.Single(await host.RowsAsync<MealPlanSlot>());
+    }
+
+    // --- The week's list (MP-02, RP.5.10) ------------------------------------------------------------------------
+
+    /// <summary>A recipe whose lines a build can put on a list: one optional, which a build leaves off.</summary>
+    private RecipeShoppingV1 Traybake() => host.Recipes.Publish(
+        "Chicken traybake",
+        FakeRecipes.Line("480 ml stock", "480 ml", "Stock", unit: "ml"),
+        FakeRecipes.Line("2 onions", "2", "Onion", plainCount: true),
+        FakeRecipes.Line("chives, to garnish", "1", "Chives", optional: true));
+
+    [Fact]
+    public async Task The_weeks_plan_is_built_into_a_list_as_the_lines_its_recipes_ask_for()
+    {
+        var listId = await ListAsync(robert, slug);
+        var traybake = Traybake();
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, traybake.RecipeId, servings: 6, units: "metric"));
+        Succeeded(await PlanAsync(robert, slug, Monday.AddDays(2), MealPlanMeals.Lunch, Gnocchi().RecipeId));
+
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        // Two recipes, and the optional line left off as a recipe's own page leaves it off (PC-417).
+        Assert.Equal(2, built.Recipes);
+        Assert.Equal(3, built.Added);
+        Assert.Equal(0, built.AlreadyThere);
+        Assert.Empty(built.Warnings);
+        Assert.Equal(listId, built.List.Id);
+        Assert.DoesNotContain(built.List.Lines, line => line.Label.Contains("hives", StringComparison.Ordinal));
+
+        // Each line says the recipe it came from, so the list reads as RP.5.2's own adds do.
+        Assert.Equal(["Chicken traybake", "Sheet-pan gnocchi"], built.List.Recipes.Select(recipe => recipe.Title).Order());
+
+        // And Recipes was asked at the count and in the system each was planned at (PC-471).
+        Assert.Contains((traybake.RecipeId, 6, "metric"), host.Recipes.Reads);
+    }
+
+    [Fact]
+    public async Task Building_the_same_week_twice_does_not_double_the_list()
+    {
+        var listId = await ListAsync(robert, slug);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+
+        var first = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+        var again = Succeeded((await BuildAsync(sam, slug, listId)).Result);
+
+        Assert.Equal(2, first.Added);
+        Assert.Equal(0, again.Added);
+        Assert.Equal(2, again.AlreadyThere);
+
+        // The list holds one of each line, however many times the button was pressed, by whoever pressed it.
+        Assert.Equal(2, again.List.Lines.Count);
+        Assert.Equal(2, (await host.RowsAsync<ShoppingListLine>()).Count);
+
+        // And a third press, after another recipe is planned, adds only what is new.
+        Succeeded(await PlanAsync(robert, slug, Monday.AddDays(1), MealPlanMeals.Dinner, Gnocchi().RecipeId));
+        var third = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+        Assert.Equal(1, third.Added);
+        Assert.Equal(2, third.AlreadyThere);
+        Assert.Equal(3, third.List.Lines.Count);
+    }
+
+    [Fact]
+    public async Task A_retry_with_the_same_key_answers_the_first_build_and_writes_nothing_more()
+    {
+        var listId = await ListAsync(robert, slug);
+        const string key = "0199b0d0-3333-7000-8000-00000000abcd";
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+
+        var first = await BuildAsync(robert, slug, listId, key);
+        var again = await BuildAsync(robert, slug, listId, key);
+
+        Assert.False(first.Replayed);
+        Assert.True(again.Replayed);
+        Assert.Equal(Succeeded(first.Result).Added, Succeeded(again.Result).Added);
+        Assert.Equal(2, (await host.RowsAsync<ShoppingListLine>()).Count);
+
+        // One build is one funnel event and one notice; a replay is neither.
+        Assert.Single(host.Live.Told, told => told.Notice.Change == HouseholdChangeKinds.List);
+    }
+
+    [Fact]
+    public async Task One_recipe_planned_for_two_meals_buys_for_both()
+    {
+        var listId = await ListAsync(robert, slug);
+        var traybake = Traybake();
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, traybake.RecipeId));
+        Succeeded(await PlanAsync(robert, slug, Monday.AddDays(3), MealPlanMeals.Lunch, traybake.RecipeId));
+
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        // Two planned meals, so two lots of its lines — and the list adds them up into one thing to buy (RP.5.3).
+        Assert.Equal(4, built.Added);
+        var stock = Assert.Single(built.List.Items, item => item.Name == "Stock");
+        Assert.Equal("960 ml", Assert.Single(stock.Entries).Amount);
+        Assert.Equal(2, Assert.Single(stock.Entries).From.Count);
+
+        // And pressing again still adds nothing.
+        Assert.Equal(0, Succeeded((await BuildAsync(robert, slug, listId)).Result).Added);
+    }
+
+    [Fact]
+    public async Task A_meal_the_household_is_not_cooking_puts_nothing_on_the_list()
+    {
+        var listId = await ListAsync(robert, slug);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+        Succeeded(await MarkAsync(robert, slug, Monday.AddDays(1), MealPlanMeals.Dinner, MealMarkers.EatingOut));
+        Succeeded(await MarkAsync(robert, slug, Monday.AddDays(2), MealPlanMeals.Dinner, MealMarkers.Skipped));
+
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        // The restriction, which holds because a marked meal has no recipes in it at all (PC-469).
+        Assert.Equal(1, built.Recipes);
+        Assert.Equal(2, built.Added);
+    }
+
+    [Fact]
+    public async Task A_recipe_that_could_not_be_read_is_left_out_and_said_and_the_rest_still_reaches_the_list()
+    {
+        var listId = await ListAsync(robert, slug);
+        var traybake = Traybake();
+        var gnocchi = Gnocchi();
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, traybake.RecipeId));
+        Succeeded(await PlanAsync(robert, slug, Monday.AddDays(1), MealPlanMeals.Dinner, gnocchi.RecipeId));
+
+        // Recipes has forgotten the second one by the time the list is built.
+        host.Recipes.Unpublish(gnocchi.RecipeId);
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        Assert.Equal(1, built.Recipes);
+        Assert.Equal(2, built.Added);
+        var warning = Assert.Single(built.Warnings);
+        Assert.Equal("listId", warning.Path);
+        Assert.Contains("Sheet-pan gnocchi", warning.Message, StringComparison.Ordinal);
+
+        // Nothing of it was written, so a build once Recipes answers again picks it up.
+        host.Recipes.Restore(gnocchi);
+        var after = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+        Assert.Empty(after.Warnings);
+        Assert.Equal(1, after.Added);
+        Assert.Equal(2, after.AlreadyThere);
+    }
+
+    [Fact]
+    public async Task A_week_whose_recipes_cannot_be_read_at_all_builds_nothing_and_says_so()
+    {
+        var listId = await ListAsync(robert, slug);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+        host.Recipes.Next = RecipeReadStatus.Unavailable;
+
+        Refused((await BuildAsync(robert, slug, listId)).Result, MealPlanErrorCodes.NothingToBuildWith);
+
+        host.Recipes.Next = null;
+        Assert.Empty(await host.RowsAsync<ShoppingListLine>());
+    }
+
+    [Fact]
+    public async Task A_week_with_nothing_planned_builds_nothing_and_is_not_a_refusal()
+    {
+        var listId = await ListAsync(robert, slug);
+
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        Assert.Equal(0, built.Added);
+        Assert.Equal(0, built.Recipes);
+        Assert.Empty(built.List.Lines);
+        Assert.Empty(host.Recipes.Reads);
+    }
+
+    [Fact]
+    public async Task A_build_names_a_list_of_this_household_or_none_at_all()
+    {
+        var theirs = await host.SharedAsync(alex, "The Other House", "Alex");
+        var ours = await ListAsync(robert, slug);
+        var theirList = await ListAsync(alex, theirs);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+
+        Refused((await BuildAsync(robert, slug, null)).Result, MealPlanErrorCodes.Invalid, "listId");
+        Refused((await BuildAsync(robert, slug, theirList)).Result, ShoppingListErrorCodes.ListNotFound);
+
+        // Nothing was written anywhere, and the other household's own week builds nothing of ours.
+        Assert.Empty(await host.RowsAsync<ShoppingListLine>());
+        Assert.Equal(0, Succeeded((await BuildAsync(alex, theirs, theirList)).Result).Added);
+        Assert.Equal(2, Succeeded((await BuildAsync(robert, slug, ours)).Result).Added);
+    }
+
+    [Fact]
+    public async Task A_line_taken_off_the_list_comes_back_on_the_next_build_and_a_ticked_one_does_not()
+    {
+        var listId = await ListAsync(robert, slug);
+        Succeeded(await PlanAsync(robert, slug, Monday, MealPlanMeals.Dinner, Traybake().RecipeId));
+        var built = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        // One line ticked off as bought, one taken off the list altogether.
+        var ticked = built.List.Lines[0];
+        var removed = built.List.Lines[1];
+        Succeeded(await host.InAsync(robert, slug, provider => provider.GetRequiredService<IShoppingListFacade>()
+            .CheckAsync(listId, ticked.Id, new CheckShoppingLineViewModel(true), None)));
+        Assert.True((await host.InAsync(robert, slug, provider => provider.GetRequiredService<IShoppingListFacade>()
+            .RemoveAsync(listId, removed.Id, None))).Succeeded);
+
+        var again = Succeeded((await BuildAsync(robert, slug, listId)).Result);
+
+        // The plan still asks for what was taken off, so it comes back; what is still on the list, ticked or not,
+        // is not added again (PC-473).
+        Assert.Equal(1, again.Added);
+        Assert.Equal(1, again.AlreadyThere);
+        Assert.Equal(2, again.List.Lines.Count);
+        Assert.Single(again.List.Lines, line => line.Checked);
     }
 
     /// <summary>An outcome and whether it was a replay, carried out of a scope the host closes.</summary>

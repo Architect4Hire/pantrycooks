@@ -42,6 +42,14 @@ public interface IMealPlanFacade
     /// </summary>
     Task<OperationResult<MealPlanWeekServiceModel>> MarkAsync(
         string? weekStart, MarkMealViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Builds the week's plan into one of the household's shopping lists (MP-02, RP.5.10). With an
+    /// <c>Idempotency-Key</c>, a retry answers the first; without one, the build itself adds nothing it has added
+    /// before, so pressing twice does not double the list.
+    /// </summary>
+    Task<IdempotentOutcome<BuiltFromPlanServiceModel>> BuildListAsync(
+        string? weekStart, BuildListFromPlanViewModel input, string? idempotencyKey, CancellationToken cancellationToken);
 }
 
 internal sealed class MealPlanFacade(
@@ -54,6 +62,8 @@ internal sealed class MealPlanFacade(
 {
     /// <summary>The operation name an idempotency key is kept under.</summary>
     internal const string PlanOperation = "household.meal_plan.plan_recipe";
+
+    internal const string BuildListOperation = "household.meal_plan.build_list";
 
     public Task<OperationResult<MealPlanWeekServiceModel>> WeekAsync(string? weekStart, CancellationToken cancellationToken) =>
         plans.WeekAsync(weekStart, cancellationToken);
@@ -98,6 +108,40 @@ internal sealed class MealPlanFacade(
     // A mark is nothing a model or a figure is drawn from, so nothing of it is recorded in the funnel: there is no
     // event for it in the catalogue, and a page's own screen is not a thing the server may invent one from
     // (.claude/rules/analytics.md).
+    public async Task<IdempotentOutcome<BuiltFromPlanServiceModel>> BuildListAsync(
+        string? weekStart, BuildListFromPlanViewModel input, string? idempotencyKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        var scope = Entered();
+        var outcome = await idempotent.ExecuteAsync(
+            new IdempotentCommand(
+                scope.AccountId.ToString(),
+                scope.HouseholdId,
+                BuildListOperation,
+                idempotencyKey,
+                new { weekStart, input.ListId },
+                KeyRequired: false),
+            ct => plans.BuildListAsync(weekStart, input, ct),
+            cancellationToken).ConfigureAwait(false);
+
+        // One build is one funnel event, and a replay is not another (NF-11); a build that added nothing is not one
+        // either, because nothing reached the list. The notice is the list's, since that is what changed.
+        if (outcome is { Replayed: false, Result.Succeeded: true } && outcome.Result.Value.Added > 0)
+        {
+            analytics.Record(AnalyticsEventNames.ListLinesAdded, fields => fields
+                .Count("lineCount", outcome.Result.Value.Added)
+                .Choice("origin", "plan"));
+            await live.Quietly(
+                scope.HouseholdId,
+                new HouseholdLiveNotice(HouseholdChangeKinds.List, outcome.Result.Value.List.Id, scope.DisplayName),
+                logger,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return outcome;
+    }
+
     public Task<OperationResult<MealPlanWeekServiceModel>> MarkAsync(
         string? weekStart, MarkMealViewModel input, CancellationToken cancellationToken) =>
         AnnouncedAsync(() => plans.MarkAsync(weekStart, input, cancellationToken), cancellationToken);

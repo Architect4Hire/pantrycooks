@@ -140,7 +140,7 @@ internal sealed class ShoppingListBusiness(
         var keep = chosen.ToHashSet();
         var added = recipe.Lines
             .Where(line => keep.Contains(line.LineId))
-            .Select((line, index) => ToLine(line, recipe, listId, scope, now.AddTicks(index)))
+            .Select((line, index) => ShoppingListLines.From(line, recipe, listId, scope, now.AddTicks(index)))
             .ToList();
 
         switch (await lists.AddAsync(listId, added, cancellationToken).ConfigureAwait(false))
@@ -212,7 +212,7 @@ internal sealed class ShoppingListBusiness(
             ListId = listId,
             Label = text,
             IngredientKey = ingredient?.Key,
-            IngredientName = ingredient is { Name: var name } ? Cut(name, ShoppingListLimits.IngredientName) : null,
+            IngredientName = ingredient is { Name: var name } ? ShoppingListLines.Cut(name, ShoppingListLimits.IngredientName) : null,
             AddedAt = now,
             AddedByAccountId = scope.AccountId,
         };
@@ -386,47 +386,6 @@ internal sealed class ShoppingListBusiness(
             ["lineIds"] = [$"Say which lines: at least one, and at most {ShoppingListLimits.MaxLines}."],
         });
 
-    /// <summary>
-    /// What the list keeps of one recipe line (PC-415). A name with an amount when Recipes gave both — "960 ml · Milk",
-    /// leaving "warmed" and the like to the recipe, since a shop sells milk; otherwise the whole line, because its amount
-    /// is in its words and a name alone would lose it.
-    /// </summary>
-    private static ShoppingListLine ToLine(
-        RecipeLineForList line, RecipeForList recipe, Guid listId, HouseholdScope scope, DateTimeOffset at)
-    {
-        var name = line.IngredientName ?? line.Item;
-        var named = line.Amount is not null && !string.IsNullOrWhiteSpace(name);
-        var plain = named && line.PlainCount;
-
-        return new ShoppingListLine
-        {
-            Id = Guid.CreateVersion7(at),
-            HouseholdId = scope.HouseholdId,
-            ListId = listId,
-            Label = Cut(named ? name! : line.Shown, ShoppingListLimits.Label),
-            Amount = named ? Cut(line.Amount!, ShoppingListLimits.Amount) : null,
-            QuantityKind = named ? line.QuantityKind : null,
-            Numerator = named ? line.Numerator : null,
-            Denominator = named ? line.Denominator : null,
-            HighNumerator = named ? line.HighNumerator : null,
-            HighDenominator = named ? line.HighDenominator : null,
-            Unit = named ? line.Unit : null,
-            IngredientKey = line.IngredientKey,
-            IngredientName = line.IngredientKey is null || string.IsNullOrWhiteSpace(name)
-                ? null
-                : Cut(name, ShoppingListLimits.IngredientName),
-            PlainCount = plain && (line.CountWord is null || line.CountWord.Length <= ShoppingListLimits.CountWord),
-            CountWord = plain && line.CountWord is { Length: <= ShoppingListLimits.CountWord } word ? word : null,
-            RecipeId = recipe.RecipeId,
-            RecipeLineId = line.LineId,
-            RecipeTitle = Cut(recipe.Title, 200),
-            RecipeSlug = Cut(recipe.Slug, 200),
-            AddedAt = at,
-            AddedByAccountId = scope.AccountId,
-        };
-    }
-
-    private static string Cut(string words, int most) => words.Length <= most ? words : words[..most];
 
     /// <summary>
     /// The list as a cook reads it (RP.5.3), each item in its ingredient's aisle and the aisles in the order its store walks

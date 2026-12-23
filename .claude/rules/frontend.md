@@ -101,7 +101,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   drawer picking a day and a meal, never a drag (PC-460) — and a remove. A meal with nothing planned in it carries one
   `pc-menu-select` instead — Nothing planned, Eating out, Skipped (MP-13, RP.5.9, PC-468) — named for the meal it is
   about; a meal that holds recipes carries none, because taking them out comes first (PC-466). The week's own words are
-  the server's (PC-463). It is live on the household's own connection (RP.5.7). Plan generation is a flow (MP-04).
+  the server's (PC-463). One action builds the week into a shopping list, picking which list in a drawer and saying what
+  the build came to in the server's own figures (MP-02, RP.5.10). It is live on the household's own connection
+  (RP.5.7). Plan generation is a flow (MP-04).
 - **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
 - **An article** (`/articles/:slug`, RP.4.4) is a detail page at reading width: the page head with the title and the
   standfirst, the names under it (each a link only where that contributor's page is published), then the blocks the

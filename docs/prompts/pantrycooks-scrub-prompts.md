@@ -4442,7 +4442,7 @@ anything that differs from what was asked.
   move answering that shape too. **Not run:** the live AppHost, as for RP.5.7 and RP.5.8, and so no test shows the
   household row lock is what keeps marking and planning the same cell apart.
 
-## RP.5.10 Build the week's list from the plan — MVP
+## RP.5.10 Build the week's list from the plan — MVP — done
 
 ```text
 SCOPE: One action turns the week's plan into shopping list lines (minus pantry stock once SL-03 ships).
@@ -4453,6 +4453,36 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the build rule; wait for approval; implement; verify with an idempotency
 test; report anything that differs from what was asked.
 ```
+
+- Delivered: one action at `POST /api/v1/households/{slug}/meal-plans/{weekStart}/shopping-list` that puts every
+  recipe planned in the week on one of the household's lists — each one's lines as Recipes works them out at the count
+  and in the system it was planned at, the lines its author did not mark optional — and the plan page's "Build the
+  shopping list" button, which picks the list in a drawer and says what the build came to. The decisions are in
+  `docs/architecture-decisions/rp-5-10-build-list-from-plan.md` (PC-471..PC-476). The owner was shown the build rule
+  before implementation and chose on four questions: **one read of Recipes per planned recipe**, four at a time, rather
+  than a batch read added to Recipes (PC-471); a line remembers **the planned meal it was built from**, which is what a
+  second build sees (PC-472); a line the cook took off **comes back** on the next build (PC-473); and the plan page gets
+  **the button** as well as the endpoint (PC-474).
+- The restriction holds in the database: `ShoppingListLines.PlanSlotId` with a unique index on
+  `(household, list, planned meal, recipe line)`, and the skipping done inside the transaction that writes, under the
+  household's row lock. So pressing twice adds nothing, **and** a recipe planned for two meals buys for both — the
+  two halves of "idempotent" that pull against each other. A marked meal contributes nothing because it holds no
+  recipes (PC-469), so the restriction needed no code of its own.
+- Also: "what a list keeps of one recipe line" (PC-415) moved into `Managers/ShoppingLists/ShoppingListLines`, so a
+  cook's own add and a week's build read one copy of it rather than two (PC-304's rule); `MealPlanBusiness` asks
+  `ShoppingListBusiness` for the list as a cook reads it, recorded in `.claude/rules/backend.md` as a reviewed pair
+  (PC-475); and a recipe that could not be read is left out and named in `warnings`, the third such warning in
+  PantryCooks (PC-476).
+- Differs from the prompt: **the button**. The constraint names `backend.md`, `api-contract.md` and the `add-endpoint`
+  skill, and not the frontend rules, unlike RP.5.8's and RP.5.9's; the owner chose to have it rather than ship an
+  action nobody could take, since MP-02 has no later prompt. Also, as the scope itself says, **nothing is subtracted
+  for pantry stock** — SL-03 (RP.6.6) is where that arrives.
+- Review: `@test-gap-analyzer`, as the prompt asks.
+- Verified: Household's **225** tests (10 new, the idempotency test the prompt asks for among them) and the platform's
+  **288**; the web's **730** app specs (3 new) and **626** library specs, the page contract, `npm run format:check` and
+  `npm run build`; the OpenAPI snapshot regenerated — one path and two schemas added, nothing existing changed.
+  **Not run:** the live AppHost, as for RP.5.7 through RP.5.9, so the fan-out runs against the test host's gateway and
+  the unique index behind the idempotency is a fact about the migration rather than something the SQLite suite races.
 
 ## RP.5.11 MVP release audit — MVP
 

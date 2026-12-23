@@ -78,3 +78,9 @@
   align-items: center;
   gap: var(--pc-space-1);
 }
+
+/* The build drawer's own form: one choice and one sentence. */
+.build {
+  display: grid;
+  gap: var(--pc-space-3);
+}

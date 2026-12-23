@@ -88,7 +88,9 @@ tests/
   every canonical ingredient, a page at a time (RP.1.8), from Catalog when it starts, to backfill the projections
   their events keep; Search reading the same from Catalog, and Recipes' published recipes while its copy is empty
   (RP.1.13, PC-179); Household reading a recipe's lines as the cook's page showed them, when a cook adds them to a shopping list
-(SL-01, RP.5.2, PC-414) and the same read for the title and slug of a recipe planned into a meal (MP-01, RP.5.8, PC-458); Household reading Catalog's aisles and ingredients when it starts, for the aisle a shopping list
+(SL-01, RP.5.2, PC-414), the same read for the title and slug of a recipe planned into a meal (MP-01, RP.5.8, PC-458),
+and that read once per planned recipe — four at a time, a fan-out of the one hop and never a chain — when a week's plan
+is built into a list (MP-02, RP.5.10, PC-471); Household reading Catalog's aisles and ingredients when it starts, for the aisle a shopping list
   puts each line in (SL-04, RP.5.4, PC-430); Commerce reading Catalog's equipment and ingredients when it starts, for what
   an affiliate link is for (RP.4.6); Community reading Recipes' published recipes when it starts, to fill the copy a rating is
   allowed against (RP.3.7, PC-327); Editorial reading which recipe a slug names, for the test kitchen's desk, when a

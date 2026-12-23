@@ -2,7 +2,16 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Outcome } from '../models/account.models';
-import { Meal, MealMarker, MealPlanWeek, Planned, decodeMealPlanWeek, decodePlanned } from '../models/meal-plan.models';
+import {
+  BuiltFromPlan,
+  Meal,
+  MealMarker,
+  MealPlanWeek,
+  Planned,
+  decodeBuiltFromPlan,
+  decodeMealPlanWeek,
+  decodePlanned,
+} from '../models/meal-plan.models';
 import { anyBody, call } from './gateway-call';
 
 const plans = (slug: string): string => `/api/v1/households/${encodeURIComponent(slug)}/meal-plans`;
@@ -63,6 +72,21 @@ export class MealPlansApiService {
     marker: MealMarker | null,
   ): Promise<Outcome<MealPlanWeek>> {
     return call(this.http.put<unknown>(`${week(slug, weekStart)}/markers`, { date, meal, marker }), decodeMealPlanWeek);
+  }
+
+  /**
+   * Builds the week's plan into one of the household's lists (MP-02, RP.5.10). `key` is the press's own: a retry with
+   * the same key answers the first build, and the build itself adds nothing it has added before.
+   */
+  buildList(slug: string, weekStart: string, listId: string, key: string): Promise<Outcome<BuiltFromPlan>> {
+    return call(
+      this.http.post<unknown>(
+        `${week(slug, weekStart)}/shopping-list`,
+        { listId },
+        { headers: new HttpHeaders({ 'Idempotency-Key': key }) },
+      ),
+      decodeBuiltFromPlan,
+    );
   }
 
   remove(slug: string, weekStart: string, slotId: string): Promise<Outcome<true>> {

@@ -83,6 +83,14 @@ public sealed class ShoppingListLine : IHouseholdOwned
 
     public string? RecipeSlug { get; set; }
 
+    /// <summary>
+    /// The planned meal this line was built from (MP-02, RP.5.10), or null when a cook added the recipe from its own
+    /// page or typed the line. It is what makes building the week's list twice add it once: one line per planned meal
+    /// per recipe line, which the database holds to (PC-472). A recipe planned for two meals buys for both, because
+    /// those are two planned meals.
+    /// </summary>
+    public Guid? PlanSlotId { get; set; }
+
     public DateTimeOffset AddedAt { get; set; }
 
     /// <summary>Who added it. Read by nobody yet; who-added attribution is SL-06's (RP.5.7).</summary>
@@ -159,6 +167,14 @@ internal sealed class ShoppingListLineConfiguration : IEntityTypeConfiguration<S
         builder.HasOne<HouseholdRoot>().WithMany().HasForeignKey(line => line.HouseholdId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ShoppingList>().WithMany().HasForeignKey(line => line.ListId).OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(line => new { line.HouseholdId, line.ListId, line.AddedAt });
+
+        // One line per planned meal per recipe line (MP-02, RP.5.10): building the week twice builds it once, in the
+        // database and not only in the code above it. Only of the lines a build wrote; every other line has no plan.
+        builder.HasIndex(line => new { line.HouseholdId, line.ListId, line.PlanSlotId, line.RecipeLineId })
+            .IsUnique()
+            .HasFilter("[PlanSlotId] IS NOT NULL AND [RecipeLineId] IS NOT NULL");
+
+        builder.HasIndex(line => line.PlanSlotId);
         builder.HasIndex(line => line.ListId);
         builder.HasIndex(line => line.AddedByAccountId);
         builder.HasIndex(line => line.CheckedByAccountId);

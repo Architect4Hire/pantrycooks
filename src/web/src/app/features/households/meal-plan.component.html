@@ -7,6 +7,9 @@
   "
 >
   <a pcPageHeadBreadcrumb pcBackLink [routerLink]="['/households', slug]">{{ householdName() || 'Household' }}</a>
+  @if (listChoices().length > 0) {
+    <button pcPageHeadActions pcButton type="button" (click)="openBuild()">Build the shopping list</button>
+  }
   <a pcPageHeadActions pcButton variant="secondary" href="/search">Find a recipe to plan</a>
 </pc-page-head>
 
@@ -158,6 +161,47 @@
     </ul>
   }
 </pc-list-shell>
+
+<!-- The week's plan onto a shopping list (MP-02, RP.5.10): the only choice is which list, because what goes on it is
+     the plan's and the server's. -->
+<pc-drawer
+  [open]="buildOpen()"
+  heading="Build the shopping list"
+  description="Everything this week asks for, at the servings each recipe was planned at. Pressing it again later adds only what is new."
+  (closeRequested)="closeBuild()"
+>
+  <form id="build-list" class="build" novalidate (submit)="$event.preventDefault(); build()">
+    <div role="alert">
+      @if (buildProblem(); as problem) {
+        <pc-notice tone="error">{{ problem.title }}</pc-notice>
+      }
+    </div>
+
+    @if (listChoices().length > 1) {
+      <pc-field label="Add to" forId="build-list-choice">
+        <select id="build-list-choice" name="list" [ngModel]="buildList()" (ngModelChange)="chooseBuildList($event)">
+          @for (list of listChoices(); track list.id) {
+            <option [value]="list.id">{{ list.name }}</option>
+          }
+        </select>
+      </pc-field>
+    }
+
+    <p class="pc-muted">Nothing comes off for what your pantry already holds — that arrives with the pantry.</p>
+  </form>
+
+  <button
+    pcDrawerActions
+    pcButton
+    type="submit"
+    form="build-list"
+    [busy]="building()"
+    [attr.aria-disabled]="building() || null"
+  >
+    {{ building() ? 'Building…' : 'Build the list' }}
+  </button>
+  <button pcDrawerActions pcButton variant="secondary" type="button" (click)="closeBuild()">Cancel</button>
+</pc-drawer>
 
 <pc-drawer
   [open]="moving() !== null"

@@ -742,6 +742,9 @@ namespace PantryCooks.Household.Domain.Migrations
                     b.Property<bool>("PlainCount")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("PlanSlotId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("QuantityKind")
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
@@ -772,7 +775,13 @@ namespace PantryCooks.Household.Domain.Migrations
 
                     b.HasIndex("ListId");
 
+                    b.HasIndex("PlanSlotId");
+
                     b.HasIndex("HouseholdId", "ListId", "AddedAt");
+
+                    b.HasIndex("HouseholdId", "ListId", "PlanSlotId", "RecipeLineId")
+                        .IsUnique()
+                        .HasFilter("[PlanSlotId] IS NOT NULL AND [RecipeLineId] IS NOT NULL");
 
                     b.ToTable("ShoppingListLines", "household");
                 });

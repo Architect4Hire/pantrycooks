@@ -23,6 +23,12 @@ internal enum AddLinesOutcome
 }
 
 /// <summary>
+/// What a week's plan put on a list (MP-02, RP.5.10): what was written, and what was on it already from an earlier
+/// build of the same planned meals.
+/// </summary>
+internal sealed record BuiltLines(AddLinesOutcome Outcome, int Added, int AlreadyThere);
+
+/// <summary>
 /// The household's shopping lists and their lines. Everything here is read and written inside the household the request
 /// entered, by the context's own filter: no query names a household.
 /// </summary>
@@ -47,6 +53,14 @@ internal interface IShoppingListDataLayer
 
     /// <summary>Adds the lines, if the list is still there and has room for all of them.</summary>
     Task<AddLinesOutcome> AddAsync(Guid listId, IReadOnlyList<ShoppingListLine> lines, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds the week's planned lines, leaving out any the list already holds for the same planned meal and recipe line
+    /// (MP-02, RP.5.10). The leaving-out is done inside the transaction that writes, so two presses at once cannot both
+    /// find the list empty of them; the unique index is what holds it if they somehow do.
+    /// </summary>
+    Task<BuiltLines> AddFromPlanAsync(
+        Guid listId, IReadOnlyList<ShoppingListLine> lines, CancellationToken cancellationToken);
 
     /// <summary>Ticks a line or puts it back. A line ticked twice keeps the first tick. False when there is no such line.</summary>
     Task<bool> CheckAsync(
@@ -153,6 +167,62 @@ internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseho
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome;
+    }
+
+    public async Task<BuiltLines> AddFromPlanAsync(
+        Guid listId, IReadOnlyList<ShoppingListLine> lines, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        var built = new BuiltLines(AddLinesOutcome.ListNotFound, 0, 0);
+        await transactions.RunAsync(async ct =>
+        {
+            // The household's row first, as every change that counts something in it takes it.
+            var householdId = lines.Count > 0 ? lines[0].HouseholdId : Guid.Empty;
+            if (lines.Count > 0 && !await LockAsync(householdId, ct).ConfigureAwait(false))
+            {
+                built = new BuiltLines(AddLinesOutcome.ListNotFound, 0, 0);
+                return false;
+            }
+
+            if (!await context.ShoppingLists.AnyAsync(list => list.Id == listId, ct).ConfigureAwait(false))
+            {
+                built = new BuiltLines(AddLinesOutcome.ListNotFound, 0, 0);
+                return false;
+            }
+
+            // What this list already holds from the plan: one line per planned meal per recipe line (PC-472).
+            var already = (await context.ShoppingListLines.AsNoTracking()
+                    .Where(line => line.ListId == listId && line.PlanSlotId != null && line.RecipeLineId != null)
+                    .Select(line => new { Slot = line.PlanSlotId!.Value, Line = line.RecipeLineId!.Value })
+                    .ToListAsync(ct).ConfigureAwait(false))
+                .Select(line => (line.Slot, line.Line))
+                .ToHashSet();
+
+            var adding = lines
+                .Where(line => !already.Contains((line.PlanSlotId!.Value, line.RecipeLineId!.Value)))
+                .ToList();
+
+            if (await context.ShoppingListLines.CountAsync(line => line.ListId == listId, ct).ConfigureAwait(false)
+                + adding.Count > ShoppingListLimits.MaxLines)
+            {
+                built = new BuiltLines(AddLinesOutcome.Full, 0, lines.Count - adding.Count);
+                return false;
+            }
+
+            built = new BuiltLines(AddLinesOutcome.Added, adding.Count, lines.Count - adding.Count);
+            if (adding.Count == 0)
+            {
+                // Nothing to write, and nothing to roll back: the list already holds everything the plan asks for.
+                return false;
+            }
+
+            context.ShoppingListLines.AddRange(adding);
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return built;
     }
 
     public async Task<bool> CheckAsync(

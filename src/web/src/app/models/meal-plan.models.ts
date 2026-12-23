@@ -8,6 +8,8 @@
  * and draws what comes back.
  */
 
+import { ShoppingList, decodeShoppingList } from './shopping-list.models';
+
 /** The four meals of a day, in the order a day is eaten: what a request names a meal by. */
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 
@@ -88,6 +90,19 @@ export interface Planned {
   readonly slot: PlannedRecipe;
   readonly week: MealPlanWeek;
   readonly warnings: readonly MealPlanWarning[];
+}
+
+/** What a week's plan put on a shopping list (MP-02, RP.5.10). */
+export interface BuiltFromPlan {
+  /** How many lines this build put on the list. */
+  readonly added: number;
+  /** How many were on it already, from a build made before: what keeps a second press from doubling the list. */
+  readonly alreadyThere: number;
+  /** How many planned recipes it was built from. */
+  readonly recipes: number;
+  /** A recipe the build could not read and so left out; pressing again picks it up. */
+  readonly warnings: readonly MealPlanWarning[];
+  readonly list: ShoppingList;
 }
 
 /** The Monday of the week `date` falls in, as `yyyy-MM-dd`: the one date the page works out for itself. */
@@ -192,6 +207,17 @@ function decodeWarning(value: unknown): MealPlanWarning | null {
   if (!body) return null;
   const { path, message } = body;
   return text(path) && text(message) ? { path, message } : null;
+}
+
+export function decodeBuiltFromPlan(value: unknown): BuiltFromPlan | null {
+  const body = record(value);
+  if (!body) return null;
+  const { added, alreadyThere, recipes } = body;
+  const warnings = listOf(body['warnings'], decodeWarning);
+  const list = decodeShoppingList(body['list']);
+  return whole(added) && whole(alreadyThere) && whole(recipes) && warnings && list
+    ? { added, alreadyThere, recipes, warnings, list }
+    : null;
 }
 
 export function decodePlanned(value: unknown): Planned | null {

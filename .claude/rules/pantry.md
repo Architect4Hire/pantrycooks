@@ -99,7 +99,16 @@ to buy, what to cook this week.
   the plan page shows the week, moves a meal by a control rather than a drag (PC-460), and takes one out (PC-464).
 - A change to the plan reaches the household's open pages as a change to a list does (PC-461): `plan`, a fourth notice
   of RP.5.7's, carrying no content and not even which week, so a page re-reads the week it has open.
-- Building the week's list is **idempotent**.
+- Building the week's list is **idempotent** (MP-02, RP.5.10, `rp-5-10-build-list-from-plan.md`): one action at
+  `POST …/meal-plans/{weekStart}/shopping-list` puts every recipe planned in the week on one of the household's lists —
+  each one's lines as Recipes works them out at the count and in the system it was planned at, the lines its author did
+  not mark optional (PC-417's default). A line remembers **the planned meal it was built from**, with a unique index on
+  it, and a build adds only what is not there for that meal (PC-472): so pressing twice adds nothing, and a recipe
+  planned for two meals buys for both. A line the cook took off comes back on the next build; a ticked one does not
+  (PC-473). A meal nobody is cooking contributes nothing, because it holds no recipes (PC-469). Each planned recipe is
+  one read of Recipes, four at a time — a fan-out of Household's one hop, never a chain (PC-471) — and one that could
+  not be read is left out and named in `warnings`, with nothing written for it, so pressing again picks up exactly that
+  (PC-476). **Nothing is subtracted for the pantry yet:** that is SL-03's (RP.6.6).
 - Generated plans and swaps use existing recipes only; every member's allergens are hard constraints checked by code;
   the user accepts a plan before anything reaches a list.
 - Calendar feeds use secret, revocable links. A public plan template shows recipes only, never household details.

@@ -58,6 +58,10 @@ client (through a Gateway class, like any external system) or reads a local proj
     title, the groups, the lines and their parses, the steps and their references, the times, the yield, the
     difficulty, the taxonomy and the pictures — is one Business's and both callers ask it. Two copies of those rules
     would be two answers to one question, and the second would be the one a cook's submission was judged by (PC-304).
+  - `MealPlanBusiness` → `ShoppingListBusiness` (MP-02, RP.5.10): building the week's plan into a list answers with
+    **the list as a cook reads it** — its entries merged across recipes, its aisles in the store's order, who added
+    each line (RP.5.3, RP.5.4, RP.5.7) — which is the shopping list Business's one answer to that question. The build
+    decides what goes on the list; it does not work out again what the list then says.
   - `AiTaskBusiness` → `AiMeteringBusiness` (RP.3.3): the run pipeline admits a run against the account's allowance
     before it calls a capability's handler, and charges its attempts after. The allowance rules — which period an
     instant falls in, what may be reserved, what a call costs — are the metering Business's to own, and copying the

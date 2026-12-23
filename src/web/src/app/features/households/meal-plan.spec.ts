@@ -9,6 +9,7 @@ import {
   MealPlanWeek,
   PlannedDay,
   PlannedRecipe,
+  decodeBuiltFromPlan,
   decodeMealPlanWeek,
   decodePlanned,
   mondayOf,
@@ -17,6 +18,7 @@ import {
 import { HouseholdChange, HouseholdLiveService } from '../../core/household/household-live';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { MealPlansApiService } from '../../services/meal-plans-api.service';
+import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
 import { MealPlanComponent } from './meal-plan.component';
 
 const MEAL_NAMES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' } as const;
@@ -108,6 +110,24 @@ describe('meal plan models (MP-01, RP.5.8)', () => {
     expect(decodePlanned({ slot: TIKKA, week: week({ dinner: [TIKKA] }) })).toBeNull();
     expect(decodePlanned({ slot: TIKKA, week: week(), warnings: [{ path: 'meal' }] })).toBeNull();
 
+    // What a build answers (MP-02, RP.5.10): the figures and the list it put them on.
+    const list = {
+      id: 'list-1',
+      name: 'Shopping list',
+      toBuy: 2,
+      ticked: 0,
+      maxLines: 500,
+      lines: [],
+      recipes: [],
+      items: [],
+      store: null,
+      aisles: [],
+    };
+    expect(decodeBuiltFromPlan({ added: 2, alreadyThere: 1, recipes: 1, warnings: [], list })?.added).toBe(2);
+    expect(decodeBuiltFromPlan({ added: 2, alreadyThere: 1, recipes: 1, warnings: [] })).toBeNull();
+    expect(decodeBuiltFromPlan({ added: -1, alreadyThere: 0, recipes: 1, warnings: [], list })).toBeNull();
+    expect(decodeBuiltFromPlan({ added: 0, alreadyThere: 0, recipes: 0, warnings: undefined, list })).toBeNull();
+
     // A marked meal, and a mark nobody knows (MP-13, RP.5.9).
     const marked = decodeMealPlanWeek(week({}, { dinner: 'eating-out' }));
     expect(marked?.days[0].meals[2].marker).toBe('eating-out');
@@ -149,6 +169,7 @@ describe('meal plan models (MP-01, RP.5.8)', () => {
 
 describe('MealPlanComponent (MP-01, RP.5.8)', () => {
   let api: jasmine.SpyObj<MealPlansApiService>;
+  let lists: jasmine.SpyObj<ShoppingListsApiService>;
   let live: FakeLive;
   let harness: RouterTestingHarness;
 
@@ -172,7 +193,16 @@ describe('MealPlanComponent (MP-01, RP.5.8)', () => {
   const drawer = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
 
   beforeEach(() => {
-    api = jasmine.createSpyObj<MealPlansApiService>('MealPlansApiService', ['week', 'plan', 'move', 'remove', 'mark']);
+    api = jasmine.createSpyObj<MealPlansApiService>('MealPlansApiService', [
+      'week',
+      'plan',
+      'move',
+      'remove',
+      'mark',
+      'buildList',
+    ]);
+    lists = jasmine.createSpyObj<ShoppingListsApiService>('ShoppingListsApiService', ['lists']);
+    lists.lists.and.returnValue(ok([{ id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0 }]));
     live = new FakeLive();
     const households = jasmine.createSpyObj<HouseholdsApiService>('HouseholdsApiService', ['get']);
     households.get.and.resolveTo({
@@ -191,6 +221,7 @@ describe('MealPlanComponent (MP-01, RP.5.8)', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: MealPlansApiService, useValue: api },
+        { provide: ShoppingListsApiService, useValue: lists },
         { provide: HouseholdsApiService, useValue: households },
         { provide: HouseholdLiveService, useValue: live },
         provideRouter([
@@ -461,6 +492,97 @@ describe('MealPlanComponent (MP-01, RP.5.8)', () => {
     expect(said(el)).toContain('Something is planned for that meal.');
     // And the week is read again, so the page shows what is actually there.
     expect(api.week).toHaveBeenCalledTimes(2);
+  });
+
+  it('builds the week into a list and says what it came to (MP-02, RP.5.10)', async () => {
+    const el = await open();
+    api.buildList.and.returnValue(
+      ok({
+        added: 7,
+        alreadyThere: 2,
+        recipes: 3,
+        warnings: [],
+        list: {
+          id: 'list-1',
+          name: 'Shopping list',
+          toBuy: 9,
+          ticked: 0,
+          maxLines: 500,
+          lines: [],
+          recipes: [],
+          items: [],
+          store: null,
+          aisles: [],
+        },
+      }),
+    );
+
+    [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => said(b) === 'Build the shopping list')!.click();
+    await settle();
+
+    drawer()
+      .querySelector<HTMLFormElement>('#build-list')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+
+    expect(api.buildList).toHaveBeenCalledWith('felkins', MONDAY, 'list-1', jasmine.any(String));
+    // The server's own figures, in words, and the drawer closed.
+    expect(said(el)).toContain('Added 7 things from 3 recipes; the rest was on the list already.');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('says the recipe a build could not read, and keeps the drawer open when it is refused', async () => {
+    const el = await open();
+    api.buildList.and.returnValue(
+      ok({
+        added: 2,
+        alreadyThere: 0,
+        recipes: 1,
+        warnings: [{ path: 'listId', message: '“Sheet-pan gnocchi” couldn’t be read just now.' }],
+        list: {
+          id: 'list-1',
+          name: 'Shopping list',
+          toBuy: 2,
+          ticked: 0,
+          maxLines: 500,
+          lines: [],
+          recipes: [],
+          items: [],
+          store: null,
+          aisles: [],
+        },
+      }),
+    );
+
+    [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => said(b) === 'Build the shopping list')!.click();
+    await settle();
+    drawer()
+      .querySelector<HTMLFormElement>('#build-list')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+
+    expect(said(el)).toContain('couldn’t be read just now');
+
+    // And a refusal stays in the drawer, where the cook can try again or choose another list.
+    api.buildList.and.resolveTo({
+      ok: false,
+      problem: {
+        status: 422,
+        code: 'household.shopping_list.full.unprocessable',
+        title: 'That is more than the list holds.',
+        fieldErrors: {},
+        retry: 'none',
+      },
+    });
+    [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => said(b) === 'Build the shopping list')!.click();
+    await settle();
+    drawer()
+      .querySelector<HTMLFormElement>('#build-list')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+
+    expect(said(drawer())).toContain('That is more than the list holds.');
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
   it('keeps a way to another week when this one could not be read', async () => {

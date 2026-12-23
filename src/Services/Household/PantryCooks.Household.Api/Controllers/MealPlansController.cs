@@ -85,6 +85,33 @@ public sealed class MealPlansController(IMealPlanFacade plans) : ControllerBase
     public async Task<IActionResult> Mark(string weekStart, MarkMealViewModel input, CancellationToken cancellationToken) =>
         Respond(await plans.MarkAsync(weekStart, input, cancellationToken));
 
+    /// <summary>
+    /// Builds the week's plan into one of the household's shopping lists (MP-02, RP.5.10): every recipe planned in the
+    /// week, at the serving count and in the measuring system it was planned at, as the lines its author did not mark
+    /// optional. A meal the household is not cooking holds no recipes, so nothing is bought for it (MP-13, RP.5.9).
+    /// Nothing comes off for what the pantry holds; that is SL-03's.
+    /// </summary>
+    /// <remarks>
+    /// <b>Pressing it twice does not double the list.</b> A line the build has already put on that list for the same
+    /// planned meal is not added again, which the answer counts as <c>alreadyThere</c>; an <c>Idempotency-Key</c>
+    /// answers a retry with the first build. A recipe that could not be read is left out and named in
+    /// <c>warnings</c> — pressing again picks it up — and a week none of whose recipes could be read answers
+    /// <c>household.meal_plan.recipes_unavailable</c> with nothing written.
+    /// </remarks>
+    [HttpPost("{weekStart}/shopping-list")]
+    [ProducesResponseType<BuiltFromPlanServiceModel>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<IActionResult> BuildList(
+        string weekStart,
+        BuildListFromPlanViewModel input,
+        [FromHeader(Name = IdempotencyPolicy.KeyHeader)] string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        this.IdempotentResult(
+            await plans.BuildListAsync(weekStart, input, idempotencyKey, cancellationToken),
+            built => StatusCode(StatusCodes.Status201Created, built));
+
     /// <summary>Takes a planned recipe out of the week.</summary>
     [HttpDelete("{weekStart}/recipes/{slotId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -41,8 +41,11 @@ import {
   todayHere,
 } from '../../models/meal-plan.models';
 import { HouseholdChange, HouseholdLiveService } from '../../core/household/household-live';
+import { pressKey } from '../../core/household/press-key';
+import { ShoppingListSummary } from '../../models/shopping-list.models';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { MealPlansApiService } from '../../services/meal-plans-api.service';
+import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
 
 /**
  * How long notices are gathered before the page reads again (RP.5.7): a cook planning three dinners in a row is one
@@ -103,6 +106,7 @@ interface Move {
 })
 export class MealPlanComponent {
   private readonly plans = inject(MealPlansApiService);
+  private readonly lists = inject(ShoppingListsApiService);
   private readonly households = inject(HouseholdsApiService);
   private readonly liveUpdates = inject(HouseholdLiveService);
   private readonly route = inject(ActivatedRoute);
@@ -147,6 +151,22 @@ export class MealPlanComponent {
 
   /** Meals with a mark on its way, by the cell it is about, so a second press waits for the first. */
   protected readonly marking = signal<ReadonlySet<string>>(new Set());
+
+  // ---- The week's shopping list (MP-02, RP.5.10) ---------------------------------------------------------------
+
+  /** The household's lists, for the drawer that builds the week into one. */
+  protected readonly listChoices = signal<readonly ShoppingListSummary[]>([]);
+  protected readonly building = signal(false);
+  protected readonly buildOpen = signal(false);
+  protected readonly buildList = signal('');
+  protected readonly buildProblem = signal<Problem | null>(null);
+  /** The press's own key, made when the drawer opens: a retry adds nothing more. */
+  private buildKey = '';
+
+  protected readonly buildHref = computed(() => {
+    const listId = this.buildList();
+    return listId ? `/households/${encodeURIComponent(this.slug)}/shopping-lists/${encodeURIComponent(listId)}` : null;
+  });
 
   /** Today where the cook is standing: what this page marks, and nothing the server decides. */
   protected readonly today = signal(todayHere(new Date()));
@@ -224,11 +244,13 @@ export class MealPlanComponent {
 
     const mine = ++this.reads;
 
-    // The household's name for the head, read beside the week; a week that cannot be named is still a week.
+    // The household's name for the head, and its lists for the build drawer, read beside the week; a week that cannot
+    // be named, or whose lists could not be read, is still a week.
     const slug = this.slug;
     void this.households
       .get(slug)
       .then((answer) => answer.ok && slug === this.slug && this.householdName.set(answer.value.name));
+    void this.lists.lists(slug).then((answer) => answer.ok && slug === this.slug && this.listChoices.set(answer.value));
 
     const read = await this.plans.week(this.slug, this.weekStart);
     if (mine !== this.reads) return;
@@ -346,6 +368,76 @@ export class MealPlanComponent {
    */
   private drawable(mine: number, week: MealPlanWeek): boolean {
     return mine === this.reads && week.weekStart === (this.weekStart ?? week.weekStart);
+  }
+
+  /** Opens the drawer that builds the week into a list, on the list it was last built into, or the first. */
+  protected openBuild(): void {
+    const lists = this.listChoices();
+    if (lists.length === 0) return;
+
+    this.buildProblem.set(null);
+    this.buildList.set(lists.some((list) => list.id === this.buildList()) ? this.buildList() : lists[0].id);
+    this.buildKey = pressKey();
+    this.buildOpen.set(true);
+  }
+
+  protected closeBuild(): void {
+    if (!this.building()) this.buildOpen.set(false);
+  }
+
+  protected chooseBuildList(listId: string): void {
+    // What would be sent has changed, so a press after this is a new one.
+    this.buildList.set(listId);
+    this.buildKey = pressKey();
+  }
+
+  /**
+   * Builds the week's plan into the chosen list (MP-02, RP.5.10). The server decides what goes on it and says what it
+   * came to; this page says the figures and nothing of its own.
+   */
+  protected async build(): Promise<void> {
+    const week = this.week();
+    const listId = this.buildList();
+    if (!week || !listId || this.building()) return;
+
+    this.building.set(true);
+    this.buildProblem.set(null);
+    const built = await this.plans.buildList(this.slug, week.weekStart, listId, this.buildKey);
+    this.building.set(false);
+
+    if (!built.ok) {
+      this.buildProblem.set(built.problem);
+      return;
+    }
+
+    this.buildOpen.set(false);
+    this.notice.set(
+      [
+        this.builtWords(built.value.added, built.value.alreadyThere, built.value.recipes),
+        ...built.value.warnings.map((warning) => warning.message),
+      ].join(' '),
+    );
+
+    // The counts on the drawer's own choice of list come from the answer, so the next press reads true.
+    this.listChoices.update((all) =>
+      all.map((list) =>
+        list.id === listId ? { ...list, toBuy: built.value.list.toBuy, ticked: built.value.list.ticked } : list,
+      ),
+    );
+  }
+
+  /** What a build came to, in words, from the server's own figures. */
+  private builtWords(added: number, alreadyThere: number, recipes: number): string {
+    if (recipes === 0) return 'Nothing is planned this week, so nothing went on the list.';
+    if (added === 0) {
+      return alreadyThere === 0 ? 'There was nothing to add.' : 'Everything this week asks for is on the list already.';
+    }
+
+    const things = added === 1 ? '1 thing' : `${added} things`;
+    const from = recipes === 1 ? '1 recipe' : `${recipes} recipes`;
+    return alreadyThere === 0
+      ? `Added ${things} from ${from}.`
+      : `Added ${things} from ${from}; the rest was on the list already.`;
   }
 
   /** Which menu answer a meal is showing: its mark, or "Nothing planned". */

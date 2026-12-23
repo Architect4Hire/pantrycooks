@@ -25,6 +25,32 @@ public sealed record MovePlannedRecipeViewModel(DateOnly? Date, string? Meal);
 /// <param name="Marker">One of <see cref="MealMarkers"/>, or null to clear whatever is there.</param>
 public sealed record MarkMealViewModel(DateOnly? Date, string? Meal, string? Marker);
 
+/// <summary>
+/// Builds the week's plan into one of the household's shopping lists (MP-02, RP.5.10). The week is the route's and the
+/// household the caller's; the only choice is which list.
+/// </summary>
+/// <param name="ListId">The list it goes on, one of the household's own.</param>
+public sealed record BuildListFromPlanViewModel(Guid? ListId);
+
+/// <summary>What a week's plan put on a list (MP-02, RP.5.10).</summary>
+/// <param name="Added">How many lines this build put on the list.</param>
+/// <param name="AlreadyThere">
+/// How many of the plan's lines were on the list already, from this build having been made before: what makes pressing
+/// twice not double the list (PC-472).
+/// </param>
+/// <param name="Recipes">How many planned recipes it was built from.</param>
+/// <param name="Warnings">
+/// What the build cost: a recipe it could not read and so left out. Pressing again picks it up, because nothing of it
+/// was written.
+/// </param>
+/// <param name="List">The list as it now reads, so a page draws one server answer.</param>
+public sealed record BuiltFromPlanServiceModel(
+    int Added,
+    int AlreadyThere,
+    int Recipes,
+    IReadOnlyList<MealPlanWarningServiceModel> Warnings,
+    ShoppingLists.ShoppingListServiceModel List);
+
 /// <summary>What a write cost the cook, having been made anyway (<c>.claude/rules/api-contract.md</c>, "Shapes").</summary>
 /// <param name="Path">The request field it is about.</param>
 public sealed record MealPlanWarningServiceModel(string Path, string Message);
@@ -189,4 +215,10 @@ public static class MealPlanErrorCodes
 
     /// <summary>Recipes did not answer. Nothing was written; the same request may succeed.</summary>
     public const string RecipesUnavailable = ShoppingLists.ShoppingListErrorCodes.RecipesUnavailable;
+
+    /// <summary>
+    /// Not one of the week's planned recipes could be read, so there was nothing to build with (MP-02, RP.5.10).
+    /// Nothing was written and the same request may succeed.
+    /// </summary>
+    public const string NothingToBuildWith = "household.meal_plan.recipes_unavailable";
 }

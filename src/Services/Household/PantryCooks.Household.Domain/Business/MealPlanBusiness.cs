@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.MealPlans;
+using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Domain.Managers.Tenancy;
 
 namespace PantryCooks.Household.Domain.Business;
@@ -27,10 +28,16 @@ internal interface IMealPlanBusiness
     /// <summary>Marks a meal as one the household is not cooking, or clears the mark (MP-13, RP.5.9).</summary>
     Task<OperationResult<MealPlanWeekServiceModel>> MarkAsync(
         string? weekStart, MarkMealViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>Builds the week's plan into one of the household's shopping lists (MP-02, RP.5.10).</summary>
+    Task<OperationResult<BuiltFromPlanServiceModel>> BuildListAsync(
+        string? weekStart, BuildListFromPlanViewModel input, CancellationToken cancellationToken);
 }
 
 internal sealed class MealPlanBusiness(
     IMealPlanDataLayer plans,
+    IShoppingListDataLayer lists,
+    IShoppingListBusiness shopping,
     IRecipeShoppingGateway recipes,
     HouseholdContext household,
     IClock clock,
@@ -279,6 +286,129 @@ internal sealed class MealPlanBusiness(
 
         logger.LogInformation("Marked {Meal} on {Date} as {Marker}.", which, day, marker.Marker);
         return await ReadAsync(week, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The week's plan onto a shopping list (MP-02, RP.5.10). The rule, in order: every recipe planned in the week, in
+    /// day and meal order; each one's lines as Recipes works them out at the count and in the system it was planned at;
+    /// the lines its author did not mark optional, which is what a recipe's own page ticks by default (PC-417); and
+    /// only those a build has not already put there for that planned meal (PC-472). A meal the household is not cooking
+    /// holds no recipes at all (PC-469), so nothing is bought for it without a rule here saying so.
+    /// </summary>
+    /// <remarks>
+    /// Nothing comes off for what the pantry already holds: that is SL-03's (RP.6.6), as this prompt's own scope says.
+    /// </remarks>
+    public async Task<OperationResult<BuiltFromPlanServiceModel>> BuildListAsync(
+        string? weekStart, BuildListFromPlanViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var scope = household.Require();
+
+        if (WeekToWrite(weekStart) is not { } week)
+        {
+            return WeekNotWritable();
+        }
+
+        if (input.ListId is not { } listId || listId == Guid.Empty)
+        {
+            return new OperationError(
+                MealPlanErrorCodes.Invalid,
+                "Check what was sent.",
+                new Dictionary<string, string[]>(StringComparer.Ordinal) { ["listId"] = ["Say which list it goes on."] });
+        }
+
+        if (await lists.FindAsync(listId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return OperationError.Of(ShoppingListErrorCodes.ListNotFound, "There is no such list in this household.");
+        }
+
+        var planned = await plans.WeekAsync(week, cancellationToken).ConfigureAwait(false);
+        if (planned.Count == 0)
+        {
+            // A week with nothing in it builds nothing, which is an answer and not a refusal.
+            return await BuiltAsync(listId, new BuiltLines(AddLinesOutcome.Added, 0, 0), 0, [], cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (planned.Count > MealPlanLimits.MaxRecipesInOneBuild)
+        {
+            return OperationError.Of(
+                MealPlanErrorCodes.Invalid,
+                $"That week has more than {MealPlanLimits.MaxRecipesInOneBuild} recipes planned, which is more than one "
+                + "list is built from at once.");
+        }
+
+        // One read of Recipes per planned recipe, a few at a time: the same hop a cook's own add makes (PC-471).
+        var reads = await recipes.ReadManyAsync(
+            [.. planned.Select(slot => new RecipeToRead(slot.RecipeId, slot.Servings, slot.Units))], cancellationToken)
+            .ConfigureAwait(false);
+
+        var now = clock.UtcNow;
+        var warnings = new List<MealPlanWarningServiceModel>();
+        var built = new List<ShoppingListLine>();
+        var read = 0;
+
+        for (var at = 0; at < planned.Count; at++)
+        {
+            var slot = planned[at];
+            if (reads[at] is not { Status: RecipeReadStatus.Found, Recipe: { } recipe })
+            {
+                // A recipe that could not be read is left out and said, so the rest of the week still reaches the list;
+                // the build adds it the next time it is pressed, because nothing of it was written.
+                warnings.Add(new MealPlanWarningServiceModel(
+                    "listId",
+                    $"“{slot.RecipeTitle}” couldn’t be read just now, so nothing was added for it. "
+                    + "Try again in a moment."));
+                continue;
+            }
+
+            read++;
+            built.AddRange(recipe.Lines
+                .Where(line => !line.Optional)
+                .Select((line, index) => ShoppingListLines.From(
+                    line, recipe, listId, scope, now.AddTicks(built.Count + index), slot.Id)));
+        }
+
+        if (read == 0)
+        {
+            return OperationError.Of(
+                MealPlanErrorCodes.NothingToBuildWith,
+                "We couldn’t read this week’s recipes just now. Nothing was added; try again in a moment.");
+        }
+
+        var written = await lists.AddFromPlanAsync(listId, built, cancellationToken).ConfigureAwait(false);
+        switch (written.Outcome)
+        {
+            case AddLinesOutcome.ListNotFound:
+                return OperationError.Of(ShoppingListErrorCodes.ListNotFound, "There is no such list in this household.");
+            case AddLinesOutcome.Full:
+                return OperationError.Of(
+                    ShoppingListErrorCodes.Full,
+                    $"That is more than the list holds ({ShoppingListLimits.MaxLines} things). Tick off or remove some first.");
+        }
+
+        logger.LogInformation(
+            "Built {Added} lines from {Recipes} planned recipes into list {ListId}.", written.Added, read, listId);
+        return await BuiltAsync(listId, written, read, warnings, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>What the build came to, with the list as it now reads.</summary>
+    /// <remarks>
+    /// The list as a cook reads it is <see cref="IShoppingListBusiness"/>'s answer — its entries merged, its aisles in
+    /// the store's order, who added each line — so it is asked for rather than worked out again here
+    /// (<c>.claude/rules/backend.md</c>, "Business").
+    /// </remarks>
+    private async Task<OperationResult<BuiltFromPlanServiceModel>> BuiltAsync(
+        Guid listId,
+        BuiltLines written,
+        int recipes,
+        IReadOnlyList<MealPlanWarningServiceModel> warnings,
+        CancellationToken cancellationToken)
+    {
+        var after = await shopping.GetAsync(listId, cancellationToken).ConfigureAwait(false);
+        return after.Succeeded
+            ? new BuiltFromPlanServiceModel(written.Added, written.AlreadyThere, recipes, warnings, after.Value)
+            : after.Error!;
     }
 
     private static string Cut(string words, int most) => words.Length <= most ? words : words[..most];
