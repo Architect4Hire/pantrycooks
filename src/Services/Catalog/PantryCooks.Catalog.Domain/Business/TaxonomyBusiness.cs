@@ -105,7 +105,11 @@ internal sealed class TaxonomyBusiness(
                 term.Key,
                 term.State,
                 term.Version,
-                [.. term.Names.Select(name => new TaxonomyTermNameV1(name.Locale, name.Name))])),
+                [
+                    .. term.Names.Select(name => new TaxonomyTermNameV1(
+                        name.Locale, name.Name, name.Lede, name.Paragraphs.Count == 0 ? null : name.Paragraphs)),
+                ],
+                term.MergedIntoId)),
         ]);
     }
 

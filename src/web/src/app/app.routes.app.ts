@@ -14,7 +14,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * `submit` (RP.3.5, CM-01) is the recipes this account has written: the library of them, and the guided form for
  * one. A recipe written here reaches the public through moderation and through nothing else.
  *
- * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each.
+ * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each,
+ * and `admin/catalog/taxonomy` (AD-04, RP.4.5) the same for the managed terms a recipe is described by.
  *
  * `admin/moderation` (RP.3.2) is the moderators' queue: everything a member has written that is waiting to be judged,
  * and what was decided about it.
@@ -227,6 +228,41 @@ const pages: Routes = [
         loadComponent: () =>
           import('./features/admin/catalog/ingredient-editor/ingredient-editor.component').then(
             (m) => m.IngredientEditorComponent,
+          ),
+      },
+    ],
+  },
+  {
+    // The taxonomy manager (AD-04, RP.4.5): the Editor role's alone, which the server decides on every request; the
+    // page says so when it refuses. The library is a grid of cards at the standard width; a term is one form at
+    // reading width, because its landing copy is prose.
+    path: 'admin/catalog/taxonomy',
+    canActivate: [signedInGuard],
+    children: [
+      {
+        path: '',
+        title: 'Taxonomy · PantryCooks',
+        loadComponent: () =>
+          import('./features/admin/catalog/taxonomy-library/taxonomy-library.component').then(
+            (m) => m.TaxonomyLibraryComponent,
+          ),
+      },
+      {
+        path: 'new',
+        title: 'New term · PantryCooks',
+        data: { pageWidth: 'reading' },
+        loadComponent: () =>
+          import('./features/admin/catalog/taxonomy-editor/taxonomy-editor.component').then(
+            (m) => m.TaxonomyEditorComponent,
+          ),
+      },
+      {
+        path: ':id',
+        title: 'Term · PantryCooks',
+        data: { pageWidth: 'reading' },
+        loadComponent: () =>
+          import('./features/admin/catalog/taxonomy-editor/taxonomy-editor.component').then(
+            (m) => m.TaxonomyEditorComponent,
           ),
       },
     ],

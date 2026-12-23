@@ -236,4 +236,33 @@ public static class CatalogErrorCodes
 
     /// <summary>The merge names itself, an unknown ingredient, or one that is retired or merged.</summary>
     public const string MergeInvalid = "catalog.ingredient.merge.invalid";
+
+    // --- The managed taxonomy's terms (AD-04, RP.4.5) ----------------------------------------------------------
+
+    /// <summary>A term's facet, key or words are missing, malformed or too long.</summary>
+    public const string TaxonomyTermInvalid = "catalog.taxonomy_term.invalid";
+
+    /// <summary>No term has that id.</summary>
+    public const string TaxonomyTermNotFound = "catalog.taxonomy_term.not_found";
+
+    /// <summary>
+    /// The change was made from a version that is no longer the latest: another editor saved first. Nothing was
+    /// written; read again, and the screen keeps what the editor typed.
+    /// </summary>
+    [RetryAdvice(ProblemRetry.Reread)]
+    public const string TaxonomyTermStale = "catalog.taxonomy_term.stale.conflict";
+
+    /// <summary>
+    /// The facet already has a term with that key. A state conflict: choose another key, or merge into the term that
+    /// has it.
+    /// </summary>
+    public const string TaxonomyTermKeyTaken = "catalog.taxonomy_term.key_taken.conflict";
+
+    /// <summary>The term has been merged into another and answers as it; it is no longer changed itself.</summary>
+    public const string TaxonomyTermMerged = "catalog.taxonomy_term.merged.conflict";
+
+    /// <summary>
+    /// The merge names itself, a term in another facet, an unknown term, or one that is retired or already merged.
+    /// </summary>
+    public const string TaxonomyMergeInvalid = "catalog.taxonomy_term.merge.invalid";
 }

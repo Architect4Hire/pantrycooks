@@ -9,6 +9,7 @@ using PantryCooks.Catalog.Domain;
 using PantryCooks.Catalog.Domain.Facade;
 using PantryCooks.Catalog.Domain.Managers.Ingredients;
 using PantryCooks.Catalog.Domain.Managers.Reference;
+using PantryCooks.Catalog.Domain.Managers.Taxonomy;
 using PantryCooks.Identity.Contracts;
 
 namespace PantryCooks.Catalog.Tests.Support;
@@ -64,6 +65,24 @@ public sealed class CatalogHost : IAsyncDisposable
     public Task<T> Taxonomy<T>(Func<ITaxonomyFacade, Task<T>> call) =>
         Host.InScopeAsync(provider => call(provider.GetRequiredService<ITaxonomyFacade>()));
 
+    /// <summary>The taxonomy manager's boundary (AD-04, RP.4.5), in a fresh scope as one request would be.</summary>
+    public Task<T> TaxonomyAdmin<T>(Func<ITaxonomyAdminFacade, Task<T>> call) =>
+        Host.InScopeAsync(provider => call(provider.GetRequiredService<ITaxonomyAdminFacade>()));
+
+    /// <summary>Creates a term that must succeed; its editors' view.</summary>
+    public async Task<AdminTaxonomyTermServiceModel> CreatedTermAsync(CreateTaxonomyTermViewModel input)
+    {
+        var created = await TaxonomyAdmin(admin => admin.CreateAsync(input, CancellationToken.None));
+        Assert.True(created.Succeeded, Explain(created.Error));
+        return created.Value!;
+    }
+
+    /// <summary>What a refusal said, for an assertion message.</summary>
+    public static string Explain(OperationError? error) =>
+        error is null
+            ? "no error"
+            : error.Code + " " + string.Join("; ", error.FieldErrors.Select(pair => $"{pair.Key}: {string.Join(" ", pair.Value)}"));
+
     public Task<bool> ImportStarterTaxonomyAsync() =>
         Host.InScopeAsync(provider => provider.GetRequiredService<IStarterCatalogueFacade>().ImportStarterTaxonomyAsync(CancellationToken.None));
 
@@ -97,6 +116,28 @@ public sealed class CatalogHost : IAsyncDisposable
         Host.DeliverAsync(new AccountDeletionRequestedV1(accountId, Host.Clock.UtcNow), envelope);
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
+}
+
+/// <summary>Taxonomy-term requests, built the way the taxonomy manager builds them (AD-04, RP.4.5).</summary>
+public static class Terms
+{
+    public static TaxonomyTermWordsViewModel Words(
+        string name, string? lede = null, IReadOnlyList<string?>? paragraphs = null, string locale = CatalogHost.Locale) =>
+        new(locale, name, lede, paragraphs);
+
+    public static CreateTaxonomyTermViewModel New(
+        string facet, string key, string name, string? lede = null, IReadOnlyList<string?>? paragraphs = null) =>
+        new(facet, key, [Words(name, lede, paragraphs)]);
+
+    /// <summary>The same words as the term has now, at its version, with a change applied.</summary>
+    public static SaveTaxonomyTermViewModel Save(
+        AdminTaxonomyTermServiceModel current, Func<SaveTaxonomyTermViewModel, SaveTaxonomyTermViewModel>? change = null)
+    {
+        var save = new SaveTaxonomyTermViewModel(
+            current.Version,
+            [.. current.Words.Select(words => new TaxonomyTermWordsViewModel(words.Locale, words.Name, words.Lede, [.. words.Paragraphs]))]);
+        return change is null ? save : change(save);
+    }
 }
 
 /// <summary>Ingredient requests, built the way the editor screen builds them.</summary>

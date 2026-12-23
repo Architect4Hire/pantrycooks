@@ -24,7 +24,31 @@ internal interface ISearchProjectionRepository
     Task<bool> UpsertIngredientAsync(IngredientUpdate update, CancellationToken cancellationToken);
 
     /// <summary>Writes the term's copy when newer; answers whether what a tag reads changed (its name or state).</summary>
-    Task<bool> UpsertTermAsync(TermUpdate update, CancellationToken cancellationToken);
+    /// <summary>
+    /// Writes Search's copy of one term. Says whether anything changed, and whether the recipes carrying it have to
+    /// be written to the index again (AD-04, RP.4.5).
+    /// </summary>
+    Task<TermWriteOutcome> UpsertTermAsync(TermUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Points every recipe in Search's copy that carried <paramref name="fromTermId"/> at
+    /// <paramref name="intoTermId"/> (AD-04, RP.4.5). Two set-based statements; the copy of a recipe that carried
+    /// both keeps one row.
+    /// </summary>
+    /// <returns>How many copies now carry the survivor instead.</returns>
+    Task<int> RewriteDocumentTermsAsync(Guid fromTermId, Guid intoTermId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Which of <paramref name="termIds"/> have been merged, and into what: what a recipe's copy stores instead, so
+    /// that a publication already in flight when a merge arrived cannot write the merged term back.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> SurvivorsOfAsync(IReadOnlyCollection<Guid> termIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The term that answers for the merged term <paramref name="facet"/>/<paramref name="key"/> names, or null when
+    /// no term of that key was merged: what a hub's address redirects to (AD-04, RP.4.5).
+    /// </summary>
+    Task<MergedTermRecord?> MergedTermAsync(string facet, string key, CancellationToken cancellationToken);
 
     Task<List<Guid>> RecipesNamingTermAsync(Guid termId, CancellationToken cancellationToken);
 
@@ -111,6 +135,21 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>
+    /// The landing copy an editor wrote for a term, or null where there is none — which is also what a lede with no
+    /// paragraphs and paragraphs with no lede are, because a hub's copy is both and a half of it is not copy.
+    /// </summary>
+    private static HubWords? Words(string? lede, string? paragraphs)
+    {
+        if (string.IsNullOrWhiteSpace(lede) || paragraphs is null)
+        {
+            return null;
+        }
+
+        var written = JsonSerializer.Deserialize<string[]>(paragraphs, Json) ?? [];
+        return written.Length == 0 ? null : new HubWords(lede, written);
+    }
+
     /// <summary>Recipes' editorial source, as its events spell it: the editors' own recipes.</summary>
     private const string EditorialSource = "editorial";
 
@@ -179,9 +218,19 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         existing.UpdatedAt = update.UpdatedAt;
         existing.ReceivedAt = now;
 
-        foreach (var (termId, position) in update.TermIds.Select((termId, index) => (termId, index)))
+        // A term this recipe's publication named may have been merged since the message was written, and the two
+        // services apply the merge independently (AD-04, RP.4.5): what is stored is the term that answers for it, so
+        // the order of the two arrivals cannot put a merged term back into the copy. Its own position is kept, and a
+        // recipe that named both keeps the first.
+        var survivors = await SurvivorsOfAsync(update.TermIds, cancellationToken).ConfigureAwait(false);
+        var written = new HashSet<Guid>();
+        var place = 0;
+        foreach (var termId in update.TermIds.Select(termId => survivors.TryGetValue(termId, out var survivor) ? survivor : termId))
         {
-            context.RecipeDocumentTerms.Add(new RecipeDocumentTerm { RecipeId = update.RecipeId, TermId = termId, Position = position });
+            if (written.Add(termId))
+            {
+                context.RecipeDocumentTerms.Add(new RecipeDocumentTerm { RecipeId = update.RecipeId, TermId = termId, Position = place++ });
+            }
         }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -266,18 +315,25 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         return changed;
     }
 
-    public async Task<bool> UpsertTermAsync(TermUpdate update, CancellationToken cancellationToken)
+    public async Task<TermWriteOutcome> UpsertTermAsync(TermUpdate update, CancellationToken cancellationToken)
     {
         var existing = await context.TaxonomyTerms
             .SingleOrDefaultAsync(term => term.TermId == update.TermId, cancellationToken).ConfigureAwait(false);
 
         if (existing is not null && !ProjectionGuard.IsNewer(existing.Version, update.Version))
         {
-            return false;
+            return TermWriteOutcome.Unchanged;
         }
 
-        var changed = existing is null || existing.State != update.State || existing.Name != update.Name
-            || existing.Facet != update.Facet || existing.Key != update.Key;
+        var paragraphs = update.Paragraphs is null ? null : JsonSerializer.Serialize(update.Paragraphs, Json);
+
+        // What the index holds about a term is its name and whether it is offered, so only those decide whether the
+        // recipes carrying it are written again. An editor's landing copy is read by the hub from this row and is in
+        // no document, so writing a paragraph does not re-index a library (AD-04, RP.4.5).
+        var reindex = existing is null || existing.State != update.State || existing.Name != update.Name
+            || existing.Facet != update.Facet || existing.Key != update.Key || existing.MergedIntoId != update.MergedIntoId;
+
+        var changed = reindex || existing!.Lede != update.Lede || existing.Paragraphs != paragraphs;
 
         if (existing is null)
         {
@@ -290,10 +346,54 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         existing.State = update.State;
         existing.Version = update.Version;
         existing.Name = update.Name;
+        existing.MergedIntoId = update.MergedIntoId;
+        existing.Lede = update.Lede;
+        existing.Paragraphs = paragraphs;
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return changed;
+        return new TermWriteOutcome(changed, reindex);
     }
+
+    public async Task<int> RewriteDocumentTermsAsync(Guid fromTermId, Guid intoTermId, CancellationToken cancellationToken)
+    {
+        // A recipe whose copy carried both keeps one row: the pair is the primary key, so moving the duplicate over
+        // would collide with the survivor's own.
+        await context.RecipeDocumentTerms
+            .Where(term => term.TermId == fromTermId
+                && context.RecipeDocumentTerms.Any(other => other.RecipeId == term.RecipeId && other.TermId == intoTermId))
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+        return await context.RecipeDocumentTerms
+            .Where(term => term.TermId == fromTermId)
+            .ExecuteUpdateAsync(set => set.SetProperty(term => term.TermId, intoTermId), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, Guid>> SurvivorsOfAsync(
+        IReadOnlyCollection<Guid> termIds, CancellationToken cancellationToken)
+    {
+        if (termIds.Count == 0)
+        {
+            return new Dictionary<Guid, Guid>();
+        }
+
+        var wanted = termIds.ToList();
+        var merged = await context.TaxonomyTerms.AsNoTracking()
+            .Where(term => wanted.Contains(term.TermId) && term.MergedIntoId != null)
+            .Select(term => new { term.TermId, Survivor = term.MergedIntoId!.Value })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return merged.ToDictionary(term => term.TermId, term => term.Survivor);
+    }
+
+    public Task<MergedTermRecord?> MergedTermAsync(string facet, string key, CancellationToken cancellationToken) =>
+        context.TaxonomyTerms.AsNoTracking()
+            .Where(term => term.Facet == facet && term.Key == key && term.MergedIntoId != null)
+            .Join(context.TaxonomyTerms.AsNoTracking(),
+                merged => merged.MergedIntoId,
+                survivor => (Guid?)survivor.TermId,
+                (merged, survivor) => new MergedTermRecord(survivor.Facet, survivor.Key, survivor.State))
+            .SingleOrDefaultAsync(cancellationToken);
 
     public Task<List<Guid>> RecipesNamingTermAsync(Guid termId, CancellationToken cancellationToken) =>
         context.RecipeDocumentTerms.AsNoTracking()
@@ -544,7 +644,7 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         var wanted = facets.ToList();
         var terms = await context.TaxonomyTerms.AsNoTracking()
             .Where(term => wanted.Contains(term.Facet) && term.State == TaxonomyTermStates.Active)
-            .Select(term => new { term.TermId, term.Facet, term.Key, term.Name })
+            .Select(term => new { term.TermId, term.Facet, term.Key, term.Name, term.Lede, term.Paragraphs })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         if (terms.Count == 0)
@@ -575,8 +675,8 @@ internal sealed class SearchProjectionRepository(SearchDbContext context) : ISea
         return
         [
             .. terms.Select(term => counted.TryGetValue(term.TermId, out var row)
-                ? new HubCount(term.Facet, term.Key, term.Name, row.Recipes, row.Tested, row.Quick, row.LastModified)
-                : new HubCount(term.Facet, term.Key, term.Name, 0, 0, 0, null)),
+                ? new HubCount(term.Facet, term.Key, term.Name, row.Recipes, row.Tested, row.Quick, row.LastModified, Words(term.Lede, term.Paragraphs))
+                : new HubCount(term.Facet, term.Key, term.Name, 0, 0, 0, null, Words(term.Lede, term.Paragraphs))),
         ];
     }
 

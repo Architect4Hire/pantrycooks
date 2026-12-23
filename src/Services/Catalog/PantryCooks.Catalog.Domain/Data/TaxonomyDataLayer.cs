@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Catalog.Domain.Managers.Taxonomy;
@@ -22,10 +23,83 @@ internal interface ITaxonomyDataLayer
     /// </summary>
     Task<TaxonomyImportResult> ImportStarterAsync(
         string version, IReadOnlyList<TaxonomyTermDraft> drafts, DateTimeOffset now, CancellationToken cancellationToken);
+
+    // --- The editors' taxonomy manager (AD-04, RP.4.5). Each write records the admin action Business decided,
+    // immediately before the write that commits it and inside its transaction (RP.3.1, AD-09).
+
+    Task<IReadOnlyList<TaxonomyTermSummaryRecord>> ListForEditorsAsync(
+        string? facet, string? state, string? query, string? afterFacet, string? afterKey, int take, string locale,
+        string defaultLocale, CancellationToken cancellationToken);
+
+    Task<TaxonomyTermRecord?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<MergedIntoTermServiceModel?> FindSurvivorAsync(
+        Guid id, string locale, string defaultLocale, CancellationToken cancellationToken);
+
+    Task<TaxonomyWriteResult> CreateAsync(
+        Guid id, string facet, string key, TaxonomyTermDraftWords words, DateTimeOffset now, AdminAuditEntryDraft audit,
+        CancellationToken cancellationToken);
+
+    Task<TaxonomyWriteResult> SaveAsync(
+        Guid id, int expectedVersion, TaxonomyTermDraftWords words, DateTimeOffset now, AdminAuditEntryDraft audit,
+        CancellationToken cancellationToken);
+
+    Task<TaxonomyWriteResult> SetStateAsync(
+        Guid id, int expectedVersion, string state, DateTimeOffset now, AdminAuditEntryDraft audit,
+        CancellationToken cancellationToken);
+
+    Task<TaxonomyWriteResult> MergeAsync(
+        Guid sourceId, int sourceVersion, Guid targetId, int targetVersion, DateTimeOffset now, AdminAuditEntryDraft audit,
+        CancellationToken cancellationToken);
 }
 
-internal sealed class TaxonomyDataLayer(ITaxonomyRepository taxonomy, CatalogDbContext context, IOutbox outbox) : ITaxonomyDataLayer
+internal sealed class TaxonomyDataLayer(
+    ITaxonomyRepository taxonomy, CatalogDbContext context, IOutbox outbox, IAdminAuditLog audit) : ITaxonomyDataLayer
 {
+    public Task<IReadOnlyList<TaxonomyTermSummaryRecord>> ListForEditorsAsync(
+        string? facet, string? state, string? query, string? afterFacet, string? afterKey, int take, string locale,
+        string defaultLocale, CancellationToken cancellationToken) =>
+        taxonomy.ListForEditorsAsync(facet, state, query, afterFacet, afterKey, take, locale, defaultLocale, cancellationToken);
+
+    public Task<TaxonomyTermRecord?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        taxonomy.FindAsync(id, cancellationToken);
+
+    public Task<MergedIntoTermServiceModel?> FindSurvivorAsync(
+        Guid id, string locale, string defaultLocale, CancellationToken cancellationToken) =>
+        taxonomy.FindSurvivorAsync(id, locale, defaultLocale, cancellationToken);
+
+    public Task<TaxonomyWriteResult> CreateAsync(
+        Guid id, string facet, string key, TaxonomyTermDraftWords words, DateTimeOffset now, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
+    {
+        audit.Record(recorded);
+        return taxonomy.CreateAsync(id, facet, key, words, now, cancellationToken);
+    }
+
+    public Task<TaxonomyWriteResult> SaveAsync(
+        Guid id, int expectedVersion, TaxonomyTermDraftWords words, DateTimeOffset now, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
+    {
+        audit.Record(recorded);
+        return taxonomy.SaveAsync(id, expectedVersion, words, now, cancellationToken);
+    }
+
+    public Task<TaxonomyWriteResult> SetStateAsync(
+        Guid id, int expectedVersion, string state, DateTimeOffset now, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
+    {
+        audit.Record(recorded);
+        return taxonomy.SetStateAsync(id, expectedVersion, state, now, cancellationToken);
+    }
+
+    public Task<TaxonomyWriteResult> MergeAsync(
+        Guid sourceId, int sourceVersion, Guid targetId, int targetVersion, DateTimeOffset now, AdminAuditEntryDraft recorded,
+        CancellationToken cancellationToken)
+    {
+        audit.Record(recorded);
+        return taxonomy.MergeAsync(sourceId, sourceVersion, targetId, targetVersion, now, cancellationToken);
+    }
+
     public Task<IReadOnlyList<OfferedTermRecord>> ListOfferedAsync(
         IReadOnlyList<string> facets, string locale, string defaultLocale, CancellationToken cancellationToken) =>
         taxonomy.ListOfferedAsync(facets, locale, defaultLocale, cancellationToken);
@@ -75,5 +149,9 @@ internal sealed class TaxonomyDataLayer(ITaxonomyRepository taxonomy, CatalogDbC
         term.Key,
         term.State,
         term.Version,
-        [.. term.Names.Select(name => new TaxonomyTermNameV1(name.Locale, name.Name))]);
+        [
+            .. term.Names.Select(name => new TaxonomyTermNameV1(
+                name.Locale, name.Name, name.Lede, name.Paragraphs.Count == 0 ? null : name.Paragraphs)),
+        ],
+        term.MergedIntoId);
 }

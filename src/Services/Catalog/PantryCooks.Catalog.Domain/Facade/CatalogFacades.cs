@@ -69,6 +69,37 @@ public interface ITaxonomyFacade
     Task<TaxonomyTermsV1> AllForServicesAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The taxonomy manager's boundary (<c>/api/v1/admin/catalog/taxonomy</c>, AD-04, RP.4.5). The route policy admits
+/// the <c>Editor</c> platform role only, as the ingredients' does (PC-58); nothing here takes an account from the
+/// request. There is no delete: a term in use is retired, or merged into the one it duplicates.
+/// </summary>
+public interface ITaxonomyAdminFacade
+{
+    Task<OperationResult<AdminTaxonomyTermPageServiceModel>> ListAsync(
+        string? facet, string? state, string? query, string? cursor, int? limit, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(
+        CreateTaxonomyTermViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(
+        Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> RetireAsync(
+        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> ReinstateAsync(
+        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(
+        Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>What the manager may name and how far it may go: the facets, the states, the locales and the lengths.</summary>
+    TaxonomyReferenceServiceModel Reference();
+}
+
 /// <summary>Loads the embedded starter catalogue and starter taxonomy, each once per version. Called by the Api's startup job.</summary>
 public interface IStarterCatalogueFacade
 {
@@ -155,6 +186,38 @@ internal sealed class TaxonomyFacade(ITaxonomyBusiness business) : ITaxonomyFaca
         business.OfferedAsync(facet, locale, cancellationToken);
 
     public Task<TaxonomyTermsV1> AllForServicesAsync(CancellationToken cancellationToken) => business.AllAsync(cancellationToken);
+}
+
+internal sealed class TaxonomyAdminFacade(ITaxonomyAdminBusiness business) : ITaxonomyAdminFacade
+{
+    public Task<OperationResult<AdminTaxonomyTermPageServiceModel>> ListAsync(
+        string? facet, string? state, string? query, string? cursor, int? limit, CancellationToken cancellationToken) =>
+        business.ListAsync(facet, state, query, cursor, limit, cancellationToken);
+
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        business.GetAsync(id, cancellationToken);
+
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(
+        CreateTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
+        business.CreateAsync(input, cancellationToken);
+
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(
+        Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
+        business.SaveAsync(id, input, cancellationToken);
+
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> RetireAsync(
+        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken) =>
+        business.SetStateAsync(id, input, TaxonomyTermStates.Retired, cancellationToken);
+
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> ReinstateAsync(
+        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken) =>
+        business.SetStateAsync(id, input, TaxonomyTermStates.Active, cancellationToken);
+
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(
+        Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
+        business.MergeAsync(id, input, cancellationToken);
+
+    public TaxonomyReferenceServiceModel Reference() => business.Reference();
 }
 
 internal sealed class StarterCatalogueFacade(IStarterCatalogueBusiness business, ITaxonomyBusiness taxonomy) : IStarterCatalogueFacade

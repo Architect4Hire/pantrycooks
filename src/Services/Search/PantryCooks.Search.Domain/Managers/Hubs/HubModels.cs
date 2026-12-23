@@ -68,6 +68,12 @@ public sealed record HubSummaryServiceModel(
 /// <param name="Siblings">
 /// The other hubs of the same kind, the biggest first: how a cook — and a crawler — gets from one hub to the next.
 /// </param>
+/// <param name="RedirectedFromKey">
+/// The key that was asked for, when it was a term an editor has merged into this one and this hub is the survivor's
+/// (AD-04, RP.4.5); null for a hub read by its own key. The page turns it into a 301 to
+/// <paramref name="Key"/>, exactly as a recipe's retired slug is turned into one (PC-99), so a link to the old
+/// category never breaks and there is still one address per hub.
+/// </param>
 public sealed record RecipeHubServiceModel(
     string Kind,
     string Key,
@@ -80,7 +86,8 @@ public sealed record RecipeHubServiceModel(
     bool Indexable,
     IReadOnlyList<RecipeSearchResultServiceModel> Recipes,
     int MoreInSearch,
-    IReadOnlyList<HubSummaryServiceModel> Siblings);
+    IReadOnlyList<HubSummaryServiceModel> Siblings,
+    string? RedirectedFromKey = null);
 
 /// <summary>
 /// One hub's figures, worked out by the server from Search's own copy (RP.1.18). The page draws them and computes

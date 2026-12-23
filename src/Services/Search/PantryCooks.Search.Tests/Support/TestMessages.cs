@@ -88,8 +88,23 @@ public static class TestMessages
                 "en-US", word, index == 0 ? IngredientWordKinds.Name : IngredientWordKinds.Synonym))]);
 
     public static TaxonomyTermChangedV1 Term(
-        string facet, string key, string name, Guid? id = null, int version = 1, string state = TaxonomyTermStates.Active) =>
-        new(id ?? Guid.CreateVersion7(), facet, key, state, version, [new TaxonomyTermNameV1("en-US", name)]);
+        string facet,
+        string key,
+        string name,
+        Guid? id = null,
+        int version = 1,
+        string state = TaxonomyTermStates.Active,
+        Guid? mergedIntoId = null,
+        string? lede = null,
+        IReadOnlyList<string>? paragraphs = null) =>
+        new(
+            id ?? Guid.CreateVersion7(),
+            facet,
+            key,
+            state,
+            version,
+            [new TaxonomyTermNameV1("en-US", name, lede, paragraphs)],
+            mergedIntoId);
 
     /// <summary>
     /// A snapshot of Recipes' view leaderboard (RP.1.17, PC-202), as the sweep that counts its own funnel writes it.

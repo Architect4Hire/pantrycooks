@@ -82,6 +82,13 @@ public static class AdminAuditActions
     public const string IngredientRetired = "catalog.ingredient.retired";
     public const string IngredientReinstated = "catalog.ingredient.reinstated";
 
+    // --- Catalog, the managed taxonomy's terms (AD-04, RP.4.5) -----------------------------------------------
+    public const string TaxonomyTermCreated = "catalog.taxonomy-term.created";
+    public const string TaxonomyTermSaved = "catalog.taxonomy-term.saved";
+    public const string TaxonomyTermMerged = "catalog.taxonomy-term.merged";
+    public const string TaxonomyTermRetired = "catalog.taxonomy-term.retired";
+    public const string TaxonomyTermReinstated = "catalog.taxonomy-term.reinstated";
+
     /// <summary>
     /// What a row says took the action, where it was not a person in a role: the service itself, as a background job
     /// of its own seeding or sweeping (RP.3.1). Written <c>service:&lt;name&gt;</c>, which no platform role can be
@@ -116,6 +123,13 @@ public static class AdminAuditActions
         /// own change under <c>recipes.recipe.test-kitchen-set</c> when the verdict reaches it.
         /// </summary>
         public const string RecipeTest = "recipe-test";
+
+        /// <summary>
+        /// One managed taxonomy term (AD-04, RP.4.5): a cuisine, a course, an occasion. Catalog's own subject and
+        /// not Recipes', because the term is Catalog's and the recipes that carry it are rewritten by a projection,
+        /// which nobody asked for and which records nothing.
+        /// </summary>
+        public const string TaxonomyTerm = "taxonomy-term";
     }
 
     private static readonly string[] Editor = [PlatformRoleNames.Editor];
@@ -192,6 +206,15 @@ public static class AdminAuditActions
         new AdminAuditAction("catalog", Subjects.Ingredient, "merged", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.Ingredient, "retired", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.Ingredient, "reinstated", RequiresReason: false, Editor),
+
+        // The taxonomy manager's five (AD-04, RP.4.5), the same shape and the same role as the ingredients' above.
+        // A merge is recorded on the term that goes, naming the one it goes into, because the row has to say where
+        // its recipes went; no reason is required of any of them, as none of Catalog's routes takes words.
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "created", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "saved", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "merged", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "retired", RequiresReason: false, Editor),
+        new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "reinstated", RequiresReason: false, Editor),
     }.ToDictionary(action => action.Name, StringComparer.Ordinal);
 
     /// <summary>The declared action, or null when the catalogue does not know the name.</summary>

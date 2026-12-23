@@ -546,9 +546,19 @@ namespace PantryCooks.Search.Domain.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Lede")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Name")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Paragraphs")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -559,6 +569,8 @@ namespace PantryCooks.Search.Domain.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("TermId");
+
+                    b.HasIndex("MergedIntoId");
 
                     b.ToTable("TaxonomyTerms", "search");
                 });

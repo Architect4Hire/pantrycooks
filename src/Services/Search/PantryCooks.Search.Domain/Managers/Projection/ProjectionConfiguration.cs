@@ -26,6 +26,9 @@ public static class ProjectionLengths
     /// and still means its ingredient through the words column.
     /// </summary>
     public const int Word = 200;
+
+    /// <summary>A term's lede: Catalog's own bound on the sentence under a hub's title (AD-04, RP.4.5).</summary>
+    public const int Lede = 300;
 }
 
 internal sealed class RecipeDocumentConfiguration : IEntityTypeConfiguration<RecipeDocument>
@@ -116,6 +119,10 @@ internal sealed class SearchTermConfiguration : IEntityTypeConfiguration<SearchT
         builder.Property(term => term.Key).IsRequired().HasMaxLength(ProjectionLengths.Key);
         builder.Property(term => term.State).IsRequired().HasMaxLength(ProjectionLengths.Code);
         builder.Property(term => term.Name).HasMaxLength(ProjectionLengths.TermName);
+        builder.Property(term => term.Lede).HasMaxLength(ProjectionLengths.Lede);
+
+        // Which terms were merged into one a hub's address names: a lookup by the survivor, as an ingredient's is.
+        builder.HasIndex(term => term.MergedIntoId);
     }
 }
 

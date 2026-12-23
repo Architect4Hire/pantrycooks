@@ -38,7 +38,7 @@ public static class TaxonomyFacets
         [Cuisine, Course, MealType, Occasion, Season, MainIngredient, Technique, Equipment];
 }
 
-/// <summary>Where a term is in its life (RP.1.6). RP.4.5 (AD-04) adds the editors' changes between them.</summary>
+/// <summary>Where a term is in its life (RP.1.6, and RP.4.5's editors move it between them).</summary>
 public static class TaxonomyTermStates
 {
     /// <summary>Offered: a recipe may be given it.</summary>
@@ -46,9 +46,23 @@ public static class TaxonomyTermStates
 
     /// <summary>
     /// No longer offered. A recipe that has it keeps it, and a public page no longer shows it. A term in use is
-    /// retired, never deleted (AD-04).
+    /// retired, never deleted (AD-04), and a retired term can be reinstated.
     /// </summary>
     public const string Retired = "retired";
+
+    /// <summary>
+    /// The same term as another, which now answers for it (AD-04, RP.4.5). Its recipes are the survivor's: a
+    /// consumer rewrites its own references to <c>MergedIntoId</c> from the event that says so, and Search answers
+    /// the merged term's hub address with a redirect to the survivor's. Final: there is no unmerge, because the
+    /// references it rewrote cannot be told from the survivor's own.
+    /// </summary>
+    public const string Merged = "merged";
+
+    /// <summary>Every state, in the order an editor's filter offers them.</summary>
+    public static IReadOnlyList<string> All { get; } = [Active, Retired, Merged];
+
+    /// <summary>Whether <paramref name="state"/> is one of the three.</summary>
+    public static bool IsKnown(string? state) => state is not null && All.Contains(state, StringComparer.Ordinal);
 }
 
 /// <summary>The locale every term has words in: Catalog refuses a term without them (NF-12).</summary>
@@ -57,10 +71,27 @@ public static class TaxonomyLocales
     public const string Default = "en-US";
 }
 
-/// <summary>A term's name in one locale.</summary>
+/// <summary>
+/// A term's words in one locale: the name every page shows it by, and — where an editor has written it — the landing
+/// copy of the page that browses it (AD-04, RP.4.5).
+/// </summary>
+/// <remarks>
+/// The copy is the term's, not a hub's: Catalog knows nothing of hubs, and which facets have a page that draws it is
+/// Search's closed list (<c>HubKinds</c>). A term in a facet nothing browses may carry copy, and nothing shows it
+/// until something does.
+/// </remarks>
 /// <param name="Locale">A BCP 47 tag the catalogue serves: <c>en-US</c>.</param>
 /// <param name="Name">The words a page shows: "Middle Eastern".</param>
-public sealed record TaxonomyTermNameV1(string Locale, string Name);
+/// <param name="Lede">
+/// One sentence under the title of the page that browses this term, and that page's description. Null where nobody
+/// has written one, which a consumer reads as "write your own words for it" and never as an empty sentence.
+/// </param>
+/// <param name="Paragraphs">
+/// That page's landing copy in prose, a paragraph to an entry. Null where nobody has written any; never a list of
+/// what the page lists. A consumer that has no page for this term ignores both.
+/// </param>
+public sealed record TaxonomyTermNameV1(
+    string Locale, string Name, string? Lede = null, IReadOnlyList<string>? Paragraphs = null);
 
 /// <summary>
 /// A taxonomy term was created, or changed (RP.1.6): the whole term as it now stands, so a consumer's projection is
@@ -87,6 +118,12 @@ public sealed record TaxonomyTermNameV1(string Locale, string Name);
 /// <param name="State">One of <see cref="TaxonomyTermStates"/>; a state a consumer does not know is not offered.</param>
 /// <param name="Version">The term's version, rising by one with each change.</param>
 /// <param name="Names">Its words in every locale it has them, <see cref="TaxonomyLocales.Default"/> among them.</param>
+/// <param name="MergedIntoId">
+/// The term this one was merged into and that now answers for it (AD-04, RP.4.5), null unless
+/// <paramref name="State"/> is <see cref="TaxonomyTermStates.Merged"/> — and null from a producer that predates this
+/// field, which a consumer reads as "not merged". A consumer rewrites its own references from this term to that one
+/// and keeps the pointer, so a reference written later by a message in flight is still read as the survivor's.
+/// </param>
 [IntegrationEvent("Catalog.TaxonomyTermChanged", 1)]
 public sealed record TaxonomyTermChangedV1(
     Guid TermId,
@@ -94,7 +131,8 @@ public sealed record TaxonomyTermChangedV1(
     string Key,
     string State,
     int Version,
-    IReadOnlyList<TaxonomyTermNameV1> Names) : IIntegrationEvent;
+    IReadOnlyList<TaxonomyTermNameV1> Names,
+    Guid? MergedIntoId = null) : IIntegrationEvent;
 
 /// <summary>One term as the internal read answers it: the same facts <see cref="TaxonomyTermChangedV1"/> carries.</summary>
 /// <param name="TermId">The term.</param>
@@ -103,13 +141,15 @@ public sealed record TaxonomyTermChangedV1(
 /// <param name="State">One of <see cref="TaxonomyTermStates"/>.</param>
 /// <param name="Version">Its version, as the event would carry it.</param>
 /// <param name="Names">Its words in every locale it has them.</param>
+/// <param name="MergedIntoId">The term that answers for it, null unless its state is merged (RP.4.5).</param>
 public sealed record TaxonomyTermV1(
     Guid TermId,
     string Facet,
     string Key,
     string State,
     int Version,
-    IReadOnlyList<TaxonomyTermNameV1> Names);
+    IReadOnlyList<TaxonomyTermNameV1> Names,
+    Guid? MergedIntoId = null);
 
 /// <summary>Every term Catalog holds, in every state: what a consumer's projection is filled from.</summary>
 /// <param name="Terms">Every term, ordered by facet and key.</param>

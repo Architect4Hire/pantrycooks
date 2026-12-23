@@ -71,6 +71,12 @@ export interface RecipeHub {
   readonly moreInSearch: number;
   /** The other hubs of the same kind, the biggest first. */
   readonly siblings: readonly HubSummary[];
+  /**
+   * The key that was asked for, when it was a term an editor has merged into this one and this is the survivor's hub
+   * (AD-04, RP.4.5); null for a hub read by its own key. The page turns it into a 301 to `key`, as a recipe's retired
+   * slug is turned into one (PC-99).
+   */
+  readonly redirectedFromKey: string | null;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -148,7 +154,8 @@ export function decodeRecipeHub(value: unknown): RecipeHub | null {
   const counted = facts(r['facts']);
   const recipes = list(r['recipes'], decodeSearchResult);
   const siblings = list(r['siblings'], summary);
-  if (!paragraphs || !counted || !recipes || !siblings) return null;
+  const redirectedFromKey = orNull(r['redirectedFromKey']);
+  if (!paragraphs || !counted || !recipes || !siblings || !textOrNull(redirectedFromKey)) return null;
 
   return {
     kind: r['kind'],
@@ -163,6 +170,7 @@ export function decodeRecipeHub(value: unknown): RecipeHub | null {
     recipes,
     moreInSearch: r['moreInSearch'],
     siblings,
+    redirectedFromKey,
   };
 }
 

@@ -36,9 +36,12 @@ public static class CatalogAccountData
         new("StarterImports", AccountErasure.NotAccountData,
             "Which version of the starter catalogue and the starter taxonomy was loaded, and when."),
         new("TaxonomyTerms", AccountErasure.NotAccountData,
-            "Platform reference data: the managed terms a recipe is described by (RP.1.6). Who changed one will be "
-            + "the admin audit log's, with the editors' terms (RP.4.5); no route changes a term today."),
-        new("TaxonomyTermNames", AccountErasure.NotAccountData, "A taxonomy term's words in one locale."),
+            "Platform reference data: the managed terms a recipe is described by (RP.1.6), which the editors' "
+            + "taxonomy manager creates, renames, merges and retires (AD-04, RP.4.5). Who changed one is the admin "
+            + "audit log's, as who changed an ingredient is."),
+        new("TaxonomyTermNames", AccountErasure.NotAccountData,
+            "A taxonomy term's words in one locale: its name, and the landing copy of the page that browses it "
+            + "(RP.4.5). Editorial words about a category, never about anybody."),
         new("Aisles", AccountErasure.NotAccountData, Vocabulary),
         new("Allergens", AccountErasure.NotAccountData, Vocabulary),
         new("Diets", AccountErasure.NotAccountData, Vocabulary),

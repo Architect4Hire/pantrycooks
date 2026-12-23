@@ -11,6 +11,11 @@ namespace PantryCooks.Search.Domain.Managers.Hubs;
 /// <param name="Tested">How many of those the test kitchen has tested.</param>
 /// <param name="Quick">How many have a total time within the quick threshold.</param>
 /// <param name="LastModified">When one of them last changed, or null when none carries it.</param>
+/// <param name="Words">
+/// The landing copy an editor wrote for this term in Catalog's taxonomy manager (AD-04, RP.4.5), or null where
+/// nobody has written any — in which case the hub falls back to <see cref="HubCopy"/>'s written words and then to the
+/// composed ones (PC-213, PC-214).
+/// </param>
 public sealed record HubCount(
     string Facet,
     string Key,
@@ -18,7 +23,8 @@ public sealed record HubCount(
     int Recipes,
     int Tested,
     int Quick,
-    DateTimeOffset? LastModified);
+    DateTimeOffset? LastModified,
+    HubWords? Words = null);
 
 /// <summary>
 /// Every hub's figures, held for a moment between requests (RP.1.18, PC-212), as the taxonomy facets' values are

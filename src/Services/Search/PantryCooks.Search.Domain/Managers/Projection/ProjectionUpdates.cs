@@ -152,23 +152,77 @@ internal sealed record IngredientUpdate(
             : null;
 }
 
-/// <summary>A taxonomy term's copy as Catalog's message or read gives it.</summary>
-internal sealed record TermUpdate(Guid TermId, string Facet, string Key, string State, int Version, string? Name)
+/// <summary>What writing Search's copy of a term did.</summary>
+/// <param name="Changed">Whether the copy now says anything it did not say before.</param>
+/// <param name="Reindex">
+/// Whether the recipes carrying the term have to be written to the index again: its name, its key, its facet, its
+/// state or its merge changed. An editor's landing copy is in no document, so writing a paragraph does not re-index a
+/// library (AD-04, RP.4.5).
+/// </param>
+internal readonly record struct TermWriteOutcome(bool Changed, bool Reindex)
 {
-    public static TermUpdate From(Guid id, string? facet, string? key, string? state, int version, IEnumerable<TaxonomyTermNameV1?>? names) => new(
-        id,
-        facet ?? string.Empty,
-        key ?? string.Empty,
-        state ?? string.Empty,
-        version,
-        (names ?? []).FirstOrDefault(name => name?.Locale == TaxonomyLocales.Default)?.Name is { } name
-            ? name[..Math.Min(name.Length, ProjectionLengths.TermName)]
-            : null);
+    public static TermWriteOutcome Unchanged => new(false, false);
+}
+
+/// <summary>
+/// Where the hub of a merged term's key now is (AD-04, RP.4.5): the term that answers for it, so a reader of the old
+/// address is sent to the new one.
+/// </summary>
+/// <param name="Facet">The survivor's facet, which is the merged term's own.</param>
+/// <param name="Key">The survivor's key: the second segment of the address to redirect to.</param>
+/// <param name="State">The survivor's state; a survivor that has since been retired has no hub to send anyone to.</param>
+internal sealed record MergedTermRecord(string Facet, string Key, string State);
+
+/// <summary>
+/// A taxonomy term's copy as Catalog's message or read gives it, with the default locale's words and — where an
+/// editor has written them — the landing copy of the hub that browses it (AD-04, RP.4.5).
+/// </summary>
+internal sealed record TermUpdate(
+    Guid TermId,
+    string Facet,
+    string Key,
+    string State,
+    int Version,
+    string? Name,
+    Guid? MergedIntoId = null,
+    string? Lede = null,
+    IReadOnlyList<string>? Paragraphs = null)
+{
+    public static TermUpdate From(
+        Guid id,
+        string? facet,
+        string? key,
+        string? state,
+        int version,
+        IEnumerable<TaxonomyTermNameV1?>? names,
+        Guid? mergedIntoId = null)
+    {
+        var words = (names ?? []).FirstOrDefault(name => name?.Locale == TaxonomyLocales.Default);
+
+        return new(
+            id,
+            facet ?? string.Empty,
+            key ?? string.Empty,
+            state ?? string.Empty,
+            version,
+            words?.Name is { } name ? name[..Math.Min(name.Length, ProjectionLengths.TermName)] : null,
+            mergedIntoId,
+            words?.Lede is { } lede ? lede[..Math.Min(lede.Length, ProjectionLengths.Lede)] : null,
+
+            // Never an empty list: no copy is null, so a hub reads "nobody has written any" and falls back rather
+            // than drawing a heading over nothing.
+            words?.Paragraphs is { Count: > 0 } paragraphs ? [.. paragraphs.Where(each => !string.IsNullOrWhiteSpace(each))] : null);
+    }
 
     public string? Problem() =>
         TermId == Guid.Empty || Facet.Length is 0 or > ProjectionLengths.Code || Key.Length is 0 or > ProjectionLengths.Key
             || State.Length is 0 or > ProjectionLengths.Code
             ? "a term without an id, a facet, a key or a state"
+
+            // A merge is acted on: a term merged into itself would have this copy rewriting its own references in a
+            // circle, and one that says `merged` with nowhere to go would lose every recipe that carried it.
+            : MergedIntoId == TermId ? "a term merged into itself"
+            : State == TaxonomyTermStates.Merged && MergedIntoId is null ? "a term merged into nothing"
             : null;
 }
 

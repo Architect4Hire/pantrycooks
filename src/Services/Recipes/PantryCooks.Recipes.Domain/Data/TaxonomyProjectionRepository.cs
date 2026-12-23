@@ -19,6 +19,14 @@ internal interface ITaxonomyProjectionRepository
     /// saved. False when the projection already holds this version or a newer one.
     /// </summary>
     Task<bool> StageAsync(TermUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Points every recipe that carried <paramref name="fromTermId"/> at <paramref name="intoTermId"/> (AD-04,
+    /// RP.4.5): a recipe that already carried the survivor loses the duplicate row, and the rest are moved over. Two
+    /// set-based statements, so a merge of a well-used term is not a row at a time.
+    /// </summary>
+    /// <returns>How many recipes now carry the survivor instead.</returns>
+    Task<int> RewriteReferencesAsync(Guid fromTermId, Guid intoTermId, CancellationToken cancellationToken);
 }
 
 internal sealed class TaxonomyProjectionRepository(RecipesDbContext context) : ITaxonomyProjectionRepository
@@ -66,6 +74,7 @@ internal sealed class TaxonomyProjectionRepository(RecipesDbContext context) : I
         existing.Facet = update.Facet;
         existing.Key = update.Key;
         existing.State = update.State;
+        existing.MergedIntoId = update.MergedIntoId;
         existing.Version = update.Version;
 
         // Updated in place, so a rename (RP.4.5) changes one column rather than deleting and adding the row.
@@ -89,5 +98,22 @@ internal sealed class TaxonomyProjectionRepository(RecipesDbContext context) : I
         }
 
         return true;
+    }
+
+    public async Task<int> RewriteReferencesAsync(Guid fromTermId, Guid intoTermId, CancellationToken cancellationToken)
+    {
+        // A recipe that carried both terms keeps one row: the pair is the primary key, so moving the duplicate over
+        // would collide with the survivor's own row. Its position goes with it, and the survivor's place stands.
+        await context.RecipeTaxonomyTerms
+            .Where(link => link.TermId == fromTermId
+                && context.RecipeTaxonomyTerms.Any(other => other.RecipeId == link.RecipeId && other.TermId == intoTermId))
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+        // The rest are the survivor's, in the place the duplicate held: the term a cook reads changes, the order of
+        // the recipe's terms does not.
+        return await context.RecipeTaxonomyTerms
+            .Where(link => link.TermId == fromTermId)
+            .ExecuteUpdateAsync(set => set.SetProperty(link => link.TermId, intoTermId), cancellationToken)
+            .ConfigureAwait(false);
     }
 }

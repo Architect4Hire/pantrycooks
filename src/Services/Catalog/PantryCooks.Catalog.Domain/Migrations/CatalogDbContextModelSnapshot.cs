@@ -962,6 +962,9 @@ namespace PantryCooks.Catalog.Domain.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -975,6 +978,9 @@ namespace PantryCooks.Catalog.Domain.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MergedIntoId")
+                        .HasDatabaseName("IX_TaxonomyTerms_MergedInto");
 
                     b.HasIndex("Facet", "Key")
                         .IsUnique()
@@ -992,10 +998,17 @@ namespace PantryCooks.Catalog.Domain.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Lede")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Paragraphs")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("TermId", "Locale");
 

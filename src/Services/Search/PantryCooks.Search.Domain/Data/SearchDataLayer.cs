@@ -117,6 +117,13 @@ internal interface ISearchDataLayer
     /// is not (PC-212).
     /// </summary>
     Task<IReadOnlyList<HubCount>> HubCountsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Where the hub of a merged term's key now is, or null when no term of that key was merged (AD-04, RP.4.5). Not
+    /// held, unlike the figures: it is read only for an address that answered no hub, which is rare and must be
+    /// right the moment an editor has merged.
+    /// </summary>
+    Task<MergedTermRecord?> MergedTermAsync(string facet, string key, CancellationToken cancellationToken);
 }
 
 internal sealed class SearchDataLayer(
@@ -206,10 +213,27 @@ internal sealed class SearchDataLayer(
             var recipesToIndex = new HashSet<Guid>();
             foreach (var update in updates)
             {
-                if (await projection.UpsertTermAsync(update, ct).ConfigureAwait(false))
+                var outcome = await projection.UpsertTermAsync(update, ct).ConfigureAwait(false);
+                if (!outcome.Changed)
                 {
-                    changed++;
-                    recipesToIndex.UnionWith(await projection.RecipesNamingTermAsync(update.TermId, ct).ConfigureAwait(false));
+                    continue;
+                }
+
+                changed++;
+                if (!outcome.Reindex)
+                {
+                    // An editor's landing copy: the hub reads it from this row on its next request, and no document
+                    // holds it, so nothing is written to the index (AD-04, RP.4.5).
+                    continue;
+                }
+
+                // Read before the rewrite, because after it these copies name the survivor and this term names none:
+                // they are the documents whose tags have to be written again either way.
+                recipesToIndex.UnionWith(await projection.RecipesNamingTermAsync(update.TermId, ct).ConfigureAwait(false));
+
+                if (update.MergedIntoId is { } survivor)
+                {
+                    await projection.RewriteDocumentTermsAsync(update.TermId, survivor, ct).ConfigureAwait(false);
                 }
             }
 
@@ -338,6 +362,9 @@ internal sealed class SearchDataLayer(
 
     public Task<List<Guid>> EditorialRecipesAsync(int take, CancellationToken cancellationToken) =>
         projection.EditorialRecipesAsync(take, cancellationToken);
+
+    public Task<MergedTermRecord?> MergedTermAsync(string facet, string key, CancellationToken cancellationToken) =>
+        projection.MergedTermAsync(facet, key, cancellationToken);
 
     public Task<IReadOnlyList<HubCount>> HubCountsAsync(CancellationToken cancellationToken) =>
         hubCounts.GetAsync(

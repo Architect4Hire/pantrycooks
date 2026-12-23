@@ -125,7 +125,13 @@ public enum TermApplication
 /// One term as Catalog published it, from an event or the backfill read, ready to apply to the projection.
 /// </summary>
 internal sealed record TermUpdate(
-    Guid TermId, string Facet, string Key, string State, int Version, IReadOnlyList<TermNameUpdate> Names);
+    Guid TermId,
+    string Facet,
+    string Key,
+    string State,
+    int Version,
+    IReadOnlyList<TermNameUpdate> Names,
+    Guid? MergedIntoId = null);
 
 /// <summary>A term's words in one locale.</summary>
 internal sealed record TermNameUpdate(string Locale, string Name);

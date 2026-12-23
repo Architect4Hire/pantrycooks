@@ -37,7 +37,8 @@ internal sealed class TaxonomyProjectionBusiness(
             term.Key,
             term.State,
             term.Version,
-            [.. (term.Names ?? []).Select(name => new TermNameUpdate(name?.Locale ?? string.Empty, name?.Name ?? string.Empty))]);
+            [.. (term.Names ?? []).Select(name => new TermNameUpdate(name?.Locale ?? string.Empty, name?.Name ?? string.Empty))],
+            term.MergedIntoId);
 
         if (Problem(update) is { } problem)
         {
@@ -94,6 +95,18 @@ internal sealed class TaxonomyProjectionBusiness(
         if (term.Version < 1)
         {
             return "no version";
+        }
+
+        // A merge is acted on, not just stored: a term that says it was merged into nothing, or into itself, would
+        // leave this service rewriting every recipe's reference to nowhere (AD-04, RP.4.5).
+        if (term.MergedIntoId == term.TermId)
+        {
+            return "merged into itself";
+        }
+
+        if (term.State == TaxonomyTermStates.Merged && term.MergedIntoId is null)
+        {
+            return "merged into nothing";
         }
 
         if (term.Names.Any(name => string.IsNullOrWhiteSpace(name.Locale) || name.Locale.Length > TaxonomyLengths.Locale

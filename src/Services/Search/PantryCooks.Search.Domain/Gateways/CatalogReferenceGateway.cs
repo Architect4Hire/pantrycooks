@@ -31,6 +31,6 @@ internal sealed class CatalogReferenceGateway(CatalogInternalClient catalog) : I
     {
         var terms = await catalog.GetTaxonomyTermsAsync(cancellationToken).ConfigureAwait(false);
         return [.. (terms.Terms ?? []).Where(term => term is not null).Select(term =>
-            TermUpdate.From(term.TermId, term.Facet, term.Key, term.State, term.Version, term.Names))];
+            TermUpdate.From(term.TermId, term.Facet, term.Key, term.State, term.Version, term.Names, term.MergedIntoId))];
     }
 }

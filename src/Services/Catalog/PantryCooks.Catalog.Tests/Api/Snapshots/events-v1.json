@@ -215,8 +215,23 @@
             "name": "name",
             "type": "String",
             "nullable": false
+          },
+          {
+            "name": "lede",
+            "type": "String",
+            "nullable": true
+          },
+          {
+            "name": "paragraphs",
+            "type": "IReadOnlyList\u003CString\u003E",
+            "nullable": true
           }
         ]
+      },
+      {
+        "name": "mergedIntoId",
+        "type": "Guid",
+        "nullable": true
       }
     ]
   }

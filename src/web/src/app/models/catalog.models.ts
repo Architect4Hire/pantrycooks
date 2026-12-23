@@ -429,3 +429,195 @@ export function decodeTaxonomy(value: unknown): Taxonomy | null {
 
   return { locale, facets: decoded };
 }
+
+// --- The taxonomy manager (AD-04, RP.4.5) ---------------------------------------------------------------------
+
+/** Where a managed term is in its life. A merged term answers as another and is never changed again. */
+export type TaxonomyTermState = 'active' | 'retired' | 'merged';
+export type TaxonomyTermStateFilter = TaxonomyTermState | 'all';
+const TERM_STATES: readonly string[] = ['active', 'retired', 'merged'];
+
+/**
+ * A term's words in one locale: the name every page shows it by, and — where an editor has written it — the landing
+ * copy of the page that browses it. Both are the server's; the page draws them and writes none of its own.
+ */
+export interface TaxonomyTermWords {
+  readonly locale: string;
+  readonly name: string;
+  /** One sentence under the browsing page's title, or null where nobody has written one. */
+  readonly lede: string | null;
+  /** That page's landing copy in prose, empty where none is written. */
+  readonly paragraphs: readonly string[];
+}
+
+/** The term a merged one now answers as. */
+export interface MergedIntoTerm {
+  readonly id: string;
+  readonly key: string;
+  readonly name: string;
+}
+
+/** One term in the editors' list: enough for a row. */
+export interface TaxonomyTermSummary {
+  readonly id: string;
+  readonly facet: string;
+  readonly key: string;
+  readonly name: string;
+  readonly state: TaxonomyTermState;
+  /** Whether an editor has written landing copy for it, so the list says which categories still need words. */
+  readonly hasCopy: boolean;
+  readonly updatedAt: string;
+}
+
+/** A page of the editors' list, by facet then key. */
+export interface TaxonomyTermPage {
+  readonly items: readonly TaxonomyTermSummary[];
+  readonly nextCursor: string | null;
+}
+
+/** A term as its editors see it. Its facet and its key are chosen once and never change. */
+export interface AdminTaxonomyTerm {
+  readonly id: string;
+  readonly facet: string;
+  readonly key: string;
+  readonly state: TaxonomyTermState;
+  readonly version: number;
+  readonly mergedInto: MergedIntoTerm | null;
+  readonly words: readonly TaxonomyTermWords[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** The lengths the editors' form holds a term to before the server refuses. */
+export interface TaxonomyLimits {
+  readonly keyMaxLength: number;
+  readonly nameMaxLength: number;
+  readonly ledeMaxLength: number;
+  readonly paragraphMaxLength: number;
+  readonly maxParagraphs: number;
+}
+
+/** What the manager may name and how far it may go. */
+export interface TaxonomyReference {
+  readonly facets: readonly string[];
+  readonly states: readonly string[];
+  readonly locales: readonly string[];
+  readonly defaultLocale: string;
+  readonly limits: TaxonomyLimits;
+}
+
+/** A term's words as the form sends them. A blank lede or paragraph is no copy, which the server decides. */
+export interface TaxonomyTermWordsInput {
+  readonly locale: string;
+  readonly name: string;
+  readonly lede: string | null;
+  readonly paragraphs: readonly string[];
+}
+
+export interface TaxonomyTermCreate {
+  readonly facet: string;
+  readonly key: string;
+  readonly words: readonly TaxonomyTermWordsInput[];
+}
+
+export interface TaxonomyTermSave {
+  readonly version: number;
+  readonly words: readonly TaxonomyTermWordsInput[];
+}
+
+const termState = (value: unknown): value is TaxonomyTermState =>
+  typeof value === 'string' && TERM_STATES.includes(value);
+
+function termWords(value: unknown): TaxonomyTermWords | null {
+  const body = record(value);
+  if (!body || !text(body['locale']) || !text(body['name']) || !textOrNull(body['lede'])) return null;
+  const paragraphs = list(body['paragraphs'], (item) => (text(item) ? item : null));
+  return paragraphs ? { locale: body['locale'], name: body['name'], lede: body['lede'], paragraphs } : null;
+}
+
+function mergedInto(value: unknown): MergedIntoTerm | null {
+  const body = record(value);
+  return body && text(body['id']) && text(body['key']) && text(body['name'])
+    ? { id: body['id'], key: body['key'], name: body['name'] }
+    : null;
+}
+
+function termSummary(value: unknown): TaxonomyTermSummary | null {
+  const body = record(value);
+  if (!body || !text(body['id']) || !text(body['facet']) || !text(body['key']) || !text(body['name'])) return null;
+  if (!termState(body['state']) || typeof body['hasCopy'] !== 'boolean' || !text(body['updatedAt'])) return null;
+  return {
+    id: body['id'],
+    facet: body['facet'],
+    key: body['key'],
+    name: body['name'],
+    state: body['state'],
+    hasCopy: body['hasCopy'],
+    updatedAt: body['updatedAt'],
+  };
+}
+
+export function decodeTaxonomyTermPage(value: unknown): TaxonomyTermPage | null {
+  const body = record(value);
+  const items = list(body?.['items'], termSummary);
+  return body && items && textOrNull(body['nextCursor']) ? { items, nextCursor: body['nextCursor'] } : null;
+}
+
+export function decodeAdminTaxonomyTerm(value: unknown): AdminTaxonomyTerm | null {
+  const body = record(value);
+  if (!body || !text(body['id']) || !text(body['facet']) || !text(body['key'])) return null;
+  if (!termState(body['state']) || !wholeNumber(body['version'])) return null;
+  if (!text(body['createdAt']) || !text(body['updatedAt'])) return null;
+
+  const words = list(body['words'], termWords);
+  if (!words) return null;
+
+  // A merged term names its survivor and nothing else does, so an answer that says "merged" without one, or names one
+  // while saying anything else, is an answer this page cannot read.
+  const survivor =
+    body['mergedInto'] === undefined || body['mergedInto'] === null ? null : mergedInto(body['mergedInto']);
+  if (body['state'] === 'merged' ? survivor === null : survivor !== null) return null;
+
+  return {
+    id: body['id'],
+    facet: body['facet'],
+    key: body['key'],
+    state: body['state'],
+    version: body['version'],
+    mergedInto: survivor,
+    words,
+    createdAt: body['createdAt'],
+    updatedAt: body['updatedAt'],
+  };
+}
+
+function taxonomyLimits(value: unknown): TaxonomyLimits | null {
+  const body = record(value);
+  if (!body) return null;
+  const fields = ['keyMaxLength', 'nameMaxLength', 'ledeMaxLength', 'paragraphMaxLength', 'maxParagraphs'] as const;
+  if (fields.some((field) => !wholeNumber(body[field]) || (body[field] as number) < 1)) return null;
+  return {
+    keyMaxLength: body['keyMaxLength'] as number,
+    nameMaxLength: body['nameMaxLength'] as number,
+    ledeMaxLength: body['ledeMaxLength'] as number,
+    paragraphMaxLength: body['paragraphMaxLength'] as number,
+    maxParagraphs: body['maxParagraphs'] as number,
+  };
+}
+
+export function decodeTaxonomyReference(value: unknown): TaxonomyReference | null {
+  const body = record(value);
+  if (!body || !text(body['defaultLocale'])) return null;
+  const facets = list(body['facets'], (item) => (text(item) ? item : null));
+  const states = list(body['states'], (item) => (text(item) ? item : null));
+  const locales = list(body['locales'], (item) => (text(item) ? item : null));
+  const bounds = taxonomyLimits(body['limits']);
+  if (!facets || !states || !locales || !bounds || facets.length === 0 || locales.length === 0) return null;
+  return { facets, states, locales, defaultLocale: body['defaultLocale'], limits: bounds };
+}
+
+/** How a facet reads in a heading: `main-ingredient` as "Main ingredient". The words are the key's own. */
+export function facetLabel(facet: string): string {
+  const words = facet.replace(/-/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

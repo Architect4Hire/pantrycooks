@@ -42,6 +42,13 @@ public sealed class TaxonomyTerm
     /// </summary>
     public string State { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The term this one was merged into and that answers for it, null unless <see cref="State"/> is <c>merged</c>
+    /// (AD-04, RP.4.5). Kept rather than only acted on, so a reference written by a message that was already in
+    /// flight when the merge arrived can still be read as the survivor's.
+    /// </summary>
+    public Guid? MergedIntoId { get; set; }
+
     /// <summary>Catalog's version of the term when this row was written: an older event is ignored.</summary>
     public int Version { get; set; }
 
@@ -106,6 +113,10 @@ internal sealed class TaxonomyTermConfiguration : IEntityTypeConfiguration<Taxon
         // What an editor's save is checked against: a facet and a key name one term, as they do in Catalog, whose
         // own unique index this mirrors. A key is never changed or reused there, so two ids never share one here.
         builder.HasIndex(term => new { term.Facet, term.Key }).IsUnique().HasDatabaseName("UX_TaxonomyTerms_Facet_Key");
+
+        // No foreign key to the survivor: a merge points at a term in the same table, and Catalog has already
+        // checked that term exists (RP.4.5).
+        builder.HasIndex(term => term.MergedIntoId).HasDatabaseName("IX_TaxonomyTerms_MergedInto");
 
         builder.HasMany(term => term.Names).WithOne()
             .HasForeignKey(name => name.TermId)

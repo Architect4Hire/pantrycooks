@@ -119,8 +119,9 @@ public class ProblemCatalogTests
 {
     /// <summary>
     /// Conflicts no retry cures, reviewed one by one: a key or a word another ingredient already has, an ingredient
-    /// that has been merged away, and two ingredients that disagree about an allergen or a diet (RP.1.9). Each needs an
-    /// editor to change something, not a second attempt.
+    /// that has been merged away, two ingredients that disagree about an allergen or a diet (RP.1.9), and the same two
+    /// for a taxonomy term — a key its facet already has, and a term merged away (AD-04, RP.4.5). Each needs an editor
+    /// to change something, not a second attempt.
     /// </summary>
     public static readonly string[] ReviewedStateConflicts =
     [
@@ -129,6 +130,8 @@ public class ProblemCatalogTests
         CatalogErrorCodes.Merged,
         CatalogErrorCodes.MergeAllergenConflict,
         CatalogErrorCodes.MergeDietConflict,
+        CatalogErrorCodes.TaxonomyTermKeyTaken,
+        CatalogErrorCodes.TaxonomyTermMerged,
     ];
 
     [Fact]

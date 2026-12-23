@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Catalog.Contracts;
 using PantryCooks.Search.Domain.Data;
 using PantryCooks.Search.Domain.Managers.Documents;
 using PantryCooks.Search.Domain.Managers.Hubs;
@@ -23,7 +24,8 @@ internal interface IRecipeHubBusiness
 
     /// <summary>
     /// One hub, or <see cref="SearchErrorCodes.HubNotFound"/> for a kind that is not one of the three and for a term
-    /// Catalog does not hold or has retired.
+    /// Catalog does not hold or has retired. A term an editor has <b>merged</b> answers the survivor's hub with
+    /// <c>RedirectedFromKey</c> set, which the page turns into a 301 (AD-04, RP.4.5).
     /// </summary>
     Task<OperationResult<RecipeHubServiceModel>> GetAsync(string? kind, string? key, CancellationToken cancellationToken);
 }
@@ -60,12 +62,28 @@ internal sealed class RecipeHubBusiness(
 
         var facet = HubKinds.FacetOf[kind!];
         var counts = await search.HubCountsAsync(cancellationToken).ConfigureAwait(false);
-        var count = counts.FirstOrDefault(row =>
-            string.Equals(row.Facet, facet, StringComparison.Ordinal) && string.Equals(row.Key, key, StringComparison.Ordinal));
+        var count = Of(counts, facet, key!);
 
+        // No active term of that key. An editor may have merged it into another, and a hub's address is built from
+        // the key, so the address has to go on working: the survivor's hub answers, with the key it was asked by, and
+        // the page turns that into a 301 (AD-04, RP.4.5). A *retired* term is not a move and stays a 404 (PC-132):
+        // the category is gone, and there is nowhere to send anyone.
+        string? redirectedFrom = null;
         if (count is null)
         {
-            return NotFound();
+            if (await SurvivorKeyAsync(facet, key!, cancellationToken).ConfigureAwait(false) is not { } survivor)
+            {
+                return NotFound();
+            }
+
+            count = Of(counts, facet, survivor);
+            if (count is null)
+            {
+                // The survivor has been retired, or the figures have not caught up with a term created a moment ago.
+                return NotFound();
+            }
+
+            redirectedFrom = key;
         }
 
         var name = Words(count);
@@ -77,9 +95,9 @@ internal sealed class RecipeHubBusiness(
         var facts = new HubFactsServiceModel(
             Math.Max(count.Recipes, recipes.Count), count.Tested, count.Quick, options.Value.QuickMinutes);
 
-        // Written copy where someone has written it, and the hub's own figures in words where nobody has, so no hub
-        // is ever a heading over a bare list (PC-213, PC-214).
-        var words = HubCopy.Written(facet, count.Key) ?? HubFactWords.Compose(kind!, name, facts);
+        // An editor's own copy first (AD-04, RP.4.5), then the copy written for the starter terms, then the hub's own
+        // figures in words, so no hub is ever a heading over a bare list (PC-213, PC-214).
+        var words = count.Words ?? HubCopy.Written(facet, count.Key) ?? HubFactWords.Compose(kind!, name, facts);
 
         return OperationResult<RecipeHubServiceModel>.Success(new RecipeHubServiceModel(
             kind!,
@@ -100,7 +118,8 @@ internal sealed class RecipeHubBusiness(
             // Never below zero — the figures are read a moment apart, and a count that has not caught up with a
             // newly published recipe must not make this negative (PC-212).
             facts.Recipes - recipes.Count,
-            Siblings(counts, kind!, count.Key)));
+            Siblings(counts, kind!, count.Key),
+            redirectedFrom));
     }
 
     /// <summary>The hub's first page of recipes, most-read then most recently published, as a search's cards.</summary>
@@ -132,6 +151,38 @@ internal sealed class RecipeHubBusiness(
                 .Take(HubKinds.Siblings)
                 .Select(count => Summary(kind, count)),
         ];
+
+    private static HubCount? Of(IReadOnlyList<HubCount> counts, string facet, string key) =>
+        counts.FirstOrDefault(row =>
+            string.Equals(row.Facet, facet, StringComparison.Ordinal) && string.Equals(row.Key, key, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The key of the term that answers for a merged one, or null when no term of that key was merged. A survivor
+    /// that has itself been merged since is followed, because an editor may tidy up twice; the walk is bounded, so a
+    /// cycle a producer's defect wrote cannot become a loop in a request.
+    /// </summary>
+    private async Task<string?> SurvivorKeyAsync(string facet, string key, CancellationToken cancellationToken)
+    {
+        var at = key;
+        for (var hop = 0; hop < MaxMergeHops; hop++)
+        {
+            if (await search.MergedTermAsync(facet, at, cancellationToken).ConfigureAwait(false) is not { } survivor)
+            {
+                return hop == 0 ? null : at;
+            }
+
+            at = survivor.Key;
+            if (survivor.State != TaxonomyTermStates.Merged)
+            {
+                return at;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>How far a chain of merges is followed before the address is simply not a hub's.</summary>
+    private const int MaxMergeHops = 5;
 
     private static IEnumerable<HubCount> OfKind(IReadOnlyList<HubCount> counts, string kind) =>
         counts.Where(count => string.Equals(count.Facet, HubKinds.FacetOf[kind], StringComparison.Ordinal));
