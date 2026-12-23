@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { NO_ANSWER, Outcome } from '../../models/account.models';
@@ -7,6 +7,7 @@ import {
   Aisle,
   ShoppingList,
   ShoppingListItem,
+  ShoppingListSummary,
   Store,
   Stores,
   decodeAddedToList,
@@ -97,6 +98,9 @@ const CORNER: Store = {
 
 const STORES: Stores = { stores: [CORNER], catalogOrder: AISLES, maxStores: 20 };
 
+const SUMMARY: ShoppingListSummary = { id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0 };
+const COSTCO: ShoppingListSummary = { id: 'list-2', name: 'Costco', toBuy: 0, ticked: 0 };
+
 function list(
   items: readonly ShoppingListItem[],
   order: readonly Aisle[] = AISLES,
@@ -162,7 +166,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     api.get.and.returnValue(
       ok(list(items, store?.aisles ?? AISLES, store ? { id: store.id, name: store.name } : null)),
     );
-    harness = await RouterTestingHarness.create('/households/felkins/shopping-list');
+    harness = await RouterTestingHarness.create('/households/felkins/shopping-lists/list-1');
     await settle();
     return harness.routeNativeElement!;
   }
@@ -187,6 +191,9 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
       'checkLines',
       'removeLines',
       'chooseStore',
+      'createList',
+      'renameList',
+      'deleteList',
     ]);
     stores = jasmine.createSpyObj<StoresApiService>('StoresApiService', ['list', 'create', 'update', 'remove']);
     stores.list.and.returnValue(ok(STORES));
@@ -210,7 +217,10 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
         { provide: ShoppingListsApiService, useValue: api },
         { provide: HouseholdsApiService, useValue: households },
         { provide: StoresApiService, useValue: stores },
-        provideRouter([{ path: 'households/:slug/shopping-list', component: ShoppingListComponent }]),
+        provideRouter([
+          { path: 'households/:slug/shopping-list', component: ShoppingListComponent },
+          { path: 'households/:slug/shopping-lists/:listId', component: ShoppingListComponent },
+        ]),
       ],
     });
   });
@@ -297,6 +307,9 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
   it('says what to do with an empty list', async () => {
     const el = await open([]);
 
+    // An empty list is still a list: it can be left for another, renamed or deleted, and shopped at a store.
+    expect(el.querySelectorAll('pc-menu-select').length).toBe(2);
+
     expect(said(el)).toContain('Nothing on the list');
     expect(el.querySelector('a[href="/search"]')).not.toBeNull();
   });
@@ -313,7 +326,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     await open([MILK]);
     api.get.and.returnValue(ok(list([SALT])));
 
-    await harness.navigateByUrl('/households/other/shopping-list');
+    await harness.navigateByUrl('/households/other/shopping-lists/list-1');
     await settle();
 
     expect(api.lists.calls.mostRecent().args).toEqual(['other']);
@@ -346,11 +359,13 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
       .filter((group) => said(group.querySelector('.name')!).trim() === name)
       .flatMap((group) => [...group.querySelectorAll('pc-check-row')].map(said));
   const drawer = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
+  /** The "Shopping at" menu, beside the "List" menu (RP.5.5). */
+  const storeMenu = (el: HTMLElement): HTMLElement => el.querySelectorAll<HTMLElement>('pc-menu-select')[1];
 
   async function openMenuAndChoose(el: HTMLElement, label: string): Promise<void> {
-    el.querySelector<HTMLButtonElement>('pc-menu-select button')!.click();
+    storeMenu(el).querySelector<HTMLButtonElement>('button')!.click();
     await settle();
-    [...el.querySelectorAll<HTMLButtonElement>('pc-menu-select [role^="menuitem"]')]
+    [...storeMenu(el).querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')]
       .find((item) => said(item).includes(label))!
       .click();
     await settle();
@@ -364,7 +379,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     expect(inGroup(el, 'Baking').length).toBe(2);
     expect(inGroup(el, 'Other').join()).toContain('Salt, to taste');
     expect(said(el)).toContain('Shopping at');
-    expect(said(el.querySelector('pc-menu-select')!)).toContain('No particular store');
+    expect(said(storeMenu(el))).toContain('No particular store');
   });
 
   it('reads the list in a store the cook chooses, and says so', async () => {
@@ -376,7 +391,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     expect(api.chooseStore).toHaveBeenCalledOnceWith('felkins', 'list-1', 'store-1');
     expect(groupNames(el)).toEqual(['Baking', 'Dairy and eggs']);
     expect(said(el)).toContain('Shopping at Corner shop.');
-    expect(said(el.querySelector('pc-menu-select')!)).toContain('Corner shop');
+    expect(said(storeMenu(el))).toContain('Corner shop');
   });
 
   it('makes a new store, in the order the cook moved the aisles into, and shops there', async () => {
@@ -495,9 +510,9 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     stores.list.and.returnValue(ok({ ...STORES, stores: [], catalogOrder: [AISLES[3]] }));
     const el = await open([MILK]);
 
-    el.querySelector<HTMLButtonElement>('pc-menu-select button')!.click();
+    storeMenu(el).querySelector<HTMLButtonElement>('button')!.click();
     await settle();
-    expect(said(el.querySelector('pc-menu-select')!)).not.toContain('New store');
+    expect(said(storeMenu(el))).not.toContain('New store');
   });
 
   it('still reads the list when the stores cannot be read, offering no store to change', async () => {
@@ -505,8 +520,180 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     const el = await open([MILK]);
 
     expect(groupNames(el)).toEqual(['Dairy and eggs']);
-    el.querySelector<HTMLButtonElement>('pc-menu-select button')!.click();
+    storeMenu(el).querySelector<HTMLButtonElement>('button')!.click();
     await settle();
-    expect(said(el.querySelector('pc-menu-select')!)).not.toContain('New store');
+    expect(said(storeMenu(el))).not.toContain('New store');
+  });
+
+  const listMenu = (el: HTMLElement): HTMLElement => el.querySelectorAll<HTMLElement>('pc-menu-select')[0];
+
+  async function chooseInListMenu(el: HTMLElement, label: string): Promise<void> {
+    listMenu(el).querySelector<HTMLButtonElement>('button')!.click();
+    await settle();
+    [...listMenu(el).querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')]
+      .find((item) => said(item).includes(label))!
+      .click();
+    await settle();
+  }
+
+  it('takes the household’s first list’s own address when none is named', async () => {
+    api.get.and.returnValue(ok(list([MILK])));
+    harness = await RouterTestingHarness.create('/households/felkins/shopping-list');
+    await settle();
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/households/felkins/shopping-lists/list-1');
+    expect(api.get).toHaveBeenCalledWith('felkins', 'list-1');
+  });
+
+  it('names the list in the head and offers every list, and no delete when it is the only one', async () => {
+    const el = await open([MILK]);
+
+    expect(said(el.querySelector('h1')!)).toContain('Shopping list');
+    listMenu(el).querySelector<HTMLButtonElement>('button')!.click();
+    await settle();
+    expect(said(listMenu(el))).toContain('New list…');
+    expect(said(listMenu(el))).not.toContain('Delete this list');
+  });
+
+  it('opens another list at its own address', async () => {
+    api.lists.and.returnValue(ok([SUMMARY, COSTCO]));
+    const el = await open([MILK]);
+
+    await chooseInListMenu(el, 'Costco');
+
+    expect(TestBed.inject(Router).url).toBe('/households/felkins/shopping-lists/list-2');
+  });
+
+  it('makes a new list by name and opens it', async () => {
+    api.createList.and.returnValue(ok(COSTCO));
+    const el = await open([MILK]);
+
+    await chooseInListMenu(el, 'New list…');
+    const name = drawer().querySelector<HTMLInputElement>('#list-name')!;
+    name.value = 'Costco';
+    name.dispatchEvent(new Event('input'));
+    drawer().querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle();
+
+    expect(api.createList).toHaveBeenCalledOnceWith('felkins', 'Costco');
+    expect(TestBed.inject(Router).url).toBe('/households/felkins/shopping-lists/list-2');
+  });
+
+  it('keeps the drawer, and says why, when the name is taken', async () => {
+    api.createList.and.resolveTo({
+      ok: false,
+      problem: {
+        status: 409,
+        code: 'household.shopping_list.name_taken.conflict',
+        title: 'The household has a list by that name already.',
+        fieldErrors: { name: ['Choose a name no other list has.'] },
+        retry: 'none',
+      },
+    });
+    const el = await open([MILK]);
+
+    await chooseInListMenu(el, 'New list…');
+    const name = drawer().querySelector<HTMLInputElement>('#list-name')!;
+    name.value = 'shopping LIST';
+    name.dispatchEvent(new Event('input'));
+    drawer().querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle();
+
+    expect(said(drawer())).toContain('Choose a name no other list has.');
+  });
+
+  it('renames this list and says so', async () => {
+    api.renameList.and.returnValue(ok({ ...SUMMARY, name: 'Weekly shop' }));
+    const el = await open([MILK]);
+
+    await chooseInListMenu(el, 'Rename this list…');
+    const name = drawer().querySelector<HTMLInputElement>('#list-name')!;
+    expect(name.value).toBe('Shopping list');
+    name.value = 'Weekly shop';
+    name.dispatchEvent(new Event('input'));
+    drawer().querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle();
+
+    expect(api.renameList).toHaveBeenCalledOnceWith('felkins', 'list-1', 'Weekly shop');
+    expect(said(el.querySelector('h1')!)).toContain('Weekly shop');
+    expect(said(el)).toContain('The list is Weekly shop now.');
+  });
+
+  it('asks before deleting, saying what goes with the list, and opens the next one after', async () => {
+    api.lists.and.returnValue(ok([SUMMARY, COSTCO]));
+    api.deleteList.and.returnValue(ok(true as const));
+    const el = await open([MILK, FLOUR]);
+
+    await chooseInListMenu(el, 'Delete this list…');
+
+    expect(said(drawer())).toContain('Shopping list has 3 things on it, and they go too.');
+    expect(api.deleteList).not.toHaveBeenCalled();
+    [...drawer().querySelectorAll<HTMLButtonElement>('button')].find((b) => said(b).includes('Keep it'))!.click();
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(api.deleteList).not.toHaveBeenCalled();
+
+    await chooseInListMenu(el, 'Delete this list…');
+    [...drawer().querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => said(b).includes('Delete the list'))!
+      .click();
+    await settle();
+
+    expect(api.deleteList).toHaveBeenCalledOnceWith('felkins', 'list-1');
+    expect(TestBed.inject(Router).url).toBe('/households/felkins/shopping-lists/list-2');
+  });
+
+  it('says what a delete takes from the list as it is now, not as the page first read it', async () => {
+    api.lists.and.returnValue(ok([SUMMARY, COSTCO]));
+    const el = await open([MILK]);
+    api.get.and.returnValue(ok(list([MILK, FLOUR, SALT])));
+
+    await chooseInListMenu(el, 'Delete this list…');
+
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(said(drawer())).toContain('Shopping list has 4 things on it, and they go too.');
+  });
+
+  it('opens the list it made when the answer was lost and a second try says the name is taken', async () => {
+    api.createList.and.resolveTo({
+      ok: false,
+      problem: {
+        status: 409,
+        code: 'household.shopping_list.name_taken.conflict',
+        title: 'The household has a list by that name already.',
+        fieldErrors: { name: ['Choose a name no other list has.'] },
+        retry: 'none',
+      },
+    });
+    const el = await open([MILK]);
+    api.lists.and.returnValue(ok([SUMMARY, COSTCO]));
+
+    await chooseInListMenu(el, 'New list…');
+    const name = drawer().querySelector<HTMLInputElement>('#list-name')!;
+    name.value = 'costco';
+    name.dispatchEvent(new Event('input'));
+    drawer().querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/households/felkins/shopping-lists/list-2');
+  });
+
+  it('opens the household’s first list, and says so, when the one in the address has gone', async () => {
+    api.lists.and.returnValue(ok([COSTCO]));
+    api.get.and.callFake((_slug, listId) =>
+      listId === 'list-1'
+        ? Promise.resolve({
+            ok: false as const,
+            problem: { ...NO_ANSWER, status: 404, code: 'household.shopping_list.not_found', title: 'Not here.' },
+          })
+        : ok(list([MILK])),
+    );
+    harness = await RouterTestingHarness.create('/households/felkins/shopping-lists/list-1');
+    await settle();
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/households/felkins/shopping-lists/list-2');
+    expect(said(harness.routeNativeElement!)).toContain('That list is not here any more. This is Costco.');
   });
 });

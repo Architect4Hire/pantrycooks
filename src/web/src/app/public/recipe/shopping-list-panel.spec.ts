@@ -80,7 +80,7 @@ describe('ShoppingListPanelComponent (SL-01, RP.5.2)', () => {
     });
     fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       await fixture.whenStable();
       fixture.detectChanges();
     }
@@ -94,7 +94,7 @@ describe('ShoppingListPanelComponent (SL-01, RP.5.2)', () => {
     )!;
 
   async function settle(): Promise<void> {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       await fixture.whenStable();
       fixture.detectChanges();
     }
@@ -113,8 +113,20 @@ describe('ShoppingListPanelComponent (SL-01, RP.5.2)', () => {
         mayAddMore: true,
       }),
     );
-    lists.lists.and.returnValue(ok([{ id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0 }]));
-    lists.get.and.returnValue(ok(list({ toBuy: 12 })));
+    // My kitchen keeps one list; The Felkins keep two (RP.5.5).
+    lists.lists.and.callFake((slug) =>
+      ok(
+        slug === 'mine'
+          ? [{ id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0 }]
+          : [
+              { id: 'list-2', name: 'Shopping list', toBuy: 0, ticked: 0 },
+              { id: 'list-3', name: 'Costco', toBuy: 0, ticked: 0 },
+            ],
+      ),
+    );
+    lists.get.and.callFake((_slug, listId) =>
+      ok(list({ id: listId, name: listId === 'list-3' ? 'Costco' : 'Shopping list', toBuy: 12 })),
+    );
   });
 
   it('says its words for words: the line as the page shows it, and the count', () => {
@@ -137,17 +149,46 @@ describe('ShoppingListPanelComponent (SL-01, RP.5.2)', () => {
     expect(households.list).not.toHaveBeenCalled();
   });
 
-  it('starts on the household used last on this browser, and says what is on its list', async () => {
-    remembered = 'felkins';
+  it('starts on the list used last on this browser, and says what is on it', async () => {
+    remembered = 'felkins/list-3';
     lists.get.and.returnValue(
-      ok(list({ toBuy: 12, recipes: [{ recipeId: 'r1', title: 'Pancakes', slug: 'p', lines: 2 }] })),
+      ok(
+        list({
+          id: 'list-3',
+          name: 'Costco',
+          toBuy: 12,
+          recipes: [{ recipeId: 'r1', title: 'Pancakes', slug: 'p', lines: 2 }],
+        }),
+      ),
     );
     const el = await render();
 
-    expect(lists.lists).toHaveBeenCalledOnceWith('felkins');
-    expect(said(el)).toContain('12 things to buy on the list for The Felkins.');
+    expect(lists.get).toHaveBeenCalledOnceWith('felkins', 'list-3');
+    expect(said(el)).toContain('12 things to buy on Costco for The Felkins.');
     expect(said(el)).toContain('2 from this recipe are on it already.');
-    expect(el.querySelector('a[href="/app/households/felkins/shopping-list"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/app/households/felkins/shopping-lists/list-3"]')).not.toBeNull();
+  });
+
+  it('takes a household remembered from before named lists as that household’s first list', async () => {
+    remembered = 'felkins';
+    await render();
+
+    expect(lists.get).toHaveBeenCalledOnceWith('felkins', 'list-2');
+  });
+
+  it('offers every list, grouped by household', async () => {
+    await render();
+    button('Add ingredients').click();
+    await settle();
+
+    const select = document.querySelector<HTMLSelectElement>('#list-choice')!;
+    expect([...select.querySelectorAll('optgroup')].map((group) => group.label)).toEqual(['My kitchen', 'The Felkins']);
+    expect([...select.options].map((option) => option.textContent!.trim())).toEqual([
+      'Shopping list',
+      'Shopping list',
+      'Costco',
+    ]);
+    expect(select.value).toBe('mine/list-1');
   });
 
   it('opens with every line ticked but the optional ones, and sends the page’s count, its units and the ticks', async () => {
@@ -172,8 +213,8 @@ describe('ShoppingListPanelComponent (SL-01, RP.5.2)', () => {
     expect([slug, listId]).toEqual(['mine', 'list-1']);
     expect(sent).toEqual({ recipeId: 'r1', servings: 6, units: 'metric', lineIds: ['l1'] });
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
-    expect(said(el)).toContain('Added 1 to the list for My kitchen.');
-    expect(remembered).toBe('mine');
+    expect(said(el)).toContain('Added 1 to Shopping list.');
+    expect(remembered).toBe('mine/list-1');
   });
 
   it('keeps the drawer and the ticks when the recipe changed under it, and says so', async () => {
@@ -226,15 +267,15 @@ describe('ShoppingListPanelComponent (SL-01, RP.5.2)', () => {
     expect(said(el)).not.toContain('Sign in to put what you need');
   });
 
-  it('offers no list while another household’s is being read, and a press then adds nowhere', async () => {
-    let answer!: (value: Outcome<readonly { id: string; name: string; toBuy: number; ticked: number }[]>) => void;
+  it('offers no list while another is being read, and a press then adds nowhere', async () => {
+    let answer!: (value: Outcome<ShoppingList>) => void;
     await render();
     button('Add ingredients').click();
     await settle();
 
-    lists.lists.and.returnValue(new Promise((resolve) => (answer = resolve)));
-    const select = document.querySelector<HTMLSelectElement>('#list-household')!;
-    select.value = 'felkins';
+    lists.get.and.returnValue(new Promise((resolve) => (answer = resolve)));
+    const select = document.querySelector<HTMLSelectElement>('#list-choice')!;
+    select.value = 'felkins/list-3';
     select.dispatchEvent(new Event('change'));
     await settle();
 
@@ -244,13 +285,64 @@ describe('ShoppingListPanelComponent (SL-01, RP.5.2)', () => {
     expect(lists.addRecipe).not.toHaveBeenCalled();
     expect(button('Add 2 to the list').getAttribute('aria-disabled')).toBe('true');
 
-    // And a household whose list could not be opened stays chosen, with nothing to add to.
+    // And a list that could not be opened stays chosen, with nothing to add to.
     answer({ ok: false, problem: NO_ANSWER });
     await settle();
     document.querySelector<HTMLFormElement>('#add-to-list')!.dispatchEvent(new Event('submit', { cancelable: true }));
     await settle();
     expect(lists.addRecipe).not.toHaveBeenCalled();
     expect(said(document.querySelector('[role="dialog"]')!)).toContain('could not be opened');
+  });
+
+  it('starts on the remembered household’s first list when the remembered list has gone', async () => {
+    remembered = 'felkins/deleted';
+    await render();
+
+    expect(lists.get).toHaveBeenCalledOnceWith('felkins', 'list-2');
+  });
+
+  it('says so when a household’s lists could not be read, and offers the rest', async () => {
+    lists.lists.and.callFake((slug) =>
+      slug === 'mine'
+        ? Promise.resolve({ ok: false as const, problem: NO_ANSWER })
+        : ok([{ id: 'list-2', name: 'Shopping list', toBuy: 0, ticked: 0 }]),
+    );
+    await render();
+    button('Add ingredients').click();
+    await settle();
+
+    expect(said(document.querySelector('[role="dialog"]')!)).toContain('couldn’t be read just now');
+    expect(lists.get).toHaveBeenCalledOnceWith('felkins', 'list-2');
+  });
+
+  it('sends a new key once the list or the ticks change after a press that failed', async () => {
+    lists.addRecipe.and.resolveTo({ ok: false, problem: NO_ANSWER });
+    await render();
+    button('Add ingredients').click();
+    await settle();
+    button('Add 2 to the list').click();
+    await settle();
+    const first = lists.addRecipe.calls.mostRecent().args[3];
+
+    // The same press again is the same request: the same key, so a press that reached the server adds nothing more.
+    button('Add 2 to the list').click();
+    await settle();
+    expect(lists.addRecipe.calls.mostRecent().args[3]).toBe(first);
+
+    const select = document.querySelector<HTMLSelectElement>('#list-choice')!;
+    select.value = 'felkins/list-3';
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    button('Add 2 to the list').click();
+    await settle();
+    const second = lists.addRecipe.calls.mostRecent().args[3];
+    expect(second).not.toBe(first);
+
+    document.querySelectorAll<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')[1].click();
+    await settle();
+    button('Add 1 to the list').click();
+    await settle();
+    expect(lists.addRecipe.calls.mostRecent().args[3]).not.toBe(second);
   });
 
   it('makes a key on an origin with no randomUUID', () => {

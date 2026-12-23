@@ -67,15 +67,17 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   `pc-recipe-card`, and "Show more". Every facet value carries the count the server worked out for it, 0 included; the
   panel is a plain GET form, so it narrows the results with JavaScript off. `search.html` is the reference.
 - **Pantry, lists and the recipe box** are libraries; a **shopping list** groups `pc-check-row`s by aisle with the
-  cart action at its foot. It is at `/app/households/{slug}/shopping-list`, a `pc-aisle-group` for each aisle the server
+  cart action at its foot. Each of a household's lists is at `/app/households/{slug}/shopping-lists/{listId}` (RP.5.5), and
+  `…/shopping-list` opens the first at its own address; a "List" `pc-menu-select` above it chooses, makes, renames and
+  deletes lists, a delete asking first in a drawer (PC-438, PC-440). A list is a `pc-aisle-group` for each aisle the server
   answers, in its order, each holding a ruled list (RP.5.4); each line with its amount and the recipe it came from,
   ticked off at once and put back if the server refuses (RP.5.2, PC-419). A "Shopping at" `pc-menu-select` chooses the
   store, and a drawer orders a store's aisles with a move-up and a move-down button each, the focus staying on the
   button pressed (PC-434).
   The same ingredient from several recipes is one row with the server's total, "about" where the server says so, and
   each recipe beside the amount it asked for; a press sends the row's line ids (RP.5.3, PC-425, PC-426).
-  The recipe page's "Shopping list" card adds the recipe in a drawer, every line ticked but the optional ones, with a
-  "List for" choice for somebody in more than one household, starting on the one used last on that browser (PC-416).
+  The recipe page's "Shopping list" card adds the recipe in a drawer, every line ticked but the optional ones, with an
+  "Add to" choice of every list, grouped by household, starting on the one used last on that browser (PC-416, PC-441).
 - **A cook's profile** is a detail page about one person (RP.3.9): the page head with their picture, their name and
   the sentence they wrote, a facts strip of what they have made public, then their recipes, their reviews and their
   check-ins as sections, and the areas collections and badges will fill. Only what a moderator passed, and only

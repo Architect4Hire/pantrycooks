@@ -4,9 +4,10 @@ import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 const KEY = 'pc-list-household';
 
 /**
- * Which household's list a recipe last went to on this browser (RP.5.2), so the next recipe starts there. Its random
- * address only, which opens nothing without a session in that household, and never sent anywhere. In the browser only:
- * on the server it remembers nothing.
+ * Which list a recipe last went to on this browser, so the next recipe starts there: `slug/listId` since named lists
+ * (RP.5.5), a household's slug alone before (RP.5.2), which the reader takes as that household's first list. Random ids
+ * only, which open nothing without a session in that household, and never sent anywhere. In the browser only: on the
+ * server it remembers nothing.
  */
 @Injectable({ providedIn: 'root' })
 export class LastHousehold {

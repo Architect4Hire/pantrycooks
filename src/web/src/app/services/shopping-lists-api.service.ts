@@ -10,6 +10,7 @@ import {
   decodeAddedToList,
   decodeShoppingLine,
   decodeShoppingList,
+  decodeShoppingListSummary,
   decodeShoppingLists,
 } from '../models/shopping-list.models';
 import { anyBody, call } from './gateway-call';
@@ -33,6 +34,20 @@ export class ShoppingListsApiService {
   /** The household's lists, made the first time anybody asks. */
   lists(slug: string): Promise<Outcome<readonly ShoppingListSummary[]>> {
     return call(this.http.get<unknown>(lists(slug)), decodeShoppingLists);
+  }
+
+  /** A new, empty list by a name no other list in the household has (RP.5.5). */
+  createList(slug: string, name: string): Promise<Outcome<ShoppingListSummary>> {
+    return call(this.http.post<unknown>(lists(slug), { name }), decodeShoppingListSummary);
+  }
+
+  renameList(slug: string, listId: string, name: string): Promise<Outcome<ShoppingListSummary>> {
+    return call(this.http.put<unknown>(list(slug, listId), { name }), decodeShoppingListSummary);
+  }
+
+  /** The list and everything on it; the household's only list is refused, because one always stays. */
+  deleteList(slug: string, listId: string): Promise<Outcome<true>> {
+    return call(this.http.delete<unknown>(list(slug, listId)), anyBody);
   }
 
   get(slug: string, listId: string): Promise<Outcome<ShoppingList>> {

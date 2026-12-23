@@ -7,8 +7,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--pc-space-2) var(--pc-space-3);
+  gap: var(--pc-space-2) var(--pc-space-5);
   margin-block-end: var(--pc-space-3);
+}
+
+/* A label and its menu wrap together, so "Shopping at" never ends a line its menu starts the next. */
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-2);
 }
 
 .shop-label {

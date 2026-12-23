@@ -129,6 +129,10 @@ function decodeSummary(value: unknown): ShoppingListSummary | null {
   return text(id) && text(name) && whole(toBuy) && whole(ticked) ? { id, name, toBuy, ticked } : null;
 }
 
+export function decodeShoppingListSummary(value: unknown): ShoppingListSummary | null {
+  return decodeSummary(value);
+}
+
 export function decodeShoppingLists(value: unknown): readonly ShoppingListSummary[] | null {
   return listOf(record(value)?.['lists'], decodeSummary);
 }

@@ -3,6 +3,7 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Gateways.Recipes;
+using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Domain.Managers.Tenancy;
@@ -35,6 +36,13 @@ internal interface IShoppingListBusiness
 
     Task<OperationResult<ShoppingListServiceModel>> ChooseStoreAsync(
         Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListSummaryServiceModel>> CreateListAsync(ShoppingListNameViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListSummaryServiceModel>> RenameListAsync(
+        Guid listId, ShoppingListNameViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult> DeleteListAsync(Guid listId, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListBusiness(
@@ -216,6 +224,73 @@ internal sealed class ShoppingListBusiness(
             _ => ListNotFound(),
         };
     }
+
+    public async Task<OperationResult<ShoppingListSummaryServiceModel>> CreateListAsync(
+        ShoppingListNameViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (GivenName.Tidy(input.Name, ShoppingListLimits.Name) is not { } name)
+        {
+            return ListNameInvalid();
+        }
+
+        var scope = household.Require();
+        var now = clock.UtcNow;
+        var list = new ShoppingList { Id = Guid.CreateVersion7(now), HouseholdId = scope.HouseholdId, Name = name, CreatedAt = now };
+
+        return await lists.CreateAsync(list, cancellationToken).ConfigureAwait(false) switch
+        {
+            ListWriteOutcome.Done => new ShoppingListSummaryServiceModel(list.Id, list.Name, 0, 0),
+            ListWriteOutcome.Full => OperationError.Of(
+                ShoppingListErrorCodes.ListsFull,
+                $"A household keeps at most {ShoppingListLimits.MaxLists} lists. Delete one first."),
+            ListWriteOutcome.NameTaken => ListNameTaken(),
+            _ => OperationError.Of(HouseholdErrorCodes.NotFound, "There is no such household, or you are not in it."),
+        };
+    }
+
+    public async Task<OperationResult<ShoppingListSummaryServiceModel>> RenameListAsync(
+        Guid listId, ShoppingListNameViewModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (GivenName.Tidy(input.Name, ShoppingListLimits.Name) is not { } name)
+        {
+            return ListNameInvalid();
+        }
+
+        switch (await lists.RenameAsync(household.Require().HouseholdId, listId, name, cancellationToken).ConfigureAwait(false))
+        {
+            case ListWriteOutcome.NameTaken:
+                return ListNameTaken();
+            case ListWriteOutcome.NotFound:
+                return ListNotFound();
+        }
+
+        var all = await ListsAsync(cancellationToken).ConfigureAwait(false);
+        return all.Value?.Lists.SingleOrDefault(summary => summary.Id == listId) is { } renamed ? renamed : ListNotFound();
+    }
+
+    public async Task<OperationResult> DeleteListAsync(Guid listId, CancellationToken cancellationToken) =>
+        await lists.DeleteAsync(household.Require().HouseholdId, listId, cancellationToken).ConfigureAwait(false) switch
+        {
+            ListWriteOutcome.Done => OperationResult.Success,
+            ListWriteOutcome.Last => OperationError.Of(
+                ShoppingListErrorCodes.Last, "This is the household's only list, and one always stays. Rename it instead."),
+            _ => ListNotFound(),
+        };
+
+    private static OperationError ListNameInvalid() => new(
+        ShoppingListErrorCodes.Invalid,
+        "Check what was sent.",
+        new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["name"] = [$"Give the list a name of at most {ShoppingListLimits.Name} characters."],
+        });
+
+    private static OperationError ListNameTaken() => new(
+        ShoppingListErrorCodes.NameTaken,
+        "The household has a list by that name already.",
+        new Dictionary<string, string[]>(StringComparer.Ordinal) { ["name"] = ["Choose a name no other list has."] });
 
     private static List<Guid>? Chosen(IReadOnlyList<Guid>? lineIds)
     {

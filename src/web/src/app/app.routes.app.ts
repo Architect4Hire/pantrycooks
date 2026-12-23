@@ -78,8 +78,18 @@ const pages: Routes = [
           import('./features/households/join-household.component').then((m) => m.JoinHouseholdComponent),
       },
       {
-        // A household's shopping list (SL-01, RP.5.2): the orange of the shopping area.
+        // A household's shopping list (SL-01, RP.5.2): the orange of the shopping area. With no list named, the
+        // household's first, whose own address the page then takes (RP.5.5).
         path: ':slug/shopping-list',
+        title: 'Shopping list · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { tone: 'orange' },
+        loadComponent: () =>
+          import('./features/households/shopping-list.component').then((m) => m.ShoppingListComponent),
+      },
+      {
+        // One of a household's named lists (SL-05, RP.5.5).
+        path: ':slug/shopping-lists/:listId',
         title: 'Shopping list · PantryCooks',
         canActivate: [signedInGuard],
         data: { tone: 'orange' },

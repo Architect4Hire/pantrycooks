@@ -4221,7 +4221,7 @@ anything that differs from what was asked.
   and the web's **658** app specs and **626** library specs. Also checked in a browser against the real Household API on
   SQL Server, at three widths in both themes, by keyboard. **Not run:** the live AppHost, as before.
 
-## RP.5.5 Multiple named lists — MVP
+## RP.5.5 Multiple named lists — MVP — done
 
 ```text
 SCOPE: Several named lists per household (weekly shop, Costco, party).
@@ -4232,6 +4232,23 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the list switcher; wait for approval; implement; verify with specs; report
 anything that differs from what was asked.
 ```
+
+- Delivered: several named lists to a household, chosen, made, renamed and deleted from the list page, and chosen in the
+  recipe page's drawer. The decisions are in `docs/architecture-decisions/rp-5-5-named-lists.md` (PC-437..PC-443). The
+  owner was shown the switcher before implementation and chose on four questions: a **"List" menu on the list page**,
+  each list at its own address (PC-438); the recipe drawer **chooses a list**, across households (PC-441); a household's
+  **last list stays** (PC-439); and a delete **asks in a drawer that says what goes** (PC-440).
+- The rest: up to 20 lists, one name each ignoring case, the first made under the household's row now that the one-list
+  index is gone (PC-437); anybody in the household manages them (PC-442).
+- Differs from the prompt: it fixes RP.5.4's store menu, which, like the new "List" menu, was not on an empty list's page,
+  so a new list could not be left from its own page (PC-443), found in a browser.
+- Review: `@test-gap-analyzer`. Taken: a press's key is renewed when the list or the ticks change; the delete drawer counts
+  afresh; a deleted remembered list starts on its own household's first; a household whose lists could not be read is
+  said; a make whose answer was lost opens the list it made. Declined, with reasons in the record: owner-only deletes, the
+  first list made by the recipe page, a guard test on the row lock, and the counting read.
+- Verified: Household **145** tests, and the web's **673** app specs and **626** library specs. Also checked in a browser
+  against the real Household API on SQL Server, the recipe page server-rendered, at three widths in both themes. **Not
+  run:** the live AppHost, as before.
 
 ## RP.5.6 Free-text and non-food items — MVP
 

@@ -1,5 +1,5 @@
 <pc-page-head
-  heading="Shopping list"
+  [heading]="list()?.name ?? 'Shopping list'"
   [lede]="householdName() ? 'For ' + householdName() + '. Everybody in the household shares this list.' : ''"
 >
   <a pcPageHeadBreadcrumb pcBackLink [routerLink]="['/households', slug]">{{ householdName() || 'Household' }}</a>
@@ -14,6 +14,35 @@
     }
   </div>
 </div>
+
+<!-- The list and the store it is shopped at are chosen above the list itself, so an empty list can be left, renamed
+     or deleted as readily as a full one (RP.5.5). -->
+@if (list(); as current) {
+  <div class="shop">
+    <span class="choice">
+      <span class="shop-label" aria-hidden="true">List</span>
+      <pc-menu-select
+        label="List"
+        [options]="listOptions()"
+        [value]="current.id"
+        [actions]="listActions()"
+        (selected)="chooseList($event)"
+        (actionChosen)="listAction($event)"
+      />
+    </span>
+    <span class="choice">
+      <span class="shop-label" aria-hidden="true">Shopping at</span>
+      <pc-menu-select
+        label="Shopping at"
+        [options]="storeOptions()"
+        [value]="current.store?.id ?? ''"
+        [actions]="storeActions()"
+        (selected)="chooseStore($event)"
+        (actionChosen)="storeAction($event)"
+      />
+    </span>
+  </div>
+}
 
 <pc-list-shell
   heading="To buy"
@@ -37,17 +66,6 @@
   </pc-empty-state>
 
   @if (list(); as read) {
-    <div class="shop">
-      <span class="shop-label" aria-hidden="true">Shopping at</span>
-      <pc-menu-select
-        label="Shopping at"
-        [options]="storeOptions()"
-        [value]="read.store?.id ?? ''"
-        [actions]="storeActions()"
-        (selected)="chooseStore($event)"
-        (actionChosen)="storeAction($event)"
-      />
-    </div>
     <p class="summary pc-muted">{{ summary() }}</p>
     @for (group of groups(); track group.aisle.key) {
       <pc-aisle-group [name]="group.aisle.name">
@@ -198,5 +216,61 @@
     <button pcButton type="submit" form="store-drawer" [busy]="draftBusy()" [attr.aria-disabled]="draftBusy() || null">
       {{ draftBusy() ? 'Saving…' : 'Save the order' }}
     </button>
+  </div>
+</pc-drawer>
+
+<pc-drawer
+  [open]="listDraft() !== null"
+  [heading]="listDrawerHeading()"
+  [description]="
+    listDraft() === 'delete'
+      ? 'Everybody in the household loses it. This cannot be undone.'
+      : 'Everybody in the household sees it by this name.'
+  "
+  (closeRequested)="closeListDrawer()"
+>
+  <div role="alert">
+    @if (listProblem(); as problem) {
+      @if (!problem.fieldErrors['name']) {
+        <pc-notice tone="error">{{ problem.title }}</pc-notice>
+      }
+    }
+  </div>
+  @if (listDraft() === 'delete') {
+    <pc-notice tone="warning">{{ deleteWords() }}</pc-notice>
+  } @else {
+    <form id="list-drawer" novalidate (submit)="$event.preventDefault(); saveList()">
+      <pc-field label="Name" forId="list-name" [required]="true" [error]="listNameError()">
+        <input
+          id="list-name"
+          name="name"
+          type="text"
+          autocomplete="off"
+          [attr.maxlength]="listNameLimit"
+          [ngModel]="listName()"
+          (ngModelChange)="listName.set($event)"
+        />
+      </pc-field>
+    </form>
+  }
+  <div pcDrawerActions>
+    @if (listDraft() === 'delete') {
+      <button pcButton variant="secondary" type="button" (click)="closeListDrawer()">Keep it</button>
+      <button
+        pcButton
+        variant="danger"
+        type="button"
+        [busy]="listBusy()"
+        [attr.aria-disabled]="listBusy() || null"
+        (click)="deleteList()"
+      >
+        {{ listBusy() ? 'Deleting…' : 'Delete the list' }}
+      </button>
+    } @else {
+      <button pcButton variant="secondary" type="button" (click)="closeListDrawer()">Cancel</button>
+      <button pcButton type="submit" form="list-drawer" [busy]="listBusy()" [attr.aria-disabled]="listBusy() || null">
+        {{ listBusy() ? 'Saving…' : listDraft() === 'new' ? 'Make the list' : 'Save the name' }}
+      </button>
+    }
   </div>
 </pc-drawer>

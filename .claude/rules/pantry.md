@@ -38,9 +38,11 @@ to buy, what to cook this week.
   Household reads the lines from Recipes' internal shopping read, its one hop, so nothing the browser sends becomes a line.
   A line keeps a name with its amount, in words and in structure, where Recipes gave both, and **its whole words**
   otherwise, so no amount is ever lost (PC-415). Only the lines the author marked optional start unticked (PC-417).
-- One list to a household until named lists arrive (RP.5.5), made the first time anybody asks (PC-418). An add carries an
-  idempotency key, so a second press adds nothing more; anybody in the household adds, ticks off and takes off, and a line
-  ticked twice keeps its first tick.
+- A household keeps several named lists — the weekly shop, Costco, the party — up to 20, one name each ignoring case, the
+  first made the first time anybody asks, under the household's row (SL-05, RP.5.5, `rp-5-5-named-lists.md`, PC-437).
+  Anybody in the household makes, renames and deletes one (PC-442); a delete asks first, saying what goes with it
+  (PC-440), and a household's last list stays (PC-439). An add carries an idempotency key, so a second press adds
+  nothing more; anybody in the household adds, ticks off and takes off, and a line ticked twice keeps its first tick.
 - Merging converts units within a dimension and never loses an amount; incompatible units stay separate lines under
   one name (SL-02, RP.5.3, `rp-5-3-merge-duplicates.md`). A list is **merged on every read** from its lines as they were
   added, and nothing merged is stored (PC-422). Lines naming one Catalog ingredient are one item; inside it, volumes add

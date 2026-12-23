@@ -23,7 +23,7 @@ namespace PantryCooks.Household.Api.Controllers;
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
 public sealed class ShoppingListsController(IShoppingListFacade lists) : ControllerBase
 {
-    /// <summary>The household's lists — one, until named lists arrive — made the first time anybody asks.</summary>
+    /// <summary>The household's lists, oldest first, each with how many things are to buy; the first made when anybody first asks.</summary>
     [HttpGet]
     [ProducesResponseType<ShoppingListsServiceModel>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Lists(CancellationToken cancellationToken) =>
@@ -102,6 +102,36 @@ public sealed class ShoppingListsController(IShoppingListFacade lists) : Control
     [ProducesResponseType<ShoppingListServiceModel>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ChooseStore(Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken) =>
         Respond(await lists.ChooseStoreAsync(listId, input, cancellationToken));
+
+    /// <summary>A new, empty list (SL-05, RP.5.5), by a name no other list in the household has, ignoring case.</summary>
+    [HttpPost]
+    [ProducesResponseType<ShoppingListSummaryServiceModel>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> Create(ShoppingListNameViewModel input, CancellationToken cancellationToken)
+    {
+        var created = await lists.CreateListAsync(input, cancellationToken);
+        return created.Succeeded ? StatusCode(StatusCodes.Status201Created, created.Value) : this.ProblemFor(created.Error);
+    }
+
+    /// <summary>A list's new name.</summary>
+    [HttpPut("{listId:guid}")]
+    [ProducesResponseType<ShoppingListSummaryServiceModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> Rename(Guid listId, ShoppingListNameViewModel input, CancellationToken cancellationToken) =>
+        Respond(await lists.RenameListAsync(listId, input, cancellationToken));
+
+    /// <summary>
+    /// Deletes a list and everything on it. The page asks first; the household's only list is refused with
+    /// <c>household.shopping_list.last.unprocessable</c>, because one always stays.
+    /// </summary>
+    [HttpDelete("{listId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> Delete(Guid listId, CancellationToken cancellationToken) =>
+        Respond(await lists.DeleteListAsync(listId, cancellationToken));
 
     private IActionResult Respond<T>(OperationResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : this.ProblemFor(result.Error);

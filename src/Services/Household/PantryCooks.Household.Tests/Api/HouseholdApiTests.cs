@@ -328,6 +328,58 @@ public sealed class StoreApiTests(HouseholdApiFactory api) : IClassFixture<House
     }
 }
 
+/// <summary>Named lists over HTTP (SL-05, RP.5.5): made, renamed and deleted, the last one staying.</summary>
+public sealed class NamedListApiTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
+{
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task A_list_is_made_renamed_and_deleted_the_last_one_stays_and_a_stranger_finds_nothing()
+    {
+        using var robert = api.AsUser();
+        using var stranger = api.AsUser();
+        using var made = await robert.PostAsJsonAsync("/api/v1/households", new { name = "List Lane", yourName = "Robert" }, Cancel);
+        var slug = (await made.Content.ReadFromJsonAsync<HouseholdServiceModel>(Json, Cancel))!.Slug;
+        var lists = $"/api/v1/households/{slug}/shopping-lists";
+        var first = (await robert.GetFromJsonAsync<ShoppingListsServiceModel>(lists, Json, Cancel))!.Lists[0];
+
+        using var created = await robert.PostAsJsonAsync(lists, new { name = "Costco" }, Cancel);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var costco = (await created.Content.ReadFromJsonAsync<ShoppingListSummaryServiceModel>(Json, Cancel))!;
+
+        using var taken = await robert.PostAsJsonAsync(lists, new { name = "costco" }, Cancel);
+        var problem = JsonDocument.Parse(await taken.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal((HttpStatusCode.Conflict, ShoppingListErrorCodes.NameTaken, "none"),
+            (taken.StatusCode, problem.GetProperty("code").GetString(), problem.GetProperty("retry").GetString()));
+
+        using var renamed = await robert.PutAsJsonAsync($"{lists}/{costco.Id}", new { name = "Costco run" }, Cancel);
+        Assert.Equal("Costco run", (await renamed.Content.ReadFromJsonAsync<ShoppingListSummaryServiceModel>(Json, Cancel))!.Name);
+
+        // A stranger is told of no household on any of the three routes.
+        foreach (var response in new[]
+        {
+            await stranger.PostAsJsonAsync(lists, new { name = "Mine" }, Cancel),
+            await stranger.PutAsJsonAsync($"{lists}/{costco.Id}", new { name = "Mine" }, Cancel),
+            await stranger.DeleteAsync($"{lists}/{costco.Id}", Cancel),
+        })
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+        }
+
+        using var deleted = await robert.DeleteAsync($"{lists}/{costco.Id}", Cancel);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        using var last = await robert.DeleteAsync($"{lists}/{first.Id}", Cancel);
+        var lastProblem = JsonDocument.Parse(await last.Content.ReadAsStringAsync(Cancel)).RootElement;
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, ShoppingListErrorCodes.Last),
+            (last.StatusCode, lastProblem.GetProperty("code").GetString()));
+    }
+}
+
 /// <summary>The served OpenAPI document is the reviewed one (<c>.claude/rules/api-contract.md</c>, "Compatibility").</summary>
 public sealed class OpenApiContractTests(HouseholdApiFactory api) : IClassFixture<HouseholdApiFactory>
 {

@@ -578,8 +578,7 @@ namespace PantryCooks.Household.Domain.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("HouseholdId")
-                        .IsUnique();
+                    b.HasIndex("HouseholdId");
 
                     b.HasIndex("StoreId");
 

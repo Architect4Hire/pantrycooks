@@ -6,8 +6,8 @@ using PantryCooks.Household.Domain.Managers.Households;
 namespace PantryCooks.Household.Domain.Managers.ShoppingLists;
 
 /// <summary>
-/// A household's shopping list (SL-01, RP.5.2). One to a household until named lists arrive (SL-05, RP.5.5), made the
-/// first time anybody asks for it.
+/// A household's shopping list (SL-01, RP.5.2). A household keeps several, each with a name its people chose — the weekly
+/// shop, Costco, the party (SL-05, RP.5.5) — and always at least one: the first is made the first time anybody asks.
 /// </summary>
 public sealed class ShoppingList : IHouseholdOwned
 {
@@ -97,6 +97,9 @@ public static class ShoppingListLimits
 
     public const int Name = 60;
 
+    /// <summary>How many lists a household keeps (RP.5.5): more than any household shops from.</summary>
+    public const int MaxLists = 20;
+
     /// <summary>How many lines one list holds: a long shop, and a bound on a page nobody can scroll.</summary>
     public const int MaxLines = 500;
 
@@ -122,9 +125,9 @@ internal sealed class ShoppingListConfiguration : IEntityTypeConfiguration<Shopp
         builder.Property(list => list.Name).HasMaxLength(ShoppingListLimits.Name).IsRequired();
         builder.HasOne<HouseholdRoot>().WithMany().HasForeignKey(list => list.HouseholdId).OnDelete(DeleteBehavior.Cascade);
 
-        // One list to a household, which makes "the first read makes it" safe however many ask at once. Named lists
-        // (RP.5.5) take this away.
-        builder.HasIndex(list => list.HouseholdId).IsUnique();
+        // Several to a household since RP.5.5: the first read takes the household's row before it makes the first list,
+        // which is what keeps two people opening it at once to one list, and names are one each by the same lock.
+        builder.HasIndex(list => list.HouseholdId);
     }
 }
 

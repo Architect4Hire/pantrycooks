@@ -16,6 +16,19 @@ public sealed record AddRecipeToListViewModel(Guid? RecipeId, int? Servings, str
 /// <summary>Ticks a line off, or puts it back.</summary>
 public sealed record CheckShoppingLineViewModel(bool Checked);
 
+/// <summary>A new list, or a list's new name (RP.5.5): "Weekly shop", "Costco", "Party".</summary>
+public sealed record ShoppingListNameViewModel(string? Name);
+
+/// <summary>A name somebody typed, as it is kept: trimmed, each run of space one space; null when empty or too long.</summary>
+internal static class GivenName
+{
+    public static string? Tidy(string? name, int most)
+    {
+        var tidy = string.Join(' ', (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return tidy.Length > 0 && tidy.Length <= most ? tidy : null;
+    }
+}
+
 /// <summary>
 /// Ticks off, or puts back, every line of one thing on the list as it read (RP.5.3): the lines an entry was made of, named
 /// by the entry's own <c>from</c>. A line added since was not part of what the cook saw, and is left as it is.
@@ -142,6 +155,16 @@ public static class ShoppingListErrorCodes
     public const string RecipeChanged = "household.recipe.changed.conflict";
 
     public const string Full = "household.shopping_list.full.unprocessable";
+
+    /// <summary>Another of the household's lists has that name already. A different name succeeds; the same never will.</summary>
+    [RetryAdvice(ProblemRetry.None)]
+    public const string NameTaken = "household.shopping_list.name_taken.conflict";
+
+    /// <summary>The household keeps as many lists as it may.</summary>
+    public const string ListsFull = "household.shopping_list.lists_full.unprocessable";
+
+    /// <summary>The household's only list, which stays so a recipe always has somewhere to go (RP.5.5).</summary>
+    public const string Last = "household.shopping_list.last.unprocessable";
 
     /// <summary>Recipes did not answer. Nothing was written; the same request may succeed.</summary>
     public const string RecipesUnavailable = "household.recipes.unavailable";

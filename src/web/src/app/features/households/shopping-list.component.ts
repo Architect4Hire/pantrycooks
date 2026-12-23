@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import {
   PcAisleGroupComponent,
@@ -35,6 +35,7 @@ import {
   ShoppingList,
   ShoppingListEntry,
   ShoppingListItem,
+  ShoppingListSummary,
   Store,
   Stores,
 } from '../../models/shopping-list.models';
@@ -45,13 +46,21 @@ import { StoresApiService } from '../../services/stores-api.service';
 /** The menu's value for "no particular store": Catalog's own order. */
 const NO_STORE = '';
 
+/** What the list drawer is doing (RP.5.5): naming a new list, renaming this one, or asking before it is deleted. */
+type ListDraft = 'new' | 'rename' | 'delete';
+
+/** The most a list's name may be, as the server says it. */
+const LIST_NAME_LIMIT = 60;
+
 /** What the store drawer is doing: making a store, or changing one. */
 type StoreDraft = { readonly mode: 'new' } | { readonly mode: 'edit'; readonly store: Store };
 
 /**
  * A household's shopping list (SL-01, RP.5.2), a **library**: everything to buy, with the amount the recipe page showed
  * and the recipe it came from, to tick off as it goes in the basket or take off altogether. Everybody in the household
- * may do both. The same ingredient from several recipes is one line, its total the server's (SL-02, RP.5.3), with each
+ * may do both. A household keeps several named lists — the weekly shop, Costco, the party — each at its own address and
+ * chosen in a "List" menu, which also makes, renames and deletes them; a delete asks first, in a drawer that says what
+ * goes with it, and a household's only list stays (SL-05, RP.5.5). The same ingredient from several recipes is one line, its total the server's (SL-02, RP.5.3), with each
  * recipe's own amount beside it; amounts that cannot be added up are lines of their own under the same name. Lines are
  * grouped by aisle, in the order the store the household is shopping at walks them, and what nobody can place is under
  * "Other", never hidden (SL-04, RP.5.4); the order is changed in a drawer, by buttons that move an aisle up or down.
@@ -89,9 +98,50 @@ export class ShoppingListComponent {
   private readonly storesApi = inject(StoresApiService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** The household in the address. A move to another household's list reuses this page, so it is read again then. */
   protected slug = '';
+  /** The list in the address, or null for the household's first, whose own address the page then takes. */
+  private listId: string | null = null;
+
+  /** The household's lists, for the "List" menu (RP.5.5). */
+  protected readonly summaries = signal<readonly ShoppingListSummary[]>([]);
+  protected readonly listDraft = signal<ListDraft | null>(null);
+  protected readonly listName = signal('');
+  protected readonly listProblem = signal<Problem | null>(null);
+  protected readonly listBusy = signal(false);
+  protected readonly listNameLimit = LIST_NAME_LIMIT;
+
+  protected readonly listOptions = computed<readonly PcMenuSelectOption[]>(() =>
+    this.summaries().map((summary) => ({ value: summary.id, label: summary.name })),
+  );
+
+  protected readonly listActions = computed<readonly PcMenuSelectAction[]>(() => [
+    { id: 'new', label: 'New list…' },
+    { id: 'rename', label: 'Rename this list…' },
+    // The household's only list stays (PC-439): there is nothing to delete it in favour of.
+    ...(this.summaries().length > 1 ? [{ id: 'delete', label: 'Delete this list…' }] : []),
+  ]);
+
+  protected readonly listDrawerHeading = computed(() => {
+    const name = this.list()?.name ?? '';
+    return this.listDraft() === 'new'
+      ? 'A new list'
+      : this.listDraft() === 'rename'
+        ? `Rename ${name}`
+        : `Delete ${name}?`;
+  });
+
+  /** What a delete takes, in words, from the server's own counts. */
+  protected readonly deleteWords = computed(() => {
+    const list = this.list();
+    if (!list) return '';
+    const things = list.toBuy + list.ticked;
+    return things === 0
+      ? `${list.name} has nothing on it.`
+      : `${list.name} has ${things === 1 ? '1 thing' : `${things} things`} on it, and ${things === 1 ? 'it goes' : 'they go'} too.`;
+  });
 
   protected readonly list = signal<ShoppingList | null>(null);
   protected readonly householdName = signal('');
@@ -156,6 +206,7 @@ export class ShoppingListComponent {
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.slug = params.get('slug') ?? '';
+      this.listId = params.get('listId');
       this.list.set(null);
       this.householdName.set('');
       void this.load();
@@ -174,15 +225,150 @@ export class ShoppingListComponent {
 
     void this.loadStores();
     const lists = await this.lists.lists(this.slug);
-    const first = lists.ok ? lists.value[0] : undefined;
-    const read = first ? await this.lists.get(this.slug, first.id) : null;
+    if (!lists.ok) {
+      this.problem.set(lists.problem);
+      this.listState.set('error');
+      return;
+    }
+
+    this.summaries.set(lists.value);
+
+    // No list named: the household's first, at its own address, so the menu, a reload and a link all say which.
+    if (this.listId === null && lists.value[0]) {
+      void this.router.navigate(['/households', this.slug, 'shopping-lists', lists.value[0].id], { replaceUrl: true });
+      return;
+    }
+
+    const read = this.listId ? await this.lists.get(this.slug, this.listId) : null;
+
+    // A list deleted since its address was kept: the household's first, said so rather than a dead end.
+    const first = lists.value.find((one) => one.id !== this.listId);
+    if (read && !read.ok && read.problem.code === 'household.shopping_list.not_found' && first) {
+      this.notice.set(`That list is not here any more. This is ${first.name}.`);
+      void this.router.navigate(['/households', this.slug, 'shopping-lists', first.id], { replaceUrl: true });
+      return;
+    }
+
     if (!read?.ok) {
-      this.problem.set(!lists.ok ? lists.problem : read && !read.ok ? read.problem : null);
+      this.problem.set(read && !read.ok ? read.problem : null);
       this.listState.set('error');
       return;
     }
 
     this.show(read.value);
+  }
+
+  /** Another of the household's lists, at its own address. */
+  protected chooseList(listId: string): void {
+    if (listId !== this.list()?.id) void this.router.navigate(['/households', this.slug, 'shopping-lists', listId]);
+  }
+
+  protected async listAction(id: string): Promise<void> {
+    const draft: ListDraft = id === 'delete' ? 'delete' : id === 'rename' ? 'rename' : 'new';
+    const list = this.list();
+
+    // What a delete takes is said from the list as it is now: somebody may have added to it since the page read it.
+    if (draft === 'delete' && list) {
+      const fresh = await this.lists.get(this.slug, list.id);
+      if (fresh.ok) this.show(fresh.value);
+    }
+
+    this.listDraft.set(draft);
+    this.listName.set(draft === 'rename' ? (this.list()?.name ?? '') : '');
+    this.listProblem.set(null);
+  }
+
+  protected closeListDrawer(): void {
+    if (!this.listBusy()) this.listDraft.set(null);
+  }
+
+  protected listNameError(): string {
+    return this.listProblem()?.fieldErrors['name']?.[0] ?? '';
+  }
+
+  /** Names a new list and opens it, or renames this one. */
+  protected async saveList(): Promise<void> {
+    const draft = this.listDraft();
+    const list = this.list();
+    if ((draft !== 'new' && draft !== 'rename') || !list || this.listBusy()) return;
+
+    const name = this.listName().trim();
+    if (!name) {
+      this.listProblem.set({
+        status: 400,
+        code: 'household.shopping_list.invalid',
+        title: 'Give the list a name.',
+        fieldErrors: { name: [`Give the list a name of at most ${LIST_NAME_LIMIT} characters.`] },
+        retry: 'none',
+      });
+      return;
+    }
+
+    this.listBusy.set(true);
+    this.listProblem.set(null);
+    const answer =
+      draft === 'new'
+        ? await this.lists.createList(this.slug, name)
+        : await this.lists.renameList(this.slug, list.id, name);
+    this.listBusy.set(false);
+    if (!answer.ok) {
+      // A make that reached the server and whose answer was lost is refused, when tried again, as a taken name: when the
+      // list by that name is new since the page read the lists, it is the one the cook made, and it is opened.
+      if (draft === 'new' && answer.problem.code === 'household.shopping_list.name_taken.conflict') {
+        const known = new Set(this.summaries().map((one) => one.id));
+        const now = await this.lists.lists(this.slug);
+        const made = now.ok
+          ? now.value.find((one) => !known.has(one.id) && one.name.toLowerCase() === name.toLowerCase())
+          : undefined;
+        if (made) {
+          this.listDraft.set(null);
+          this.clearWords();
+          this.notice.set(`${made.name} is made. Add a recipe to it from the recipe’s page.`);
+          void this.router.navigate(['/households', this.slug, 'shopping-lists', made.id]);
+          return;
+        }
+      }
+
+      this.listProblem.set(answer.problem);
+      return;
+    }
+
+    this.listDraft.set(null);
+    this.clearWords();
+    if (draft === 'new') {
+      this.notice.set(`${answer.value.name} is made. Add a recipe to it from the recipe’s page.`);
+      void this.router.navigate(['/households', this.slug, 'shopping-lists', answer.value.id]);
+      return;
+    }
+
+    this.list.update((was) => (was ? { ...was, name: answer.value.name } : was));
+    this.summaries.update((all) => all.map((one) => (one.id === answer.value.id ? answer.value : one)));
+    this.notice.set(`The list is ${answer.value.name} now.`);
+  }
+
+  /** Deletes this list, once asked, and opens the household's first remaining one. */
+  protected async deleteList(): Promise<void> {
+    const list = this.list();
+    if (this.listDraft() !== 'delete' || !list || this.listBusy()) return;
+
+    this.listBusy.set(true);
+    this.listProblem.set(null);
+    const answer = await this.lists.deleteList(this.slug, list.id);
+    this.listBusy.set(false);
+
+    // Deleted already by somebody else is as deleted as the cook wanted.
+    if (!answer.ok && answer.problem.code !== 'household.shopping_list.not_found') {
+      this.listProblem.set(answer.problem);
+      return;
+    }
+
+    this.listDraft.set(null);
+    this.clearWords();
+    this.notice.set(`${list.name} is deleted.`);
+    const next = this.summaries().find((one) => one.id !== list.id);
+    void this.router.navigate(
+      next ? ['/households', this.slug, 'shopping-lists', next.id] : ['/households', this.slug, 'shopping-list'],
+    );
   }
 
   /** The household's stores, for the "Shopping at" menu. A store that cannot be read leaves the list as it is. */

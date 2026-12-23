@@ -42,6 +42,15 @@ public interface IShoppingListFacade
     /// <summary>The store the list is being shopped at, whose aisle order it is read in, or none (RP.5.4).</summary>
     Task<OperationResult<ShoppingListServiceModel>> ChooseStoreAsync(
         Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>A new, empty list, by a name no other list in the household has (RP.5.5).</summary>
+    Task<OperationResult<ShoppingListSummaryServiceModel>> CreateListAsync(ShoppingListNameViewModel input, CancellationToken cancellationToken);
+
+    Task<OperationResult<ShoppingListSummaryServiceModel>> RenameListAsync(
+        Guid listId, ShoppingListNameViewModel input, CancellationToken cancellationToken);
+
+    /// <summary>The list and everything on it; refused for the household's only list, which always stays.</summary>
+    Task<OperationResult> DeleteListAsync(Guid listId, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListFacade(
@@ -108,4 +117,14 @@ internal sealed class ShoppingListFacade(
     public Task<OperationResult<ShoppingListServiceModel>> ChooseStoreAsync(
         Guid listId, ChooseStoreViewModel input, CancellationToken cancellationToken) =>
         lists.ChooseStoreAsync(listId, input, cancellationToken);
+
+    public Task<OperationResult<ShoppingListSummaryServiceModel>> CreateListAsync(
+        ShoppingListNameViewModel input, CancellationToken cancellationToken) => lists.CreateListAsync(input, cancellationToken);
+
+    public Task<OperationResult<ShoppingListSummaryServiceModel>> RenameListAsync(
+        Guid listId, ShoppingListNameViewModel input, CancellationToken cancellationToken) =>
+        lists.RenameListAsync(listId, input, cancellationToken);
+
+    public Task<OperationResult> DeleteListAsync(Guid listId, CancellationToken cancellationToken) =>
+        lists.DeleteListAsync(listId, cancellationToken);
 }

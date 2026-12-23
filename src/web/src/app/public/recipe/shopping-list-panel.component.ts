@@ -26,13 +26,27 @@ import { LastHousehold } from '../../core/household/last-household';
 import { Problem } from '../../models/account.models';
 import { HouseholdSummary } from '../../models/household.models';
 import { MeasuringSystem, RecipeLine } from '../../models/recipe.models';
-import { ShoppingList } from '../../models/shopping-list.models';
+import { ShoppingList, ShoppingListSummary } from '../../models/shopping-list.models';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { SessionService } from '../../services/session.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
 import { SIGN_IN_HREF } from './kitchen-panel.component';
 
 type PanelState = 'idle' | 'loading' | 'failed' | 'ready';
+
+/** One list the drawer may add to, with the household it is in: its value is `slug/listId` (RP.5.5). */
+interface ListChoice {
+  readonly value: string;
+  readonly slug: string;
+  readonly listId: string;
+  readonly name: string;
+}
+
+/** A household's lists, as the drawer groups them. */
+interface HouseholdLists {
+  readonly household: HouseholdSummary;
+  readonly lists: readonly ListChoice[];
+}
 
 /** The line as the page shows it: the scaled measure and the rest of the author's words, or the author's text. */
 export function shownWords(line: RecipeLine): string {
@@ -108,14 +122,23 @@ export class ShoppingListPanelComponent {
     this.sessions.session().status !== 'signed-in' ? 'signed-out' : this.state() === 'idle' ? 'loading' : this.state(),
   );
   protected readonly mine = signal<readonly HouseholdSummary[]>([]);
-  protected readonly slug = signal<string | null>(null);
+  /** Every list in every household the cook is in, grouped by household (RP.5.5). */
+  protected readonly choices = signal<readonly HouseholdLists[]>([]);
+  /** The list the drawer adds to, as `slug/listId`. */
+  protected readonly chosen = signal<string | null>(null);
   protected readonly list = signal<ShoppingList | null>(null);
   protected readonly notice = signal('');
+  /** Some household's lists could not be read, so the choice is short of them; said rather than hidden. */
+  protected readonly partial = signal(false);
 
+  protected readonly slug = computed(() => this.chosen()?.split('/')[0] ?? null);
   protected readonly household = computed(() => this.mine().find((one) => one.slug === this.slug()) ?? null);
+  protected readonly listCount = computed(() => this.choices().reduce((count, group) => count + group.lists.length, 0));
   protected readonly listHref = computed(() => {
-    const slug = this.slug();
-    return slug ? `/app/households/${encodeURIComponent(slug)}/shopping-list` : null;
+    const [slug, listId] = this.chosen()?.split('/') ?? [];
+    return slug && listId
+      ? `/app/households/${encodeURIComponent(slug)}/shopping-lists/${encodeURIComponent(listId)}`
+      : null;
   });
   /** How many of this recipe's lines are on the list already: the server's count. */
   protected readonly alreadyOn = computed(
@@ -158,14 +181,35 @@ export class ShoppingListPanelComponent {
     }
 
     this.mine.set(answer.value.households);
+
+    // Each household's lists, side by side; a household whose lists cannot be read is left out of the choice.
+    const groups = await Promise.all(
+      answer.value.households.map(async (household) => {
+        const lists = await this.lists.lists(household.slug);
+        return {
+          household,
+          lists: lists.ok ? lists.value.map((list) => this.choiceOf(household.slug, list)) : [],
+        };
+      }),
+    );
+    this.choices.set(groups.filter((group) => group.lists.length > 0));
+    this.partial.set(groups.some((group) => group.lists.length === 0));
+
+    // The list used last on this browser; one remembered from before named lists, or since deleted, is its household's
+    // first, and only a household nothing is remembered of starts on the first household's.
     const remembered = this.last.get();
-    const start = answer.value.households.find((one) => one.slug === remembered) ?? answer.value.households[0];
+    const rememberedSlug = remembered?.split('/')[0];
+    const all = this.choices().flatMap((group) => group.lists);
+    const start =
+      all.find((choice) => choice.value === remembered) ??
+      all.find((choice) => choice.slug === rememberedSlug) ??
+      all[0];
     if (!start) {
       this.state.set('failed');
       return;
     }
 
-    this.state.set((await this.openHousehold(start.slug)) ? 'ready' : 'failed');
+    this.state.set((await this.openList(start)) ? 'ready' : 'failed');
   }
 
   protected startAdding(): void {
@@ -184,6 +228,9 @@ export class ShoppingListPanelComponent {
   }
 
   protected toggle(lineId: string, on: boolean): void {
+    // What would be sent has changed, so a press after this is a new one: the key of a failed earlier press would be
+    // refused by the server as the same key for a different request.
+    this.key = pressKey();
     this.picked.update((was) => {
       const next = new Set(was);
       if (on) next.add(lineId);
@@ -192,22 +239,26 @@ export class ShoppingListPanelComponent {
     });
   }
 
-  protected async choose(slug: string): Promise<void> {
-    if (slug === this.slug()) return;
+  protected async choose(value: string): Promise<void> {
+    const choice = this.choices()
+      .flatMap((group) => group.lists)
+      .find((one) => one.value === value);
+    if (!choice || value === this.chosen()) return;
 
-    // The drawer says the household chosen, at once: no list is offered until that household's has been read, so Add
-    // can never write to the one the cook has just turned away from.
-    this.slug.set(slug);
+    // The drawer says the list chosen, at once: nothing is offered until that list has been read, so Add can never
+    // write to the one the cook has just turned away from.
+    this.chosen.set(value);
     this.list.set(null);
+    this.key = pressKey();
     this.switching.set(true);
     this.problem.set(null);
-    const opened = await this.openHousehold(slug);
+    const opened = await this.openList(choice);
     this.switching.set(false);
-    if (!opened && this.slug() === slug) {
+    if (!opened && this.chosen() === value) {
       this.problem.set({
         status: 0,
         code: 'household.unavailable',
-        title: 'That household’s list could not be opened. Try again, or choose another.',
+        title: 'That list could not be opened. Try again, or choose another.',
         fieldErrors: {},
         retry: 'later',
       });
@@ -242,24 +293,23 @@ export class ShoppingListPanelComponent {
     }
 
     this.list.set(answer.value.list);
-    this.last.set(slug);
+    this.last.set(`${slug}/${list.id}`);
     this.open.set(false);
-    const name = this.household()?.name ?? 'your household';
-    this.notice.set(`Added ${answer.value.added} to the list for ${name}.`);
+    this.notice.set(`Added ${answer.value.added} to ${answer.value.list.name}.`);
   }
 
-  /** Reads the household's list, and makes it the panel's. False when it could not be read. */
-  private async openHousehold(slug: string): Promise<boolean> {
-    const lists = await this.lists.lists(slug);
-    const first = lists.ok ? lists.value[0] : undefined;
-    if (!first) return false;
+  private choiceOf(slug: string, list: ShoppingListSummary): ListChoice {
+    return { value: `${slug}/${list.id}`, slug, listId: list.id, name: list.name };
+  }
 
-    const read = await this.lists.get(slug, first.id);
+  /** Reads one list, and makes it the panel's. False when it could not be read. */
+  private async openList(choice: ListChoice): Promise<boolean> {
+    const read = await this.lists.get(choice.slug, choice.listId);
 
-    // A slower answer for a household the cook has since turned away from is not shown.
-    if (!read.ok || (this.slug() !== null && this.slug() !== slug)) return false;
+    // A slower answer for a list the cook has since turned away from is not shown.
+    if (!read.ok || (this.chosen() !== null && this.chosen() !== choice.value)) return false;
 
-    this.slug.set(slug);
+    this.chosen.set(choice.value);
     this.list.set(read.value);
     return true;
   }

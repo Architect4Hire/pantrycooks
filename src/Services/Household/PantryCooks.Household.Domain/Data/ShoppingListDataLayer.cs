@@ -3,6 +3,18 @@ using PantryCooks.Household.Domain.Managers.ShoppingLists;
 
 namespace PantryCooks.Household.Domain.Data;
 
+/// <summary>How a list's own write ended (RP.5.5).</summary>
+internal enum ListWriteOutcome
+{
+    Done,
+    NotFound,
+    NameTaken,
+    Full,
+
+    /// <summary>The household's only list, which stays (PC-439).</summary>
+    Last,
+}
+
 internal enum AddLinesOutcome
 {
     Added,
@@ -42,6 +54,14 @@ internal interface IShoppingListDataLayer
 
     /// <summary>Takes those of the lines still on the list off it; how many were there.</summary>
     Task<int> RemoveManyAsync(Guid listId, IReadOnlyCollection<Guid> lineIds, CancellationToken cancellationToken);
+
+    /// <summary>A new list, if the household has room and no list by that name, ignoring case (RP.5.5).</summary>
+    Task<ListWriteOutcome> CreateAsync(ShoppingList list, CancellationToken cancellationToken);
+
+    Task<ListWriteOutcome> RenameAsync(Guid householdId, Guid listId, string name, CancellationToken cancellationToken);
+
+    /// <summary>The list and every line on it, unless it is the household's only one.</summary>
+    Task<ListWriteOutcome> DeleteAsync(Guid householdId, Guid listId, CancellationToken cancellationToken);
 }
 
 internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseholdTransactions transactions)
@@ -56,21 +76,19 @@ internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseho
             return lists;
         }
 
-        try
+        // Two members opening it at once: the household's row lets one make the first list, and the other finds it.
+        await transactions.RunAsync(async ct =>
         {
-            context.ShoppingLists.Add(new ShoppingList
+            if (!await LockAsync(householdId, ct).ConfigureAwait(false)
+                || await context.ShoppingLists.AnyAsync(ct).ConfigureAwait(false))
             {
-                Id = Guid.CreateVersion7(now),
-                HouseholdId = householdId,
-                CreatedAt = now,
-            });
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (DbUpdateException)
-        {
-            // Two members opened it at once, and the unique index let one of them make it.
-            context.ChangeTracker.Clear();
-        }
+                return false;
+            }
+
+            context.ShoppingLists.Add(new ShoppingList { Id = Guid.CreateVersion7(now), HouseholdId = householdId, CreatedAt = now });
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
 
         return await ListsAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -162,6 +180,96 @@ internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseho
                     .SetProperty(row => row.CheckedByAccountId, (Guid?)null),
                 cancellationToken);
     }
+
+    public async Task<ListWriteOutcome> CreateAsync(ShoppingList list, CancellationToken cancellationToken)
+    {
+        var outcome = ListWriteOutcome.NotFound;
+        await transactions.RunAsync(async ct =>
+        {
+            if (!await LockAsync(list.HouseholdId, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            var names = await context.ShoppingLists.Select(row => row.Name).ToListAsync(ct).ConfigureAwait(false);
+            outcome = names.Count >= ShoppingListLimits.MaxLists ? ListWriteOutcome.Full
+                : names.Any(name => string.Equals(name, list.Name, StringComparison.OrdinalIgnoreCase)) ? ListWriteOutcome.NameTaken
+                : ListWriteOutcome.Done;
+            if (outcome != ListWriteOutcome.Done)
+            {
+                return false;
+            }
+
+            context.ShoppingLists.Add(list);
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome;
+    }
+
+    public async Task<ListWriteOutcome> RenameAsync(Guid householdId, Guid listId, string name, CancellationToken cancellationToken)
+    {
+        var outcome = ListWriteOutcome.NotFound;
+        await transactions.RunAsync(async ct =>
+        {
+            if (!await LockAsync(householdId, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            var lists = await context.ShoppingLists.Select(row => new { row.Id, row.Name }).ToListAsync(ct).ConfigureAwait(false);
+            outcome = lists.All(row => row.Id != listId) ? ListWriteOutcome.NotFound
+                : lists.Any(row => row.Id != listId && string.Equals(row.Name, name, StringComparison.OrdinalIgnoreCase))
+                    ? ListWriteOutcome.NameTaken
+                    : ListWriteOutcome.Done;
+            if (outcome != ListWriteOutcome.Done)
+            {
+                return false;
+            }
+
+            await context.ShoppingLists.Where(row => row.Id == listId)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, name), ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome;
+    }
+
+    public async Task<ListWriteOutcome> DeleteAsync(Guid householdId, Guid listId, CancellationToken cancellationToken)
+    {
+        var outcome = ListWriteOutcome.NotFound;
+        await transactions.RunAsync(async ct =>
+        {
+            // The household's row first, so two people deleting its last two lists at once cannot leave it none.
+            if (!await LockAsync(householdId, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            var ids = await context.ShoppingLists.Select(row => row.Id).ToListAsync(ct).ConfigureAwait(false);
+            outcome = !ids.Contains(listId) ? ListWriteOutcome.NotFound
+                : ids.Count == 1 ? ListWriteOutcome.Last
+                : ListWriteOutcome.Done;
+            if (outcome != ListWriteOutcome.Done)
+            {
+                return false;
+            }
+
+            await context.ShoppingListLines.Where(line => line.ListId == listId).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+            await context.ShoppingLists.Where(row => row.Id == listId).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome;
+    }
+
+    /// <summary>The household's row, taken for the rest of the transaction; false when it is not there.</summary>
+    private async Task<bool> LockAsync(Guid householdId, CancellationToken cancellationToken) =>
+        await context.Households
+            .Where(household => household.Id == householdId)
+            .ExecuteUpdateAsync(set => set.SetProperty(household => household.MemberCount, household => household.MemberCount), cancellationToken)
+            .ConfigureAwait(false) == 1;
 
     public Task<int> RemoveManyAsync(Guid listId, IReadOnlyCollection<Guid> lineIds, CancellationToken cancellationToken) =>
         context.ShoppingListLines

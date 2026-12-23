@@ -28,7 +28,9 @@
     <div class="state">
       @if (list(); as read) {
         <p class="words">
-          {{ toBuyWords(read.toBuy) }} on the list for <strong>{{ household()?.name }}</strong>.
+          {{ toBuyWords(read.toBuy) }} on <strong>{{ read.name }}</strong>{{
+            mine().length > 1 ? ' for ' + household()?.name : ''
+          }}.
         </p>
       }
       @if (alreadyOn(); as on) {
@@ -57,20 +59,36 @@
     (closeRequested)="open.set(false)"
   >
     <form id="add-to-list" class="form" novalidate (submit)="$event.preventDefault(); add()">
-      @if (mine().length > 1) {
-        <pc-field label="List for" forId="list-household">
+      @if (listCount() > 1) {
+        <pc-field label="Add to" forId="list-choice">
           <select
-            id="list-household"
-            name="household"
-            [ngModel]="slug()"
+            id="list-choice"
+            name="list"
+            [ngModel]="chosen()"
             (ngModelChange)="choose($event)"
             [attr.aria-busy]="switching() || null"
           >
-            @for (one of mine(); track one.slug) {
-              <option [value]="one.slug">{{ one.name }}</option>
+            @if (choices().length > 1) {
+              @for (group of choices(); track group.household.slug) {
+                <optgroup [label]="group.household.name">
+                  @for (one of group.lists; track one.value) {
+                    <option [value]="one.value">{{ one.name }}</option>
+                  }
+                </optgroup>
+              }
+            } @else {
+              @for (one of choices()[0].lists; track one.value) {
+                <option [value]="one.value">{{ one.name }}</option>
+              }
             }
           </select>
         </pc-field>
+      }
+
+      @if (partial()) {
+        <pc-notice tone="neutral"
+          >The lists of one of your households couldn’t be read just now, so they aren’t here.</pc-notice
+        >
       }
 
       <fieldset class="lines">

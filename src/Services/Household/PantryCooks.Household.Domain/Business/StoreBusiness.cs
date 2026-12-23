@@ -2,6 +2,7 @@ using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Managers.Catalog;
+using PantryCooks.Household.Domain.Managers.ShoppingLists;
 using PantryCooks.Household.Domain.Managers.Stores;
 using PantryCooks.Household.Domain.Managers.Tenancy;
 
@@ -122,11 +123,7 @@ internal sealed class StoreBusiness(
     private const string NameRule = "Give the store a name of at most 60 characters.";
 
     /// <summary>The name as it will be kept: trimmed, its runs of space one space; null when there is none, or too long.</summary>
-    internal static string? Name(string? name)
-    {
-        var tidy = string.Join(' ', (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return tidy.Length is > 0 and <= StoreLimits.Name ? tidy : null;
-    }
+    internal static string? Name(string? name) => GivenName.Tidy(name, StoreLimits.Name);
 
     private static StoreServiceModel ToModel(Store store, IReadOnlyList<string> order, IReadOnlyList<CatalogAisle> aisles) =>
         new(store.Id, store.Name, store.Version, AisleOrder.Of(aisles, order));
