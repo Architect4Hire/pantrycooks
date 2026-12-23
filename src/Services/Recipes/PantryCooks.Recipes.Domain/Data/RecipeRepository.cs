@@ -4,6 +4,7 @@ using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Persistence.Projections;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Media.Contracts;
+using PantryCooks.Recipes.Domain.Managers.Assist;
 using PantryCooks.Recipes.Domain.Managers.Ingredients;
 using PantryCooks.Recipes.Domain.Managers.Parsing;
 using PantryCooks.Recipes.Domain.Managers.Pictures;
@@ -293,6 +294,19 @@ internal interface IRecipeRepository
 
     /// <summary>A page of published recipes from public sources, by id after <paramref name="after"/>, with their revisions.</summary>
     Task<List<(Guid Id, long Revision)>> ListPublishedRevisionsAsync(Guid? after, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The next recipes, in any state, that name a term merged into another this service holds (AD-04, RP.4.5) — on the
+    /// recipe itself or in a proposal nobody has answered. Rewriting them takes them out of this list, which is why it
+    /// needs no place to resume from: what is left to do is always exactly what it answers.
+    /// </summary>
+    Task<List<Guid>> ListNamingMergedTermsAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes each of <paramref name="recipeIds"/> name the survivor wherever it names a merged term: once, in the
+    /// earlier place when it named both, with the facet's places closed up. Not saved.
+    /// </summary>
+    Task StageSurvivingTermsAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken);
 
     /// <summary>
     /// The oldest ingredients queued for a tag refresh and where each pass had reached (RP.1.16, PC-197), oldest
@@ -1236,6 +1250,103 @@ internal sealed class RecipeRepository(RecipesDbContext context) : IRecipeReposi
             .Take(take)
             .Select(recipe => recipe.Id)
             .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<Guid>> ListNamingMergedTermsAsync(int take, CancellationToken cancellationToken)
+    {
+        // Only a term whose survivor has arrived: until it has there is nothing to move its recipes to, and the next
+        // pass looks again.
+        var merged = context.TaxonomyTerms.AsNoTracking()
+            .Where(term => term.MergedIntoId != null && context.TaxonomyTerms.Any(survivor => survivor.Id == term.MergedIntoId))
+            .Select(term => term.Id);
+
+        return context.RecipeTaxonomyTerms.AsNoTracking()
+            .Where(link => merged.Contains(link.TermId))
+            .Select(link => link.RecipeId)
+            .Union(context.RecipeAssistTagProposals.AsNoTracking()
+                .Where(tag => merged.Contains(tag.TermId))
+                .Select(tag => tag.RecipeId))
+            .OrderBy(recipeId => recipeId)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task StageSurvivingTermsAsync(IReadOnlyCollection<Guid> recipeIds, CancellationToken cancellationToken)
+    {
+        var ids = recipeIds.ToList();
+        var links = await context.RecipeTaxonomyTerms
+            .Where(link => ids.Contains(link.RecipeId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var proposals = await context.RecipeAssistTagProposals
+            .Where(tag => ids.Contains(tag.RecipeId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var named = links.Select(link => link.TermId).Concat(proposals.Select(tag => tag.TermId)).Distinct().ToList();
+        var terms = await context.TaxonomyTerms.AsNoTracking()
+            .Where(term => named.Contains(term.Id))
+            .Select(term => new { term.Id, term.Facet, term.MergedIntoId })
+            .ToDictionaryAsync(term => term.Id, cancellationToken).ConfigureAwait(false);
+
+        var wanted = terms.Values.Select(term => term.MergedIntoId).OfType<Guid>().Distinct().ToList();
+        var arrived = (await context.TaxonomyTerms.AsNoTracking()
+                .Where(term => wanted.Contains(term.Id))
+                .Select(term => term.Id)
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToHashSet();
+
+        Guid Standing(Guid termId) =>
+            terms[termId].MergedIntoId is { } survivor && arrived.Contains(survivor) ? survivor : termId;
+
+        foreach (var facet in links.GroupBy(link => (link.RecipeId, terms[link.TermId].Facet)))
+        {
+            // The survivor takes the earlier place of the two when the recipe had both: the first cuisine named is the
+            // one the recipe is most, and merging two names for it does not make it less so. The rest close up.
+            var after = facet.OrderBy(link => link.Position).ThenBy(link => link.TermId)
+                .Select(link => Standing(link.TermId))
+                .Distinct()
+                .ToList();
+            var held = facet.ToDictionary(link => link.TermId);
+
+            for (var index = 0; index < after.Count; index++)
+            {
+                if (held.Remove(after[index], out var kept))
+                {
+                    kept.Position = index + 1;
+                }
+                else
+                {
+                    context.RecipeTaxonomyTerms.Add(new RecipeTaxonomyTerm
+                    {
+                        RecipeId = facet.Key.RecipeId,
+                        TermId = after[index],
+                        Position = index + 1,
+                    });
+                }
+            }
+
+            context.RecipeTaxonomyTerms.RemoveRange(held.Values);
+        }
+
+        // What a model has proposed and nobody has answered yet names terms too (RP.3.6). It goes on being a proposal;
+        // it only stops naming a term that is gone.
+        foreach (var proposal in proposals.GroupBy(tag => (tag.RecipeId, tag.Kind)))
+        {
+            var kept = proposal.Select(tag => tag.TermId).ToHashSet();
+            foreach (var tag in proposal.Where(tag => Standing(tag.TermId) != tag.TermId))
+            {
+                context.RecipeAssistTagProposals.Remove(tag);
+                if (kept.Add(Standing(tag.TermId)))
+                {
+                    context.RecipeAssistTagProposals.Add(new RecipeAssistTagProposal
+                    {
+                        RecipeId = tag.RecipeId,
+                        Kind = tag.Kind,
+                        TermId = Standing(tag.TermId),
+                        Position = tag.Position,
+                    });
+                }
+            }
+        }
     }
 
     public Task<List<Guid>> ListIngredientAndMergedAsync(Guid ingredientId, CancellationToken cancellationToken) =>

@@ -46,6 +46,20 @@ public interface IRecipeFacade
 }
 
 /// <summary>
+/// A published recipe's lines as a shopping list takes them (SL-01, RP.5.2): Household's one read, when a cook adds the
+/// recipe to a list. Service tokens only, on the internal route.
+/// </summary>
+public interface IRecipeShoppingFacade
+{
+    /// <summary>
+    /// At <paramref name="servings"/> and in <paramref name="units"/>, checked as the public read checks them; a refusal
+    /// is <c>recipes.recipe.invalid</c>, and a recipe that is not published <c>recipes.recipe.not_found</c>.
+    /// </summary>
+    Task<OperationResult<RecipeShoppingV1>> ForShoppingAsync(
+        Guid recipeId, int? servings, string? units, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Publishing how often each of the most-viewed published recipes was looked at over the last week (RP.1.17,
 /// PC-202). Called by Recipes' own scheduled pass and by nothing else: there is no route, because it is not a
 /// question anyone may ask — a view count is a signal for Search's trending row, never a figure shown to a visitor.
@@ -163,6 +177,13 @@ public interface IRecipeTaxonomyFacade
     /// </summary>
     /// <returns>How many terms changed.</returns>
     Task<int> BackfillAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Rewrites every recipe that names a merged term to name its survivor, publishing again the ones a visitor can
+    /// read (AD-04, RP.4.5). Called by <c>TaxonomyMergeSweep</c> and by nothing else; no caller's account is involved.
+    /// </summary>
+    /// <returns>How many recipes were rewritten.</returns>
+    Task<int> SweepMergesAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -269,6 +290,23 @@ internal sealed class RecipePublicationFacade(IRecipePublicationBusiness publica
         publications.ListAsync(after, cancellationToken);
 }
 
+internal sealed class RecipeShoppingFacade(IRecipeReadBusiness recipes) : IRecipeShoppingFacade
+{
+    public async Task<OperationResult<RecipeShoppingV1>> ForShoppingAsync(
+        Guid recipeId, int? servings, string? units, CancellationToken cancellationToken)
+    {
+        if (RecipeFacade.ReadProblem(servings, units) is { } problem)
+        {
+            return problem;
+        }
+
+        // Not a view: nobody looked at a page (PC-232's rule), so nothing is recorded in the funnel.
+        return await recipes.ForShoppingAsync(recipeId, servings, units, cancellationToken).ConfigureAwait(false) is { } lines
+            ? lines
+            : OperationError.Of(RecipeErrorCodes.RecipeNotFound, "There is no such recipe.");
+    }
+}
+
 internal sealed class RecipeFacade(IRecipeReadBusiness recipes, IAnalyticsLog analytics) : IRecipeFacade
 {
     public Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(string? slug, CancellationToken cancellationToken) =>
@@ -278,25 +316,28 @@ internal sealed class RecipeFacade(IRecipeReadBusiness recipes, IAnalyticsLog an
         string? slug, int? servings, CancellationToken cancellationToken) =>
         GetBySlugAsync(slug, servings, units: null, cancellationToken);
 
-    public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
-        string? slug, int? servings, string? units, CancellationToken cancellationToken)
-    {
-        if (units is not null && !MeasuringSystems.All.Contains(units, StringComparer.Ordinal))
-        {
-            return OperationError.ForField(
+    /// <summary>Why a serving count or a measuring system cannot be read at, or null when both can.</summary>
+    internal static OperationError? ReadProblem(int? servings, string? units) =>
+        units is not null && !MeasuringSystems.All.Contains(units, StringComparer.Ordinal)
+            ? OperationError.ForField(
                 RecipeErrorCodes.RecipeInvalid,
                 "The measuring system can't be used.",
                 "units",
-                $"Choose one of: {string.Join(", ", MeasuringSystems.All)}.");
-        }
+                $"Choose one of: {string.Join(", ", MeasuringSystems.All)}.")
+            : servings is < ScalingLimits.MinServings or > ScalingLimits.MaxServings
+                ? OperationError.ForField(
+                    RecipeErrorCodes.RecipeInvalid,
+                    "The serving count can't be used.",
+                    "servings",
+                    $"Choose a whole number of servings from {ScalingLimits.MinServings} to {ScalingLimits.MaxServings}.")
+                : null;
 
-        if (servings is < ScalingLimits.MinServings or > ScalingLimits.MaxServings)
+    public async Task<OperationResult<RecipeServiceModel>> GetBySlugAsync(
+        string? slug, int? servings, string? units, CancellationToken cancellationToken)
+    {
+        if (ReadProblem(servings, units) is { } problem)
         {
-            return OperationError.ForField(
-                RecipeErrorCodes.RecipeInvalid,
-                "The serving count can't be used.",
-                "servings",
-                $"Choose a whole number of servings from {ScalingLimits.MinServings} to {ScalingLimits.MaxServings}.");
+            return problem;
         }
 
         var result = await recipes.GetBySlugAsync(slug, servings, units, cancellationToken).ConfigureAwait(false);
@@ -413,6 +454,8 @@ internal sealed class RecipeTaxonomyFacade(ITaxonomyProjectionBusiness taxonomy)
         taxonomy.ApplyAsync(term, cancellationToken);
 
     public Task<int> BackfillAsync(CancellationToken cancellationToken) => taxonomy.BackfillAsync(cancellationToken);
+
+    public Task<int> SweepMergesAsync(CancellationToken cancellationToken) => taxonomy.SweepMergesAsync(cancellationToken);
 }
 
 internal sealed class RecipeIngredientFacade(IIngredientProjectionBusiness ingredients, ILineParseSweepBusiness sweep)

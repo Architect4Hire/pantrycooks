@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
+  adViolations,
+  affiliateViolations,
   EXEMPTIONS,
   RULES,
   frameViolations,
@@ -615,6 +617,38 @@ test("public-h1 and public-control: a page head is a page's h1, and a chip is th
     publicTemplateViolations('<div pcChipGroup label="Time"><button type="button" pcChip>Under 30 min</button></div>'),
     [],
   );
+});
+
+test('ad-slot: an ad is one part, on two pages, inside nothing, and at most two of them', () => {
+  const slot = '<pc-ad-slot [slot]="s" />';
+  const page = (html) => rules(adViolations(html, { mayPlace: true }));
+  assert.deepEqual(page(`<div class="main">${slot}<pc-topic-card>x</pc-topic-card>${slot}</div>`), []);
+  assert.deepEqual(page(slot.repeat(3)), ['ad-slot']);
+  assert.deepEqual(page(`<article class="recipe"><div class="layout"><div class="main">${slot}</div></div></article>`), []);
+  for (const around of ['pc-sheet', 'pc-topic-card', 'ol', 'ul', 'aside', 'section', 'div'])
+    assert.deepEqual(page(`<${around}>${slot}</${around}>`), ['ad-slot'], around);
+  // One in the template, as many as there are steps on the page; and one after such a list is one.
+  assert.deepEqual(page(`@for (step of steps; track step.id) { {{ step.text }} @if (step.last) { ${slot} } }`), ['ad-slot']);
+  assert.deepEqual(page(`@for (step of steps; track step.id) { <p>{{ step.text }}</p> } @if (ad(); as s) { ${slot} }`), []);
+  assert.deepEqual(rules(scriptViolations(`const f = document.createElement('iframe');`)), ['ad-slot']);
+  // Cook mode, a feature, any other page.
+  assert.deepEqual(rules(adViolations(slot)), ['ad-slot']);
+  assert.deepEqual(page('<iframe src="https://x.example"></iframe>'), ['ad-slot']);
+  assert.deepEqual(adViolations('<!-- an <iframe> is the ad part\'s --><p>x</p>'), []);
+});
+
+test('affiliate-link: only the part that discloses a paid link draws one', () => {
+  assert.deepEqual(rules(affiliateViolations('<a href="https://a.example" rel="sponsored nofollow">Pot</a>')), [
+    'affiliate-link',
+  ]);
+  assert.deepEqual(rules(affiliateViolations(`<a [attr.rel]="'nofollow'" rel='nofollow sponsored'>Pot</a>`)), [
+    'affiliate-link',
+  ]);
+  // Bound to a string of its own, whose quotes sit inside the attribute's.
+  assert.deepEqual(rules(affiliateViolations(`<a [attr.rel]="'sponsored nofollow'">Pot</a>`)), ['affiliate-link']);
+  assert.deepEqual(rules(affiliateViolations('<span>Affiliate link, Amazon</span>')), ['affiliate-link']);
+  assert.deepEqual(affiliateViolations('<a rel="nofollow noopener">Site</a><a routerLink="/x">Affiliate links</a>'), []);
+  assert.deepEqual(affiliateViolations('<p>An affiliate link says so beside it.</p>'), []);
 });
 
 test('every exemption names a real rule and says why', () => {

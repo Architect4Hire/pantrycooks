@@ -38,6 +38,9 @@ internal interface ICatalogLookupBusiness
     /// reference data: nothing a calling service may not see.
     /// </summary>
     Task<IngredientsPageV1> PageForServicesAsync(string? afterKey, CancellationToken cancellationToken);
+
+    /// <summary>Every aisle, in the catalogue's order, for another service's projection (RP.5.4).</summary>
+    AislesV1 AislesForServices();
 }
 
 internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<CatalogOptions> options) : ICatalogLookupBusiness
@@ -76,10 +79,15 @@ internal sealed class CatalogLookupBusiness(IIngredientDataLayer data, IOptions<
                     row.Density is { } density
                         ? new IngredientDensityV1(density.Grams, density.Amount, density.UnitKey, density.GramsPerMillilitre)
                         : null,
-                    row.Measure))).ToList();
+                    row.Measure),
+            row.Status == IngredientStatuses.Merged ? null : row.AisleKey)).ToList();
 
         return new IngredientsPageV1(page, rows.Count > take ? page[^1].Key : null);
     }
+
+    public AislesV1 AislesForServices() => new(
+        [.. CatalogVocabulary.Aisles.Select((aisle, position) =>
+            new AisleV1(aisle.Key, aisle.LabelFor(CatalogVocabulary.DefaultLocale).Name, position))]);
 
     public async Task<OperationResult<IngredientLookupServiceModel>> LookupAsync(
         string? query, string? locale, CancellationToken cancellationToken)

@@ -1,0 +1,64 @@
+/* The room decides the size, not the window: an article's column never fits the wide one. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.ad {
+  display: grid;
+  gap: var(--pc-space-1);
+  justify-items: center;
+}
+
+.label {
+  margin: 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-xs);
+  line-height: 1rem;
+}
+
+/* The space an ad is given, from the first paint: nothing it does can change it. The sizes are the advertising trade's
+   own, in pixels because an ad is. */
+.box {
+  inline-size: 300px;
+  block-size: 250px;
+  overflow: hidden;
+  contain: strict;
+  background: var(--pc-surface-subtle);
+}
+
+/* The same number as `WIDE_PX`. */
+@container (min-width: 728px) {
+  .box {
+    inline-size: 728px;
+    block-size: 90px;
+  }
+}
+
+/* Too narrow for the smallest ad: no ad, and no room for one, from the first paint. A clipped ad is worse than none, and a
+   slot that is not drawn is never in view, so nothing is fetched for it. */
+@container (max-width: 299.9px) {
+  .ad {
+    display: none;
+  }
+}
+
+iframe {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+}
+
+/* Nothing to print, and nothing that could fill it without JavaScript. */
+@media print {
+  :host {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  :host {
+    display: none;
+  }
+}

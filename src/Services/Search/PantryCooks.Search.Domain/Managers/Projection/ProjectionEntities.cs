@@ -123,25 +123,21 @@ public sealed class SearchTerm
 
     public int Version { get; set; }
 
-    /// <summary>
-    /// The term a merged one answers as, or null unless its state is merged (AD-04, RP.4.5): a recipe whose terms a
-    /// message in flight wrote after the merge arrived is still read as the survivor's, and the hub the merged term
-    /// had is answered with a redirect to the survivor's.
-    /// </summary>
-    public Guid? MergedIntoId { get; set; }
-
     /// <summary>Its name in the default locale, or null when Catalog gave none.</summary>
     public string? Name { get; set; }
 
     /// <summary>
-    /// The sentence an editor wrote under the title of the hub that browses this term (AD-04, RP.4.5), or null where
-    /// nobody has written one — in which case the hub falls back to <c>HubCopy</c>'s written words and then to the
-    /// composed ones (PC-213, PC-214).
+    /// The term this one stands for since its editors merged it (AD-04, RP.4.5), and null otherwise: what an old hub's
+    /// address and an old search's filter are answered with. Its recipes are not moved here — Recipes moves them and
+    /// publishes them again.
     /// </summary>
-    public string? Lede { get; set; }
+    public Guid? MergedIntoId { get; set; }
 
-    /// <summary>That hub's landing copy as a JSON array of strings, or null where none is written.</summary>
-    public string? Paragraphs { get; set; }
+    /// <summary>The sentence under its hub's title, as its editors wrote it in the default locale; null for none.</summary>
+    public string? LandingLede { get; set; }
+
+    /// <summary>Its hub's paragraphs, as a JSON list; null for none.</summary>
+    public string? LandingParagraphs { get; set; }
 }
 
 /// <summary>

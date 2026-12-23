@@ -82,12 +82,18 @@ public static class AdminAuditActions
     public const string IngredientRetired = "catalog.ingredient.retired";
     public const string IngredientReinstated = "catalog.ingredient.reinstated";
 
-    // --- Catalog, the managed taxonomy's terms (AD-04, RP.4.5) -----------------------------------------------
+    // --- Catalog, the managed taxonomy (AD-04, RP.4.5) -------------------------------------------------------
     public const string TaxonomyTermCreated = "catalog.taxonomy-term.created";
     public const string TaxonomyTermSaved = "catalog.taxonomy-term.saved";
     public const string TaxonomyTermMerged = "catalog.taxonomy-term.merged";
     public const string TaxonomyTermRetired = "catalog.taxonomy-term.retired";
     public const string TaxonomyTermReinstated = "catalog.taxonomy-term.reinstated";
+
+    // --- Commerce, the affiliate links (GR-09, RP.4.6) --------------------------------------------------------
+    public const string AffiliateLinkCreated = "commerce.affiliate-link.created";
+    public const string AffiliateLinkSaved = "commerce.affiliate-link.saved";
+    public const string AffiliateLinkTurnedOff = "commerce.affiliate-link.turned-off";
+    public const string AffiliateLinkTurnedOn = "commerce.affiliate-link.turned-on";
 
     /// <summary>
     /// What a row says took the action, where it was not a person in a role: the service itself, as a background job
@@ -107,6 +113,9 @@ public static class AdminAuditActions
         public const string Tag = "tag";
         public const string Ingredient = "ingredient";
 
+        /// <summary>One managed taxonomy term and its hub's copy (AD-04, RP.4.5): a cuisine, an occasion.</summary>
+        public const string TaxonomyTerm = "taxonomy-term";
+
         /// <summary>One thing in the moderation queue (RP.3.2): a submission, a review, a photograph, a report.</summary>
         public const string ModerationItem = "moderation-item";
 
@@ -124,12 +133,8 @@ public static class AdminAuditActions
         /// </summary>
         public const string RecipeTest = "recipe-test";
 
-        /// <summary>
-        /// One managed taxonomy term (AD-04, RP.4.5): a cuisine, a course, an occasion. Catalog's own subject and
-        /// not Recipes', because the term is Catalog's and the recipes that carry it are rewritten by a projection,
-        /// which nobody asked for and which records nothing.
-        /// </summary>
-        public const string TaxonomyTerm = "taxonomy-term";
+        /// <summary>One affiliate link (GR-09, RP.4.6): a product at a shop, for a piece of equipment or an ingredient.</summary>
+        public const string AffiliateLink = "affiliate-link";
     }
 
     private static readonly string[] Editor = [PlatformRoleNames.Editor];
@@ -207,14 +212,20 @@ public static class AdminAuditActions
         new AdminAuditAction("catalog", Subjects.Ingredient, "retired", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.Ingredient, "reinstated", RequiresReason: false, Editor),
 
-        // The taxonomy manager's five (AD-04, RP.4.5), the same shape and the same role as the ingredients' above.
-        // A merge is recorded on the term that goes, naming the one it goes into, because the row has to say where
-        // its recipes went; no reason is required of any of them, as none of Catalog's routes takes words.
+        // The taxonomy's five (AD-04, RP.4.5), which RP.3.1 left for the first route that could change a term. A
+        // rename and a change of a hub's words are one `saved`: they are one save.
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "created", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "saved", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "merged", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "retired", RequiresReason: false, Editor),
         new AdminAuditAction("catalog", Subjects.TaxonomyTerm, "reinstated", RequiresReason: false, Editor),
+
+        // The affiliate links (GR-09, RP.4.6): what earns the site money on somebody else's recipe, so who put each one
+        // there is written down. An editor's, by the owner's decision (PC-397).
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "created", RequiresReason: false, Editor),
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "saved", RequiresReason: false, Editor),
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "turned-off", RequiresReason: false, Editor),
+        new AdminAuditAction("commerce", Subjects.AffiliateLink, "turned-on", RequiresReason: false, Editor),
     }.ToDictionary(action => action.Name, StringComparer.Ordinal);
 
     /// <summary>The declared action, or null when the catalogue does not know the name.</summary>

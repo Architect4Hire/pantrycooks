@@ -8,6 +8,8 @@
   </Folder>
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks/PantryCooks.BuildingBlocks.csproj" />
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Kitchen/PantryCooks.BuildingBlocks.Kitchen.csproj" />
+    <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Mail/PantryCooks.BuildingBlocks.Mail.csproj" />
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Messaging/PantryCooks.BuildingBlocks.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Persistence/PantryCooks.BuildingBlocks.Persistence.csproj" />
     <Project Path="src/BuildingBlocks/PantryCooks.BuildingBlocks.Testing/PantryCooks.BuildingBlocks.Testing.csproj" />
@@ -27,6 +29,12 @@
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Domain/PantryCooks.Catalog.Domain.csproj" />
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Schema.Contracts/PantryCooks.Catalog.Schema.Contracts.csproj" />
     <Project Path="src/Services/Catalog/PantryCooks.Catalog.Tests/PantryCooks.Catalog.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Commerce/">
+    <Project Path="src/Services/Commerce/PantryCooks.Commerce.Api/PantryCooks.Commerce.Api.csproj" />
+    <Project Path="src/Services/Commerce/PantryCooks.Commerce.Contracts/PantryCooks.Commerce.Contracts.csproj" />
+    <Project Path="src/Services/Commerce/PantryCooks.Commerce.Domain/PantryCooks.Commerce.Domain.csproj" />
+    <Project Path="src/Services/Commerce/PantryCooks.Commerce.Tests/PantryCooks.Commerce.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Services/Community/">
     <Project Path="src/Services/Community/PantryCooks.Community.Api/PantryCooks.Community.Api.csproj" />
@@ -61,6 +69,12 @@
     <Project Path="src/Services/Search/PantryCooks.Search.Load/PantryCooks.Search.Load.csproj" />
     <Project Path="src/Services/Search/PantryCooks.Search.Tests/PantryCooks.Search.Tests.csproj" />
     <Project Path="src/Services/Search/PantryCooks.Search.Worker/PantryCooks.Search.Worker.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Household/">
+    <Project Path="src/Services/Household/PantryCooks.Household.Api/PantryCooks.Household.Api.csproj" />
+    <Project Path="src/Services/Household/PantryCooks.Household.Contracts/PantryCooks.Household.Contracts.csproj" />
+    <Project Path="src/Services/Household/PantryCooks.Household.Domain/PantryCooks.Household.Domain.csproj" />
+    <Project Path="src/Services/Household/PantryCooks.Household.Tests/PantryCooks.Household.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Services/Identity/">
     <Project Path="src/Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj" />

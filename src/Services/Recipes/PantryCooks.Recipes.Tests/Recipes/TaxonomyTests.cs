@@ -319,7 +319,7 @@ public class TaxonomyTests
         var created = await CreateAsync(recipes, "bowl", new RecipeTaxonomyViewModel(Cuisines: ["fusion", "thai"]));
         var published = await PublishAsync(recipes, created.Value!);
 
-        // RP.4.5's editors retire it in Catalog; the event arrives.
+        // Its editors retire it in Catalog; the event arrives.
         Assert.True(await recipes.ApplyTermAsync(fusion with { State = TaxonomyTermStates.Retired, Version = 2 }));
 
         var editors = await recipes.Editor(facade => facade.GetAsync(published.Id, None));
@@ -353,9 +353,8 @@ public class TaxonomyTests
         var created = await CreateAsync(recipes, "risotto", new RecipeTaxonomyViewModel(Cuisines: ["italian"]));
         await PublishAsync(recipes, created.Value!);
 
-        // A state a later Catalog adds, which this service has not been taught: kept, never offered and never shown
-        // to a visitor. `merged` is no longer one of them — RP.4.5 taught it, and it is acted on below.
-        Assert.True(await recipes.ApplyTermAsync(italian with { State = "archived", Version = 2 }));
+        // A state a later Catalog adds: kept, never offered and never shown to a visitor.
+        Assert.True(await recipes.ApplyTermAsync(italian with { State = "suspended", Version = 2 }));
 
         var visitors = await recipes.Public(facade => facade.GetBySlugAsync("risotto", None));
         Assert.Empty(visitors.Value!.Taxonomy.Cuisines);
@@ -707,150 +706,6 @@ public class TaxonomyTests
                 Content = new StringContent(json, Encoding.UTF8, "application/json"),
             });
         }
-    }
-
-    // ---- A merged term (AD-04, RP.4.5) ----------------------------------------------------------------------
-
-    [Fact]
-    public async Task A_merge_points_every_recipe_that_carried_the_term_at_its_survivor()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var survivor = TestTerms.Term(TaxonomyFacets.Cuisine, "italian", "Italian");
-        var duplicate = TestTerms.Term(TaxonomyFacets.Cuisine, "italiano", "Italiano");
-        Assert.True(await recipes.ApplyTermAsync(survivor));
-        Assert.True(await recipes.ApplyTermAsync(duplicate));
-
-        var created = await CreateAsync(recipes, "risotto", new RecipeTaxonomyViewModel(Cuisines: ["italiano"]));
-        Assert.True(created.Succeeded, Describe(created));
-        await PublishAsync(recipes, created.Value!);
-
-        Assert.True(await recipes.ApplyTermAsync(duplicate with
-        {
-            State = TaxonomyTermStates.Merged,
-            MergedIntoId = survivor.TermId,
-            Version = 2,
-        }));
-
-        // The recipe is Italian now, on its own page, with no save and no republication of its own.
-        var read = await recipes.Public(facade => facade.GetBySlugAsync("risotto", None));
-        Assert.Equal("italian", Assert.Single(read.Value!.Taxonomy.Cuisines).Key);
-
-        // And the editors' read says the same, with nothing retired left on it.
-        var editors = await recipes.Editor(facade => facade.GetAsync(created.Value!.Id, None));
-        var term = Assert.Single(editors.Value!.Taxonomy.Cuisines);
-        Assert.Equal("italian", term.Key);
-        Assert.False(term.Retired);
-    }
-
-    [Fact]
-    public async Task A_recipe_that_carried_both_terms_keeps_one_of_them()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var survivor = TestTerms.Term(TaxonomyFacets.Cuisine, "italian", "Italian");
-        var duplicate = TestTerms.Term(TaxonomyFacets.Cuisine, "italiano", "Italiano");
-        Assert.True(await recipes.ApplyTermAsync(survivor));
-        Assert.True(await recipes.ApplyTermAsync(duplicate));
-
-        var created = await CreateAsync(recipes, "risotto", new RecipeTaxonomyViewModel(Cuisines: ["italian", "italiano"]));
-        Assert.True(created.Succeeded, Describe(created));
-
-        Assert.True(await recipes.ApplyTermAsync(duplicate with
-        {
-            State = TaxonomyTermStates.Merged,
-            MergedIntoId = survivor.TermId,
-            Version = 2,
-        }));
-
-        var read = await recipes.Editor(facade => facade.GetAsync(created.Value!.Id, None));
-        Assert.Equal("italian", Assert.Single(read.Value!.Taxonomy.Cuisines).Key);
-    }
-
-    [Fact]
-    public async Task A_merged_term_can_no_longer_be_put_on_a_recipe()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var survivor = TestTerms.Term(TaxonomyFacets.Cuisine, "italian", "Italian");
-        var duplicate = TestTerms.Term(TaxonomyFacets.Cuisine, "italiano", "Italiano");
-        Assert.True(await recipes.ApplyTermAsync(survivor));
-        Assert.True(await recipes.ApplyTermAsync(duplicate));
-        Assert.True(await recipes.ApplyTermAsync(duplicate with
-        {
-            State = TaxonomyTermStates.Merged,
-            MergedIntoId = survivor.TermId,
-            Version = 2,
-        }));
-
-        var refused = await CreateAsync(recipes, "pasta", new RecipeTaxonomyViewModel(Cuisines: ["italiano"]));
-        AssertRefused(refused, "taxonomy.cuisines[0]");
-    }
-
-    [Fact]
-    public async Task A_merge_delivered_twice_or_out_of_order_moves_the_references_once()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var survivor = TestTerms.Term(TaxonomyFacets.Cuisine, "italian", "Italian");
-        var duplicate = TestTerms.Term(TaxonomyFacets.Cuisine, "italiano", "Italiano");
-        Assert.True(await recipes.ApplyTermAsync(survivor));
-        Assert.True(await recipes.ApplyTermAsync(duplicate));
-
-        var created = await CreateAsync(recipes, "risotto", new RecipeTaxonomyViewModel(Cuisines: ["italiano"]));
-        var merged = duplicate with { State = TaxonomyTermStates.Merged, MergedIntoId = survivor.TermId, Version = 2 };
-
-        Assert.True(await recipes.ApplyTermAsync(merged));
-
-        // The same message again, and the version before it arriving late: neither is applied, and neither undoes the
-        // rewrite the first one made.
-        Assert.False(await recipes.ApplyTermAsync(merged));
-        Assert.False(await recipes.ApplyTermAsync(duplicate));
-
-        var read = await recipes.Editor(facade => facade.GetAsync(created.Value!.Id, None));
-        Assert.Equal("italian", Assert.Single(read.Value!.Taxonomy.Cuisines).Key);
-    }
-
-    [Fact]
-    public async Task A_term_merged_into_nothing_or_into_itself_is_dead_lettered_and_nothing_is_projected()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var term = TestTerms.Term(TaxonomyFacets.Cuisine, "italiano", "Italiano");
-
-        var nowhere = await recipes.Host.DeliverAsync(term with { State = TaxonomyTermStates.Merged });
-        Assert.Equal(DeliveryKind.DeadLettered, nowhere.Kind);
-
-        var itself = await recipes.Host.DeliverAsync(term with
-        {
-            State = TaxonomyTermStates.Merged,
-            MergedIntoId = term.TermId,
-        });
-        Assert.Equal(DeliveryKind.DeadLettered, itself.Kind);
-
-        var refused = await CreateAsync(recipes, "pasta", new RecipeTaxonomyViewModel(Cuisines: ["italiano"]));
-        AssertRefused(refused, "taxonomy.cuisines[0]");
-    }
-
-    [Fact]
-    public async Task The_backfill_makes_good_a_merge_the_broker_never_delivered()
-    {
-        await using var recipes = await RecipesHost.CreateAsync();
-        var survivor = TestTerms.Term(TaxonomyFacets.Cuisine, "italian", "Italian");
-        var duplicate = TestTerms.Term(TaxonomyFacets.Cuisine, "italiano", "Italiano");
-        Assert.True(await recipes.ApplyTermAsync(survivor));
-        Assert.True(await recipes.ApplyTermAsync(duplicate));
-
-        var created = await CreateAsync(recipes, "risotto", new RecipeTaxonomyViewModel(Cuisines: ["italiano"]));
-
-        // Catalog has merged it and the message was lost; the next start reads every term and applies this one.
-        recipes.Catalog.Holds(survivor with { Version = 2 });
-        recipes.Catalog.Holds(duplicate with
-        {
-            State = TaxonomyTermStates.Merged,
-            MergedIntoId = survivor.TermId,
-            Version = 2,
-        });
-
-        Assert.Equal(2, await recipes.BackfillAsync());
-
-        var read = await recipes.Editor(facade => facade.GetAsync(created.Value!.Id, None));
-        Assert.Equal("italian", Assert.Single(read.Value!.Taxonomy.Cuisines).Key);
     }
 
     private static Task<OperationResult<AdminRecipeServiceModel>> CreateAsync(

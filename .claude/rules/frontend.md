@@ -58,7 +58,8 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 - **Recipe page** is a detail page: hero with facts and actions, the pantry match banner, then ingredients
   (servings stepper, US/metric, check rows with pantry status) beside the method (numbered steps with timer buttons),
   then, where our own kitchen has cooked it, a "From our test kitchen" card with the tester's notes (RP.4.2), the
-  diet and allergen labels, and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
+  diet and allergen labels, a "Where to buy" card of affiliate links where any are for what the recipe uses (RP.4.6),
+  at most two ads — after "About this recipe" and at the foot of the column (RP.4.7) — and reviews and what cooks made (RP.3.8: the count, and a `ul[pcCardGrid]` of passed
   check-ins, each picture opening in `pc-lightbox`); a right rail holds "Your rating", "I made this", this week's plan, the shopping list and
   "Use it up". `index.html` in the mockups is the reference.
 - **Search** is a library: the large search field and suggestions, a filters panel (pantry switch, ingredient tokens,
@@ -66,11 +67,28 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   `pc-recipe-card`, and "Show more". Every facet value carries the count the server worked out for it, 0 included; the
   panel is a plain GET form, so it narrows the results with JavaScript off. `search.html` is the reference.
 - **Pantry, lists and the recipe box** are libraries; a **shopping list** groups `pc-check-row`s by aisle with the
-  cart action at its foot.
+  cart action at its foot. Each of a household's lists is at `/app/households/{slug}/shopping-lists/{listId}` (RP.5.5), and
+  `…/shopping-list` opens the first at its own address; a "List" `pc-menu-select` above it chooses, makes, renames and
+  deletes lists, a delete asking first in a drawer (PC-438, PC-440). A list is a `pc-aisle-group` for each aisle the server
+  answers, in its order, each holding a ruled list (RP.5.4); each line with its amount and the recipe it came from,
+  ticked off at once and put back if the server refuses (RP.5.2, PC-419). A "Shopping at" `pc-menu-select` chooses the
+  store, and a drawer orders a store's aisles with a move-up and a move-down button each, the focus staying on the
+  button pressed (PC-434).
+  The same ingredient from several recipes is one row with the server's total, "about" where the server says so, and
+  each recipe beside the amount it asked for; a press sends the row's line ids (RP.5.3, PC-425, PC-426).
+  Under the menus, "Add to the list" takes anything typed, food or not, and Add or Enter puts the words on as written;
+  Catalog's ingredients the words begin are offered beneath as "Add as Milk" buttons, which go the moment the words
+  change, and only a press on one sends an ingredient (SL-07, RP.5.6, PC-445).
+  The recipe page's "Shopping list" card adds the recipe in a drawer, every line ticked but the optional ones, with an
+  "Add to" choice of every list, grouped by household, starting on the one used last on that browser (PC-416, PC-441).
 - **A cook's profile** is a detail page about one person (RP.3.9): the page head with their picture, their name and
   the sentence they wrote, a facts strip of what they have made public, then their recipes, their reviews and their
   check-ins as sections, and the areas collections and badges will fill. Only what a moderator passed, and only
   content that is already public elsewhere.
+- **Households** (AC-02, RP.5.1): `/app/households` is a library of the households this account is in; one household is a
+  detail page at reading width — its people, the owner's invitations, the way out — where a change that takes somebody out,
+  hands over or leaves asks first, in place; and `/app/households/join`, where an invitation's link leads, is a flow of one
+  step. That page has no guard and holds the token in memory, so the token is never in an address a server is sent.
 - **Meal plan** is a library of days; plan generation is a flow.
 - **Cook mode** is a full-screen flow: one step per screen, large type, wake lock, timers, no ads.
 - **An article** (`/articles/:slug`, RP.4.4) is a detail page at reading width: the page head with the title and the
@@ -78,6 +96,9 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   desk built it out of — a heading, prose, a list, an aside, and a `pc-recipe-card` for each recipe it embeds, whose
   title, rating and picture are read from Search when the page renders and never copied into the article. A card
   Search did not answer for is left out rather than drawn as a gap.
+- **The affiliate links** (`/app/admin/commerce/affiliate-links`, RP.4.6) are a library: the products recipes and articles
+  link to, each with what it is for, its shop and whether recipes show it, and a link in a drawer. Any desk role reads it;
+  only an editor is offered a change, which the server says.
 - **One article on the desk** (`/app/admin/cms/articles/:id`, RP.4.4) is a flow at reading width: its head, then its
   blocks, each added, written, moved and removed in place, and a recipe picked from Search's own search. Its byline
   and every move through the workflow are the desk's own (`/app/admin/cms`), because there is one state machine and
@@ -100,6 +121,16 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
 
 AI output is identified with `pc-generated-label` (or `pc-generated` around output with no edge of its own) and stays
 editable until accepted; never a badge or sentence of a feature's own.
+
+## Affiliate links
+
+A link the site is paid for is `pc-affiliate-links` (`src/app/shared/affiliate-links/`), which draws its disclosure in the
+same card; a feature draws none of its own (GR-09, RP.4.6, `.claude/rules/commerce.md`).
+
+## Ads
+
+A display ad is `pc-ad-slot` (`src/app/shared/ad-slot/`), the only template with an `<iframe>`, placed by the recipe page and
+the article page alone from the slots the server answered (MN-01, RP.4.7, `.claude/rules/commerce.md`, "Ads").
 
 ## Styling and accessibility
 

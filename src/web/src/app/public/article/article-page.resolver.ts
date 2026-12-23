@@ -2,8 +2,12 @@ import { isPlatformServer } from '@angular/common';
 import { PLATFORM_ID, RESPONSE_INIT, TransferState, inject, makeStateKey } from '@angular/core';
 import { ResolveFn } from '@angular/router';
 
+import { AdSlot } from '../../models/ad.models';
+import { AffiliateLink } from '../../models/affiliate.models';
 import { PublicArticle } from '../../models/article.models';
 import { SearchResult } from '../../models/search.models';
+import { AdsApiService } from '../../services/ads-api.service';
+import { AffiliatesApiService } from '../../services/affiliates-api.service';
 import { ArticlesApiService } from '../../services/articles-api.service';
 import { SearchApiService } from '../../services/search-api.service';
 import { UNAVAILABLE_RETRY_AFTER_SECONDS } from '../recipe/recipe-page.resolver';
@@ -19,6 +23,13 @@ export type ArticleOutcome =
        * answer — an article naming one that has left the public draws no card for it.
        */
       readonly cards: Readonly<Record<string, SearchResult>>;
+      /**
+       * The affiliate link of each product the article names (GR-09, RP.4.6), read from Commerce in one request, by link
+       * id. One that is off is not in the answer, so the article draws nothing for it.
+       */
+      readonly products: Readonly<Record<string, AffiliateLink>>;
+      /** The ad slots this page draws (MN-01, RP.4.7), read with it so their space is reserved. */
+      readonly ads: readonly AdSlot[];
     }
   /**
    * No published article at that address. Editorial answers this for an address nobody has taken and for every
@@ -51,6 +62,8 @@ export const articlePageResolver: ResolveFn<ArticleOutcome> = async (route) => {
   const response = inject(RESPONSE_INIT, { optional: true });
   const state = key(slug);
   const search = inject(SearchApiService);
+  const affiliates = inject(AffiliatesApiService);
+  const adsApi = inject(AdsApiService);
 
   let outcome = transfer.get(state, null);
   if (outcome) {
@@ -64,20 +77,25 @@ export const articlePageResolver: ResolveFn<ArticleOutcome> = async (route) => {
           ? { kind: 'not-found', slug }
           : { kind: 'unavailable', slug };
     } else {
-      const recipeIds = [
-        ...new Set(
-          answer.value.blocks
-            .filter((block) => block.kind === 'recipe')
-            .map((block) => block.recipeId)
-            .filter((recipeId): recipeId is string => recipeId !== null),
+      const { blocks } = answer.value;
+      const named = (ids: readonly (string | null)[]) => [...new Set(ids.filter((id): id is string => id !== null))];
+
+      // Beside each other: parts of one page, none of which another needs.
+      const [cards, links, ads] = await Promise.all([
+        search.cards(named(blocks.filter((block) => block.kind === 'recipe').map((block) => block.recipeId))),
+        affiliates.byIds(
+          named(blocks.filter((block) => block.kind === 'product').map((block) => block.affiliateLinkId)),
         ),
-      ];
+        adsApi.slots('article'),
+      ]);
 
-      const cards = await search.cards(recipeIds);
-      const byId: Record<string, SearchResult> = {};
-      if (cards.ok) for (const card of cards.value) byId[card.id] = card;
-
-      outcome = { kind: 'ready', article: answer.value, cards: byId };
+      outcome = {
+        kind: 'ready',
+        article: answer.value,
+        cards: Object.fromEntries((cards.ok ? cards.value : []).map((card) => [card.id, card])),
+        products: Object.fromEntries((links.ok ? links.value : []).map((link) => [link.id, link])),
+        ads: ads.ok ? ads.value : [],
+      };
     }
   }
 

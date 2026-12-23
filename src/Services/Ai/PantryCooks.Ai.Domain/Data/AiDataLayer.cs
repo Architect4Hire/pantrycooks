@@ -291,7 +291,7 @@ internal sealed class AiDataLayer(
 
             if (completion.HoldId is { } holdId
                 && await metering.FindHoldAsync(holdId, ct).ConfigureAwait(false) is
-                    { Status: AiHoldStatus.Held or AiHoldStatus.Expired } hold)
+                { Status: AiHoldStatus.Held or AiHoldStatus.Expired } hold)
             {
                 var period = await metering.FindPeriodByIdAsync(hold.PeriodId, ct).ConfigureAwait(false);
 

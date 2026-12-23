@@ -12,7 +12,9 @@ internal sealed record FacetSelection(string Facet, IReadOnlyList<string> Values
 /// A value the facet does not offer is <b>refused</b>, as every other bound of a search is (PC-183), rather than
 /// quietly ignored: a cook who follows a stale link should be told the filter is not a filter, not shown an answer
 /// that looks narrowed and is not. A retired taxonomy term is not offered, so a search cannot start using one — a
-/// recipe that already has one keeps it and is never shown it (PC-132).
+/// recipe that already has one keeps it and is never shown it (PC-132). A term merged into another is not offered
+/// either, but its key still means something: a saved link that names it is read as the one that stands for it
+/// (RP.4.5, PC-393), and the answer says which value it used.
 /// </remarks>
 internal static class FacetSelections
 {
@@ -36,9 +38,13 @@ internal static class FacetSelections
             }
 
             var values = new List<string>();
-            foreach (var value in given.Select(value => (value ?? string.Empty).Trim()).Where(value => value.Length > 0))
+            foreach (var asking in given.Select(value => (value ?? string.Empty).Trim()).Where(value => value.Length > 0))
             {
-                if (!offered[facet].Any(available => string.Equals(available.Value, value, StringComparison.Ordinal)))
+                // A key a term has now comes before one it used to have, which Catalog never lets collide.
+                var value = (offered[facet].FirstOrDefault(available => string.Equals(available.Value, asking, StringComparison.Ordinal))
+                    ?? offered[facet].FirstOrDefault(available => available.FormerValues.Contains(asking, StringComparer.Ordinal)))?.Value;
+
+                if (value is null)
                 {
                     return ([], facet, $"Narrow by one of: {string.Join(", ", offered[facet].Select(available => available.Value))}.");
                 }
@@ -87,4 +93,10 @@ internal static class FacetSelections
 }
 
 /// <summary>One value a facet offers: its own form and the words a page shows for it.</summary>
-internal sealed record FacetValue(string Value, string Label);
+/// <param name="Value">Its own form, as a request names it and the answer gives it back.</param>
+/// <param name="Label">The words beside it.</param>
+internal sealed record FacetValue(string Value, string Label)
+{
+    /// <summary>What else a request may call it: the keys of the taxonomy terms merged into this one (RP.4.5).</summary>
+    public IReadOnlyList<string> FormerValues { get; init; } = [];
+}

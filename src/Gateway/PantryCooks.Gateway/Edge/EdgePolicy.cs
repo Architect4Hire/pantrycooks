@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using PantryCooks.BuildingBlocks.Ads;
 using PantryCooks.ServiceDefaults;
 
 namespace PantryCooks.Gateway.Edge;
@@ -119,7 +120,12 @@ public static class EdgePolicy
         // each response's nonce, forwards it to the host that renders the page, and names it in the policy, so the
         // page's inline styles and scripts run and nothing else inline does (DocumentNonce).
         app.UseDocumentNonceAtEdge();
-        app.UseDocumentSecurityHeaders();
+
+        // A public page may frame the ad page, where one is configured, and nothing else (MN-01, RP.4.7). The signed-in
+        // app frames nothing: no ad is ever on a page that shows somebody's own data.
+        var ads = AdFrameAddress.Read(app.Configuration[AdFrameAddress.ConfigurationKey]);
+        app.UseDocumentSecurityHeaders(context =>
+            context.Request.Path.StartsWithSegments("/app", StringComparison.OrdinalIgnoreCase) ? null : ads?.Origin);
 
         // An error the gateway makes itself looks like every other PantryCooks error. Without these two, a
         // host that cannot be reached is answered with a bare 502 or 504 — no body, no content type, no error

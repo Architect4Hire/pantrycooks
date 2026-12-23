@@ -68,7 +68,8 @@ public static class EditorialAccountData
             + "recipes it embeds, each with where it comes in the article. It names no account — who wrote the "
             + "article is the piece's own `WriterAccountId`, and whose names go under it is its byline — so an "
             + "account's deletion does nothing to it. A recipe block holds a recipe's id and nothing else, which is "
-            + "not account data either: a published recipe is public content."),
+            + "not account data either: a published recipe is public content. A product block holds the id of one of "
+            + "Commerce's affiliate links (RP.4.6), which names nobody."),
         .. AdminAuditDataErasure.Tables,
         .. TransportDataErasure.Tables,
         .. AnalyticsDataErasure.Tables,

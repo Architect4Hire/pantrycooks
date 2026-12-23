@@ -187,6 +187,10 @@ public sealed class RecipesHost : IAsyncDisposable
             [new RecipeIngredientGroupViewModel(recipe.IngredientGroups[0].Id, recipe.IngredientGroups[0].Name,
                 [.. lines.Select(line => new RecipeIngredientLineViewModel(line.Id, line.Text))])]);
 
+    /// <summary>One pass of the taxonomy merge sweep (RP.4.5). How many recipes it rewrote.</summary>
+    public Task<int> SweepMergesAsync() =>
+        Host.InScopeAsync(provider => provider.GetRequiredService<IRecipeTaxonomyFacade>().SweepMergesAsync(CancellationToken.None));
+
     /// <summary>Projects <see cref="TestTerms.Starter"/>, so a recipe has terms to be given.</summary>
     public async Task StarterTermsAsync()
     {

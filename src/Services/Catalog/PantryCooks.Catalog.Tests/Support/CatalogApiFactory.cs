@@ -20,7 +20,7 @@ namespace PantryCooks.Catalog.Tests.Support;
 /// <summary>
 /// The Catalog Api as it runs, in Development (so it serves its OpenAPI document), with its context on in-memory SQLite
 /// and the messaging host's background services left out, because there is no broker. The starter catalogue and the
-/// starter taxonomy are loaded once when the host is built, rather than by the background loader, so no request races
+/// starter taxonomy, with its hubs' copy, are loaded once when the host is built, rather than by the background loader, so no request races
 /// them on the one connection.
 /// </summary>
 public sealed class CatalogApiFactory : WebApplicationFactory<Program>
@@ -73,6 +73,7 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>
         var starter = scope.ServiceProvider.GetRequiredService<IStarterCatalogueFacade>();
         starter.ImportEmbeddedAsync(CancellationToken.None).GetAwaiter().GetResult();
         starter.ImportStarterTaxonomyAsync(CancellationToken.None).GetAwaiter().GetResult();
+        starter.ImportStarterHubCopyAsync(CancellationToken.None).GetAwaiter().GetResult();
         return host;
     }
 

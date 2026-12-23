@@ -15,7 +15,8 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * one. A recipe written here reaches the public through moderation and through nothing else.
  *
  * `admin/catalog/ingredients` (RP.0.9) is the catalogue editors' library of canonical ingredients and the page for each,
- * and `admin/catalog/taxonomy` (AD-04, RP.4.5) the same for the managed terms a recipe is described by.
+ * and `admin/catalog/taxonomy` (AD-04, RP.4.5) their library of the terms a recipe is described by and the words of the
+ * pages those terms have.
  *
  * `admin/moderation` (RP.3.2) is the moderators' queue: everything a member has written that is waiting to be judged,
  * and what was decided about it.
@@ -25,6 +26,12 @@ import { signedInGuard, signedOutGuard } from './core/session.guards';
  * RP.4.2) the recipes our own kitchen has cooked, with the date and what it found, and `admin/cms/contributors`
  * (ED-09, RP.4.3) the pages whose names go under a piece's title, and `admin/cms/articles/:id` (ED-02, RP.4.4) one
  * article's own head and body.
+ *
+ * `admin/commerce/affiliate-links` (GR-09, RP.4.6) is the desk's library of the links to equipment and ingredients that
+ * recipe pages and articles show.
+ *
+ * `households` (AC-02, RP.5.1) is who this account shares with: the library of its households, the page of each, and
+ * `households/join`, where an invitation's link leads.
  *
  * `account/…` (RP.0.5) are the pages about the account itself — signing up and in, an address confirmed, a password
  * reset or changed — the account's preferences (RP.0.7), its public profile (RP.3.9), and its privacy choices, data
@@ -51,6 +58,52 @@ const pages: Routes = [
     title: 'Your recipe box · PantryCooks',
     canActivate: [signedInGuard],
     loadComponent: () => import('./features/recipe-box/recipe-box.component').then((m) => m.RecipeBoxComponent),
+  },
+  {
+    // Households (AC-02, RP.5.1). `join` has no guard on purpose: the guard would copy the invitation's token into the
+    // sign-in page's query string, so the page asks who is signed in itself. It comes before `:slug`, which it is not.
+    path: 'households',
+    children: [
+      {
+        path: '',
+        title: 'Your households · PantryCooks',
+        canActivate: [signedInGuard],
+        loadComponent: () => import('./features/households/households.component').then((m) => m.HouseholdsComponent),
+      },
+      {
+        path: 'join',
+        title: 'Your invitation · PantryCooks',
+        data: { pageWidth: 'reading' },
+        loadComponent: () =>
+          import('./features/households/join-household.component').then((m) => m.JoinHouseholdComponent),
+      },
+      {
+        // A household's shopping list (SL-01, RP.5.2): the orange of the shopping area. With no list named, the
+        // household's first, whose own address the page then takes (RP.5.5).
+        path: ':slug/shopping-list',
+        title: 'Shopping list · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { tone: 'orange' },
+        loadComponent: () =>
+          import('./features/households/shopping-list.component').then((m) => m.ShoppingListComponent),
+      },
+      {
+        // One of a household's named lists (SL-05, RP.5.5).
+        path: ':slug/shopping-lists/:listId',
+        title: 'Shopping list · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { tone: 'orange' },
+        loadComponent: () =>
+          import('./features/households/shopping-list.component').then((m) => m.ShoppingListComponent),
+      },
+      {
+        path: ':slug',
+        title: 'Household · PantryCooks',
+        canActivate: [signedInGuard],
+        data: { pageWidth: 'reading' },
+        loadComponent: () => import('./features/households/household.component').then((m) => m.HouseholdComponent),
+      },
+    ],
   },
   {
     path: 'account',
@@ -199,6 +252,27 @@ const pages: Routes = [
       import('./features/admin/cms/test-kitchen/test-kitchen.component').then((m) => m.TestKitchenComponent),
   },
   {
+    // The affiliate links (GR-09, RP.4.6): readable to the four editorial roles, because an article's writer picks one,
+    // and an editor's alone to change, which the server decides on every request. One page: a link is a few fields, so
+    // it opens in a drawer over the library.
+    path: 'admin/commerce/affiliate-links',
+    title: 'Affiliate links · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/admin/commerce/affiliate-links/affiliate-links-desk.component').then(
+        (m) => m.AffiliateLinksDeskComponent,
+      ),
+  },
+  {
+    // The taxonomy's editors (AD-04, RP.4.5): the Editor role's alone, as the ingredients below are. One page: a term is
+    // a few fields, so it opens in a drawer over the library.
+    path: 'admin/catalog/taxonomy',
+    title: 'Taxonomy · PantryCooks',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/admin/catalog/taxonomy/taxonomy.component').then((m) => m.TaxonomyComponent),
+  },
+  {
     // The catalogue editors' pages (RP.0.9): the Editor role's alone, which the server decides on every request; the
     // page says so when it refuses. The library is a grid of cards at the standard width; an ingredient is one form.
     path: 'admin/catalog/ingredients',
@@ -228,41 +302,6 @@ const pages: Routes = [
         loadComponent: () =>
           import('./features/admin/catalog/ingredient-editor/ingredient-editor.component').then(
             (m) => m.IngredientEditorComponent,
-          ),
-      },
-    ],
-  },
-  {
-    // The taxonomy manager (AD-04, RP.4.5): the Editor role's alone, which the server decides on every request; the
-    // page says so when it refuses. The library is a grid of cards at the standard width; a term is one form at
-    // reading width, because its landing copy is prose.
-    path: 'admin/catalog/taxonomy',
-    canActivate: [signedInGuard],
-    children: [
-      {
-        path: '',
-        title: 'Taxonomy · PantryCooks',
-        loadComponent: () =>
-          import('./features/admin/catalog/taxonomy-library/taxonomy-library.component').then(
-            (m) => m.TaxonomyLibraryComponent,
-          ),
-      },
-      {
-        path: 'new',
-        title: 'New term · PantryCooks',
-        data: { pageWidth: 'reading' },
-        loadComponent: () =>
-          import('./features/admin/catalog/taxonomy-editor/taxonomy-editor.component').then(
-            (m) => m.TaxonomyEditorComponent,
-          ),
-      },
-      {
-        path: ':id',
-        title: 'Term · PantryCooks',
-        data: { pageWidth: 'reading' },
-        loadComponent: () =>
-          import('./features/admin/catalog/taxonomy-editor/taxonomy-editor.component').then(
-            (m) => m.TaxonomyEditorComponent,
           ),
       },
     ],

@@ -99,7 +99,7 @@ public class TaxonomyTests
         await using var catalog = await CatalogHost.CreateAsync();
         var editors = Guid.CreateVersion7();
 
-        // What RP.4.5's create will write: the editor's own Italian, renamed, before the starter list arrives.
+        // What an editor's create and a few saves leave: their own Italian, renamed, before the starter list arrives.
         await catalog.Host.InScopeAsync(async provider =>
         {
             var context = provider.GetRequiredService<CatalogDbContext>();
@@ -246,13 +246,10 @@ public class TaxonomyTests
             all.Terms.Select(term => term.TermId));
     }
 
-    /// <summary>What RP.4.5's retire will do to a term; written straight to the row until then.</summary>
-    private static Task RetireAsync(CatalogHost catalog, string facet, string key) => catalog.Host.InScopeAsync(async provider =>
+    private static async Task RetireAsync(CatalogHost catalog, string facet, string key)
     {
-        var context = provider.GetRequiredService<CatalogDbContext>();
-        var term = await context.TaxonomyTerms.SingleAsync(row => row.Facet == facet && row.Key == key);
-        term.State = TaxonomyTermStates.Retired;
-        term.Version++;
-        await context.SaveChangesAsync();
-    });
+        var term = await catalog.Host.QueryAsync(context => context.TaxonomyTerms.SingleAsync(row => row.Facet == facet && row.Key == key));
+        var retired = await catalog.Terms(terms => terms.RetireAsync(term.Id, new TaxonomyTermStateViewModel(term.Version), None));
+        Assert.True(retired.Succeeded, retired.Error?.Code);
+    }
 }

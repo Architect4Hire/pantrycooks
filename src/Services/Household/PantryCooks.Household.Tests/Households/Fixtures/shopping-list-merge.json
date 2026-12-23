@@ -1,0 +1,179 @@
+{
+  "about": "How a shopping list reads (SL-02, RP.5.3, PC-421). Each case is the lines on a list, oldest first, and what the list says: one item per name, each with its entries — a total, or a line's own amount or words — and how many lines each entry was made of. Units are Catalog's keys; an amount is numerator over denominator, a range adds a high.",
+  "cases": [
+    {
+      "name": "The prompt's own: 2 cups and 250 ml of milk are one line, in the cups that came first",
+      "lines": [
+        { "key": "milk", "name": "Milk", "amount": "2 cups", "n": 2, "unit": "cup" },
+        { "key": "milk", "name": "Milk", "amount": "250 ml", "n": 250, "unit": "ml" }
+      ],
+      "items": [ { "name": "Milk", "entries": [ { "amount": "3 cups", "from": 2 } ] } ]
+    },
+    {
+      "name": "The other way round, the total is said in the millilitres that came first",
+      "lines": [
+        { "key": "milk", "name": "Milk", "amount": "250 ml", "n": 250, "unit": "ml" },
+        { "key": "milk", "name": "Milk", "amount": "2 cups", "n": 2, "unit": "cup" }
+      ],
+      "items": [ { "name": "Milk", "entries": [ { "amount": "720 ml", "from": 2 } ] } ]
+    },
+    {
+      "name": "A spoon is in both systems, so the millilitres after it choose",
+      "lines": [
+        { "key": "olive-oil", "name": "Olive oil", "amount": "2 tbsp", "n": 2, "unit": "tbsp" },
+        { "key": "olive-oil", "name": "Olive oil", "amount": "100 ml", "n": 100, "unit": "ml" }
+      ],
+      "items": [ { "name": "Olive oil", "entries": [ { "amount": "130 ml", "from": 2 } ] } ]
+    },
+    {
+      "name": "Spoons alone stay spoons",
+      "lines": [
+        { "key": "olive-oil", "name": "Olive oil", "amount": "1 tbsp", "n": 1, "unit": "tbsp" },
+        { "key": "olive-oil", "name": "Olive oil", "amount": "3 tsp", "n": 3, "unit": "tsp" }
+      ],
+      "items": [ { "name": "Olive oil", "entries": [ { "amount": "2 tbsp", "from": 2 } ] } ]
+    },
+    {
+      "name": "Weights add up across systems: a pound and 200 g",
+      "lines": [
+        { "key": "chicken-breast", "name": "Chicken breast", "amount": "1 lb", "n": 1, "unit": "lb" },
+        { "key": "chicken-breast", "name": "Chicken breast", "amount": "200 g", "n": 200, "unit": "g" }
+      ],
+      "items": [ { "name": "Chicken breast", "entries": [ { "amount": "1 1/2 lb", "from": 2 } ] } ]
+    },
+    {
+      "name": "Grams past a kilo are kilos, in a decimal",
+      "lines": [
+        { "key": "all-purpose-flour", "name": "All-purpose flour", "amount": "600 g", "n": 600, "unit": "g" },
+        { "key": "all-purpose-flour", "name": "All-purpose flour", "amount": "600 g", "n": 600, "unit": "g" }
+      ],
+      "items": [ { "name": "All-purpose flour", "entries": [ { "amount": "1.2 kg", "from": 2 } ] } ]
+    },
+    {
+      "name": "A volume and a weight need a density: two lines under one name",
+      "lines": [
+        { "key": "all-purpose-flour", "name": "All-purpose flour", "amount": "1 cup", "n": 1, "unit": "cup" },
+        { "key": "all-purpose-flour", "name": "All-purpose flour", "amount": "200 g", "n": 200, "unit": "g" }
+      ],
+      "items": [ { "name": "All-purpose flour", "entries": [ { "amount": "1 cup", "from": 1 }, { "amount": "200 g", "from": 1 } ] } ]
+    },
+    {
+      "name": "Counts of the thing itself add up",
+      "lines": [
+        { "key": "egg", "name": "Egg", "amount": "4", "n": 4, "plain": true },
+        { "key": "egg", "name": "Egg", "amount": "2", "n": 2, "plain": true }
+      ],
+      "items": [ { "name": "Egg", "entries": [ { "amount": "6", "from": 2 } ] } ]
+    },
+    {
+      "name": "Counts in the same word add up, in the number the total needs; a head is not a clove",
+      "lines": [
+        { "key": "garlic", "name": "Garlic", "amount": "2 cloves", "n": 2, "plain": true, "word": "clove" },
+        { "key": "garlic", "name": "Garlic", "amount": "1 head", "n": 1, "plain": true, "word": "head" },
+        { "key": "garlic", "name": "Garlic", "amount": "3 cloves", "n": 3, "plain": true, "word": "clove" }
+      ],
+      "items": [ { "name": "Garlic", "entries": [ { "amount": "5 cloves", "from": 2 }, { "amount": "1 head", "from": 1 } ] } ]
+    },
+    {
+      "name": "A count is never added to a measure, nor to the thing counted another way",
+      "lines": [
+        { "key": "egg", "name": "Egg", "amount": "2", "n": 2, "plain": true },
+        { "key": "egg", "name": "Egg", "amount": "1 cup", "n": 1, "unit": "cup" },
+        { "key": "egg", "name": "Egg", "amount": "1 dozen", "n": 1, "plain": true, "word": "dozen" }
+      ],
+      "items": [ { "name": "Egg", "entries": [ { "amount": "2", "from": 1 }, { "amount": "1 cup", "from": 1 }, { "amount": "1 dozen", "from": 1 } ] } ]
+    },
+    {
+      "name": "A count said with more than its word stands alone",
+      "lines": [
+        { "key": "egg", "name": "Egg", "amount": "3", "n": 3 },
+        { "key": "egg", "name": "Egg", "amount": "2", "n": 2, "plain": true }
+      ],
+      "items": [ { "name": "Egg", "entries": [ { "amount": "3", "from": 1 }, { "amount": "2", "from": 1 } ] } ]
+    },
+    {
+      "name": "What has been bought is not added to what has not",
+      "lines": [
+        { "key": "milk", "name": "Milk", "amount": "2 cups", "n": 2, "unit": "cup", "checked": true },
+        { "key": "milk", "name": "Milk", "amount": "1 cup", "n": 1, "unit": "cup" },
+        { "key": "milk", "name": "Milk", "amount": "1 cup", "n": 1, "unit": "cup" }
+      ],
+      "items": [ { "name": "Milk", "entries": [ { "amount": "2 cups", "from": 1, "checked": true }, { "amount": "2 cups", "from": 2 } ] } ]
+    },
+    {
+      "name": "A range adds up as a range",
+      "lines": [
+        { "key": "milk", "name": "Milk", "amount": "2–3 cups", "n": 2, "hn": 3, "unit": "cup" },
+        { "key": "milk", "name": "Milk", "amount": "1 cup", "n": 1, "unit": "cup" }
+      ],
+      "items": [ { "name": "Milk", "entries": [ { "amount": "3–4 cups", "from": 2 } ] } ]
+    },
+    {
+      "name": "A total no cup holds is said in the spoons that measure it, as a recipe page would",
+      "lines": [
+        { "key": "milk", "name": "Milk", "amount": "1/3 cup", "n": 1, "d": 3, "unit": "cup" },
+        { "key": "milk", "name": "Milk", "amount": "1/4 cup", "n": 1, "d": 4, "unit": "cup" }
+      ],
+      "items": [ { "name": "Milk", "entries": [ { "amount": "9 1/2 tbsp", "from": 2 } ] } ]
+    },
+    {
+      "name": "A total the table moves more than 10% says so",
+      "lines": [
+        { "key": "black-pepper", "name": "Black pepper", "amount": "1/8 tsp", "n": 1, "d": 8, "unit": "tsp" },
+        { "key": "black-pepper", "name": "Black pepper", "amount": "1/16 tsp", "n": 1, "d": 16, "unit": "tsp" }
+      ],
+      "items": [ { "name": "Black pepper", "entries": [ { "amount": "1/4 tsp", "about": true, "from": 2 } ] } ]
+    },
+    {
+      "name": "One line keeps the amount its page said, exactly",
+      "lines": [
+        { "key": "milk", "name": "Milk", "amount": "1/3 cup", "n": 1, "d": 3, "unit": "cup" }
+      ],
+      "items": [ { "name": "Milk", "entries": [ { "amount": "1/3 cup", "from": 1 } ] } ]
+    },
+    {
+      "name": "An amount in its words sits under its ingredient's name, in those words",
+      "lines": [
+        { "key": "salt", "name": "Salt", "amount": "1 tsp", "n": 1, "unit": "tsp" },
+        { "key": "salt", "name": "Salt", "label": "Salt, to taste" }
+      ],
+      "items": [ { "name": "Salt", "entries": [ { "amount": "1 tsp", "from": 1 }, { "words": "Salt, to taste", "from": 1 } ] } ]
+    },
+    {
+      "name": "Lines that name no ingredient are never added up, even word for word",
+      "lines": [
+        { "label": "1 cup plus 2 tbsp olive oil" },
+        { "label": "1 cup plus 2 tbsp olive oil" }
+      ],
+      "items": [
+        { "name": "1 cup plus 2 tbsp olive oil", "entries": [ { "from": 1 } ] },
+        { "name": "1 cup plus 2 tbsp olive oil", "entries": [ { "from": 1 } ] }
+      ]
+    },
+    {
+      "name": "Lines added before RP.5.3 have no name or count of their own: measures still add up, counts stand alone",
+      "lines": [
+        { "key": "milk", "label": "Milk", "amount": "1 cup", "n": 1, "unit": "cup" },
+        { "key": "milk", "label": "Milk", "amount": "1 cup", "n": 1, "unit": "cup" },
+        { "key": "egg", "label": "Egg", "amount": "2", "n": 2 },
+        { "key": "egg", "label": "Egg", "amount": "2", "n": 2 }
+      ],
+      "items": [
+        { "name": "Milk", "entries": [ { "amount": "2 cups", "from": 2 } ] },
+        { "name": "Egg", "entries": [ { "amount": "2", "from": 1 }, { "amount": "2", "from": 1 } ] }
+      ]
+    },
+    {
+      "name": "Items keep the order their first line was added in",
+      "lines": [
+        { "key": "egg", "name": "Egg", "amount": "2", "n": 2, "plain": true },
+        { "key": "milk", "name": "Milk", "amount": "1 cup", "n": 1, "unit": "cup" },
+        { "key": "egg", "name": "Egg", "amount": "1", "n": 1, "plain": true }
+      ],
+      "items": [
+        { "name": "Egg", "entries": [ { "amount": "3", "from": 2 } ] },
+        { "name": "Milk", "entries": [ { "amount": "1 cup", "from": 1 } ] }
+      ]
+    }
+  ]
+}

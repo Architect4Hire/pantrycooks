@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What other parts of PantryCooks may know about Household: its name, which is its token audience, and its answer to an
+    account's deletion. Who belongs to which household is not published yet: HouseholdMembershipChanged arrives with its
+    first subscriber (PC-18), which is Commerce's grocery projection.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks\PantryCooks.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

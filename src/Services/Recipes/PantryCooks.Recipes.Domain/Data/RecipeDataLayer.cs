@@ -178,6 +178,13 @@ internal interface IRecipeDataLayer
     Task<int> EraseAccountAsync(Guid accountId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Rewrites one page of the recipes that name a merged taxonomy term to name its survivor (AD-04, RP.4.5), and
+    /// publishes the published ones again, in one transaction. How many it rewrote: fewer than
+    /// <paramref name="take"/> when there are no more.
+    /// </summary>
+    Task<int> RewriteMergedTermsPageAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>
     /// One page of one queued tag refresh (RP.1.16, PC-197): the oldest ingredient whose Catalog allergen or diet
     /// answers changed, and the next <paramref name="take"/> of its published recipes, re-published so a consumer's
     /// copy says what the answers now say. The place reached, or the row's removal when the pass has finished, is
@@ -756,6 +763,31 @@ internal sealed class RecipeDataLayer(
 
         outbox.Enqueue(new RecipeHiddenV1(recipeId, revision, recipe.Slug, status, Now()));
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<int> RewriteMergedTermsPageAsync(int take, CancellationToken cancellationToken)
+    {
+        var rewritten = 0;
+
+        await InTransactionAsync(async ct =>
+        {
+            var page = await recipes.ListNamingMergedTermsAsync(take, ct).ConfigureAwait(false);
+            rewritten = page.Count;
+            if (page.Count == 0)
+            {
+                return false;
+            }
+
+            await recipes.StageSurvivingTermsAsync(page, ct).ConfigureAwait(false);
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+
+            // The published ones say what they are now, so Search — which copies a recipe's terms and never works
+            // out a merge for itself — follows. A draft has nobody to tell.
+            await StagePublicationAsync(page, ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return rewritten;
     }
 
     public async Task<(int Published, bool More)> RefreshTagsPageAsync(int take, CancellationToken cancellationToken)

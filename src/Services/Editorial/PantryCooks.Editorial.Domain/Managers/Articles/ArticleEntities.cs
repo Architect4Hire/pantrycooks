@@ -44,6 +44,12 @@ public static class ArticlePolicy
     public const int MaxRecipes = 40;
 
     /// <summary>
+    /// How many products one article names (GR-09, RP.4.6). The links are read in one request of Commerce
+    /// (<c>AffiliateLimits.MaxIds</c>), so this is that number — and an article with more is a shop.
+    /// </summary>
+    public const int MaxProducts = 20;
+
+    /// <summary>
     /// How many published articles the sitemap answers (NF-06). One file, because the desk publishes articles and
     /// not a million of them; a desk that ever reaches this gets paging in the prompt that notices, as Recipes' own
     /// sitemap has (RP.1.12).
@@ -67,6 +73,11 @@ public static class ArticlePolicy
 /// not in Search's answer, so the page draws no card for it.
 /// </para>
 /// <para>
+/// <b>A product block holds <see cref="AffiliateLinkId"/> and nothing else</b>, for the same reason (RP.4.6): the
+/// product, the shop and the address are read from Commerce when the page renders, so a link an editor turns off
+/// leaves every article at once and there is no column here an old address could live on in.
+/// </para>
+/// <para>
 /// <b>A list's items are its text, one per line</b>, and the read answers them as an array so no page splits
 /// anything. One table for every kind, because a block is a block: a second table per kind would be five tables for
 /// one body.
@@ -87,8 +98,8 @@ internal sealed class ArticleBlock
     public int Position { get; set; }
 
     /// <summary>
-    /// What it says: the heading, the paragraph, the aside, or a list's items one per line. Null on a recipe block,
-    /// which says nothing of its own. Untrusted text wherever it is shown.
+    /// What it says: the heading, the paragraph, the aside, or a list's items one per line. Null on a recipe and a
+    /// product block, which say nothing of their own. Untrusted text wherever it is shown.
     /// </summary>
     public string? Text { get; set; }
 
@@ -97,6 +108,9 @@ internal sealed class ArticleBlock
 
     /// <summary>The recipe a card is drawn for. Null on every other kind.</summary>
     public Guid? RecipeId { get; set; }
+
+    /// <summary>Commerce's affiliate link a product is drawn from (GR-09, RP.4.6). Null on every other kind.</summary>
+    public Guid? AffiliateLinkId { get; set; }
 }
 
 /// <summary>

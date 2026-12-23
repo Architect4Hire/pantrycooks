@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\PantryCooks.BuildingBlocks.Kitchen\PantryCooks.BuildingBlocks.Kitchen.csproj" />
     <ProjectReference Include="..\PantryCooks.BuildingBlocks.Testing\PantryCooks.BuildingBlocks.Testing.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,124 @@
+<pc-topic-card heading="Shopping list">
+  <!-- One block per slot, each the slot's only root: projection looks through one control-flow block, not one inside
+       another (NG8011). -->
+  @if (mode() === 'signed-out') {
+    <p class="words">Sign in to put what you need for this recipe on a shared shopping list.</p>
+  }
+  @if (mode() === 'signed-out') {
+    <a pcTopicCardActions pcButton variant="secondary" [href]="signInHref"
+      >Sign in<span class="pc-sr-only"> to add to your shopping list</span></a
+    >
+  }
+
+  @if (mode() === 'loading') {
+    <div aria-busy="true">
+      <p class="pc-sr-only" role="status">Opening your shopping list.</p>
+      <pc-skeleton shape="line" [count]="2" />
+    </div>
+  }
+
+  @if (mode() === 'failed') {
+    <pc-notice tone="error" role="alert">
+      Your shopping list couldn’t be opened.
+      <button pcButton type="button" variant="text" size="sm" (click)="load()">Try again</button>
+    </pc-notice>
+  }
+
+  @if (mode() === 'ready') {
+    <div class="state">
+      @if (list(); as read) {
+        <p class="words">
+          {{ toBuyWords(read.toBuy) }} on <strong>{{ read.name }}</strong>{{
+            mine().length > 1 ? ' for ' + household()?.name : ''
+          }}.
+        </p>
+      }
+      @if (alreadyOn(); as on) {
+        <p class="words pc-muted">{{ on }} from this recipe {{ on === 1 ? 'is' : 'are' }} on it already.</p>
+      }
+      <pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+    </div>
+  }
+  @if (mode() === 'ready') {
+    <div pcTopicCardActions class="pc-actions">
+      <button pcButton type="button" [attr.aria-disabled]="lines().length === 0 || null" (click)="startAdding()">
+        Add ingredients
+      </button>
+      @if (listHref(); as href) {
+        <a pcButton variant="secondary" [href]="href">Open the list</a>
+      }
+    </div>
+  }
+</pc-topic-card>
+
+@if (mode() === 'ready') {
+  <pc-drawer
+    [open]="open()"
+    heading="Add to a shopping list"
+    [description]="title() + ', as the page shows it now. Untick what you already have.'"
+    (closeRequested)="open.set(false)"
+  >
+    <form id="add-to-list" class="form" novalidate (submit)="$event.preventDefault(); add()">
+      @if (listCount() > 1) {
+        <pc-field label="Add to" forId="list-choice">
+          <select
+            id="list-choice"
+            name="list"
+            [ngModel]="chosen()"
+            (ngModelChange)="choose($event)"
+            [attr.aria-busy]="switching() || null"
+          >
+            @if (choices().length > 1) {
+              @for (group of choices(); track group.household.slug) {
+                <optgroup [label]="group.household.name">
+                  @for (one of group.lists; track one.value) {
+                    <option [value]="one.value">{{ one.name }}</option>
+                  }
+                </optgroup>
+              }
+            } @else {
+              @for (one of choices()[0].lists; track one.value) {
+                <option [value]="one.value">{{ one.name }}</option>
+              }
+            }
+          </select>
+        </pc-field>
+      }
+
+      @if (partial()) {
+        <pc-notice tone="neutral"
+          >The lists of one of your households couldn’t be read just now, so they aren’t here.</pc-notice
+        >
+      }
+
+      <fieldset class="lines">
+        <legend class="pc-sr-only">Ingredients to add</legend>
+        @for (line of lines(); track line.id) {
+          <pc-checkbox
+            [label]="shownWords(line) + (line.optional ? ' (optional)' : '')"
+            [checked]="picked().has(line.id)"
+            (checkedChange)="toggle(line.id, $event)"
+          />
+        }
+      </fieldset>
+
+      <div role="alert">
+        @if (problem(); as refused) {
+          <pc-notice tone="error">{{ refused.title }}</pc-notice>
+        }
+      </div>
+    </form>
+    <div pcDrawerActions>
+      <button pcButton variant="secondary" type="button" (click)="open.set(false)">Cancel</button>
+      <button
+        pcButton
+        type="submit"
+        form="add-to-list"
+        [busy]="adding()"
+        [attr.aria-disabled]="adding() || switching() || !list() || count() === 0 || null"
+      >
+        {{ adding() ? 'Adding…' : addWords() }}
+      </button>
+    </div>
+  </pc-drawer>
+}

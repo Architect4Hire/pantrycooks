@@ -20,15 +20,15 @@ public static class ProjectionLengths
 
     public const int TermName = 100;
 
+    /// <summary>A hub's one sentence (RP.4.5), with room beyond Catalog's own bound of 300.</summary>
+    public const int LandingLede = 500;
+
     /// <summary>
     /// An ingredient word in its own row (RP.1.15). Longer than anything a search can name
     /// (<c>IngredientTokens.MaxLength</c>), so every word a search could type is held; a longer one is left out of the rows
     /// and still means its ingredient through the words column.
     /// </summary>
     public const int Word = 200;
-
-    /// <summary>A term's lede: Catalog's own bound on the sentence under a hub's title (AD-04, RP.4.5).</summary>
-    public const int Lede = 300;
 }
 
 internal sealed class RecipeDocumentConfiguration : IEntityTypeConfiguration<RecipeDocument>
@@ -119,10 +119,11 @@ internal sealed class SearchTermConfiguration : IEntityTypeConfiguration<SearchT
         builder.Property(term => term.Key).IsRequired().HasMaxLength(ProjectionLengths.Key);
         builder.Property(term => term.State).IsRequired().HasMaxLength(ProjectionLengths.Code);
         builder.Property(term => term.Name).HasMaxLength(ProjectionLengths.TermName);
-        builder.Property(term => term.Lede).HasMaxLength(ProjectionLengths.Lede);
+        builder.Property(term => term.LandingLede).HasMaxLength(ProjectionLengths.LandingLede);
 
-        // Which terms were merged into one a hub's address names: a lookup by the survivor, as an ingredient's is.
-        builder.HasIndex(term => term.MergedIntoId);
+        // What a hub's address names (RP.4.5), read on every hub. Not unique: Catalog's own index is, and a copy that
+        // refused a message over it would be a hub that stopped updating.
+        builder.HasIndex(term => new { term.Facet, term.Key }).HasDatabaseName("IX_TaxonomyTerms_Facet_Key");
     }
 }
 

@@ -9,7 +9,9 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
 - The SSR host reads public data from the owning services' anonymous public APIs by service discovery (Recipes,
   Community, Editorial, Search), in parallel, with a timeout each. An article's page is two reads: Editorial's for the
   article, and Search's for the card of every recipe it embeds, in one request (ED-02, RP.4.4). A Search that did not
-  answer costs the cards and not the article. A section whose service is slow renders a
+  answer costs the cards and not the article. A recipe's and an article's affiliate links are one read of Commerce beside
+  the others (GR-09, RP.4.6), and so are their ad slots (MN-01, RP.4.7), whose space is therefore in the server's page; a
+  Commerce that did not answer costs those alone. A section whose service is slow renders a
   placeholder rather than failing the page; the recipe itself (Recipes) is the one required read.
 - SSR renders **only public content**. Anything personal — pantry match, saved state, plan and list panels, "for you"
   — renders as a signed-out placeholder on the server and hydrates in the browser from BFF calls.
@@ -31,6 +33,9 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
   query string or fragment, or the source's URL when the owning service answers one (RP.1.12).
 - A public URL has one clean form: the SSR host 301s a trailing slash, and a recipe slug, a hub key, a contributor's
   address or an article's in capitals, to it.
+- A hub whose term an editor has merged into another **301s** to the survivor's (AD-04, RP.4.5, PC-393): Search answers
+  the old key with the survivor's hub and `redirectedFromKey`, as Recipes does a retired slug, and the resolver turns it
+  into the redirect. A **retired** term's hub is a 404, because nothing stands for it.
 - Sitemaps list published, visible content only. Drafts, hidden items, private recipes, imported and AI-adapted
   recipes and private profiles are never in a sitemap and carry `noindex` if reachable at all. Articles are listed in
   `/sitemaps/articles.xml`, which Editorial answers (ED-02, RP.4.4). **Not yet true for
@@ -44,7 +49,9 @@ Public pages are how most people find PantryCooks. They are server-rendered, cra
   with no recipes is left out and says `noindex` itself.
 - Indexing is opt-in: until a deployment sets `Seo:Indexing`, `robots.txt` asks every crawler to stay out, every SSR
   response carries `X-Robots-Tag: noindex`, and the sitemap files are 404s.
-- Hubs carry unique landing copy, never a bare list.
+- Hubs carry unique landing copy, never a bare list. A category hub's is written by Catalog's editors, on its term
+  (RP.4.5, PC-389), as plain text; one nobody has written for describes itself from its own library (PC-214). A
+  **seasonal** hub's is Editorial's (ED-05, RP.10.19).
 - Images have alt text from known facts, explicit dimensions and responsive sources. The page contract's
   `public-image` rule fails a public `<img>` that does not bind `alt`, `width` and `height`.
 - A page's head is written through `PageHead`, and its JSON-LD through the builders beside it (`Article`,

@@ -22,7 +22,7 @@ namespace PantryCooks.Recipes.Domain.Managers.Taxonomy;
 /// </para>
 /// <para>
 /// Platform reference data: no owner key, nothing anyone's own, and never deleted — a term in use is retired, never
-/// removed (AD-04), so a recipe's reference to one can always be read.
+/// removed (AD-04), so a recipe's reference to one can always be read. A merged one stays too, naming its survivor.
 /// </para>
 /// </remarks>
 public sealed class TaxonomyTerm
@@ -42,15 +42,15 @@ public sealed class TaxonomyTerm
     /// </summary>
     public string State { get; set; } = string.Empty;
 
-    /// <summary>
-    /// The term this one was merged into and that answers for it, null unless <see cref="State"/> is <c>merged</c>
-    /// (AD-04, RP.4.5). Kept rather than only acted on, so a reference written by a message that was already in
-    /// flight when the merge arrived can still be read as the survivor's.
-    /// </summary>
-    public Guid? MergedIntoId { get; set; }
-
     /// <summary>Catalog's version of the term when this row was written: an older event is ignored.</summary>
     public int Version { get; set; }
+
+    /// <summary>
+    /// The term this one stands for since its editors merged it (AD-04, RP.4.5), and null otherwise. A recipe that
+    /// names a merged term is rewritten to name the survivor (<c>TaxonomyMergeSweep</c>). No foreign key: the two
+    /// terms' events arrive in any order, so the survivor may not be here yet.
+    /// </summary>
+    public Guid? MergedIntoId { get; set; }
 
     public ICollection<TaxonomyTermName> Names { get; } = [];
 }
@@ -114,9 +114,10 @@ internal sealed class TaxonomyTermConfiguration : IEntityTypeConfiguration<Taxon
         // own unique index this mirrors. A key is never changed or reused there, so two ids never share one here.
         builder.HasIndex(term => new { term.Facet, term.Key }).IsUnique().HasDatabaseName("UX_TaxonomyTerms_Facet_Key");
 
-        // No foreign key to the survivor: a merge points at a term in the same table, and Catalog has already
-        // checked that term exists (RP.4.5).
-        builder.HasIndex(term => term.MergedIntoId).HasDatabaseName("IX_TaxonomyTerms_MergedInto");
+        // The merged terms alone, which is what the merge sweep starts from: a handful among hundreds, and most
+        // often none.
+        builder.HasIndex(term => term.MergedIntoId).HasDatabaseName("IX_TaxonomyTerms_MergedInto")
+            .HasFilter("[MergedIntoId] IS NOT NULL");
 
         builder.HasMany(term => term.Names).WithOne()
             .HasForeignKey(name => name.TermId)

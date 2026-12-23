@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Hosting;
+using PantryCooks.BuildingBlocks.Mail;
 using PantryCooks.BuildingBlocks.Persistence;
 using PantryCooks.BuildingBlocks.Persistence.Analytics;
 using PantryCooks.BuildingBlocks.Problems;
@@ -115,7 +116,7 @@ public static class IdentityDomain
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        if (SmtpEndpoint.Parse(configuration.GetConnectionString(AccountMessageOptions.ConnectionName)) is { } endpoint)
+        if (SmtpEndpoint.Parse(configuration.GetConnectionString(SmtpEndpoint.ConnectionName)) is { } endpoint)
         {
             services.AddSingleton(endpoint);
             services.AddSingleton<IAccountMessageTransport, SmtpAccountMessageGateway>();
@@ -139,7 +140,7 @@ internal sealed class NotConfiguredAccountMessageGateway(ILogger<NotConfiguredAc
     {
         ArgumentNullException.ThrowIfNull(message);
         logger.LogWarning("Account email is not configured (no '{Connection}' connection string); {Kind} email for account {AccountId} not sent.",
-            AccountMessageOptions.ConnectionName, message.Kind, message.AccountId);
+            SmtpEndpoint.ConnectionName, message.Kind, message.AccountId);
         return Task.FromResult(false);
     }
 }

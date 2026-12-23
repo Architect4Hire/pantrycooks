@@ -36,9 +36,15 @@ public static class TaxonomyFacets
     /// <summary>Every facet, in the order a recipe page lists them.</summary>
     public static IReadOnlyList<string> All { get; } =
         [Cuisine, Course, MealType, Occasion, Season, MainIngredient, Technique, Equipment];
+
+    /// <summary>
+    /// The facets whose terms each have a public page of their own (BR-02), and so the only ones a term carries
+    /// landing copy for (RP.4.5, PC-390). Search builds its hubs from the same three, which its tests hold it to.
+    /// </summary>
+    public static IReadOnlyList<string> WithHubs { get; } = [Cuisine, MainIngredient, Occasion];
 }
 
-/// <summary>Where a term is in its life (RP.1.6, and RP.4.5's editors move it between them).</summary>
+/// <summary>Where a term is in its life (RP.1.6), and what its editors move it between (RP.4.5, AD-04).</summary>
 public static class TaxonomyTermStates
 {
     /// <summary>Offered: a recipe may be given it.</summary>
@@ -46,23 +52,16 @@ public static class TaxonomyTermStates
 
     /// <summary>
     /// No longer offered. A recipe that has it keeps it, and a public page no longer shows it. A term in use is
-    /// retired, never deleted (AD-04), and a retired term can be reinstated.
+    /// retired, never deleted (AD-04).
     /// </summary>
     public const string Retired = "retired";
 
     /// <summary>
-    /// The same term as another, which now answers for it (AD-04, RP.4.5). Its recipes are the survivor's: a
-    /// consumer rewrites its own references to <c>MergedIntoId</c> from the event that says so, and Search answers
-    /// the merged term's hub address with a redirect to the survivor's. Final: there is no unmerge, because the
-    /// references it rewrote cannot be told from the survivor's own.
+    /// A duplicate, for good (RP.4.5, PC-391): it stands for the term it was merged into, which the event names. A
+    /// consumer rewrites its references to the survivor, and the old hub's address redirects to the survivor's. Its
+    /// key is never used again, so that redirect can never start meaning something else.
     /// </summary>
     public const string Merged = "merged";
-
-    /// <summary>Every state, in the order an editor's filter offers them.</summary>
-    public static IReadOnlyList<string> All { get; } = [Active, Retired, Merged];
-
-    /// <summary>Whether <paramref name="state"/> is one of the three.</summary>
-    public static bool IsKnown(string? state) => state is not null && All.Contains(state, StringComparer.Ordinal);
 }
 
 /// <summary>The locale every term has words in: Catalog refuses a term without them (NF-12).</summary>
@@ -71,27 +70,19 @@ public static class TaxonomyLocales
     public const string Default = "en-US";
 }
 
-/// <summary>
-/// A term's words in one locale: the name every page shows it by, and — where an editor has written it — the landing
-/// copy of the page that browses it (AD-04, RP.4.5).
-/// </summary>
-/// <remarks>
-/// The copy is the term's, not a hub's: Catalog knows nothing of hubs, and which facets have a page that draws it is
-/// Search's closed list (<c>HubKinds</c>). A term in a facet nothing browses may carry copy, and nothing shows it
-/// until something does.
-/// </remarks>
+/// <summary>A term's name in one locale.</summary>
 /// <param name="Locale">A BCP 47 tag the catalogue serves: <c>en-US</c>.</param>
 /// <param name="Name">The words a page shows: "Middle Eastern".</param>
-/// <param name="Lede">
-/// One sentence under the title of the page that browses this term, and that page's description. Null where nobody
-/// has written one, which a consumer reads as "write your own words for it" and never as an empty sentence.
-/// </param>
-/// <param name="Paragraphs">
-/// That page's landing copy in prose, a paragraph to an entry. Null where nobody has written any; never a list of
-/// what the page lists. A consumer that has no page for this term ignores both.
-/// </param>
-public sealed record TaxonomyTermNameV1(
-    string Locale, string Name, string? Lede = null, IReadOnlyList<string>? Paragraphs = null);
+public sealed record TaxonomyTermNameV1(string Locale, string Name);
+
+/// <summary>
+/// The words of a term's hub in one locale (RP.4.5, PC-390): the sentence under its title and the paragraphs of its
+/// "About" section. Plain text, never markup.
+/// </summary>
+/// <param name="Locale">A BCP 47 tag the catalogue serves: <c>en-US</c>.</param>
+/// <param name="Lede">One sentence, which is also the page's description.</param>
+/// <param name="Paragraphs">What the hub is, in prose; at least one.</param>
+public sealed record TaxonomyTermLandingV1(string Locale, string Lede, IReadOnlyList<string> Paragraphs);
 
 /// <summary>
 /// A taxonomy term was created, or changed (RP.1.6): the whole term as it now stands, so a consumer's projection is
@@ -119,10 +110,13 @@ public sealed record TaxonomyTermNameV1(
 /// <param name="Version">The term's version, rising by one with each change.</param>
 /// <param name="Names">Its words in every locale it has them, <see cref="TaxonomyLocales.Default"/> among them.</param>
 /// <param name="MergedIntoId">
-/// The term this one was merged into and that now answers for it (AD-04, RP.4.5), null unless
-/// <paramref name="State"/> is <see cref="TaxonomyTermStates.Merged"/> — and null from a producer that predates this
-/// field, which a consumer reads as "not merged". A consumer rewrites its own references from this term to that one
-/// and keeps the pointer, so a reference written later by a message in flight is still read as the survivor's.
+/// The term it stands for, when it is <see cref="TaxonomyTermStates.Merged"/>, and null otherwise (RP.4.5). Always a
+/// term that is not itself merged: Catalog points every earlier duplicate straight at the survivor, so there is one
+/// step and never a chain — though a consumer may hold one for a moment while two events are in flight.
+/// </param>
+/// <param name="Landing">
+/// Its hub's copy in every locale it is written in (RP.4.5). Null or empty for a term with none: no hub, or a hub
+/// nobody has written for.
 /// </param>
 [IntegrationEvent("Catalog.TaxonomyTermChanged", 1)]
 public sealed record TaxonomyTermChangedV1(
@@ -132,7 +126,8 @@ public sealed record TaxonomyTermChangedV1(
     string State,
     int Version,
     IReadOnlyList<TaxonomyTermNameV1> Names,
-    Guid? MergedIntoId = null) : IIntegrationEvent;
+    Guid? MergedIntoId = null,
+    IReadOnlyList<TaxonomyTermLandingV1>? Landing = null) : IIntegrationEvent;
 
 /// <summary>One term as the internal read answers it: the same facts <see cref="TaxonomyTermChangedV1"/> carries.</summary>
 /// <param name="TermId">The term.</param>
@@ -141,7 +136,8 @@ public sealed record TaxonomyTermChangedV1(
 /// <param name="State">One of <see cref="TaxonomyTermStates"/>.</param>
 /// <param name="Version">Its version, as the event would carry it.</param>
 /// <param name="Names">Its words in every locale it has them.</param>
-/// <param name="MergedIntoId">The term that answers for it, null unless its state is merged (RP.4.5).</param>
+/// <param name="MergedIntoId">The term it stands for when it is merged, as the event would carry it.</param>
+/// <param name="Landing">Its hub's copy, as the event would carry it.</param>
 public sealed record TaxonomyTermV1(
     Guid TermId,
     string Facet,
@@ -149,7 +145,8 @@ public sealed record TaxonomyTermV1(
     string State,
     int Version,
     IReadOnlyList<TaxonomyTermNameV1> Names,
-    Guid? MergedIntoId = null);
+    Guid? MergedIntoId = null,
+    IReadOnlyList<TaxonomyTermLandingV1>? Landing = null);
 
 /// <summary>Every term Catalog holds, in every state: what a consumer's projection is filled from.</summary>
 /// <param name="Terms">Every term, ordered by facet and key.</param>
@@ -173,6 +170,12 @@ public static class CatalogInternalRoutes
 
     /// <summary>How many ingredients one page of <see cref="Ingredients"/> holds.</summary>
     public const int MaxIngredientsPage = 500;
+
+    /// <summary>
+    /// Every aisle, in the catalogue's order (RP.5.4): what a shopping list groups its lines under, read by Household
+    /// when it starts, beside the ingredients.
+    /// </summary>
+    public const string Aisles = "internal/v1/catalog/aisles";
 }
 
 /// <summary>
@@ -208,5 +211,14 @@ public sealed class CatalogInternalClient(HttpClient http)
         var page = await http.GetFromJsonAsync<IngredientsPageV1>(route, cancellationToken).ConfigureAwait(false);
 
         return page ?? throw new HttpRequestException("Catalog answered the ingredient read with no body.");
+    }
+
+    /// <summary>Every aisle Catalog knows, in its order (RP.5.4).</summary>
+    /// <exception cref="HttpRequestException">Catalog answered with anything but success.</exception>
+    public async Task<AislesV1> GetAislesAsync(CancellationToken cancellationToken)
+    {
+        var aisles = await http.GetFromJsonAsync<AislesV1>(CatalogInternalRoutes.Aisles, cancellationToken).ConfigureAwait(false);
+
+        return aisles ?? throw new HttpRequestException("Catalog answered the aisle read with no body.");
     }
 }

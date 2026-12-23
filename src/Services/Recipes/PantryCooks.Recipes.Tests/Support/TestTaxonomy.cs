@@ -41,7 +41,7 @@ public sealed class FakeCatalogTaxonomy : ICatalogTaxonomyGateway
                 term.State,
                 term.Version,
                 [.. term.Names.Select(name => new TermNameUpdate(name.Locale, name.Name))],
-                term.MergedIntoId)),
+                TermUpdate.SurvivorOf(term.State, term.MergedIntoId))),
         ]);
     }
 }

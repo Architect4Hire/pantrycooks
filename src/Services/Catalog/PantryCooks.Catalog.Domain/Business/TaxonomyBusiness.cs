@@ -24,6 +24,10 @@ internal interface ITaxonomyBusiness
 
     Task<TaxonomyImportResult> ImportStarterAsync(
         string version, IReadOnlyList<StarterTerm> terms, CancellationToken cancellationToken);
+
+    /// <summary>Gives each starter hub its words (RP.4.5), leaving any term an editor has written for alone.</summary>
+    Task<TaxonomyImportResult> ImportStarterLandingAsync(
+        string version, IReadOnlyList<StarterLanding> landing, CancellationToken cancellationToken);
 }
 
 internal sealed class TaxonomyBusiness(
@@ -105,11 +109,9 @@ internal sealed class TaxonomyBusiness(
                 term.Key,
                 term.State,
                 term.Version,
-                [
-                    .. term.Names.Select(name => new TaxonomyTermNameV1(
-                        name.Locale, name.Name, name.Lede, name.Paragraphs.Count == 0 ? null : name.Paragraphs)),
-                ],
-                term.MergedIntoId)),
+                [.. term.Names.Select(name => new TaxonomyTermNameV1(name.Locale, name.Name))],
+                term.MergedIntoId,
+                TaxonomyDataLayer.LandingOf(term))),
         ]);
     }
 
@@ -151,15 +153,52 @@ internal sealed class TaxonomyBusiness(
         return result with { Skipped = result.Skipped + refused };
     }
 
+    public async Task<TaxonomyImportResult> ImportStarterLandingAsync(
+        string version, IReadOnlyList<StarterLanding> landing, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(landing);
+        var checkedLanding = new List<(string Facet, string Key, TaxonomyLandingRecord Words)>();
+
+        foreach (var hub in landing)
+        {
+            var (words, problem) = Words(hub);
+            if (words is null)
+            {
+                logger.LogWarning("The starter copy for {Facet}/{TermKey} was refused: {Problem}", hub.Facet, hub.Key, problem);
+                continue;
+            }
+
+            checkedLanding.Add((hub.Facet, hub.Key, words));
+        }
+
+        var result = await taxonomy.ImportStarterLandingAsync(version, checkedLanding, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        logger.LogInformation(
+            "Starter hub copy {Version}: {Added} hubs written for, {Skipped} left as they are.", version, result.Added, result.Skipped);
+        return result;
+    }
+
+    /// <summary>A starter hub's words held to the rules an editor's are (RP.4.5), or what is wrong with them.</summary>
+    internal static (TaxonomyLandingRecord? Words, string? Problem) Words(StarterLanding hub)
+    {
+        var errors = new List<(string Field, string Message)>();
+        var words = TaxonomyRules.Landing(
+            hub.Facet,
+            [new TaxonomyLandingViewModel(CatalogVocabulary.DefaultLocale, hub.Lede, TaxonomyRules.BodyOf(hub.Paragraphs))],
+            [CatalogVocabulary.DefaultLocale],
+            errors);
+
+        return errors.Count == 0 && words is [var written] ? (written, null) : (null, string.Join(" ", errors.Select(error => error.Message)));
+    }
+
     /// <summary>What is wrong with a term, or null: a facet on the list, a well-formed key, and a name of a sensible length.</summary>
     internal static string? Problem(StarterTerm term)
     {
-        if (!TaxonomyFacets.All.Contains(term.Facet, StringComparer.Ordinal))
+        if (!TaxonomyRules.IsFacet(term.Facet))
         {
             return "not a facet";
         }
 
-        if (!IngredientRules.IsValidKey(term.Key) || term.Key.Length > TaxonomyLimits.KeyMaxLength)
+        if (!TaxonomyRules.IsKey(term.Key))
         {
             return "not a key";
         }

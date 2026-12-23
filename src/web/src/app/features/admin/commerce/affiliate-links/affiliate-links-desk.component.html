@@ -1,0 +1,298 @@
+<pc-page-head
+  heading="Affiliate links"
+  lede="The equipment and ingredients PantryCooks links to in a shop. Every link says it is one, wherever it shows."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/admin/cms">Editorial desk</a>
+  @if (editable()) {
+    <button pcPageHeadActions pcButton type="button" (click)="add($event)">New link</button>
+  }
+</pc-page-head>
+
+@if (notice(); as said) {
+  <pc-notice tone="success" role="status">{{ said }}</pc-notice>
+}
+
+<pc-toolbar ariaLabel="Find links" [loading]="listState() === 'loading'">
+  <pc-search-field pcToolbarSearch label="Find a link by its product, its shop or what it is for">
+    <input
+      type="search"
+      placeholder="Find a link"
+      autocomplete="off"
+      [attr.maxlength]="limits.product"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  </pc-search-field>
+  <pc-select-field pcToolbarFilters label="Show links for">
+    <select [value]="kind() ?? ''" (change)="filterByKind($any($event.target).value)">
+      <option value="">Everything</option>
+      @for (option of kinds; track option) {
+        <option [value]="option">{{ kindWords[option] }}</option>
+      }
+    </select>
+  </pc-select-field>
+  <div pcToolbarFilters pcChipGroup label="Show">
+    @for (filter of filters; track filter.value) {
+      <button pcChip type="button" [pressed]="state() === filter.value" (click)="filterByState(filter.value)">
+        {{ filter.label }}
+      </button>
+    }
+  </div>
+</pc-toolbar>
+
+<pc-list-shell heading="Links" loadingLayout="cards" [state]="listState()" [errorMessage]="errorMessage()">
+  <!-- A refusal that a second try cannot change (no desk role) offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid minColumn="18rem">
+    @for (link of links(); track link.id) {
+      <li>
+        <pc-card>
+          <article class="link">
+            <div class="link-marks">
+              <pc-badge>{{ kindWords[link.subjectKind] }}</pc-badge>
+              <pc-status-pill [tone]="link.state === 'active' ? 'success' : 'stale'">
+                {{ link.state === 'active' ? 'On' : 'Off' }}
+              </pc-status-pill>
+            </div>
+            <h3 class="link-name">{{ link.product }}</h3>
+            <dl pcFacts layout="inline">
+              <div pcFact label="For">{{ link.subject }}</div>
+              <div pcFact label="Shop">{{ link.retailer }}</div>
+              <div pcFact label="On recipes">{{ link.onRecipes ? 'Yes' : 'No' }}</div>
+            </dl>
+            <div class="link-actions">
+              <button
+                class="link-open"
+                pcButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                [attr.aria-label]="(link.editable ? 'Edit ' : 'Read ') + link.product"
+                (click)="openLink(link, $event)"
+              >
+                {{ link.editable ? 'Edit' : 'Read' }}
+              </button>
+            </div>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  <div pcListShellEmpty>
+    @if (filtered()) {
+      <pc-empty-state
+        variant="no-results"
+        illustration="search"
+        title="No link matches"
+        description="Try another word, or show every link."
+      >
+        <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="clearFilters()">
+          Clear filters
+        </button>
+      </pc-empty-state>
+    } @else {
+      <pc-empty-state
+        illustration="basket"
+        title="There are no links yet"
+        description="Add one for a piece of equipment or an ingredient, and every recipe that uses it shows where to buy it."
+      >
+        @if (editable()) {
+          <button pcEmptyStateActions pcButton type="button" (click)="add($event)">New link</button>
+        }
+      </pc-empty-state>
+    }
+  </div>
+
+  <div pcListShellPagination class="pager">
+    <p class="pager-summary" role="status">{{ summary() }}</p>
+    @if (moreProblem()) {
+      <pc-notice tone="error" role="alert">{{ moreMessage() }}</pc-notice>
+    }
+    @if (nextCursor()) {
+      <button
+        pcButton
+        variant="secondary"
+        type="button"
+        [busy]="loadingMore()"
+        [attr.aria-disabled]="loadingMore() || null"
+        (click)="loadMore()"
+      >
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>
+
+@if (drawer() !== 'shut') {
+  <pc-drawer
+    [open]="true"
+    [heading]="open()?.product ?? 'New link'"
+    [description]="open() ? '' : 'It is on as soon as it is saved.'"
+    (closeRequested)="closeDrawer()"
+  >
+    <div class="sheet">
+      @if (writeProblem()) {
+        <pc-notice tone="error" role="alert">{{ writeMessage() }}</pc-notice>
+      }
+
+      @if (open(); as link) {
+        <pc-notice>{{ whereShown(link) }}</pc-notice>
+        @if (!link.editable) {
+          <dl pcFacts>
+            <div pcFact label="For">{{ link.subject }}</div>
+            <div pcFact label="Shop">{{ link.retailer }}</div>
+            <div pcFact label="Address"
+              ><span class="address">{{ link.url }}</span></div
+            >
+            <div pcFact label="Changed">{{ link.updatedAt | date: 'medium' }}</div>
+          </dl>
+        }
+      }
+
+      @if (mayWrite()) {
+        <form id="link-form" novalidate (submit)="$event.preventDefault(); save()">
+          <pc-form-section
+            heading="What it is for"
+            [headingLevel]="3"
+            intro="Recipes that use this show the link. Where there are several, they show the newest one that is on."
+          >
+            <pc-field forId="link-kind" label="Kind" [required]="true" [error]="fieldError('subjectKind')">
+              <!-- Chosen on the option, not the select: the select's value would be set before its options exist. -->
+              <select id="link-kind" (change)="chooseKind($any($event.target).value)">
+                @for (option of kinds; track option) {
+                  <option [value]="option" [selected]="option === subjectKind()">{{ kindWords[option] }}</option>
+                }
+              </select>
+            </pc-field>
+            <pc-field
+              forId="link-subject"
+              [label]="kindWords[subjectKind()]"
+              [hint]="
+                subjectKind() === 'equipment'
+                  ? 'From the catalogue, by name.'
+                  : 'From the catalogue, by name. Choose one a cook may not find in an ordinary shop.'
+              "
+              [required]="true"
+              [error]="fieldError('subjectId')"
+            >
+              <pc-combobox
+                inputId="link-subject"
+                [placeholder]="subjectKind() === 'equipment' ? 'Dutch oven' : 'Sumac'"
+                [filterLocally]="false"
+                [options]="subjectOptions()"
+                [value]="subjectQuery()"
+                (valueChange)="subjectQuery.set($event)"
+                [selected]="subject()"
+                (selectedChange)="subject.set($event)"
+              />
+            </pc-field>
+            @if (subjectsFailed()) {
+              <pc-notice tone="warning" role="status">
+                The catalogue could not be searched just now. Type again in a moment.
+              </pc-notice>
+            }
+          </pc-form-section>
+
+          <pc-form-section heading="The product" [headingLevel]="3">
+            <pc-field
+              forId="link-product"
+              label="Product"
+              hint="Its name, as a cook would look for it. Never say it is free of an allergen or suits a diet: the packet’s label decides that."
+              [required]="true"
+              [error]="fieldError('product')"
+            >
+              <input
+                id="link-product"
+                type="text"
+                autocomplete="off"
+                [attr.maxlength]="limits.product"
+                [value]="product()"
+                (input)="product.set($any($event.target).value)"
+              />
+            </pc-field>
+            <pc-field
+              forId="link-retailer"
+              label="Shop"
+              hint="Shown beside “Affiliate link”."
+              [required]="true"
+              [error]="fieldError('retailer')"
+            >
+              <input
+                id="link-retailer"
+                type="text"
+                autocomplete="off"
+                [attr.maxlength]="limits.retailer"
+                [value]="retailer()"
+                (input)="retailer.set($any($event.target).value)"
+              />
+            </pc-field>
+            <pc-field
+              forId="link-url"
+              label="Address"
+              hint="The full https address the affiliate programme gave you. Every visitor is sent exactly this."
+              [required]="true"
+              [error]="fieldError('url')"
+            >
+              <input
+                id="link-url"
+                type="url"
+                inputmode="url"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                [attr.maxlength]="limits.url"
+                [value]="url()"
+                (input)="url.set($any($event.target).value)"
+              />
+            </pc-field>
+          </pc-form-section>
+        </form>
+
+        @if (open(); as link) {
+          <pc-form-section [heading]="link.state === 'off' ? 'Turn it on' : 'Turn it off'" [headingLevel]="3">
+            <p class="aside">
+              @if (link.state === 'off') {
+                Show it again on recipes and in the articles that name it.
+              } @else {
+                Stop showing it everywhere. The link is kept, and can be turned on again.
+              }
+            </p>
+            <div>
+              <button
+                pcButton
+                variant="secondary"
+                type="button"
+                [busy]="working() === 'state'"
+                [attr.aria-disabled]="working() || null"
+                (click)="setState(link.state === 'off' ? 'active' : 'off')"
+              >
+                {{ link.state === 'off' ? 'Turn on' : 'Turn off' }}
+              </button>
+            </div>
+          </pc-form-section>
+        }
+      }
+    </div>
+
+    <div pcDrawerActions class="pc-actions">
+      <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Close</button>
+      @if (mayWrite()) {
+        <button
+          pcButton
+          type="submit"
+          form="link-form"
+          [busy]="working() === 'save'"
+          [attr.aria-disabled]="working() || null"
+        >
+          {{ open() ? 'Save' : 'Add link' }}
+        </button>
+      }
+    </div>
+  </pc-drawer>
+}

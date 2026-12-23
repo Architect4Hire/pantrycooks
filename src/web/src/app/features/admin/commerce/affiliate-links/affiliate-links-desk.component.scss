@@ -1,0 +1,50 @@
+:host {
+  display: contents;
+}
+
+/* One link's card: its state, what it is, where it leads and where it shows. */
+.link {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.link-marks,
+.link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  align-items: center;
+}
+
+.link-name {
+  margin: 0;
+  font-size: var(--pc-font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+/* What a drawer holds, one thing below another; the form is a grid of its own because its sections sit inside it. */
+.sheet,
+form {
+  display: grid;
+  gap: var(--pc-space-6);
+}
+
+.aside {
+  margin: 0;
+  color: var(--pc-text-muted);
+}
+
+.address {
+  overflow-wrap: anywhere;
+}
+
+.pager {
+  display: grid;
+  gap: var(--pc-space-3);
+  justify-items: start;
+}
+
+.pager-summary {
+  margin: 0;
+  color: var(--pc-text-muted);
+}

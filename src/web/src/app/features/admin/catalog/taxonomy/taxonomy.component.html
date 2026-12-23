@@ -1,0 +1,402 @@
+<pc-page-head
+  heading="Taxonomy"
+  lede="The cuisines, courses, occasions and other terms a recipe is described by, and the words on the pages some of them have. A change here reaches every recipe."
+>
+  <a pcPageHeadBreadcrumb pcBackLink routerLink="/">PantryCooks</a>
+  <a pcPageHeadActions pcButton variant="secondary" routerLink="/admin/catalog/ingredients">Ingredients</a>
+  <button pcPageHeadActions pcButton type="button" (click)="write($event)">New term</button>
+</pc-page-head>
+
+@if (notice(); as said) {
+  <pc-notice tone="success" role="status">{{ said }}</pc-notice>
+}
+
+<pc-toolbar ariaLabel="Find terms" [loading]="listState() === 'loading'">
+  <pc-search-field pcToolbarSearch label="Find a term by its name or its key">
+    <input
+      type="search"
+      placeholder="Find a term"
+      autocomplete="off"
+      [attr.maxlength]="limits.name"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  </pc-search-field>
+  <pc-select-field pcToolbarFilters label="Show one kind of term">
+    <select [value]="facet() ?? ''" (change)="filterByFacet($any($event.target).value)">
+      <option value="">Every kind</option>
+      @for (option of facets; track option) {
+        <option [value]="option">{{ facetWords(option) }}</option>
+      }
+    </select>
+  </pc-select-field>
+  <div pcToolbarFilters pcChipGroup label="Show">
+    @for (filter of filters; track filter.value) {
+      <button pcChip type="button" [pressed]="state() === filter.value" (click)="filterByState(filter.value)">
+        {{ filter.label }}
+      </button>
+    }
+  </div>
+</pc-toolbar>
+
+<pc-list-shell heading="Terms" loadingLayout="cards" [state]="listState()" [errorMessage]="errorMessage()">
+  <!-- A refusal that a second try cannot change (no Editor role) offers none. -->
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <ul pcCardGrid minColumn="18rem">
+    @for (term of terms(); track term.id) {
+      <li>
+        <pc-card>
+          <article class="term">
+            <div class="term-marks">
+              <pc-badge>{{ facetWords(term.facet) }}</pc-badge>
+              @if (term.state !== 'active') {
+                <pc-status-pill [tone]="stateTone(term.state)">{{ stateLabel(term.state) }}</pc-status-pill>
+              }
+            </div>
+            <h3 class="term-name">{{ term.name }}</h3>
+            <dl pcFacts layout="inline">
+              <div pcFact label="Key">{{ term.key }}</div>
+              @if (term.mergedInto; as survivor) {
+                <div pcFact label="Now">{{ survivor.name }}</div>
+              } @else if (term.hasHub) {
+                <div pcFact label="Page words">{{ term.hasLanding ? 'Written' : 'Not written yet' }}</div>
+              }
+            </dl>
+            <div class="term-actions">
+              <button
+                class="term-open"
+                pcButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                [attr.aria-label]="(term.state === 'merged' ? 'Read ' : 'Edit ') + term.name"
+                (click)="openTerm(term, $event)"
+              >
+                {{ term.state === 'merged' ? 'Read' : 'Edit' }}
+              </button>
+              @if (term.state === 'active' && hubAddress(term.facet, term.key); as address) {
+                <!-- A public page, outside this half of the site: a plain address, never a route of this one. -->
+                <a
+                  pcButton
+                  variant="text"
+                  size="sm"
+                  [href]="address"
+                  [attr.aria-label]="'See the page for ' + term.name"
+                >
+                  See the page
+                </a>
+              }
+            </div>
+          </article>
+        </pc-card>
+      </li>
+    }
+  </ul>
+
+  <div pcListShellEmpty>
+    @if (filtered()) {
+      <pc-empty-state
+        variant="no-results"
+        illustration="search"
+        title="No term matches"
+        description="Try another word, another kind, or show every state."
+      >
+        <button pcEmptyStateActions pcButton variant="secondary" type="button" (click)="clearFilters()">
+          Clear filters
+        </button>
+      </pc-empty-state>
+    } @else {
+      <pc-empty-state
+        illustration="recipe"
+        title="There are no terms yet"
+        description="The starter terms load when the Catalog service starts. Add one of your own meanwhile."
+      >
+        <button pcEmptyStateActions pcButton type="button" (click)="write($event)">New term</button>
+      </pc-empty-state>
+    }
+  </div>
+
+  <div pcListShellPagination class="pager">
+    <p class="pager-summary" role="status">{{ summary() }}</p>
+    @if (moreProblem()) {
+      <pc-notice tone="error" role="alert">{{ moreMessage() }}</pc-notice>
+    }
+    @if (nextCursor()) {
+      <button
+        pcButton
+        variant="secondary"
+        type="button"
+        [busy]="loadingMore()"
+        [attr.aria-disabled]="loadingMore() || null"
+        (click)="loadMore()"
+      >
+        {{ loadingMore() ? 'Loading more…' : 'Load more' }}
+      </button>
+    }
+  </div>
+</pc-list-shell>
+
+@if (drawer() === 'new' || drawer() === 'term') {
+  <pc-drawer
+    [open]="true"
+    [heading]="drawerHeading()"
+    [description]="
+      drawer() === 'new' ? 'A term recipes can be given as soon as it is saved.' : facetWords(opening()?.facet ?? '')
+    "
+    (closeRequested)="closeDrawer()"
+  >
+    <div class="sheet">
+      @if (readProblem(); as refused) {
+        <pc-notice tone="error" role="alert">
+          {{ readMessage() }}
+          @if (refused.retry !== 'none' && opening(); as term) {
+            <button pcButton variant="text" size="sm" type="button" (click)="read(term.id)">Try again</button>
+          }
+        </pc-notice>
+      }
+
+      @if (writeProblem()) {
+        <pc-notice tone="error" role="alert">{{ writeMessage() }}</pc-notice>
+      }
+
+      @if (open(); as term) {
+        <dl pcFacts layout="inline">
+          <div pcFact label="State">{{ stateLabel(term.state) }}</div>
+          <div pcFact label="Key">{{ term.key }}</div>
+          @if (hubAddress(term.facet, term.key); as address) {
+            <div pcFact label="Page">{{ address }}</div>
+          }
+          <div pcFact label="Changed">{{ term.updatedAt | date: 'medium' }}</div>
+        </dl>
+
+        @if (term.mergedInto; as survivor) {
+          <pc-notice>
+            This term was merged into <strong>{{ survivor.name }}</strong>, which stands for it everywhere. It cannot be
+            changed or brought back.
+          </pc-notice>
+        }
+      }
+
+      @if (editable() && (drawer() === 'new' || open())) {
+        <form id="term-form" novalidate (submit)="$event.preventDefault(); drawer() === 'new' ? create() : save()">
+          <pc-form-section heading="The term" [headingLevel]="3">
+            @if (drawer() === 'new') {
+              <pc-field
+                forId="term-facet"
+                label="Kind"
+                hint="What the term says about a recipe. It cannot be changed later."
+                [required]="true"
+                [error]="fieldError('facet')"
+              >
+                <select id="term-facet" [value]="newFacet()" (change)="newFacet.set($any($event.target).value)">
+                  <option value="" disabled>Choose a kind</option>
+                  @for (option of facets; track option) {
+                    <option [value]="option">{{ facetWords(option) }}</option>
+                  }
+                </select>
+              </pc-field>
+            }
+
+            <pc-field
+              forId="term-name"
+              label="Name"
+              hint="What a cook reads. Changing it changes it on every recipe, and never changes the address."
+              [required]="true"
+              [error]="fieldError('names[0].name')"
+            >
+              <input
+                id="term-name"
+                type="text"
+                [attr.maxlength]="limits.name"
+                [value]="name()"
+                (input)="name.set($any($event.target).value)"
+              />
+            </pc-field>
+
+            @if (drawer() === 'new') {
+              <pc-field
+                forId="term-key"
+                label="Key"
+                hint="Lower-case words joined by hyphens, such as middle-eastern. It becomes part of a public address, so it is chosen once and never changed."
+                [required]="true"
+                [error]="fieldError('key')"
+              >
+                <input
+                  id="term-key"
+                  type="text"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  [attr.maxlength]="limits.key"
+                  [value]="key()"
+                  (input)="key.set($any($event.target).value)"
+                />
+              </pc-field>
+            }
+          </pc-form-section>
+
+          @if (hasHub()) {
+            <pc-form-section
+              heading="Its page"
+              [headingLevel]="3"
+              intro="The words at the top of the term’s public page. They go live when you save. Leave both empty and the page describes itself from its own recipes."
+              [problem]="fieldError('landing')"
+            >
+              <pc-field
+                forId="term-lede"
+                label="Opening sentence"
+                hint="Under the page’s title, and what a search engine shows. About 150 characters reads best."
+                [error]="fieldError('landing[0].lede')"
+              >
+                <textarea
+                  id="term-lede"
+                  rows="2"
+                  [attr.maxlength]="limits.lede"
+                  [value]="lede()"
+                  (input)="lede.set($any($event.target).value)"
+                ></textarea>
+              </pc-field>
+
+              <pc-field
+                forId="term-body"
+                label="About"
+                hint="One to six paragraphs, a blank line between each. Describe the cooking. The term is a label to browse by: never say its recipes are free of an allergen, healthy, or meet religious rules."
+                [error]="fieldError('landing[0].body')"
+              >
+                <textarea
+                  id="term-body"
+                  rows="10"
+                  [attr.maxlength]="limits.body"
+                  [value]="body()"
+                  (input)="body.set($any($event.target).value)"
+                ></textarea>
+              </pc-field>
+            </pc-form-section>
+          }
+        </form>
+
+        @if (open(); as term) {
+          <pc-form-section heading="Merge into another term" [headingLevel]="3">
+            <p class="aside">
+              When this is the same thing as another term, merge it in. Every recipe that has it is given the other
+              instead.
+            </p>
+            <div>
+              <button
+                pcButton
+                variant="secondary"
+                type="button"
+                [attr.aria-disabled]="working() || null"
+                (click)="working() || openMerge()"
+              >
+                Merge into…
+              </button>
+            </div>
+          </pc-form-section>
+
+          <pc-form-section [heading]="term.state === 'retired' ? 'Reinstate' : 'Retire'" [headingLevel]="3">
+            <p class="aside">
+              @if (term.state === 'retired') {
+                Offer it again. The recipes that kept it show it again{{
+                  term.hasHub ? ', and its page comes back' : ''
+                }}.
+              } @else {
+                Stop offering it. Visitors no longer see it{{ term.hasHub ? ' and its page is gone' : '' }}, recipes
+                that have it keep it, and it can be reinstated.
+              }
+            </p>
+            <div>
+              <button
+                pcButton
+                type="button"
+                [variant]="term.state === 'retired' ? 'secondary' : 'danger'"
+                [busy]="working() === 'state'"
+                [attr.aria-disabled]="working() || null"
+                (click)="setState(term.state === 'retired' ? 'active' : 'retired')"
+              >
+                {{ term.state === 'retired' ? 'Reinstate term' : 'Retire term' }}
+              </button>
+            </div>
+          </pc-form-section>
+        }
+      }
+    </div>
+
+    <div pcDrawerActions class="pc-actions">
+      <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Close</button>
+      @if (editable() && (drawer() === 'new' || open())) {
+        <button
+          pcButton
+          type="submit"
+          form="term-form"
+          [busy]="working() === 'save'"
+          [attr.aria-disabled]="working() || null"
+        >
+          {{ drawer() === 'new' ? 'Create term' : 'Save' }}
+        </button>
+      }
+    </div>
+  </pc-drawer>
+}
+
+@if (drawer() === 'merge' && open(); as term) {
+  <pc-drawer
+    [open]="true"
+    [heading]="drawerHeading()"
+    description="Choose the term this one duplicates. That one stays, and this one goes for good."
+    (closeRequested)="closeDrawer()"
+  >
+    <div class="sheet">
+      <pc-field
+        label="Merge into"
+        forId="merge-target"
+        [hint]="'Another ' + facetWords(term.facet).toLowerCase() + ', by its name.'"
+        [error]="fieldError('intoTermId')"
+      >
+        <pc-combobox
+          inputId="merge-target"
+          placeholder="Find a term"
+          [filterLocally]="false"
+          [options]="targetOptions()"
+          [value]="targetQuery()"
+          (valueChange)="targetQuery.set($event)"
+          [selected]="targetOption()"
+          (selectedChange)="chooseTarget($event)"
+        />
+      </pc-field>
+
+      @if (target(); as into) {
+        <pc-notice tone="warning">
+          Every recipe tagged <strong>{{ opening()?.name }}</strong> will be tagged
+          <strong>{{ into.name }}</strong> instead.
+          @if (hubAddress(into.facet, into.key); as address) {
+            Its page’s address will lead to {{ address }}, and its page’s words are not kept.
+          }
+          This can’t be undone.
+        </pc-notice>
+      }
+
+      @if (writeProblem() && !fieldError('intoTermId')) {
+        <pc-notice tone="error" role="alert">{{ writeMessage() }}</pc-notice>
+      }
+    </div>
+
+    <div pcDrawerActions class="pc-actions">
+      <button pcButton variant="secondary" type="button" (click)="leaveMerge()">Back</button>
+      <button
+        pcButton
+        variant="danger"
+        type="button"
+        [busy]="working() === 'merge'"
+        [attr.aria-disabled]="!target() || working() || null"
+        (click)="merge()"
+      >
+        {{ working() === 'merge' ? 'Merging…' : 'Merge for good' }}
+      </button>
+    </div>
+  </pc-drawer>
+}

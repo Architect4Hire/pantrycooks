@@ -1335,7 +1335,8 @@ namespace PantryCooks.Recipes.Domain.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MergedIntoId")
-                        .HasDatabaseName("IX_TaxonomyTerms_MergedInto");
+                        .HasDatabaseName("IX_TaxonomyTerms_MergedInto")
+                        .HasFilter("[MergedIntoId] IS NOT NULL");
 
                     b.HasIndex("Facet", "Key")
                         .IsUnique()

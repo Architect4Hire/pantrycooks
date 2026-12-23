@@ -1,0 +1,49 @@
+:host {
+  display: block;
+}
+
+.disclosure {
+  margin: 0;
+  color: var(--pc-text-muted);
+}
+
+.products {
+  display: grid;
+  gap: var(--pc-space-4);
+  margin: var(--pc-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.products a {
+  position: relative;
+  display: inline-block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A target a wet finger can hit, drawn over the line rather than around it, so the words under a name sit the same
+   distance below it however the name wraps. */
+.products a::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: 100%;
+  min-block-size: var(--pc-target-min);
+  transform: translateY(-50%);
+}
+
+.terms {
+  margin: var(--pc-space-1) 0 0;
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+/* A link on paper leads nowhere, and an article prints as it stands. */
+@media print {
+  :host {
+    display: none;
+  }
+}

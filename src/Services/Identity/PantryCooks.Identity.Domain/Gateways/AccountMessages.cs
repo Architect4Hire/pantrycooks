@@ -66,9 +66,6 @@ public sealed class AccountMessageOptions
 {
     public const string SectionName = "AccountMessages";
 
-    /// <summary>The Aspire resource, and connection string, of the mail server: <c>Endpoint=smtp://host:port</c>.</summary>
-    public const string ConnectionName = "mail";
-
     /// <summary>
     /// The site's public origin, where links in the email lead: the gateway's own address. The AppHost gives the
     /// local one; a deployment gives the public hostname.

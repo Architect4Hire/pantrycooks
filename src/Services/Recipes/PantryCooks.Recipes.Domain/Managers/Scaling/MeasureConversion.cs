@@ -1,3 +1,4 @@
+using PantryCooks.BuildingBlocks.Kitchen;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Recipes.Domain.Managers.Tags;
 
@@ -52,49 +53,23 @@ internal static class MeasureConversion
     /// <summary>The conversion rules' version, named on every read that asks for a system.</summary>
     public const string Version = "units-v1";
 
-    /// <summary>1 oz = 28.349523125 g exactly (NIST Handbook 44: 1 lb = 453.59237 g).</summary>
-    internal static readonly Exact GramsPerOunce = Exact.Of(45_359_237, 1_600_000);
+    /// <summary>1 oz in grams, exactly: the building block's (RP.5.3).</summary>
+    internal static readonly Exact GramsPerOunce = KitchenUnits.GramsPerOunce;
 
-    /// <summary>1 tsp = 4.92892159375 ml exactly (NIST Handbook 44: 1 gal = 231 cubic inches).</summary>
-    internal static readonly Exact MillilitresPerTeaspoon = Exact.Of(157_725_491, 32_000_000);
+    /// <summary>1 tsp in millilitres, exactly: the building block's (RP.5.3).</summary>
+    internal static readonly Exact MillilitresPerTeaspoon = KitchenUnits.MillilitresPerTeaspoon;
 
     /// <summary>¼ cup: below it, a volume stays in spoons in either system.</summary>
     private static readonly Exact QuarterCup = Exact.Whole(12);
-
-    private enum Family
-    {
-        UsVolume,
-        UsWeight,
-        MetricVolume,
-        MetricWeight,
-    }
-
-    /// <summary>Each measured unit's family and its size in the family's base unit (tsp, oz, ml, g).</summary>
-    private static readonly Dictionary<string, (Family Family, Exact Size)> Units = new(StringComparer.Ordinal)
-    {
-        ["tsp"] = (Family.UsVolume, Exact.Whole(1)),
-        ["tbsp"] = (Family.UsVolume, Exact.Whole(3)),
-        ["fl-oz"] = (Family.UsVolume, Exact.Whole(6)),
-        ["cup"] = (Family.UsVolume, Exact.Whole(48)),
-        ["pint"] = (Family.UsVolume, Exact.Whole(96)),
-        ["quart"] = (Family.UsVolume, Exact.Whole(192)),
-        ["gallon"] = (Family.UsVolume, Exact.Whole(768)),
-        ["oz"] = (Family.UsWeight, Exact.Whole(1)),
-        ["lb"] = (Family.UsWeight, Exact.Whole(16)),
-        ["ml"] = (Family.MetricVolume, Exact.Whole(1)),
-        ["l"] = (Family.MetricVolume, Exact.Whole(1000)),
-        ["g"] = (Family.MetricWeight, Exact.Whole(1)),
-        ["kg"] = (Family.MetricWeight, Exact.Whole(1000)),
-    };
 
     /// <summary>
     /// Whether a line in <paramref name="unitKey"/> is written in the other system from <paramref name="system"/>, so
     /// that showing it as written is worth saying. A spoon is in both; a count is in neither.
     /// </summary>
     public static bool IsOtherSystem(string? unitKey, string system) =>
-        unitKey is not null && Units.TryGetValue(unitKey, out var unit) && (system == MeasuringSystems.Metric
-            ? unit.Family is Family.UsWeight || (unit.Family is Family.UsVolume && unitKey is not ("tsp" or "tbsp"))
-            : unit.Family is Family.MetricWeight or Family.MetricVolume);
+        KitchenUnits.TryGet(unitKey, out var family, out _) && (system == MeasuringSystems.Metric
+            ? family is MeasureFamily.UsWeight || (family is MeasureFamily.UsVolume && unitKey is not ("tsp" or "tbsp"))
+            : family is MeasureFamily.MetricWeight or MeasureFamily.MetricVolume);
 
     /// <summary>The system a unit is written in, or null for a spoon or a count, which belong to both or neither.</summary>
     public static string? SystemOf(string? unitKey) =>
@@ -109,30 +84,30 @@ internal static class MeasureConversion
     /// </summary>
     public static Converted? Convert(string? unitKey, Exact low, Exact? high, string system, IngredientMeasureFacts? facts)
     {
-        if (unitKey is null || !Units.TryGetValue(unitKey, out var unit))
+        if (!KitchenUnits.TryGet(unitKey, out var family, out var size))
         {
             return null;
         }
 
-        Exact baseLow = low * unit.Size;
-        Exact? baseHigh = high is { } top ? top * unit.Size : null;
+        Exact baseLow = low * size;
+        Exact? baseHigh = high is { } top ? top * size : null;
 
-        return system == MeasuringSystems.Metric ? ToMetric(unitKey, unit.Family, baseLow, baseHigh, facts) : ToUs(unit.Family, baseLow, baseHigh, facts);
+        return system == MeasuringSystems.Metric ? ToMetric(unitKey!, family, baseLow, baseHigh, facts) : ToUs(family, baseLow, baseHigh, facts);
     }
 
-    private static Converted? ToMetric(string unitKey, Family family, Exact low, Exact? high, IngredientMeasureFacts? facts)
+    private static Converted? ToMetric(string unitKey, MeasureFamily family, Exact low, Exact? high, IngredientMeasureFacts? facts)
     {
         switch (family)
         {
-            case Family.UsWeight:
+            case MeasureFamily.UsWeight:
                 return new Converted("g", low * GramsPerOunce, high * GramsPerOunce);
 
-            case Family.UsVolume when low < QuarterCup:
+            case MeasureFamily.UsVolume when low < QuarterCup:
                 // A spoon amount stays a spoon. Written in spoons, it needs nothing; written in another US unit, it is
                 // said in spoons ("1 fl oz" is 2 tbsp), by the US ladder.
                 return unitKey is "tsp" or "tbsp" ? null : new Converted("tsp", low, high);
 
-            case Family.UsVolume:
+            case MeasureFamily.UsVolume:
                 var millilitres = low * MillilitresPerTeaspoon;
                 Exact? highMillilitres = high is { } top ? top * MillilitresPerTeaspoon : null;
 
@@ -150,14 +125,14 @@ internal static class MeasureConversion
         }
     }
 
-    private static Converted? ToUs(Family family, Exact low, Exact? high, IngredientMeasureFacts? facts)
+    private static Converted? ToUs(MeasureFamily family, Exact low, Exact? high, IngredientMeasureFacts? facts)
     {
         switch (family)
         {
-            case Family.MetricVolume:
+            case MeasureFamily.MetricVolume:
                 return new Converted("tsp", low / MillilitresPerTeaspoon, high / MillilitresPerTeaspoon);
 
-            case Family.MetricWeight:
+            case MeasureFamily.MetricWeight:
                 // A weight of an ingredient a recipe measures by the cup becomes cups; any other stays a weight.
                 if (facts?.Measure is not null && GramsPerMillilitre(facts.Density) is { } density)
                 {
@@ -175,15 +150,15 @@ internal static class MeasureConversion
     /// <summary>Grams per millilitre, exactly, from the density as Catalog's editor entered it; null when it has none.</summary>
     private static Exact? GramsPerMillilitre(DensityFact? density)
     {
-        if (density is null || !Units.TryGetValue(density.Unit, out var unit)
-            || unit.Family is not (Family.UsVolume or Family.MetricVolume)
+        if (density is null || !KitchenUnits.TryGet(density.Unit, out var family, out var size)
+            || !KitchenUnits.IsVolume(family)
             || Exact.FromDecimal(density.Grams) is not { IsZero: false } grams
             || Exact.FromDecimal(density.Amount) is not { IsZero: false } amount)
         {
             return null;
         }
 
-        var millilitres = unit.Family == Family.UsVolume ? unit.Size * MillilitresPerTeaspoon : unit.Size;
+        var millilitres = family == MeasureFamily.UsVolume ? size * MillilitresPerTeaspoon : size;
         return grams / (amount * millilitres);
     }
 }

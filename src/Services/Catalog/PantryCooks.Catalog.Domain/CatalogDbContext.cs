@@ -44,6 +44,9 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 
     internal DbSet<TaxonomyTermName> TaxonomyTermNames => Set<TaxonomyTermName>();
 
+    /// <summary>The landing copy of the hubs those terms have (RP.4.5).</summary>
+    internal DbSet<TaxonomyTermLanding> TaxonomyTermLandings => Set<TaxonomyTermLanding>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -66,6 +69,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         modelBuilder.ApplyConfiguration(new StarterImportConfiguration());
         modelBuilder.ApplyConfiguration(new TaxonomyTermConfiguration());
         modelBuilder.ApplyConfiguration(new TaxonomyTermNameConfiguration());
+        modelBuilder.ApplyConfiguration(new TaxonomyTermLandingConfiguration());
     }
 }
 

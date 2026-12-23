@@ -59,10 +59,12 @@ public sealed class RecipesApiFactory : WebApplicationFactory<Program>
             }
 
             // And the taxonomy backfill, because there is no Catalog to read; the projection is filled through the
-            // consumer's facade instead (ProjectTermAsync).
+            // consumer's facade instead (ProjectTermAsync). And the merge sweep (RP.4.5), which would read the one
+            // connection every request here shares, from another thread; TaxonomyMergeTests drives its pass directly.
             foreach (var hosted in services
                 .Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
-                    && descriptor.ImplementationType == typeof(TaxonomyBackfill))
+                    && (descriptor.ImplementationType == typeof(TaxonomyBackfill)
+                        || descriptor.ImplementationType == typeof(TaxonomyMergeSweep)))
                 .ToList())
             {
                 services.Remove(hosted);

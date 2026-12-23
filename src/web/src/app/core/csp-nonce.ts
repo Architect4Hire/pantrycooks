@@ -27,6 +27,11 @@ export interface PageRequestContext {
    */
   readonly editorialApiOrigin?: string | null;
   /**
+   * Where the SSR host reaches Commerce's public read of the affiliate links a recipe or an article shows (GR-09,
+   * RP.4.6), or null (`services__commerce-api__http__0`). A Commerce that did not answer costs the links, never the page.
+   */
+  readonly commerceApiOrigin?: string | null;
+  /**
    * The one origin every canonical URL is written on (`SSR_CANONICAL_ORIGIN`, from the AppHost's
    * `Seo:CanonicalOrigin`), or null where none is configured and a page uses the address it was asked on (RP.1.12,
    * PC-171).

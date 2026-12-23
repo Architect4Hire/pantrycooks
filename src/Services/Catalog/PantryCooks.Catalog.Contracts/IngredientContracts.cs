@@ -140,7 +140,8 @@ public sealed record IngredientWordV1(string Locale, string Form, string Kind);
 /// <paramref name="Allergens"/> and <paramref name="Diets"/> arrived with RP.1.9 as optional fields: a message without
 /// them (null) says nothing about them, which a consumer reads as nothing known. <paramref name="Measures"/> arrived
 /// with RP.2.2 the same way: null from an older producer, and always an object, its parts null when unknown, from a
-/// newer one. Aisle and nutrition links are not carried yet.
+/// newer one. <paramref name="Aisle"/> arrived with RP.5.4: the key of the aisle a shopping list puts it in, null when an
+/// editor has not placed it (which a list reads as "other"). Nutrition links are not carried yet.
 /// </para>
 /// <para>
 /// One word means one ingredient at most in Catalog at any instant, but a consumer applying two ingredients'
@@ -162,6 +163,10 @@ public sealed record IngredientWordV1(string Locale, string Form, string Kind);
 /// <param name="Allergens">Every allergen answered for it (RP.1.9); one not listed is not confirmed. Null from an older producer.</param>
 /// <param name="Diets">Every diet answered for it (RP.1.9); one not listed is not confirmed. Null from an older producer.</param>
 /// <param name="Measures">Its density and how a recipe measures it (RP.2.2). Null from an older producer.</param>
+/// <param name="Aisle">
+/// The aisle a shopping list puts it in (RP.5.4), one of <see cref="CatalogInternalRoutes.Aisles"/>' keys; null when it
+/// has none, from an older producer, and for a merged ingredient, whose survivor's aisle is the one that counts.
+/// </param>
 [IntegrationEvent("Catalog.IngredientChanged", 1)]
 public sealed record IngredientChangedV1(
     Guid IngredientId,
@@ -173,7 +178,8 @@ public sealed record IngredientChangedV1(
     IReadOnlyList<IngredientWordV1> Words,
     IReadOnlyList<IngredientAllergenV1>? Allergens = null,
     IReadOnlyList<IngredientDietV1>? Diets = null,
-    IngredientMeasuresV1? Measures = null) : IIntegrationEvent;
+    IngredientMeasuresV1? Measures = null,
+    string? Aisle = null) : IIntegrationEvent;
 
 /// <summary>One ingredient as the internal read answers it: the same facts <see cref="IngredientChangedV1"/> carries.</summary>
 public sealed record IngredientV1(
@@ -186,7 +192,17 @@ public sealed record IngredientV1(
     IReadOnlyList<IngredientWordV1> Words,
     IReadOnlyList<IngredientAllergenV1>? Allergens = null,
     IReadOnlyList<IngredientDietV1>? Diets = null,
-    IngredientMeasuresV1? Measures = null);
+    IngredientMeasuresV1? Measures = null,
+    string? Aisle = null);
+
+/// <summary>One aisle of a shop, as Catalog names it (RP.5.4).</summary>
+/// <param name="Key">"dairy-eggs": what an ingredient's <c>Aisle</c> names, chosen once and never changed.</param>
+/// <param name="Name">"Dairy and eggs", in the catalogue's default locale.</param>
+/// <param name="Position">Its place in the catalogue's own order, from 0; "other" is last.</param>
+public sealed record AisleV1(string Key, string Name, int Position);
+
+/// <summary>Every aisle Catalog knows, in its own order: the order a list uses when no store has another (RP.5.4).</summary>
+public sealed record AislesV1(IReadOnlyList<AisleV1> Aisles);
 
 /// <summary>One page of every ingredient Catalog holds, in key order.</summary>
 /// <param name="Ingredients">The ingredients on this page, in every state.</param>

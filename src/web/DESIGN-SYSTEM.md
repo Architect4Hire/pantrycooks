@@ -731,7 +731,7 @@ errors"). The page contract's `kitchen-part` and `badge` rules fail a feature th
 | `pc-timer-button` | A step's timer on tomato; emits `start`, `pause`, `resume` or `reset` by state; `duration` names a length that is not whole minutes | `idle`, `running`, `paused`, `done` (announced once, assertively) |
 | `pc-rating` | Stars: a read-out (`role="img"`, "4.8 out of 5") or a radio group | display; input with one radio per star |
 | `pc-token-chip` | An active filter with a 44px remove button ("Remove filter: chicken") | `include` (+, teal), `exclude` (−, tomato), `active` |
-| `pc-check-row` | A drawn checkbox line: quantity, words, a trailing status outside the label; in a ruled list its box takes the row's dot | unchecked, checked (struck through, dimmed, still announced), disabled; on paper its words alone |
+| `pc-check-row` | A drawn checkbox line: quantity, words, a trailing status outside the label, on a line of its own when there is no room beside the words — at the row's end there too with `trailing`, for a status that is controls; in a ruled list its box takes the row's dot | unchecked, checked (struck through, dimmed, still announced), disabled; on paper its words alone |
 | `pc-aisle-group` | A list's aisle: an uppercase name over its rows, a named group | — |
 | `pc-plan-day` | One day of a plan: day, projected meal, note | `today` (`aria-current="date"`, toned edge), `empty` (dashed) |
 | `pc-count-badge` | The header's count on `--pc-orange`, read with its button's name | hidden at 0, `99+` above `max` |
@@ -973,6 +973,27 @@ about the record, not the mark.
   `CP_GENERATED_LABELS` and nowhere else, so a change to them is made there once.
 - **Presentation only.** Neither part saves, accepts or discards anything, or decides when it shows. The feature
   takes the label away the moment the cook's own words replace the model's.
+
+### Affiliate links
+
+A link the site is paid for is `pc-affiliate-links`, in the application's `src/app/shared/affiliate-links/` rather than in
+the library, because it is about how this site is paid (GR-09, RP.4.6). It draws the disclosure and the links as one card:
+"We may earn a commission…" above them and "Affiliate link, <shop>" under each name, with the same words inside the link
+for a screen reader. Give it a `heading` on a page made of titled cards, and none inside prose, where it is an aside.
+
+It says nothing in colour, carries no price and no picture of a shop's, and stays off paper. The page contract's
+`affiliate-link` rule fails a template that writes `rel="sponsored"` or an "Affiliate link" label of its own.
+
+### Display ads
+
+`pc-ad-slot`, in `src/app/shared/ad-slot/`, is a labelled space and the frame that fills it (MN-01, RP.4.7). It sits straight
+in the page between cards, never in one, so an ad is never dressed as ours: a small muted "Advertisement" over a square-edged
+box, centred. The box is 300×250, or 728×90 where its column is 728px wide, and has that size before there is an ad, after it
+comes and if it never does. It is drawn on `--pc-surface-subtle` until then, with no skeleton: a shimmer would promise a
+reader something they are waiting for.
+
+The page contract's `ad-slot` rule fails an `<iframe>` anywhere else, an ad on another page, a third on one, and one inside a
+card, a sheet, a list or the rail.
 
 ### Fitting a form into the width it has
 

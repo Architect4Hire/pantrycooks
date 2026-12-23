@@ -1,0 +1,328 @@
+<pc-page-head
+  [heading]="list()?.name ?? 'Shopping list'"
+  [lede]="householdName() ? 'For ' + householdName() + '. Everybody in the household shares this list.' : ''"
+>
+  <a pcPageHeadBreadcrumb pcBackLink [routerLink]="['/households', slug]">{{ householdName() || 'Household' }}</a>
+</pc-page-head>
+
+<!-- Present before they have words, so what is said later is announced; one block, so silence takes one gap. -->
+<div>
+  <pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+  <div role="alert">
+    @if (refused()) {
+      <pc-notice tone="error">{{ refused() }}</pc-notice>
+    }
+  </div>
+</div>
+
+<!-- The list and the store it is shopped at are chosen above the list itself, so an empty list can be left, renamed
+     or deleted as readily as a full one (RP.5.5). -->
+@if (list(); as current) {
+  <div class="shop">
+    <span class="choice">
+      <span class="shop-label" aria-hidden="true">List</span>
+      <pc-menu-select
+        label="List"
+        [options]="listOptions()"
+        [value]="current.id"
+        [actions]="listActions()"
+        (selected)="chooseList($event)"
+        (actionChosen)="listAction($event)"
+      />
+    </span>
+    <span class="choice">
+      <span class="shop-label" aria-hidden="true">Shopping at</span>
+      <pc-menu-select
+        label="Shopping at"
+        [options]="storeOptions()"
+        [value]="current.store?.id ?? ''"
+        [actions]="storeActions()"
+        (selected)="chooseStore($event)"
+        (actionChosen)="storeAction($event)"
+      />
+    </span>
+  </div>
+
+  <!-- Anything at all goes on as typed (RP.5.6). Catalog's ingredients the words begin are offered as buttons, and only
+       pressing one makes the line that ingredient: nothing is matched for the cook. Above the list, so an empty list
+       takes its first thing here too. -->
+  <form class="add" novalidate (submit)="$event.preventDefault(); addTyped(null)">
+    <pc-field
+      label="Add to the list"
+      forId="typed-item"
+      hint="Anything at all: paper towels, dish soap, 2 packs of napkins."
+      [error]="addError()"
+    >
+      <span class="add-row">
+        <input
+          id="typed-item"
+          name="typed"
+          type="text"
+          autocomplete="off"
+          enterkeyhint="done"
+          [attr.maxlength]="typedLimit"
+          [ngModel]="typed()"
+          (ngModelChange)="onTyped($event)"
+        />
+        <button pcButton type="submit" [busy]="addBusy()" [attr.aria-disabled]="addBusy() || null">
+          <pc-icon name="plus" />
+          Add
+        </button>
+      </span>
+    </pc-field>
+
+    @if (matches().length > 0) {
+      <div class="matches" role="group" aria-labelledby="typed-matches">
+        <p id="typed-matches" class="matches-label pc-muted">
+          Or add it as an ingredient, in its aisle beside what recipes ask for:
+        </p>
+        <span class="matches-buttons">
+          @for (match of matches(); track match.key) {
+            <button
+              pcButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              [attr.data-ingredient]="match.key"
+              [attr.aria-disabled]="addBusy() || null"
+              (click)="addTyped(match)"
+            >
+              Add as {{ match.name }}
+            </button>
+          }
+        </span>
+      </div>
+    }
+  </form>
+}
+
+<pc-list-shell
+  heading="To buy"
+  [state]="listState()"
+  [errorMessage]="problem()?.title ?? 'This list could not be loaded.'"
+>
+  @if (problem()?.retry !== 'none') {
+    <button pcListShellErrorActions pcButton variant="secondary" size="sm" type="button" (click)="load()">
+      Try again
+    </button>
+  }
+
+  <pc-empty-state
+    pcListShellEmpty
+    variant="first-use"
+    illustration="basket"
+    title="Nothing on the list"
+    description="Type something above, or open a recipe and add its ingredients. Everybody in the household will see them here."
+  >
+    <a pcEmptyStateActions pcButton href="/search">Find a recipe</a>
+  </pc-empty-state>
+
+  @if (list(); as read) {
+    <p class="summary pc-muted">{{ summary() }}</p>
+    @for (group of groups(); track group.aisle.key) {
+      <pc-aisle-group [name]="group.aisle.name">
+        <ul pcRuledList class="lines">
+          @for (item of group.items; track item.key) {
+            @for (entry of item.entries; track place(entry)) {
+              <li [attr.data-entry]="place(entry)">
+                <pc-check-row
+                  [label]="words(item, entry)"
+                  [quantity]="amount(entry)"
+                  [checked]="entry.checked"
+                  [disabled]="isPending(entry)"
+                  [trailing]="true"
+                  (checkedChange)="check(entry, $event)"
+                >
+                  <span pcCheckRowStatus class="end">
+                    @if (entry.from.length === 1) {
+                      @if (entry.from[0].recipe; as from) {
+                        <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
+                      }
+                    } @else {
+                      <!-- A total: each recipe beside the amount it asked for, so nothing a recipe said is lost to it. -->
+                      <span class="sources">
+                        @for (source of entry.from; track source.lineId) {
+                          <!-- Spaced by the layout to the eye, and by words to a screen reader: "Pancakes 480 ml, Crepes 2 cups". -->
+                          <span class="source">
+                            @if (!$first) {
+                              <span class="pc-sr-only">, </span>
+                            }
+                            @if (source.recipe; as from) {
+                              <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
+                            }
+                            @if (source.amount) {
+                              <span class="pc-muted"> {{ source.amount }}</span>
+                            }
+                          </span>
+                        }
+                      </span>
+                    }
+                    <button
+                      pcButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="'Remove ' + words(item, entry)"
+                      [attr.aria-disabled]="isPending(entry) || null"
+                      (click)="remove(item, entry)"
+                    >
+                      <pc-icon name="trash" />
+                    </button>
+                  </span>
+                </pc-check-row>
+              </li>
+            }
+          }
+        </ul>
+      </pc-aisle-group>
+    }
+  }
+</pc-list-shell>
+
+<pc-drawer
+  [open]="draft() !== null"
+  [heading]="drawerHeading()"
+  description="The aisles in the order you walk them. The list follows it for everybody in the household while you shop here."
+  (closeRequested)="closeDrawer()"
+>
+  <form id="store-drawer" novalidate (submit)="$event.preventDefault(); saveStore()">
+    <div role="alert">
+      @if (draftProblem(); as problem) {
+        @if (!problem.fieldErrors['name']) {
+          <pc-notice tone="error">{{ problem.title }}</pc-notice>
+        }
+      }
+    </div>
+    <pc-field label="Name" forId="store-name" [required]="true" [error]="nameError()">
+      <input
+        id="store-name"
+        name="name"
+        type="text"
+        autocomplete="off"
+        [attr.maxlength]="nameLimit"
+        [ngModel]="draftName()"
+        (ngModelChange)="draftName.set($event)"
+      />
+    </pc-field>
+
+    <h3 class="order-heading" id="store-order-heading">Aisle order</h3>
+    <p class="pc-sr-only" role="status">{{ moved() }}</p>
+    <ol class="order" aria-labelledby="store-order-heading">
+      @for (aisle of draftOrder(); track aisle.key; let index = $index, first = $first, last = $last) {
+        <li class="place" [attr.data-aisle]="aisle.key">
+          <span class="place-number" aria-hidden="true">{{ index + 1 }}</span>
+          <span class="place-name">{{ aisle.name }}</span>
+          <button
+            pcButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            data-move="-1"
+            [attr.aria-label]="'Move ' + aisle.name + ' up'"
+            [disabled]="first || draftBusy()"
+            (click)="move(index, -1)"
+          >
+            <pc-icon name="chevron-up" />
+          </button>
+          <button
+            pcButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            data-move="1"
+            [attr.aria-label]="'Move ' + aisle.name + ' down'"
+            [disabled]="last || draftBusy()"
+            (click)="move(index, 1)"
+          >
+            <pc-icon name="chevron-down" />
+          </button>
+        </li>
+      }
+    </ol>
+
+    @if (draft()?.mode === 'edit') {
+      <div class="removal">
+        @if (confirmingRemoval()) {
+          <pc-notice tone="warning">
+            Take {{ drawerHeading() }} away? Its aisle order goes with it, and a list shopped there goes back to the
+            catalogue’s order.
+          </pc-notice>
+          <div class="removal-actions">
+            <button pcButton variant="secondary" size="sm" type="button" (click)="confirmingRemoval.set(false)">
+              Keep it
+            </button>
+            <button pcButton variant="danger" size="sm" type="button" [busy]="draftBusy()" (click)="removeStore()">
+              Take it away
+            </button>
+          </div>
+        } @else {
+          <button pcButton variant="text" size="sm" type="button" (click)="confirmingRemoval.set(true)">
+            Take this store away
+          </button>
+        }
+      </div>
+    }
+  </form>
+  <div pcDrawerActions>
+    <button pcButton variant="secondary" type="button" (click)="closeDrawer()">Cancel</button>
+    <button pcButton type="submit" form="store-drawer" [busy]="draftBusy()" [attr.aria-disabled]="draftBusy() || null">
+      {{ draftBusy() ? 'Saving…' : 'Save the order' }}
+    </button>
+  </div>
+</pc-drawer>
+
+<pc-drawer
+  [open]="listDraft() !== null"
+  [heading]="listDrawerHeading()"
+  [description]="
+    listDraft() === 'delete'
+      ? 'Everybody in the household loses it. This cannot be undone.'
+      : 'Everybody in the household sees it by this name.'
+  "
+  (closeRequested)="closeListDrawer()"
+>
+  <div role="alert">
+    @if (listProblem(); as problem) {
+      @if (!problem.fieldErrors['name']) {
+        <pc-notice tone="error">{{ problem.title }}</pc-notice>
+      }
+    }
+  </div>
+  @if (listDraft() === 'delete') {
+    <pc-notice tone="warning">{{ deleteWords() }}</pc-notice>
+  } @else {
+    <form id="list-drawer" novalidate (submit)="$event.preventDefault(); saveList()">
+      <pc-field label="Name" forId="list-name" [required]="true" [error]="listNameError()">
+        <input
+          id="list-name"
+          name="name"
+          type="text"
+          autocomplete="off"
+          [attr.maxlength]="listNameLimit"
+          [ngModel]="listName()"
+          (ngModelChange)="listName.set($event)"
+        />
+      </pc-field>
+    </form>
+  }
+  <div pcDrawerActions>
+    @if (listDraft() === 'delete') {
+      <button pcButton variant="secondary" type="button" (click)="closeListDrawer()">Keep it</button>
+      <button
+        pcButton
+        variant="danger"
+        type="button"
+        [busy]="listBusy()"
+        [attr.aria-disabled]="listBusy() || null"
+        (click)="deleteList()"
+      >
+        {{ listBusy() ? 'Deleting…' : 'Delete the list' }}
+      </button>
+    } @else {
+      <button pcButton variant="secondary" type="button" (click)="closeListDrawer()">Cancel</button>
+      <button pcButton type="submit" form="list-drawer" [busy]="listBusy()" [attr.aria-disabled]="listBusy() || null">
+        {{ listBusy() ? 'Saving…' : listDraft() === 'new' ? 'Make the list' : 'Save the name' }}
+      </button>
+    }
+  </div>
+</pc-drawer>

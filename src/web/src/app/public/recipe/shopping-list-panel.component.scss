@@ -1,0 +1,17 @@
+.state,
+.form,
+.lines {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.words {
+  margin: 0;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}

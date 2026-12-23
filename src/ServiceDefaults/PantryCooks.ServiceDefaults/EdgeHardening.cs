@@ -102,8 +102,13 @@ public static class EdgeHardening
     /// The security headers for a host that returns PantryCooks' documents: <see cref="DocumentContentSecurityPolicyFor"/>
     /// with this response's <see cref="DocumentNonce"/>. Put a <c>UseDocumentNonce…</c> middleware ahead of it.
     /// </summary>
-    public static WebApplication UseDocumentSecurityHeaders(this WebApplication app) =>
-        app.UseSecurityHeaders(context => DocumentContentSecurityPolicyFor(DocumentNonce.For(context)));
+    /// <param name="app">The host.</param>
+    /// <param name="frameOrigin">
+    /// The one origin a given response's document may frame, or null for none. The gateway names the ad frame's for a
+    /// public page (MN-01, RP.4.7); every other document frames nothing.
+    /// </param>
+    public static WebApplication UseDocumentSecurityHeaders(this WebApplication app, Func<HttpContext, string?>? frameOrigin = null) =>
+        app.UseSecurityHeaders(context => DocumentContentSecurityPolicyFor(DocumentNonce.For(context), frameOrigin?.Invoke(context)));
 
     /// <summary>
     /// Adds baseline browser security headers to every response, with a policy chosen per response, and HSTS
@@ -152,7 +157,7 @@ public static class EdgeHardening
     /// CSP for the hosts that return PantryCooks' own documents — the SSR host's public pages and the signed-in
     /// bundle — with this response's nonce (<see cref="DocumentNonce"/>). One origin serves everything through the
     /// gateway, so every source is <c>'self'</c>; Fredoka and DM Sans are self-hosted (RP.0.4), so no font host is
-    /// named. Revisited when ads and embedded video land (MN-01, ED-03).
+    /// named. Embedded video (ED-03) revisits it.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -166,8 +171,14 @@ public static class EdgeHardening
     /// width — which hydration does not write again. An attribute holds declarations for one element and no
     /// selectors, so it cannot read the page the way an injected style element can.
     /// </para>
+    /// <para>
+    /// A display ad is a frame from <paramref name="frameOrigin"/> (MN-01, RP.4.7, PC-404), so an ad network's script runs
+    /// in a document of its own and <c>script-src</c> names nobody but us. Without one, nothing at all may be framed.
+    /// </para>
     /// </remarks>
-    public static string DocumentContentSecurityPolicyFor(string nonce)
+    /// <param name="nonce">This response's nonce.</param>
+    /// <param name="frameOrigin">The one origin the document may frame, or null for none.</param>
+    public static string DocumentContentSecurityPolicyFor(string nonce, string? frameOrigin = null)
     {
         if (!DocumentNonce.IsWellFormed(nonce))
         {
@@ -182,6 +193,7 @@ public static class EdgeHardening
             + "font-src 'self'; "
             + "img-src 'self' data: blob:; "
             + "connect-src 'self'; "
+            + $"frame-src {frameOrigin ?? "'none'"}; "
             + "object-src 'none'; "
             + "frame-ancestors 'none'; "
             + "base-uri 'self'; "

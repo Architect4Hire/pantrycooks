@@ -133,5 +133,8 @@ internal sealed class IngredientEvents(CatalogDbContext context, IOutbox outbox)
             ? new IngredientMeasuresV1(null, null)
             : new IngredientMeasuresV1(
                 density is null ? null : new IngredientDensityV1(density.Grams, density.Amount, density.UnitKey, density.GramsPerMillilitre),
-                ingredient.Measure));
+                ingredient.Measure),
+
+        // Where a shopping list puts it (RP.5.4). A merged ingredient's aisle is its survivor's.
+        ingredient.Status == IngredientStatuses.Merged ? null : ingredient.AisleKey);
 }

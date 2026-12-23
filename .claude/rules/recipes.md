@@ -93,13 +93,18 @@ structured, traceable and stable.
   the family schema's, and a test holds them to it (PC-121).
 - Difficulty is `easy`, `medium` or `hard` (PC-125).
 - Taxonomy (cuisine, course, meal type, occasion, season, main ingredient, technique, equipment) comes from managed
-  terms only; no free-text tags. The terms are **Catalog's** (RP.4.5's editors change them there); Recipes keeps a
+  terms only; no free-text tags. The terms are **Catalog's**, and its editors change them there (RP.4.5); Recipes keeps a
   projection of them from `Catalog.TaxonomyTermChanged.v1`, backfilled from Catalog's internal read each time it
   starts, and stores a recipe's terms as Catalog's term ids in its editor's order (RP.1.6,
   `rp-1-6-recipe-taxonomy.md`, PC-127, PC-129, PC-130). An editor names a term by its key, at most ten to a facet. A
   save replaces the terms; a retired term the recipe already has may be kept, never added, and a visitor is never
   shown one (PC-131, PC-132). A main ingredient is a label to browse by, never a canonical ingredient: nothing about
   allergens or a pantry is decided from it.
+- A term **merged** into another names its survivor on the event, and `TaxonomyMergeSweep` moves every recipe that names
+  it, in any state, to the survivor — once, in the earlier place — and publishes the public ones again (RP.4.5,
+  `rp-4-5-taxonomy-manager.md`, PC-392). The recipes that still name a merged term are the whole of the work: there is
+  no queue to lose. A save that sends a merged key is written with the survivor, so no form can put the old term back.
+  The editor's version of a recipe is not moved by it.
 - Slugs are unique and stable; a rename keeps the old slug as a redirect. Every slug a recipe has ever had is a row
   (`RecipeSlugs`), uniqueness is over all of them, and a read by a retired slug answers the recipe with
   `redirectedFromSlug` set, which is what the page turns into a 301 (RP.1.2, `rp-1-2-recipe-core.md`, PC-98, PC-99).
@@ -116,9 +121,11 @@ structured, traceable and stable.
 
 - Domain code performs arithmetic with rational-friendly values and one versioned rounding table, so web, SSR and apps
   agree. Countable items never become fractions below a sensible minimum ("0.33 eggs" is a defect). The table is
-  `Managers/Scaling/KitchenRounding` (`kitchen-v2` since RP.2.2, PC-237), named on every scaled read; a change to a
-  figure is a new version, and `Scaling/Fixtures/seed-recipes-scaled.json` shows what it moved (RP.2.1,
-  `rp-2-1-scale-servings.md`, PC-227).
+  `KitchenRounding` (`kitchen-v2` since RP.2.2, PC-237), named on every scaled read; a change to a figure is a new
+  version, and `Scaling/Fixtures/seed-recipes-scaled.json` shows what it moved (RP.2.1, `rp-2-1-scale-servings.md`,
+  PC-227). It lives, with the exact fractions, the unit sizes and the count wording, in the building block
+  `PantryCooks.BuildingBlocks.Kitchen`, because a shopping list adds amounts up with the same table (RP.5.3, PC-421);
+  what is about a recipe — densities, how an ingredient is measured, which lines may be scaled — stays in Recipes.
 - A scaled read is the public read with `?servings=` (1–100): each line carries `scaled`, the measure it begins with
   rewritten and the rest of the author's words kept; its `text` and `structure` stay as written, and so do the method,
   the times and the yield (PC-229, PC-231). Only a trusted line is scaled (PC-145); a line with an amount left alone

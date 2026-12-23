@@ -35,7 +35,10 @@ import { injectPublicOrigin } from '../../core/public-origin';
 import { CheckOff } from '../../core/cooking/check-off';
 import { CookingPlatform } from '../../core/cooking/cooking-platform';
 import { StepTimers, TimerTarget } from '../../core/cooking/step-timers';
+import { AdSlot } from '../../models/ad.models';
 import { AllergenState, DietState, MeasuringSystem, Recipe, RecipeStep } from '../../models/recipe.models';
+import { AdSlotComponent } from '../../shared/ad-slot/ad-slot.component';
+import { AffiliateLinksComponent } from '../../shared/affiliate-links/affiliate-links.component';
 import { IngredientChecklistComponent } from '../../shared/cooking/ingredient-checklist.component';
 import { TimersTrayComponent } from '../../shared/cooking/timers-tray.component';
 import { PreferencesApiService } from '../../services/preferences-api.service';
@@ -43,6 +46,7 @@ import { MAX_SERVINGS, MIN_SERVINGS, RecipesApiService, unitsParam } from '../..
 import { SessionService } from '../../services/session.service';
 import { KitchenPanelComponent } from './kitchen-panel.component';
 import { RecipeBoxPanelComponent } from './recipe-box-panel.component';
+import { ShoppingListPanelComponent } from './shopping-list-panel.component';
 import { MadeItPanelComponent } from './made-it-panel.component';
 import { RecipeMadeItsComponent } from './recipe-made-its.component';
 import { RecipeReviewsComponent } from './recipe-reviews.component';
@@ -123,10 +127,13 @@ const DIET_ORDER: readonly DietState[] = ['suitable', 'not-confirmed', 'not-suit
     PcSheetComponent,
     PcTimerButtonComponent,
     PcTopicCardComponent,
+    AdSlotComponent,
+    AffiliateLinksComponent,
     IngredientChecklistComponent,
     TimersTrayComponent,
     KitchenPanelComponent,
     RecipeBoxPanelComponent,
+    ShoppingListPanelComponent,
     MadeItPanelComponent,
     RecipeMadeItsComponent,
     RecipeReviewsComponent,
@@ -187,6 +194,10 @@ export class RecipePageComponent {
   protected readonly shownSystem = computed<MeasuringSystem>(() => this.shown()?.units.asked ?? this.writtenSystem());
   /** The system on the toggle: the one asked for, ahead of the amounts while they are on their way. */
   protected readonly system = linkedSignal<MeasuringSystem>(() => this.shownSystem());
+  /** Every ingredient line as it is on screen, in order: what the shopping list panel offers (RP.5.2). */
+  protected readonly shownLines = computed(() =>
+    (this.shown()?.ingredientGroups ?? []).flatMap((group) => group.lines),
+  );
   /** Whether the amounts on screen were converted into the other system. */
   protected readonly converted = computed(() => this.shownSystem() !== this.writtenSystem());
   protected readonly systems: readonly PcSegmentedOption[] = [
@@ -283,6 +294,18 @@ export class RecipePageComponent {
     const page = this.page();
     return page.kind === 'ready' ? page.madeIts : null;
   });
+
+  /** The affiliate links for what the recipe uses (GR-09, RP.4.6); none draws no card. */
+  protected readonly affiliates = computed(() => {
+    const page = this.page();
+    return page.kind === 'ready' ? page.affiliates : [];
+  });
+
+  /** The ad slot for one place in this page, or none: the server says which there are (MN-01, RP.4.7). */
+  protected ad(key: string): AdSlot | null {
+    const page = this.page();
+    return page.kind === 'ready' ? (page.ads.find((slot) => slot.key === key) ?? null) : null;
+  }
 
   protected readonly readAt = computed(() => {
     const page = this.page();

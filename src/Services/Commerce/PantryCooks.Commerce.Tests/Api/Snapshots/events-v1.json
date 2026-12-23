@@ -1,0 +1,21 @@
+[
+  {
+    "eventType": "Commerce.AccountDataErased.v1",
+    "kind": "event",
+    "destination": "commerce-events",
+    "type": "PantryCooks.Commerce.Contracts.AccountDataErasedV1",
+    "ordered": false,
+    "fields": [
+      {
+        "name": "accountId",
+        "type": "String",
+        "nullable": false
+      },
+      {
+        "name": "erasedAt",
+        "type": "DateTimeOffset",
+        "nullable": false
+      }
+    ]
+  }
+]

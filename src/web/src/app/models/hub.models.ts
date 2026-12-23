@@ -72,9 +72,8 @@ export interface RecipeHub {
   /** The other hubs of the same kind, the biggest first. */
   readonly siblings: readonly HubSummary[];
   /**
-   * The key that was asked for, when it was a term an editor has merged into this one and this is the survivor's hub
-   * (AD-04, RP.4.5); null for a hub read by its own key. The page turns it into a 301 to `key`, as a recipe's retired
-   * slug is turned into one (PC-99).
+   * The key that was asked for, when its term has been merged into this one (AD-04, RP.4.5), and null otherwise. The
+   * resolver turns it into a 301; no page ever draws it.
    */
   readonly redirectedFromKey: string | null;
 }
@@ -155,7 +154,8 @@ export function decodeRecipeHub(value: unknown): RecipeHub | null {
   const recipes = list(r['recipes'], decodeSearchResult);
   const siblings = list(r['siblings'], summary);
   const redirectedFromKey = orNull(r['redirectedFromKey']);
-  if (!paragraphs || !counted || !recipes || !siblings || !textOrNull(redirectedFromKey)) return null;
+  if (!textOrNull(redirectedFromKey)) return null;
+  if (!paragraphs || !counted || !recipes || !siblings) return null;
 
   return {
     kind: r['kind'],

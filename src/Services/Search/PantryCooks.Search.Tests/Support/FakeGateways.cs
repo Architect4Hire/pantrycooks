@@ -230,5 +230,5 @@ public sealed class FakeCatalogReference : ICatalogReferenceGateway
 
     Task<IReadOnlyList<TermUpdate>> ICatalogReferenceGateway.ListTermsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<TermUpdate>>(
-            [.. Terms.Select(term => TermUpdate.From(term.TermId, term.Facet, term.Key, term.State, term.Version, term.Names))]);
+            [.. Terms.Select(term => TermUpdate.From(term.TermId, term.Facet, term.Key, term.State, term.Version, term.Names, term.MergedIntoId, term.Landing))]);
 }

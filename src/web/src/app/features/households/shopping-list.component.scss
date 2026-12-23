@@ -1,0 +1,145 @@
+.summary {
+  margin: 0 0 var(--pc-space-3);
+}
+
+/* The store the list is being shopped at, named in words beside its menu. */
+.shop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2) var(--pc-space-5);
+  margin-block-end: var(--pc-space-3);
+}
+
+/* A label and its menu wrap together, so "Shopping at" never ends a line its menu starts the next. */
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+}
+
+.shop-label {
+  color: var(--pc-text-muted);
+  font-size: var(--pc-font-size-sm);
+}
+
+/* What the cook types: the field takes the line's room up to its measure, the button stays beside it. */
+.add {
+  margin-block-end: var(--pc-space-4);
+}
+
+.add-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--pc-space-2);
+  max-inline-size: var(--pc-measure-field);
+}
+
+.add-row input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.add-row button {
+  flex: none;
+}
+
+/* The ingredients offered for the words, each one press; they wrap rather than run off a phone. */
+.matches {
+  margin-block-start: var(--pc-space-2);
+}
+
+.matches-label {
+  margin: 0 0 var(--pc-space-2);
+  font-size: var(--pc-font-size-sm);
+}
+
+.matches-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+}
+
+pc-aisle-group + pc-aisle-group {
+  display: block;
+  margin-block-start: var(--pc-space-5);
+}
+
+/* The drawer's aisle order: a numbered row each, its two buttons at its end. */
+.order-heading {
+  margin: var(--pc-space-5) 0 var(--pc-space-2);
+  font-size: var(--pc-font-size-md);
+}
+
+.order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  min-block-size: var(--pc-target-min);
+  border-block-end: 1px dashed var(--pc-border);
+}
+
+.place-number {
+  min-inline-size: 1.75rem;
+  color: var(--pc-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.place-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.removal {
+  margin-block-start: var(--pc-space-5);
+}
+
+.removal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin-block-start: var(--pc-space-2);
+}
+
+/* The recipe a line came from and its removal, at the row's end; the recipe gives way first on a narrow screen. A total's
+   recipes, each with its own amount, wrap among themselves before they push the removal off the line. */
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  min-width: 0;
+}
+
+/* An inline block, so a long recipe name ends in an ellipsis rather than mid-letter; its line is the 44px target. */
+.from {
+  display: inline-block;
+  vertical-align: middle;
+  min-block-size: 2.75rem;
+  line-height: 2.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 12rem;
+  font-size: var(--pc-font-size-sm);
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--pc-space-3);
+  min-width: 0;
+}
+
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+  min-width: 0;
+  font-size: var(--pc-font-size-sm);
+}

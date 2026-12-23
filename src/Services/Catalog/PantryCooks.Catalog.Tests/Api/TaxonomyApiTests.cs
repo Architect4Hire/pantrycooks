@@ -8,7 +8,7 @@ using PantryCooks.Catalog.Tests.Support;
 namespace PantryCooks.Catalog.Tests.Api;
 
 /// <summary>
-/// The taxonomy's two routes over HTTP (RP.1.6): the public read anyone may make, and the internal read only a
+/// The taxonomy's two reads over HTTP (RP.1.6): the public read anyone may make, and the internal read only a
 /// service may — answered in the shape Catalog's own typed client reads, since that client is what Recipes calls.
 /// </summary>
 public sealed class TaxonomyApiTests(CatalogApiFactory api) : IClassFixture<CatalogApiFactory>
@@ -57,8 +57,15 @@ public sealed class TaxonomyApiTests(CatalogApiFactory api) : IClassFixture<Cata
         var italian = terms.Terms.Single(term => term is { Facet: TaxonomyFacets.Cuisine, Key: "italian" });
         Assert.NotEqual(Guid.Empty, italian.TermId);
         Assert.Equal(TaxonomyTermStates.Active, italian.State);
-        Assert.Equal(1, italian.Version);
+
+        // Created, and then given its hub's words (RP.4.5), which the read carries for a service filling its copy.
+        Assert.Equal(2, italian.Version);
         Assert.Equal(new TaxonomyTermNameV1(TaxonomyLocales.Default, "Italian"), Assert.Single(italian.Names));
+        Assert.Null(italian.MergedIntoId);
+        var landing = Assert.Single(italian.Landing!);
+        Assert.Equal(TaxonomyLocales.Default, landing.Locale);
+        Assert.NotEmpty(landing.Lede);
+        Assert.NotEmpty(landing.Paragraphs);
     }
 
     [Fact]

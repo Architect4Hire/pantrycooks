@@ -1,13 +1,7 @@
 import { PcStatusPillTone } from '@pantry-cooks/ui';
 
 import { Problem } from '../../../models/account.models';
-import {
-  AllergenSource,
-  AllergenStatus,
-  DietStatus,
-  IngredientStatus,
-  TaxonomyTermState,
-} from '../../../models/catalog.models';
+import { AllergenSource, AllergenStatus, DietStatus, IngredientStatus } from '../../../models/catalog.models';
 
 /** The catalogue pages' words for the server's states. The states themselves are the server's. */
 export function statusLabel(status: IngredientStatus): string {
@@ -16,15 +10,6 @@ export function statusLabel(status: IngredientStatus): string {
 
 export function statusTone(status: IngredientStatus): PcStatusPillTone {
   return status === 'active' ? 'success' : status === 'retired' ? 'stale' : 'neutral';
-}
-
-/** The same for a managed taxonomy term's states (AD-04, RP.4.5). */
-export function termStateLabel(state: TaxonomyTermState): string {
-  return state === 'active' ? 'Active' : state === 'retired' ? 'Retired' : 'Merged';
-}
-
-export function termStateTone(state: TaxonomyTermState): PcStatusPillTone {
-  return state === 'active' ? 'success' : state === 'retired' ? 'stale' : 'neutral';
 }
 
 export const ALLERGEN_STATUS_WORDS: Readonly<Record<AllergenStatus | 'not-confirmed', string>> = {

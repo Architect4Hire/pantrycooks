@@ -4,7 +4,7 @@ import { ActivatedRouteSnapshot, RedirectCommand, ResolveFn, Router } from '@ang
 
 import { RecipeHub, hubPath } from '../../models/hub.models';
 import { HubApiService } from '../../services/hub-api.service';
-import { UNAVAILABLE_RETRY_AFTER_SECONDS } from '../recipe/recipe-page.resolver';
+import { REDIRECT_STATUSES, UNAVAILABLE_RETRY_AFTER_SECONDS } from '../recipe/recipe-page.resolver';
 
 /** What a hub page shows: the hub, or why there is none. */
 export type HubOutcome =
@@ -22,9 +22,6 @@ export function hubKindOf(route: ActivatedRouteSnapshot): string {
 
 const key = (kind: string, term: string) => makeStateKey<HubOutcome>(`pc-hub-page:${kind}/${term}`);
 
-/** A status the server has already set for a redirect, which this resolver's own answer must not overwrite. */
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-
 /**
  * Reads the hub before the page renders, so the server's HTML holds its copy and its recipes and the page reads with
  * JavaScript off (`.claude/rules/seo-ssr.md`). The server hands its outcome to the browser through `TransferState`,
@@ -34,10 +31,9 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * crawler comes back to a hub rather than dropping it. A hub that has no recipes yet is neither: it is a 200 that
  * asks not to be indexed, which the answer's `indexable` says (PC-215).
  *
- * A key an editor has **merged** into another is a **301** to the survivor's hub (AD-04, RP.4.5): Search answers it
- * with `redirectedFromKey`, and the response takes the status before the router redirects, exactly as a recipe's
- * retired slug does (PC-99). So a link to a category that was tidied away never breaks, and there is still one
- * address per hub. A *retired* term is not a move and stays a 404.
+ * A category whose term an editor has merged into another is a **301** to the one that stands for it (AD-04, RP.4.5,
+ * PC-393), so a link or a search result that names the old address goes on working. In the browser it is the same
+ * move, made by the router in place of the old address.
  */
 export const hubPageResolver: ResolveFn<HubOutcome> = async (route) => {
   const kindAsked = hubKindOf(route);
@@ -61,14 +57,12 @@ export const hubPageResolver: ResolveFn<HubOutcome> = async (route) => {
   }
 
   if (outcome.kind === 'ready' && outcome.hub.redirectedFromKey !== null) {
-    // The router navigates to the survivor's address next and this resolver runs again for it: leave it the hub in
-    // hand, so Search is read once, and leave the status alone there, so the response stays a 301.
-    transfer.set(key(outcome.hub.kind, outcome.hub.key), {
-      kind: 'ready',
-      hub: { ...outcome.hub, redirectedFromKey: null },
-    });
+    // The router goes to the survivor's address next and this resolver runs again for it: it is left the hub in hand,
+    // so Search is read once, and the status alone there, so the response stays a 301.
+    const { hub } = outcome;
+    transfer.set(key(kindAsked, hub.key), { kind: 'ready', hub: { ...hub, redirectedFromKey: null } });
     if (response) response.status = 301;
-    return new RedirectCommand(router.parseUrl(hubPath(outcome.hub.kind, outcome.hub.key)), { replaceUrl: true });
+    return new RedirectCommand(router.parseUrl(hubPath(kindAsked, hub.key)), { replaceUrl: true });
   }
 
   if (server) transfer.set(state, outcome);

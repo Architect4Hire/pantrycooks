@@ -1,0 +1,26 @@
+.household {
+  display: grid;
+  justify-items: start;
+  gap: var(--pc-space-2);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--pc-font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.name a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.people {
+  margin: 0;
+}
+
+.form {
+  display: grid;
+  gap: var(--pc-space-4);
+}

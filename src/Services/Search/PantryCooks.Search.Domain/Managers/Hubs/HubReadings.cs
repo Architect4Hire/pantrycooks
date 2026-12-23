@@ -3,6 +3,17 @@ using PantryCooks.BuildingBlocks.Time;
 
 namespace PantryCooks.Search.Domain.Managers.Hubs;
 
+/// <summary>One hub's words: the sentence under its title, and the paragraphs of its "About" section.</summary>
+/// <param name="Lede">One sentence, under the title and in the page's description.</param>
+/// <param name="Paragraphs">What the hub is, in prose. Never a list of the recipes: the grid below it is that.</param>
+public sealed record HubWords(string Lede, IReadOnlyList<string> Paragraphs);
+
+/// <summary>The offered term a hub's address names (RP.4.5), read on every request rather than held.</summary>
+/// <param name="Key">Its own key, which is not the one asked for when that term was merged into it.</param>
+/// <param name="Name">Its words, or null where Catalog has named it in no locale Search holds.</param>
+/// <param name="Words">The copy its editors wrote, or null when nobody has.</param>
+internal sealed record HubTerm(string Key, string? Name, HubWords? Words);
+
 /// <summary>One term's hub, as the counting read answers it.</summary>
 /// <param name="Facet">Catalog's taxonomy facet.</param>
 /// <param name="Key">Its key within that facet.</param>
@@ -11,11 +22,6 @@ namespace PantryCooks.Search.Domain.Managers.Hubs;
 /// <param name="Tested">How many of those the test kitchen has tested.</param>
 /// <param name="Quick">How many have a total time within the quick threshold.</param>
 /// <param name="LastModified">When one of them last changed, or null when none carries it.</param>
-/// <param name="Words">
-/// The landing copy an editor wrote for this term in Catalog's taxonomy manager (AD-04, RP.4.5), or null where
-/// nobody has written any — in which case the hub falls back to <see cref="HubCopy"/>'s written words and then to the
-/// composed ones (PC-213, PC-214).
-/// </param>
 public sealed record HubCount(
     string Facet,
     string Key,
@@ -23,8 +29,7 @@ public sealed record HubCount(
     int Recipes,
     int Tested,
     int Quick,
-    DateTimeOffset? LastModified,
-    HubWords? Words = null);
+    DateTimeOffset? LastModified);
 
 /// <summary>
 /// Every hub's figures, held for a moment between requests (RP.1.18, PC-212), as the taxonomy facets' values are

@@ -66,4 +66,10 @@ internal sealed class TaxonomyFacetValues(IClock clock)
 }
 
 /// <summary>One active taxonomy term a facet offers: its facet, its key and the words Catalog gave it.</summary>
-internal sealed record TaxonomyFacetValue(string Facet, string Key, string? Name);
+/// <param name="Facet">Catalog's taxonomy facet.</param>
+/// <param name="Key">Its key.</param>
+/// <param name="Name">Its words, or null where Catalog has named it in no locale Search holds.</param>
+/// <param name="FormerKeys">
+/// The keys of the terms merged into it (RP.4.5): a search that still names one means this.
+/// </param>
+internal sealed record TaxonomyFacetValue(string Facet, string Key, string? Name, IReadOnlyList<string> FormerKeys);

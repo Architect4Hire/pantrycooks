@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Commerce service's domain: affiliate links for equipment and specialty ingredients (GR-09, RP.4.6), and the
+    projection of Catalog's equipment and ingredients they are for; display-ad slots (MN-01, RP.4.7). Grocery partners, sponsored
+    placements and premium arrive with their own prompts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\PantryCooks.Commerce.Contracts\PantryCooks.Commerce.Contracts.csproj" />
+
+    <!-- Catalog's ingredient and taxonomy events and their typed client; only Catalog's Contracts crosses. -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Commerce.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Commerce.Tests" />
+  </ItemGroup>
+
+</Project>

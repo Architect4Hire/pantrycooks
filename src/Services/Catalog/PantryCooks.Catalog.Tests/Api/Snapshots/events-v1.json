@@ -166,6 +166,11 @@
             "nullable": true
           }
         ]
+      },
+      {
+        "name": "aisle",
+        "type": "String",
+        "nullable": true
       }
     ]
   },
@@ -215,16 +220,6 @@
             "name": "name",
             "type": "String",
             "nullable": false
-          },
-          {
-            "name": "lede",
-            "type": "String",
-            "nullable": true
-          },
-          {
-            "name": "paragraphs",
-            "type": "IReadOnlyList\u003CString\u003E",
-            "nullable": true
           }
         ]
       },
@@ -232,6 +227,28 @@
         "name": "mergedIntoId",
         "type": "Guid",
         "nullable": true
+      },
+      {
+        "name": "landing",
+        "type": "IReadOnlyList\u003CTaxonomyTermLandingV1\u003E",
+        "nullable": true,
+        "fields": [
+          {
+            "name": "locale",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "lede",
+            "type": "String",
+            "nullable": false
+          },
+          {
+            "name": "paragraphs",
+            "type": "IReadOnlyList\u003CString\u003E",
+            "nullable": false
+          }
+        ]
       }
     ]
   }

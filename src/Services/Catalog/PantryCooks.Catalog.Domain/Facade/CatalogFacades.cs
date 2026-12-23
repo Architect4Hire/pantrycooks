@@ -28,6 +28,9 @@ public interface ICatalogFacade
     /// </summary>
     Task<IngredientsPageV1> IngredientsForServicesAsync(string? afterKey, CancellationToken cancellationToken);
 
+    /// <summary>Every aisle, in the catalogue's order, for another service's projection (RP.5.4).</summary>
+    AislesV1 AislesForServices();
+
     OperationResult<CatalogReferenceServiceModel> Reference(string? locale);
 }
 
@@ -70,9 +73,9 @@ public interface ITaxonomyFacade
 }
 
 /// <summary>
-/// The taxonomy manager's boundary (<c>/api/v1/admin/catalog/taxonomy</c>, AD-04, RP.4.5). The route policy admits
-/// the <c>Editor</c> platform role only, as the ingredients' does (PC-58); nothing here takes an account from the
-/// request. There is no delete: a term in use is retired, or merged into the one it duplicates.
+/// The taxonomy editors' boundary (<c>/api/v1/admin/catalog/taxonomy</c>, AD-04, RP.4.5): create, rename, write a hub's
+/// copy, retire, reinstate and merge. The route policy admits the <c>Editor</c> platform role only, as the
+/// ingredients' does (PC-58); nothing here takes an account from the request.
 /// </summary>
 public interface ITaxonomyAdminFacade
 {
@@ -81,23 +84,16 @@ public interface ITaxonomyAdminFacade
 
     Task<OperationResult<AdminTaxonomyTermServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(
-        CreateTaxonomyTermViewModel input, CancellationToken cancellationToken);
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(CreateTaxonomyTermViewModel input, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(
-        Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken);
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> RetireAsync(
-        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken);
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> RetireAsync(Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> ReinstateAsync(
-        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken);
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> ReinstateAsync(Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(
-        Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken);
-
-    /// <summary>What the manager may name and how far it may go: the facets, the states, the locales and the lengths.</summary>
-    TaxonomyReferenceServiceModel Reference();
+    /// <summary>Merges the term into another of its facet, for good; answers the one that is left.</summary>
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken);
 }
 
 /// <summary>Loads the embedded starter catalogue and starter taxonomy, each once per version. Called by the Api's startup job.</summary>
@@ -108,6 +104,12 @@ public interface IStarterCatalogueFacade
 
     /// <summary>The starter taxonomy (RP.1.6): true when this call loaded it; false when it was already loaded.</summary>
     Task<bool> ImportStarterTaxonomyAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The starter hubs' landing copy (RP.4.5), after the starter taxonomy: true when this call loaded it; false when
+    /// it was already loaded.
+    /// </summary>
+    Task<bool> ImportStarterHubCopyAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// The starter diet review (RP.1.9), after the starter catalogue: true when this call loaded it; false when it was
@@ -153,6 +155,8 @@ internal sealed class CatalogFacade(ICatalogLookupBusiness business, IAnalyticsL
 
     public Task<IngredientsPageV1> IngredientsForServicesAsync(string? afterKey, CancellationToken cancellationToken) =>
         business.PageForServicesAsync(afterKey, cancellationToken);
+
+    public AislesV1 AislesForServices() => business.AislesForServices();
 }
 
 internal sealed class IngredientAdminFacade(IIngredientAdminBusiness business) : IIngredientAdminFacade
@@ -197,27 +201,20 @@ internal sealed class TaxonomyAdminFacade(ITaxonomyAdminBusiness business) : ITa
     public Task<OperationResult<AdminTaxonomyTermServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         business.GetAsync(id, cancellationToken);
 
-    public Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(
-        CreateTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(CreateTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
         business.CreateAsync(input, cancellationToken);
 
-    public Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(
-        Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
         business.SaveAsync(id, input, cancellationToken);
 
-    public Task<OperationResult<AdminTaxonomyTermServiceModel>> RetireAsync(
-        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken) =>
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> RetireAsync(Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken) =>
         business.SetStateAsync(id, input, TaxonomyTermStates.Retired, cancellationToken);
 
-    public Task<OperationResult<AdminTaxonomyTermServiceModel>> ReinstateAsync(
-        Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken) =>
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> ReinstateAsync(Guid id, TaxonomyTermStateViewModel input, CancellationToken cancellationToken) =>
         business.SetStateAsync(id, input, TaxonomyTermStates.Active, cancellationToken);
 
-    public Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(
-        Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
+    public Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken) =>
         business.MergeAsync(id, input, cancellationToken);
-
-    public TaxonomyReferenceServiceModel Reference() => business.Reference();
 }
 
 internal sealed class StarterCatalogueFacade(IStarterCatalogueBusiness business, ITaxonomyBusiness taxonomy) : IStarterCatalogueFacade
@@ -233,6 +230,9 @@ internal sealed class StarterCatalogueFacade(IStarterCatalogueBusiness business,
 
     public async Task<bool> ImportStarterTaxonomyAsync(CancellationToken cancellationToken) =>
         !(await taxonomy.ImportStarterAsync(StarterTaxonomy.Version, StarterTaxonomy.Terms, cancellationToken).ConfigureAwait(false)).AlreadyApplied;
+
+    public async Task<bool> ImportStarterHubCopyAsync(CancellationToken cancellationToken) =>
+        !(await taxonomy.ImportStarterLandingAsync(StarterHubCopy.Version, StarterHubCopy.Entries, cancellationToken).ConfigureAwait(false)).AlreadyApplied;
 }
 
 /// <summary>

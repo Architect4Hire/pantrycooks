@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Household service's domain: households, their members and the invitations into them (AC-02, RP.5.1), and the
+    household scope every household-owned row is filtered to (.claude/rules/tenancy.md). Shopping lists, meal plans and
+    the pantry arrive with their own prompts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Mail\PantryCooks.BuildingBlocks.Mail.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Persistence\PantryCooks.BuildingBlocks.Persistence.csproj" />
+
+    <!-- A kitchen's arithmetic: a list adds amounts up with the unit and rounding tables Recipes scales with (RP.5.3). -->
+    <ProjectReference Include="..\..\..\BuildingBlocks\PantryCooks.BuildingBlocks.Kitchen\PantryCooks.BuildingBlocks.Kitchen.csproj" />
+    <ProjectReference Include="..\PantryCooks.Household.Contracts\PantryCooks.Household.Contracts.csproj" />
+
+    <!-- Recipes' typed internal client and the shape of a recipe read for a shopping list (RP.5.2). -->
+    <ProjectReference Include="..\..\Recipes\PantryCooks.Recipes.Contracts\PantryCooks.Recipes.Contracts.csproj" />
+    <!-- And Catalog's ingredients and aisles, which a shopping list groups by (RP.5.4). Only Catalog's Contracts crosses. -->
+    <ProjectReference Include="..\..\Catalog\PantryCooks.Catalog.Contracts\PantryCooks.Catalog.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PantryCooks.Household.Api" />
+    <InternalsVisibleTo Include="PantryCooks.Household.Tests" />
+  </ItemGroup>
+
+</Project>

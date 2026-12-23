@@ -1,4 +1,6 @@
+using PantryCooks.BuildingBlocks.Persistence.Outbox;
 using PantryCooks.BuildingBlocks.Time;
+using PantryCooks.Identity.Contracts;
 using PantryCooks.Identity.Domain.Gateways;
 using PantryCooks.Identity.Domain.Managers.Accounts;
 
@@ -6,10 +8,15 @@ namespace PantryCooks.Identity.Domain.Data;
 
 /// <summary>
 /// Composes the account repository and the email gateway. Identity's <c>UserManager</c> commits each change itself,
-/// and an email follows the change it is about: an email that cannot be sent never undoes it.
+/// and an email follows the change it is about: an email that cannot be sent never undoes it. Creating an account is
+/// the one change made inside a transaction of this layer's own, because other services are told of it (RP.5.1).
 /// </summary>
 internal interface IAccountDataLayer
 {
+    /// <summary>
+    /// Creates the account and, in the same transaction, publishes <c>Identity.AccountRegistered.v1</c>. An account
+    /// that was not created announces nothing.
+    /// </summary>
     Task<AccountCreationResult> CreateAsync(NewAccount account, string password, CancellationToken cancellationToken);
 
     Task<AccountRecord?> FindByEmailAsync(string email, CancellationToken cancellationToken);
@@ -36,10 +43,32 @@ internal interface IAccountDataLayer
     Task<CredentialCheckResult> CheckCredentialsAsync(string email, string password, CancellationToken cancellationToken);
 }
 
-internal sealed class AccountDataLayer(IAccountRepository accounts, IAccountMessageGateway messages, IClock clock) : IAccountDataLayer
+internal sealed class AccountDataLayer(
+    IdentityDbContext context,
+    IAccountRepository accounts,
+    IAccountMessageGateway messages,
+    IIdentityTransactions transactions,
+    IOutbox outbox,
+    IClock clock) : IAccountDataLayer
 {
-    public Task<AccountCreationResult> CreateAsync(NewAccount account, string password, CancellationToken cancellationToken) =>
-        accounts.CreateAsync(account, password, cancellationToken);
+    public async Task<AccountCreationResult> CreateAsync(NewAccount account, string password, CancellationToken cancellationToken)
+    {
+        var created = AccountCreationResult.Duplicate;
+        await transactions.RunAsync(async ct =>
+        {
+            created = await accounts.CreateAsync(account, password, ct).ConfigureAwait(false);
+            if (created.Status is not AccountCreationStatus.Created)
+            {
+                return false;
+            }
+
+            outbox.Enqueue(new AccountRegisteredV1(account.AccountId.ToString(), account.CreatedAt));
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return created;
+    }
 
     public Task<AccountRecord?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
         accounts.FindByEmailAsync(email, cancellationToken);

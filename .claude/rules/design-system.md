@@ -139,7 +139,9 @@ and this list is kept in step with it.
   title link, rating, time and level facts, optional `pc-match-bar`, and an actions slot (Add to plan, add to list)
 - `PcCheckRowComponent` (`pc-check-row`): a checkbox line for prep check-off and shopping lists — label, optional
   quantity, optional trailing status; a checked line is struck through and dimmed, and still announced. In a
-  `ul[pcRuledList]` its box takes the row's dot (RP.2.5); on paper it is its words, with no box and nothing struck
+  `ul[pcRuledList]` its box takes the row's dot (RP.2.5); on paper it is its words, with no box and nothing struck. A status with no room beside the words takes a line of its
+  own, so the words are never squeezed (RP.5.2, PC-420); `trailing` keeps a status that is controls at the row's end
+  there too (RP.5.3)
 - `PcAisleGroupComponent` (`pc-aisle-group`): a named group of `pc-check-row`s under an uppercase aisle label
 - `PcPlanDayComponent` (`pc-plan-day`): one day of a plan — day, meal, note, `today` and `empty` states
 - `PcCountBadgeComponent` (`pc-count-badge`): the header cart count on `--pc-orange`, read with its button's label

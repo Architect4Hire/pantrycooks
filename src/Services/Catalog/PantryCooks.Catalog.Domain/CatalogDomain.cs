@@ -53,6 +53,7 @@ public static class CatalogDomain
         services.AddScoped<IIngredientRepository, IngredientRepository>();
         services.AddScoped<IIngredientEvents, IngredientEvents>();
         services.AddScoped<ITaxonomyDataLayer, TaxonomyDataLayer>();
+        services.AddScoped<ITaxonomyAdminDataLayer, TaxonomyAdminDataLayer>();
         services.AddScoped<ITaxonomyRepository, TaxonomyRepository>();
         services.AddScoped<ICatalogErasureDataLayer, CatalogErasureDataLayer>();
 

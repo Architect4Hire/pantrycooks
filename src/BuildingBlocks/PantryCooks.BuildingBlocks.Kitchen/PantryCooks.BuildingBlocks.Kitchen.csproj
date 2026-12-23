@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A kitchen's arithmetic, which more than one service has to do the same way (RP.5.3, PC-421): exact amounts, the
+    units a cook measures in and their exact sizes, the one rounding table, and the words an amount is said in. Recipes
+    scales and converts with it (RP.2.1, RP.2.2); Household adds up a shopping list with it (SL-02). One table, so a
+    recipe page and a shopping list never round the same amount two ways (.claude/rules/recipes.md, "Scaling and
+    conversion"). What is particular to a recipe — a density, how an ingredient is measured, which lines may be scaled —
+    stays in Recipes. No package and no I/O: plain deterministic code.
+  -->
+
+</Project>

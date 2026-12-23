@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PantryCooks.BuildingBlocks.Audit;
 using PantryCooks.BuildingBlocks.Results;
+using PantryCooks.BuildingBlocks.Text;
 using PantryCooks.BuildingBlocks.Time;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Catalog.Domain.Data;
@@ -13,25 +14,17 @@ using PantryCooks.Catalog.Domain.Managers.Taxonomy;
 namespace PantryCooks.Catalog.Domain.Business;
 
 /// <summary>
-/// The taxonomy manager (AD-04, RP.4.5): the editors' create, rename, merge and retire over the managed terms a
-/// recipe is described by, and the landing copy of the page that browses each one.
+/// The editors' changes to the taxonomy (AD-04, RP.4.5): create, rename, write a hub's copy, retire, reinstate and
+/// merge. Every change names the version it was read at, so one editor never silently overwrites another's.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>A term's facet and key never change.</b> The key is what an editor names it by on a recipe and what a hub's
-/// URL is built from (RP.1.6), so a rename is the term's <em>words</em> — its name in a locale and its landing copy —
-/// and never its address. A key chosen wrongly is put right by creating the term that should have been there and
-/// merging the wrong one into it, which is the operation whose redirect the prompt's restriction asks for.
+/// There is no delete. A term in use is never deleted (AD-04), and Catalog cannot know whether one is in use without
+/// asking every service that might hold it — so none is, and a mistake is retired or merged.
 /// </para>
 /// <para>
-/// <b>There is no delete.</b> Catalog cannot see which recipes, searches or hubs point at a term, so a term in use is
-/// retired or merged, exactly as an ingredient is (rp-0-9-ingredient-catalogue.md, PC-59). Retiring is reversible;
-/// merging is not, because the references it rewrote can no longer be told from the survivor's own.
-/// </para>
-/// <para>
-/// <b>Catalog knows nothing of hubs.</b> The landing copy is the term's, on any facet, and which facets have a page
-/// that draws it is Search's own closed list (<c>HubKinds</c>). A term in a facet nothing browses may carry copy, and
-/// nothing shows it until something does.
+/// A term's key is never changed either (PC-128): it is a hub's public address. A wrong one is put right by creating
+/// the right term and merging the wrong one into it, which moves every recipe and redirects the address.
 /// </para>
 /// </remarks>
 internal interface ITaxonomyAdminBusiness
@@ -41,86 +34,62 @@ internal interface ITaxonomyAdminBusiness
 
     Task<OperationResult<AdminTaxonomyTermServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(
-        CreateTaxonomyTermViewModel input, CancellationToken cancellationToken);
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> CreateAsync(CreateTaxonomyTermViewModel input, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(
-        Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken);
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken);
 
-    /// <summary>Retires or reinstates the term: two actions, not one with a value, so the log reads as a list of what was done.</summary>
     Task<OperationResult<AdminTaxonomyTermServiceModel>> SetStateAsync(
         Guid id, TaxonomyTermStateViewModel input, string state, CancellationToken cancellationToken);
 
-    Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(
-        Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken);
-
-    /// <summary>What the manager may name and how far it may go: the facets, the states, the locales and the lengths.</summary>
-    TaxonomyReferenceServiceModel Reference();
+    Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken);
 }
 
 internal sealed class TaxonomyAdminBusiness(
-    ITaxonomyDataLayer data,
+    ITaxonomyAdminDataLayer data,
     IOptions<CatalogOptions> options,
     IClock clock,
     ILogger<TaxonomyAdminBusiness> logger) : ITaxonomyAdminBusiness
 {
     public const int DefaultPageSize = 50;
+    public const int MaxPageSize = 100;
 
-    public const int MaxPageSize = 200;
+    private const string Locale = CatalogVocabulary.DefaultLocale;
+    private const string LoadAgain = "Load the term again, then make your change.";
 
-    /// <summary>How long a word an editor may search the terms by.</summary>
-    public const int QueryMaxLength = 80;
-
-    private const string InvalidMessage = "Check the highlighted fields.";
-
-    private const string StaleMessage =
-        "Someone else changed this term since you opened it. Load it again, then make your change.";
+    private static readonly string[] States = [TaxonomyTermStates.Active, TaxonomyTermStates.Retired, TaxonomyTermStates.Merged];
 
     public async Task<OperationResult<AdminTaxonomyTermPageServiceModel>> ListAsync(
         string? facet, string? state, string? query, string? cursor, int? limit, CancellationToken cancellationToken)
     {
         var errors = new List<(string Field, string Message)>();
 
-        string? facetFilter = null;
-        if (!string.IsNullOrWhiteSpace(facet))
+        var facetFilter = Blank(facet);
+        if (facetFilter is not null && !TaxonomyRules.IsFacet(facetFilter))
         {
-            facetFilter = TaxonomyFacets.All.FirstOrDefault(known => string.Equals(known, facet.Trim(), StringComparison.Ordinal));
-            if (facetFilter is null)
-            {
-                errors.Add(("facet", $"Choose one of: {string.Join(", ", TaxonomyFacets.All)}."));
-            }
+            errors.Add(("facet", $"Choose one of: {string.Join(", ", TaxonomyFacets.All)}."));
         }
 
-        // Active by default, as the ingredients' list is: the terms an editor is working with are the offered ones.
-        string? stateFilter = TaxonomyTermStates.Active;
-        if (!string.IsNullOrWhiteSpace(state))
+        var stateFilter = Blank(state) ?? TaxonomyTermStates.Active;
+        if (stateFilter != "all" && !States.Contains(stateFilter, StringComparer.Ordinal))
         {
-            stateFilter = state.Trim() switch
-            {
-                "all" => null,
-                var known when TaxonomyTermStates.IsKnown(known) => known,
-                _ => Error(errors, "state", $"Choose {string.Join(", ", TaxonomyTermStates.All)} or all."),
-            };
+            errors.Add(("state", "Choose active, retired, merged or all."));
         }
 
-        (string Facet, string Key)? after = null;
-        if (!string.IsNullOrEmpty(cursor))
+        var words = Blank(query);
+        if (words?.Length > TaxonomyLimits.NameMaxLength)
         {
-            after = DecodeCursor(cursor);
-            if (after is null)
-            {
-                errors.Add(("cursor", "Start the list again."));
-            }
+            errors.Add(("q", $"Keep it to {TaxonomyLimits.NameMaxLength} characters."));
+        }
+
+        var after = string.IsNullOrEmpty(cursor) ? null : DecodeCursor(cursor);
+        if (!string.IsNullOrEmpty(cursor) && after is null)
+        {
+            errors.Add(("cursor", "Start the list again."));
         }
 
         if (limit is < 1 or > MaxPageSize)
         {
             errors.Add(("limit", $"Ask for between 1 and {MaxPageSize}."));
-        }
-
-        if (query?.Trim().Length > QueryMaxLength)
-        {
-            errors.Add(("q", $"Keep it to {QueryMaxLength} characters."));
         }
 
         if (errors.Count > 0)
@@ -129,19 +98,30 @@ internal sealed class TaxonomyAdminBusiness(
         }
 
         var pageSize = limit ?? DefaultPageSize;
-        var trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
-        var rows = await data.ListForEditorsAsync(
-                facetFilter, stateFilter, trimmed, after?.Facet, after?.Key, pageSize + 1,
-                CatalogVocabulary.DefaultLocale, CatalogVocabulary.DefaultLocale, cancellationToken)
+        var rows = await data.ListAsync(
+            new TaxonomyListFilter(facetFilter, stateFilter == "all" ? null : stateFilter, words, after), pageSize + 1, cancellationToken)
             .ConfigureAwait(false);
 
         var page = rows.Take(pageSize).ToList();
+        var survivors = (await data.FindManyAsync(
+                [.. page.Select(term => term.MergedIntoId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false))
+            .ToDictionary(term => term.Id);
+
         return new AdminTaxonomyTermPageServiceModel(
             [
-                .. page.Select(row => new AdminTaxonomyTermSummaryServiceModel(
-                    row.Id, row.Facet, row.Key, row.Name, row.State, row.HasCopy, row.UpdatedAt)),
+                .. page.Select(term => new AdminTaxonomyTermSummaryServiceModel(
+                    term.Id,
+                    term.Facet,
+                    term.Key,
+                    term.NameIn(Locale),
+                    term.State,
+                    term.Version,
+                    TaxonomyRules.HasHub(term.Facet),
+                    term.Landing.Count > 0,
+                    term.MergedIntoId is { } into && survivors.TryGetValue(into, out var survivor) ? StandsFor(survivor) : null,
+                    term.UpdatedAt)),
             ],
-            rows.Count > pageSize ? EncodeCursor(page[^1].Facet, page[^1].Key) : null);
+            rows.Count > pageSize ? EncodeCursor(page[^1]) : null);
     }
 
     public async Task<OperationResult<AdminTaxonomyTermServiceModel>> GetAsync(Guid id, CancellationToken cancellationToken) =>
@@ -156,120 +136,132 @@ internal sealed class TaxonomyAdminBusiness(
         var errors = new List<(string Field, string Message)>();
 
         var facet = input.Facet?.Trim() ?? string.Empty;
-        if (!TaxonomyFacets.All.Contains(facet, StringComparer.Ordinal))
+        var known = TaxonomyRules.IsFacet(facet);
+        if (!known)
         {
             errors.Add(("facet", $"Choose one of: {string.Join(", ", TaxonomyFacets.All)}."));
         }
 
         var key = input.Key?.Trim() ?? string.Empty;
-        if (!IngredientRules.IsValidKey(key) || key.Length > TaxonomyLimits.KeyMaxLength)
+        if (!TaxonomyRules.IsKey(key))
         {
-            errors.Add(("key",
-                $"Use 2 to {TaxonomyLimits.KeyMaxLength} lower-case letters, digits and single hyphens, such as \"middle-eastern\". "
-                + "A term's key is its address and never changes."));
+            errors.Add(("key", $"Use 2 to {TaxonomyLimits.KeyMaxLength} lower-case letters, digits and single hyphens, such as \"middle-eastern\"."));
         }
 
-        var words = CheckWords(input.Words, errors);
-        if (errors.Count > 0 || words is null)
+        var names = TaxonomyRules.Names(input.Names, options.Value.SupportedLocales, errors);
+        var landing = known ? TaxonomyRules.Landing(facet, input.Landing, options.Value.SupportedLocales, errors) : null;
+        if (errors.Count > 0)
         {
             return Invalid(errors);
         }
 
-        var now = clock.UtcNow;
-        var termId = Guid.CreateVersion7(now);
-        var recorded = new AdminAuditEntryDraft(
-            AdminAuditActions.TaxonomyTermCreated,
-            AdminAuditSubject.Of(termId, $"{facet}/{key}"),
-            To: TaxonomyTermStates.Active);
-
-        var result = await data.CreateAsync(termId, facet, key, words, now, recorded, cancellationToken).ConfigureAwait(false);
-        if (result.Status == TaxonomyWriteStatus.Saved)
+        if (await NameTakenAsync(facet, names, except: null, cancellationToken).ConfigureAwait(false) is { } taken)
         {
-            logger.LogInformation("Created taxonomy term {Facet}/{TermKey}.", facet, key);
+            return taken;
         }
 
-        return await RespondAsync(result, cancellationToken).ConfigureAwait(false);
+        var now = clock.UtcNow;
+        var draft = new TaxonomyTermDraft(Guid.CreateVersion7(now), facet, key, names, landing);
+        var result = await data.CreateAsync(
+            draft,
+            now,
+            new AdminAuditEntryDraft(AdminAuditActions.TaxonomyTermCreated, Subject(draft.Id, facet, key), To: TaxonomyTermStates.Active),
+            cancellationToken).ConfigureAwait(false);
+
+        return await RespondAsync(result, "Created", cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<OperationResult<AdminTaxonomyTermServiceModel>> SaveAsync(
         Guid id, SaveTaxonomyTermViewModel input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var errors = new List<(string Field, string Message)>();
-        if (input.Version is not { } version || version < 1)
+
+        if (await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is not { } current)
         {
-            errors.Add(("version", "Load the term again, then make your change."));
-            version = 0;
+            return NotFound();
         }
 
-        var words = CheckWords(input.Words, errors);
-        if (errors.Count > 0 || words is null)
+        var errors = new List<(string Field, string Message)>();
+        var version = Version(input.Version, "version", errors);
+        var names = TaxonomyRules.Names(input.Names, options.Value.SupportedLocales, errors);
+        var landing = TaxonomyRules.Landing(current.Facet, input.Landing, options.Value.SupportedLocales, errors);
+        if (errors.Count > 0)
         {
             return Invalid(errors);
         }
 
-        // Read once for the audit row, which names the term by its key as well as its id (RP.3.1), so the log still
-        // says which term after that term has been merged away.
-        var current = await data.FindAsync(id, cancellationToken).ConfigureAwait(false);
-        var recorded = new AdminAuditEntryDraft(
-            AdminAuditActions.TaxonomyTermSaved,
-            AdminAuditSubject.Of(id, Named(current)));
-
-        var result = await data.SaveAsync(id, version, words, clock.UtcNow, recorded, cancellationToken).ConfigureAwait(false);
-        if (result is { Status: TaxonomyWriteStatus.Saved, Term: { } saved })
+        // Only an offered term has to be told apart from the others: a retired one is checked when it comes back.
+        if (current.State == TaxonomyTermStates.Active
+            && await NameTakenAsync(current.Facet, names, id, cancellationToken).ConfigureAwait(false) is { } taken)
         {
-            logger.LogInformation("Saved taxonomy term {Facet}/{TermKey} at version {Version}.", saved.Facet, saved.Key, saved.Version);
+            return taken;
         }
 
-        return await RespondAsync(result, cancellationToken).ConfigureAwait(false);
+        var result = await data.SaveAsync(
+            id,
+            version,
+            names,
+            landing,
+            clock.UtcNow,
+            new AdminAuditEntryDraft(AdminAuditActions.TaxonomyTermSaved, Subject(id, current.Facet, current.Key)),
+            cancellationToken).ConfigureAwait(false);
+
+        return await RespondAsync(result, "Saved", cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<OperationResult<AdminTaxonomyTermServiceModel>> SetStateAsync(
         Guid id, TaxonomyTermStateViewModel input, string state, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Version is not { } version || version < 1)
+
+        var errors = new List<(string Field, string Message)>();
+        var version = Version(input.Version, "version", errors);
+        if (errors.Count > 0)
         {
-            return Invalid([("version", "Load the term again, then make your change.")]);
+            return Invalid(errors);
         }
 
-        var current = await data.FindAsync(id, cancellationToken).ConfigureAwait(false);
-        var recorded = new AdminAuditEntryDraft(
-            state == TaxonomyTermStates.Retired ? AdminAuditActions.TaxonomyTermRetired : AdminAuditActions.TaxonomyTermReinstated,
-            AdminAuditSubject.Of(id, Named(current)),
-            From: current?.State,
-            To: state);
-
-        var result = await data.SetStateAsync(id, version, state, clock.UtcNow, recorded, cancellationToken).ConfigureAwait(false);
-        if (result is { Status: TaxonomyWriteStatus.Saved, Term: { } saved })
+        if (await data.FindAsync(id, cancellationToken).ConfigureAwait(false) is not { } current)
         {
-            logger.LogInformation("Taxonomy term {Facet}/{TermKey} is {State} at version {Version}.", saved.Facet, saved.Key, saved.State, saved.Version);
+            return NotFound();
         }
 
-        return await RespondAsync(result, cancellationToken).ConfigureAwait(false);
+        // Another term may have taken its name while it was away.
+        if (current.State == TaxonomyTermStates.Retired && state == TaxonomyTermStates.Active
+            && await NameTakenAsync(current.Facet, current.Names, id, cancellationToken).ConfigureAwait(false) is { } taken)
+        {
+            return taken;
+        }
+
+        // Retire and reinstate are two actions, not one with a value: the log reads as a list of what was done.
+        var retiring = state == TaxonomyTermStates.Retired;
+        var result = await data.SetStateAsync(
+            id,
+            version,
+            state,
+            clock.UtcNow,
+            new AdminAuditEntryDraft(
+                retiring ? AdminAuditActions.TaxonomyTermRetired : AdminAuditActions.TaxonomyTermReinstated,
+                Subject(id, current.Facet, current.Key),
+                From: current.State,
+                To: state),
+            cancellationToken).ConfigureAwait(false);
+
+        return await RespondAsync(result, retiring ? "Retired" : "Reinstated", cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<OperationResult<AdminTaxonomyTermServiceModel>> MergeAsync(
         Guid id, MergeTaxonomyTermViewModel input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var errors = new List<(string Field, string Message)>();
-        if (input.Version is not { } version || version < 1)
-        {
-            errors.Add(("version", "Load the term again, then make your change."));
-            version = 0;
-        }
 
-        if (input.IntoTermId is not { } targetId)
+        var errors = new List<(string Field, string Message)>();
+        var version = Version(input.Version, "version", errors);
+        var targetVersion = Version(input.IntoVersion, "intoVersion", errors);
+        if (input.IntoTermId is not { } targetId || targetId == Guid.Empty)
         {
             errors.Add(("intoTermId", "Choose the term to merge it into."));
             targetId = Guid.Empty;
-        }
-
-        if (input.IntoVersion is not { } targetVersion || targetVersion < 1)
-        {
-            errors.Add(("intoVersion", "Load the other term again, then merge."));
-            targetVersion = 0;
         }
 
         if (errors.Count > 0)
@@ -289,7 +281,7 @@ internal sealed class TaxonomyAdminBusiness(
 
         if (source.State == TaxonomyTermStates.Merged)
         {
-            return MergedError();
+            return MergedAlready();
         }
 
         if (await data.FindAsync(targetId, cancellationToken).ConfigureAwait(false) is not { } target)
@@ -297,163 +289,100 @@ internal sealed class TaxonomyAdminBusiness(
             return MergeInvalid("There is no term to merge it into. Choose another.");
         }
 
-        // Across facets is refused rather than allowed and tidied up: "grill" the equipment and "grilling" the
-        // technique are two labels, and a recipe's terms are stored and read facet by facet, so a merge between them
-        // would move a term to a facet no recipe asked for it in.
+        // A cuisine and an occasion are answers to different questions: a recipe moved from one to the other would be
+        // described by something nobody said about it.
         if (target.Facet != source.Facet)
         {
-            return MergeInvalid(
-                $"\"{Name(target)}\" is a {target.Facet} term and this one is a {source.Facet} term. Merge within one facet.");
+            return MergeInvalid("Merge a term only into another of the same kind.");
         }
 
         if (target.State != TaxonomyTermStates.Active)
         {
-            return MergeInvalid($"\"{Name(target)}\" is {target.State}. Merge into an active term.");
-        }
-
-        if (source.Version != version || target.Version != targetVersion)
-        {
-            return OperationError.Of(CatalogErrorCodes.TaxonomyTermStale, StaleMessage);
+            return MergeInvalid($"\"{target.NameIn(Locale)}\" is {target.State}. Merge into a term that is offered.");
         }
 
         // Recorded on the term that goes, naming the one it goes into: the row has to say where its recipes went.
-        var recorded = new AdminAuditEntryDraft(
-            AdminAuditActions.TaxonomyTermMerged,
-            AdminAuditSubject.Of(id, Named(source)),
-            From: source.State,
-            To: $"{TaxonomyTermStates.Merged}:{target.Key}");
+        var result = await data.MergeAsync(
+            id,
+            version,
+            targetId,
+            targetVersion,
+            clock.UtcNow,
+            new AdminAuditEntryDraft(
+                AdminAuditActions.TaxonomyTermMerged,
+                Subject(id, source.Facet, source.Key),
+                From: source.State,
+                To: $"{TaxonomyTermStates.Merged}:{target.Key}"),
+            cancellationToken).ConfigureAwait(false);
 
-        var result = await data.MergeAsync(id, version, targetId, targetVersion, clock.UtcNow, recorded, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (result.Status == TaxonomyWriteStatus.Saved)
-        {
-            logger.LogInformation(
-                "Merged taxonomy term {Facet}/{TermKey} into {TargetKey}.", source.Facet, source.Key, target.Key);
-        }
-
-        return await RespondAsync(result, cancellationToken).ConfigureAwait(false);
+        return await RespondAsync(result, $"Merged {source.Key} into", cancellationToken).ConfigureAwait(false);
     }
 
-    public TaxonomyReferenceServiceModel Reference() => new(
-        TaxonomyFacets.All,
-        TaxonomyTermStates.All,
-        options.Value.SupportedLocales,
-        CatalogVocabulary.DefaultLocale,
-        new TaxonomyLimitsServiceModel(
-            TaxonomyLimits.KeyMaxLength,
-            TaxonomyLimits.NameMaxLength,
-            TaxonomyLimits.LedeMaxLength,
-            TaxonomyLimits.ParagraphMaxLength,
-            TaxonomyLimits.MaxParagraphs));
-
     /// <summary>
-    /// What is wrong with the words a write sends, or the draft to store. A term has words in at least the default
-    /// locale, one locale at most once, and a lede and paragraphs within the lengths the reference read publishes.
+    /// The refusal when another offered term of the facet reads the same, or null: "BBQ" and "bbq" are one word to
+    /// the person choosing between them, whatever their keys say.
     /// </summary>
-    private TaxonomyTermDraftWords? CheckWords(
-        IReadOnlyList<TaxonomyTermWordsViewModel?>? input, List<(string Field, string Message)> errors)
+    private async Task<OperationError?> NameTakenAsync(
+        string facet, IReadOnlyList<TaxonomyNameRecord> names, Guid? except, CancellationToken cancellationToken)
     {
-        if (input is null || input.Count == 0)
+        var offered = await data.ListActiveAsync(facet, cancellationToken).ConfigureAwait(false);
+
+        for (var index = 0; index < names.Count; index++)
         {
-            errors.Add(("words", "Give the term its words in at least " + CatalogVocabulary.DefaultLocale + "."));
-            return null;
+            var wanted = MatchingForm.Normalize(names[index].Name);
+            var owner = offered.FirstOrDefault(term => term.Id != except && term.Names.Any(name =>
+                name.Locale == names[index].Locale && MatchingForm.Normalize(name.Name) == wanted));
+
+            if (owner is not null)
+            {
+                return OperationError.ForField(
+                    CatalogErrorCodes.TermNameTaken,
+                    "Another term already has that name.",
+                    $"names[{index}].name",
+                    $"\"{names[index].Name}\" is already {owner.Key}. Use another name, or merge the two.");
+            }
         }
 
-        var words = new List<TaxonomyNameRecord>();
-        for (var index = 0; index < input.Count; index++)
-        {
-            var path = $"words[{index}]";
-            var entry = input[index];
-            if (entry is null)
-            {
-                errors.Add((path, "Give a locale and a name."));
-                continue;
-            }
-
-            var locale = entry.Locale?.Trim() ?? string.Empty;
-            var served = options.Value.SupportedLocales.FirstOrDefault(
-                supported => string.Equals(supported, locale, StringComparison.OrdinalIgnoreCase));
-            if (served is null)
-            {
-                errors.Add(($"{path}.locale", $"Use one of the catalogue's languages: {string.Join(", ", options.Value.SupportedLocales)}."));
-                continue;
-            }
-
-            if (words.Any(already => string.Equals(already.Locale, served, StringComparison.Ordinal)))
-            {
-                errors.Add(($"{path}.locale", $"{served} is given twice."));
-                continue;
-            }
-
-            var name = entry.Name?.Trim() ?? string.Empty;
-            if (name.Length == 0 || name.Length > TaxonomyLimits.NameMaxLength)
-            {
-                errors.Add(($"{path}.name", $"Give a name of up to {TaxonomyLimits.NameMaxLength} characters."));
-                continue;
-            }
-
-            var lede = string.IsNullOrWhiteSpace(entry.Lede) ? null : entry.Lede.Trim();
-            if (lede?.Length > TaxonomyLimits.LedeMaxLength)
-            {
-                errors.Add(($"{path}.lede", $"Keep the sentence to {TaxonomyLimits.LedeMaxLength} characters."));
-                continue;
-            }
-
-            // A blank box is no paragraph: a form with three empty ones is no copy, not three empty paragraphs.
-            var paragraphs = (entry.Paragraphs ?? [])
-                .Where(paragraph => !string.IsNullOrWhiteSpace(paragraph))
-                .Select(paragraph => paragraph!.Trim())
-                .ToList();
-
-            if (paragraphs.Count > TaxonomyLimits.MaxParagraphs)
-            {
-                errors.Add(($"{path}.paragraphs", $"Keep it to {TaxonomyLimits.MaxParagraphs} paragraphs."));
-                continue;
-            }
-
-            if (paragraphs.Any(paragraph => paragraph.Length > TaxonomyLimits.ParagraphMaxLength))
-            {
-                errors.Add(($"{path}.paragraphs", $"Keep each paragraph to {TaxonomyLimits.ParagraphMaxLength} characters."));
-                continue;
-            }
-
-            words.Add(new TaxonomyNameRecord(served, name, lede, paragraphs));
-        }
-
-        if (errors.Count > 0)
-        {
-            return null;
-        }
-
-        // The default locale's words are what every page falls back to, so a term without them would be drawn as its
-        // bare key (PC-130's rule, which Recipes' projection refuses a term for).
-        if (!words.Any(entry => string.Equals(entry.Locale, CatalogVocabulary.DefaultLocale, StringComparison.Ordinal)))
-        {
-            errors.Add(("words", $"Give the term its words in {CatalogVocabulary.DefaultLocale}."));
-            return null;
-        }
-
-        return new TaxonomyTermDraftWords(words);
+        return null;
     }
 
     private async Task<OperationResult<AdminTaxonomyTermServiceModel>> RespondAsync(
-        TaxonomyWriteResult result, CancellationToken cancellationToken) => result.Status switch
+        TaxonomyWriteResult result, string what, CancellationToken cancellationToken)
+    {
+        switch (result.Status)
         {
-            TaxonomyWriteStatus.Saved when result.Term is { } term => await ToAdminAsync(term, cancellationToken).ConfigureAwait(false),
-            TaxonomyWriteStatus.NotFound => NotFound(),
-            TaxonomyWriteStatus.Merged => MergedError(),
-            TaxonomyWriteStatus.KeyTaken => OperationError.Of(
-                CatalogErrorCodes.TaxonomyTermKeyTaken, "That facet already has a term with this key. Choose another, or merge into the one that has it."),
-            TaxonomyWriteStatus.Stale => OperationError.Of(CatalogErrorCodes.TaxonomyTermStale, StaleMessage),
-            _ => OperationError.Of(CatalogErrorCodes.TaxonomyTermInvalid, InvalidMessage),
-        };
+            case TaxonomyWriteStatus.Saved:
+                logger.LogInformation(
+                    "{What} taxonomy term {Facet}/{TermKey}, now at version {Version}.",
+                    what, result.Term!.Facet, result.Term.Key, result.Term.Version);
+                return await ToAdminAsync(result.Term, cancellationToken).ConfigureAwait(false);
+
+            case TaxonomyWriteStatus.NotFound:
+                return NotFound();
+
+            case TaxonomyWriteStatus.Stale:
+                return OperationError.Of(
+                    CatalogErrorCodes.TermStale, "Someone else changed this term since you opened it. Load it again, then make your change.");
+
+            case TaxonomyWriteStatus.Merged:
+                return MergedAlready();
+
+            case TaxonomyWriteStatus.KeyTaken:
+                return OperationError.ForField(
+                    CatalogErrorCodes.TermKeyTaken,
+                    "That key has been used.",
+                    "key",
+                    "Choose another key. A retired or merged term keeps its own, because its page's address may still be linked to.");
+
+            default:
+                throw new InvalidOperationException($"Unknown write status {result.Status}.");
+        }
+    }
 
     private async Task<AdminTaxonomyTermServiceModel> ToAdminAsync(TaxonomyTermRecord term, CancellationToken cancellationToken)
     {
         var survivor = term.MergedIntoId is { } into
-            ? await data.FindSurvivorAsync(into, CatalogVocabulary.DefaultLocale, CatalogVocabulary.DefaultLocale, cancellationToken)
-                .ConfigureAwait(false)
+            ? await data.FindAsync(into, cancellationToken).ConfigureAwait(false)
             : null;
 
         return new AdminTaxonomyTermServiceModel(
@@ -462,70 +391,65 @@ internal sealed class TaxonomyAdminBusiness(
             term.Key,
             term.State,
             term.Version,
-            survivor,
-            [
-                .. term.Words().Select(words => new TaxonomyTermWordsServiceModel(
-                    words.Locale, words.Name, words.Lede, words.Paragraphs)),
-            ],
+            TaxonomyRules.HasHub(term.Facet),
+            survivor is null ? null : StandsFor(survivor),
+            [.. term.Names.Select(name => new TaxonomyNameServiceModel(name.Locale, name.Name))],
+            [.. term.Landing.Select(words => new TaxonomyLandingServiceModel(words.Locale, words.Lede, words.Body))],
             term.CreatedAt,
             term.UpdatedAt);
     }
 
-    /// <summary>The term as the audit row names it: <c>cuisine/italian</c>, or nothing when there is no such term.</summary>
-    private static string? Named(TaxonomyTermRecord? term) => term is null ? null : $"{term.Facet}/{term.Key}";
+    private static TaxonomyMergedIntoServiceModel StandsFor(TaxonomyTermRecord survivor) =>
+        new(survivor.Id, survivor.Key, survivor.NameIn(Locale));
 
-    private static string Name(TaxonomyTermRecord term) =>
-        term.Names.FirstOrDefault(name => name.Locale == CatalogVocabulary.DefaultLocale)?.Name ?? term.Key;
+    /// <summary>A key is unique only within its facet, so a row that named the key alone would not say which term.</summary>
+    private static AdminAuditSubject Subject(Guid id, string facet, string key) => AdminAuditSubject.Of(id, $"{facet}/{key}");
 
-    private static OperationError NotFound() =>
-        OperationError.Of(CatalogErrorCodes.TaxonomyTermNotFound, "There is no such taxonomy term.");
-
-    private static OperationError MergedError() => OperationError.Of(
-        CatalogErrorCodes.TaxonomyTermMerged, "This term has been merged into another, which answers for it. Change that one instead.");
-
-    private static OperationError MergeInvalid(string message) =>
-        new(CatalogErrorCodes.TaxonomyMergeInvalid, message, new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["intoTermId"] = [message],
-        });
-
-    private static OperationError Invalid(IReadOnlyList<(string Field, string Message)> errors) =>
-        new(CatalogErrorCodes.TaxonomyTermInvalid, InvalidMessage, errors
-            .GroupBy(error => error.Field, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Select(error => error.Message).ToArray(), StringComparer.Ordinal));
-
-    private static string? Error(List<(string Field, string Message)> errors, string field, string message)
+    private static int Version(int? given, string field, List<(string Field, string Message)> errors)
     {
-        errors.Add((field, message));
-        return null;
+        if (given is { } version && version >= 1)
+        {
+            return version;
+        }
+
+        errors.Add((field, LoadAgain));
+        return 0;
     }
 
-    /// <summary>A cursor is the facet and the key the page ended at, which is the order the list is read in.</summary>
-    private static string EncodeCursor(string facet, string key) =>
-        Convert.ToBase64String(Encoding.UTF8.GetBytes($"{facet}\u001f{key}")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    private static string? Blank(string? given) => string.IsNullOrWhiteSpace(given) ? null : given.Trim();
 
+    private static string EncodeCursor(TaxonomyTermRecord last) =>
+        Convert.ToBase64String(Encoding.UTF8.GetBytes($"{last.Facet}/{last.Key}")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>Where a page starts, or null for a cursor this list never wrote.</summary>
     private static (string Facet, string Key)? DecodeCursor(string cursor)
     {
         try
         {
             var base64 = cursor.Replace('-', '+').Replace('_', '/');
             base64 = base64.PadRight(base64.Length + ((4 - (base64.Length % 4)) % 4), '=');
-            var parts = Encoding.UTF8.GetString(Convert.FromBase64String(base64)).Split('\u001f');
-            return parts.Length == 2 && TaxonomyFacets.All.Contains(parts[0], StringComparer.Ordinal) && IngredientRules.IsValidKey(parts[1])
-                ? (parts[0], parts[1])
-                : null;
+            var parts = Encoding.UTF8.GetString(Convert.FromBase64String(base64)).Split('/');
+
+            return parts is [var facet, var key] && TaxonomyRules.IsFacet(facet) && TaxonomyRules.IsKey(key) ? (facet, key) : null;
         }
         catch (FormatException)
         {
             return null;
         }
     }
-}
 
-internal static class TaxonomyTermRecordExtensions
-{
-    /// <summary>The term's words, the default locale first, which is how the editors' form reads them.</summary>
-    public static IEnumerable<TaxonomyNameRecord> Words(this TaxonomyTermRecord term) => term.Names
-        .OrderByDescending(name => name.Locale == CatalogVocabulary.DefaultLocale)
-        .ThenBy(name => name.Locale, StringComparer.Ordinal);
+    private static OperationError NotFound() =>
+        OperationError.Of(CatalogErrorCodes.TermNotFound, "There is no such term.");
+
+    private static OperationError MergedAlready() =>
+        OperationError.Of(CatalogErrorCodes.TermMerged, "This term has been merged into another. Change that one instead.");
+
+    private static OperationError MergeInvalid(string message) =>
+        OperationError.ForField(CatalogErrorCodes.TermMergeInvalid, message, "intoTermId", message);
+
+    private static OperationError Invalid(List<(string Field, string Message)> errors) => new(
+        CatalogErrorCodes.TermInvalid,
+        "Check the highlighted fields.",
+        errors.GroupBy(error => error.Field, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Select(error => error.Message).ToArray(), StringComparer.Ordinal));
 }

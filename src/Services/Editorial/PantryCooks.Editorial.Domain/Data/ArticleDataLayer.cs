@@ -108,5 +108,6 @@ internal sealed class ArticleDataLayer(
             Text = block.Text,
             Ordered = block.Ordered,
             RecipeId = block.RecipeId,
+            AffiliateLinkId = block.AffiliateLinkId,
         })];
 }

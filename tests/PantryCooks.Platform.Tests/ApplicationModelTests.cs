@@ -40,6 +40,8 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     [InlineData("recipes-api")]
     [InlineData("editorial-api")]
     [InlineData("editorial-worker")]
+    [InlineData("commerce-api")]
+    [InlineData("household-api")]
     [InlineData("clamav")]
     [InlineData("mail")]
     [InlineData("internal-token-signing-key")]
@@ -156,10 +158,11 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // is a 503 rather than a host that will not start (.claude/rules/services.md, "Operation"). A page that
         // renders another service's read adds that service here in its own prompt: the search page (RP.1.13) reads
         // Search's, the recipe page reads Community's ratings and published reviews (CM-03, RP.3.7), and a
-        // contributor's page reads Editorial's (ED-09, RP.4.3).
+        // contributor's page reads Editorial's (ED-09, RP.4.3), and a recipe's and an article's affiliate links are
+        // Commerce's (GR-09, RP.4.6).
         var parameters = model.NamesOf<ParameterResource>();
         Assert.Equal(
-            ["community-api", "editorial-api", "recipes-api", "search-api"],
+            ["commerce-api", "community-api", "editorial-api", "recipes-api", "search-api"],
             model.ReferencesOf("ssr").Except(parameters, StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(
             model.ReferencesOf("ssr"),
@@ -169,6 +172,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.DoesNotContain("search-api", waits);
         Assert.DoesNotContain("community-api", waits);
         Assert.DoesNotContain("editorial-api", waits);
+        Assert.DoesNotContain("commerce-api", waits);
     }
 
     [Fact]
@@ -180,6 +184,15 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
 
         Assert.Equal("off", environment["SSR_INDEXING"]);
         Assert.Equal(string.Empty, environment["SSR_CANONICAL_ORIGIN"]);
+    }
+
+    [Fact]
+    public async Task A_clean_clone_has_no_ads_and_both_hosts_that_act_on_the_address_are_given_one_value()
+    {
+        // MN-01, RP.4.7: Commerce answers the slots with it and the gateway's policy allows its origin, so two values
+        // would be slots the browser refuses to fill.
+        Assert.Equal(string.Empty, (await EnvironmentOf("commerce-api"))["Ads__FrameUrl"]);
+        Assert.Equal(string.Empty, (await EnvironmentOf("gateway"))["Ads__FrameUrl"]);
     }
 
     /// <summary>Every service Api the AppHost declares, by the <c>-api</c> suffix every one carries.</summary>
@@ -205,17 +218,19 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     }
 
     [Fact]
-    public async Task Only_identity_is_given_the_mail_server_and_its_links_lead_to_the_gateway()
+    public async Task Only_identity_and_household_are_given_the_mail_server_and_their_links_lead_to_the_gateway()
     {
-        // Account email is Identity's alone until the Notifications service exists (PC-33), and a link in an email
-        // can only lead somewhere a browser can reach: the gateway.
+        // Until the Notifications service exists, account email is Identity's (PC-33) and an invitation is Household's
+        // (AC-02, RP.5.1, PC-412), and nobody else sends anything. A link in an email can only lead somewhere a browser
+        // can reach: the gateway.
         var givenMail = model.Model.Resources
             .Select(resource => resource.Name)
             .Where(name => model.ReferencesOf(name).Contains("mail", StringComparer.Ordinal))
             .ToList();
 
-        Assert.Equal(["identity-api"], givenMail);
+        Assert.Equal(["household-api", "identity-api"], givenMail.Order(StringComparer.Ordinal));
         Assert.Contains("{gateway.bindings.https.", (await EnvironmentOf("identity-api"))["AccountMessages__LinkBaseUrl"], StringComparison.Ordinal);
+        Assert.Contains("{gateway.bindings.https.", (await EnvironmentOf("household-api"))["InvitationMail__LinkBaseUrl"], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -294,10 +309,13 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         // PC-179); the AI service reads the queued item it was asked to score from Community (AI-07, RP.3.4) and the
         // member's own draft it was asked to read over from Recipes (AI-04, RP.3.6); and Community reads Recipes'
         // published recipes to fill the copy a rating is allowed against (CM-03, RP.3.7); and Editorial reads which
-        // recipe a slug names, for the test kitchen's desk (ED-01, RP.4.2).
+        // recipe a slug names, for the test kitchen's desk (ED-01, RP.4.2). Commerce reads Catalog's equipment and
+        // ingredients when it starts, which is what an affiliate link is for (GR-09, RP.4.6). Household reads a recipe's
+        // lines as the cook's page showed them, when a cook adds them to a shopping list (SL-01, RP.5.2).
         Assert.Equal(
             [
-                "ai->community", "ai->recipes", "community->recipes", "editorial->recipes", "recipes->catalog",
+                "ai->community", "ai->recipes", "commerce->catalog", "community->recipes", "editorial->recipes",
+                "household->catalog", "household->recipes", "recipes->catalog",
                 "search->catalog", "search->recipes",
             ],
             allowed);
@@ -328,8 +346,6 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     {
         // One subscription per consuming service, named for it, with a correlation rule per event type
         // (.claude/rules/messaging.md, "Topology"), and Service Bus's own dead-lettering after ten deliveries.
-        // None today: Identity publishes nothing yet and the samples are gone (RP.0.5). The first subscriber is
-        // Household's to Identity's events (RP.5.1), and every one from then on is held to these rules.
         var subscriptions = model.Model.Resources.OfType<AzureServiceBusSubscriptionResource>().ToList();
 
         foreach (var subscription in subscriptions)
@@ -411,11 +427,15 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
         Assert.Equal(
             [
                 "ai-events/community", "ai-events/identity", "ai-events/recipes",
-                "catalog-events/identity", "catalog-events/recipes", "catalog-events/search",
+                "catalog-events/commerce", "catalog-events/household", "catalog-events/identity", "catalog-events/recipes",
+                "catalog-events/search",
+                "commerce-events/identity",
                 "community-events/identity", "community-events/recipes", "community-events/search",
                 "editorial-events/identity", "editorial-events/recipes",
-                "identity-events/ai", "identity-events/catalog", "identity-events/community",
-                "identity-events/editorial", "identity-events/media", "identity-events/recipes",
+                "household-events/identity",
+                "identity-events/ai", "identity-events/catalog", "identity-events/commerce", "identity-events/community",
+                "identity-events/editorial", "identity-events/household", "identity-events/media",
+                "identity-events/recipes",
                 "media-events/community", "media-events/identity", "media-events/recipes",
                 "recipes-events/community", "recipes-events/identity", "recipes-events/search",
             ],
@@ -431,6 +451,19 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             ("identity-events", "community", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "ai", ["Identity.AccountDeletionRequested.v1"]),
             ("identity-events", "editorial", ["Identity.AccountDeletionRequested.v1"]),
+            ("identity-events", "commerce", ["Identity.AccountDeletionRequested.v1"]),
+            ("commerce-events", "identity", ["Commerce.AccountDataErased.v1"]),
+
+            // Household is told of an account being made as well, which is when it gives the account its personal
+            // household (AC-02, RP.5.1).
+            ("identity-events", "household", ["Identity.AccountDeletionRequested.v1", "Identity.AccountRegistered.v1"]),
+            ("household-events", "identity", ["Household.AccountDataErased.v1"]),
+
+            // And Commerce reads what an affiliate link is for: Catalog's equipment and ingredients (GR-09, RP.4.6).
+            ("catalog-events", "commerce", ["Catalog.IngredientChanged.v1", "Catalog.TaxonomyTermChanged.v1"]),
+
+            // And Household keeps an ingredient's aisle, which a shopping list groups by (SL-04, RP.5.4).
+            ("catalog-events", "household", ["Catalog.IngredientChanged.v1"]),
             ("media-events", "identity", ["Media.AccountDataErased.v1"]),
             ("recipes-events", "identity", ["Recipes.AccountDataErased.v1"]),
             ("editorial-events", "identity", ["Editorial.AccountDataErased.v1"]),
@@ -652,6 +685,14 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // neither belongs on a request thread — and its credential. Nothing beyond what every service is given.
             "editorial-api", "editorial-worker", "service-credential-editorial",
 
+            // Commerce (GR-09, RP.4.6) and its credential: affiliate links, using nothing beyond what every service is
+            // given. No affiliate programme is called, so there is no key and no switch.
+            "commerce-api", "service-credential-commerce",
+
+            // Household (AC-02, RP.5.1) and its credential: beyond what every service is given, the mail server its
+            // invitations go through.
+            "household-api", "service-credential-household",
+
             // The AI service (RP.3.3): its Api, its Worker — a model call takes seconds and never belongs on a request
             // thread — its credential, and the two model deployments both hosts are given, each one connection string
             // the AppHost composed from the parameters a developer supplied.
@@ -682,6 +723,17 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             // page that reads it. Recipes' own subscription carries the test kitchen's verdict on a recipe, which is
             // the one way a recipe becomes tested (ED-01, RP.4.2).
             "editorial-events", "editorial-events-identity", "editorial-events-recipes", "identity-events-editorial",
+
+            // And Commerce's (GR-09, RP.4.6): its answer to a deletion, and its copy of Catalog's equipment and
+            // ingredients.
+            "commerce-events", "commerce-events-identity", "identity-events-commerce", "catalog-events-commerce",
+
+            // And Household's (AC-02, RP.5.1): its answer to a deletion, and Identity's word of an account made or
+            // deleted.
+            "household-events", "household-events-identity", "identity-events-household",
+
+            // And its copy of Catalog's ingredients, whose aisles a shopping list groups by (SL-04, RP.5.4).
+            "catalog-events-household",
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), declared);

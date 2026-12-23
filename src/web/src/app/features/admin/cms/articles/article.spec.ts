@@ -3,9 +3,12 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { Outcome, Problem } from '../../../../models/account.models';
+import { DeskAffiliateLink } from '../../../../models/affiliate.models';
 import { ArticleBlock, DeskArticle } from '../../../../models/article.models';
 import { EditorialItem } from '../../../../models/editorial.models';
 import { SearchResult } from '../../../../models/search.models';
+import { AffiliateDeskApiService } from '../../../../services/affiliate-desk-api.service';
+import { AffiliatesApiService } from '../../../../services/affiliates-api.service';
 import { EditorialApiService } from '../../../../services/editorial-api.service';
 import { SearchApiService } from '../../../../services/search-api.service';
 import { ArticleComponent } from './article.component';
@@ -31,7 +34,7 @@ const PIECE: EditorialItem = {
 };
 
 function block(over: Partial<ArticleBlock> & Pick<ArticleBlock, 'kind'>): ArticleBlock {
-  return { text: null, items: null, ordered: null, recipeId: null, ...over };
+  return { text: null, items: null, ordered: null, recipeId: null, affiliateLinkId: null, ...over };
 }
 
 function desk(over: Partial<DeskArticle> = {}): DeskArticle {
@@ -60,6 +63,22 @@ function card(over: Partial<SearchResult> = {}): SearchResult {
   };
 }
 
+const POT: DeskAffiliateLink = {
+  id: 'l-pot',
+  product: 'Lodge pot',
+  retailer: 'Amazon',
+  url: 'https://shop.example.com/pot',
+  subject: 'Dutch oven',
+  subjectKind: 'equipment',
+  subjectId: 's-pot',
+  subjectOffered: true,
+  state: 'active',
+  onRecipes: true,
+  updatedAt: '2026-12-21T09:00:00Z',
+  version: 1,
+  editable: false,
+};
+
 const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
 
 function refused(status: number, code: string, title: string, fieldErrors: Record<string, string[]> = {}) {
@@ -76,6 +95,8 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
 describe('one article on the desk (ED-02, RP.4.4)', () => {
   let api: jasmine.SpyObj<EditorialApiService>;
   let search: jasmine.SpyObj<SearchApiService>;
+  let affiliates: jasmine.SpyObj<AffiliatesApiService>;
+  let links: jasmine.SpyObj<AffiliateDeskApiService>;
   let harness: RouterTestingHarness;
 
   const page = () => harness.routeNativeElement as HTMLElement;
@@ -110,6 +131,10 @@ describe('one article on the desk (ED-02, RP.4.4)', () => {
   beforeEach(async () => {
     api = jasmine.createSpyObj<EditorialApiService>('EditorialApiService', ['getArticle', 'saveArticle']);
     search = jasmine.createSpyObj<SearchApiService>('SearchApiService', ['cards', 'search']);
+    affiliates = jasmine.createSpyObj<AffiliatesApiService>('AffiliatesApiService', ['byIds']);
+    affiliates.byIds.and.resolveTo(ok([]));
+    links = jasmine.createSpyObj<AffiliateDeskApiService>('AffiliateDeskApiService', ['list']);
+    links.list.and.resolveTo(ok({ links: [POT], nextCursor: null, editable: false }));
     api.getArticle.and.resolveTo(ok(desk()));
     search.cards.and.resolveTo(ok([card()]));
     search.search.and.resolveTo(
@@ -135,6 +160,8 @@ describe('one article on the desk (ED-02, RP.4.4)', () => {
         ]),
         { provide: EditorialApiService, useValue: api },
         { provide: SearchApiService, useValue: search },
+        { provide: AffiliatesApiService, useValue: affiliates },
+        { provide: AffiliateDeskApiService, useValue: links },
       ],
     });
     harness = await RouterTestingHarness.create();
@@ -230,6 +257,53 @@ describe('one article on the desk (ED-02, RP.4.4)', () => {
 
     const sent = api.saveArticle.calls.mostRecent().args[1];
     expect(sent.blocks).toEqual([jasmine.objectContaining({ kind: 'recipe', recipeId: RECIPE_ID })]);
+  });
+
+  it('picks a product from Commerce’s own links and sends its id and nothing else (RP.4.6)', async () => {
+    await open();
+    await press('Add a product');
+    expect(text()).toContain('No product chosen yet.');
+    await press('Choose a product');
+
+    // The newest links are there before anything is typed, and only the ones that are on.
+    expect(links.list.calls.mostRecent().args).toEqual(['active', null, '', null, 10]);
+    await type('article-product-2', 'pot');
+    await pause();
+    await render();
+    expect(links.list.calls.mostRecent().args).toEqual(['active', null, 'pot', null, 10]);
+
+    const option = [...document.querySelectorAll<HTMLElement>('[role=option]')][0];
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    option.click();
+    await render();
+    expect(text()).toContain('Lodge pot Amazon, for Dutch oven');
+
+    api.saveArticle.and.resolveTo(ok(desk()));
+    await press('Save the article');
+    expect(api.saveArticle.calls.mostRecent().args[1].blocks![2]).toEqual({
+      kind: 'product',
+      text: null,
+      items: null,
+      ordered: null,
+      recipeId: null,
+      affiliateLinkId: 'l-pot',
+    });
+  });
+
+  it('says so where a product’s link has been turned off, and what the server refused beside the block', async () => {
+    api.getArticle.and.resolveTo(ok(desk({ blocks: [block({ kind: 'product', affiliateLinkId: 'l-gone' })] })));
+    await open();
+    expect(affiliates.byIds).toHaveBeenCalledOnceWith(['l-gone']);
+    expect(text()).toContain('This link has been turned off');
+
+    await press('Add a product');
+    api.saveArticle.and.resolveTo(
+      refused(400, 'editorial.article.invalid', 'A product needs an affiliate link.', {
+        'blocks[1].affiliateLinkId': ['Choose one from the list.'],
+      }),
+    );
+    await press('Save the article');
+    expect(text()).toContain('Choose one from the list.');
   });
 
   it('keeps every typed block when the server says to read the article again', async () => {

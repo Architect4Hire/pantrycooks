@@ -206,6 +206,16 @@ internal sealed class ArticleBusiness(
                 $"Up to {ArticlePolicy.MaxRecipes}.");
         }
 
+        if (blocks.Count(block => string.Equals(block.Kind, ArticleBlockKinds.Product, StringComparison.Ordinal))
+            > ArticlePolicy.MaxProducts)
+        {
+            // Read in one request of Commerce, for the same reason.
+            return Bad(
+                "That is more products than one article names.",
+                "blocks",
+                $"Up to {ArticlePolicy.MaxProducts}.");
+        }
+
         var body = new List<ArticleBlock>(blocks.Count);
 
         for (var at = 0; at < blocks.Count; at++)
@@ -304,6 +314,20 @@ internal sealed class ArticleBusiness(
 
                 return null;
 
+            case ArticleBlockKinds.Product:
+                // An affiliate link, and nothing else about it (GR-09, RP.4.6): the desk picks it from Commerce's own
+                // list, and one that is off or gone is not in Commerce's answer, so the page draws nothing for it.
+                if (block.AffiliateLinkId is not { } linkId || linkId == Guid.Empty)
+                {
+                    return Bad(
+                        "A product needs an affiliate link.",
+                        $"blocks[{at}].affiliateLinkId",
+                        "Choose one from the list.");
+                }
+
+                read = new ArticleBlock { Kind = ArticleBlockKinds.Product, AffiliateLinkId = linkId };
+                return null;
+
             default:
                 // A recipe, and nothing else about it: the title, the rating and the picture a reader sees are read
                 // when the page renders, so there is nothing here to copy them into (the prompt's restriction).
@@ -329,6 +353,9 @@ internal sealed class ArticleBusiness(
             block.Kind, null, ArticleLists.Items(block.Text), block.Ordered == true, null),
 
         ArticleBlockKinds.Recipe => new ArticleBlockServiceModel(block.Kind, null, null, null, block.RecipeId),
+
+        ArticleBlockKinds.Product => new ArticleBlockServiceModel(
+            block.Kind, null, null, null, null, block.AffiliateLinkId),
 
         _ => new ArticleBlockServiceModel(block.Kind, block.Text, null, null, null),
     };

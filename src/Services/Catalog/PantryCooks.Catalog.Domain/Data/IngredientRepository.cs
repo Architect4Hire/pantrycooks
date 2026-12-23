@@ -199,7 +199,16 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
         var ingredients = await query
             .OrderBy(ingredient => ingredient.Key)
             .Take(take)
-            .Select(ingredient => new { ingredient.Id, ingredient.Key, ingredient.Status, ingredient.MergedIntoId, ingredient.Version, ingredient.Measure })
+            .Select(ingredient => new
+            {
+                ingredient.Id,
+                ingredient.Key,
+                ingredient.Status,
+                ingredient.MergedIntoId,
+                ingredient.Version,
+                ingredient.Measure,
+                ingredient.AisleKey,
+            })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var ids = ingredients.Select(ingredient => ingredient.Id).ToList();
@@ -248,7 +257,8 @@ internal sealed class IngredientRepository(CatalogDbContext context, IIngredient
                 densities.TryGetValue(ingredient.Id, out var density)
                     ? new DensityRecord(density.Grams, density.Amount, density.UnitKey, density.GramsPerMillilitre, density.Citation)
                     : null,
-                ingredient.Measure)),
+                ingredient.Measure,
+                ingredient.AisleKey)),
         ];
     }
 

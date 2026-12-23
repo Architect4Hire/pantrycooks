@@ -200,7 +200,7 @@ internal sealed class RecipeSearchBusiness(ISearchDataLayer search) : IRecipeSea
             // the facet is never short of a value the index may hold.
             offered[facet] =
                 [.. terms.Where(term => term.Facet == taxonomy)
-                    .Select(term => new FacetValue(term.Key, term.Name ?? term.Key))];
+                    .Select(term => new FacetValue(term.Key, term.Name ?? term.Key) { FormerValues = term.FormerKeys })];
         }
 
         return offered;

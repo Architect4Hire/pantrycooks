@@ -1,0 +1,49 @@
+/* People and invitations, each a row with something to do at its end, kept apart by space. Not a ruled list: that is a
+   sheet to read down, and its dot has nothing to line up with beside a face. */
+.rows {
+  display: grid;
+  gap: var(--pc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.words {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pc-space-2) var(--pc-space-3);
+}
+
+.who {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons keep to the row's end, and take a line of their own when the name needs this one. */
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pc-space-2);
+  margin-inline-start: auto;
+}
+
+.invite {
+  display: grid;
+  gap: var(--pc-space-3);
+}
+
+.waiting {
+  margin: var(--pc-space-3) 0 0;
+  font-size: var(--pc-font-size-md);
+}

@@ -5,6 +5,35 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/internal/v1/catalog/aisles": {
+      "get": {
+        "tags": [
+          "InternalAisles"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AislesV1"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AislesV1"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AislesV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/catalog/ingredients": {
       "get": {
         "tags": [
@@ -1018,39 +1047,10 @@
         }
       }
     },
-    "/api/v1/admin/catalog/taxonomy/reference": {
+    "/api/v1/admin/catalog/taxonomy": {
       "get": {
         "tags": [
-          "CatalogTaxonomyAdmin"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaxonomyReferenceServiceModel"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaxonomyReferenceServiceModel"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaxonomyReferenceServiceModel"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/catalog/taxonomy/terms": {
-      "get": {
-        "tags": [
-          "CatalogTaxonomyAdmin"
+          "TaxonomyAdmin"
         ],
         "parameters": [
           {
@@ -1129,7 +1129,7 @@
       },
       "post": {
         "tags": [
-          "CatalogTaxonomyAdmin"
+          "TaxonomyAdmin"
         ],
         "requestBody": {
           "content": {
@@ -1195,10 +1195,10 @@
         }
       }
     },
-    "/api/v1/admin/catalog/taxonomy/terms/{id}": {
+    "/api/v1/admin/catalog/taxonomy/{id}": {
       "get": {
         "tags": [
-          "CatalogTaxonomyAdmin"
+          "TaxonomyAdmin"
         ],
         "parameters": [
           {
@@ -1246,7 +1246,7 @@
       },
       "put": {
         "tags": [
-          "CatalogTaxonomyAdmin"
+          "TaxonomyAdmin"
         ],
         "parameters": [
           {
@@ -1333,10 +1333,10 @@
         }
       }
     },
-    "/api/v1/admin/catalog/taxonomy/terms/{id}/merge": {
+    "/api/v1/admin/catalog/taxonomy/{id}/merge": {
       "post": {
         "tags": [
-          "CatalogTaxonomyAdmin"
+          "TaxonomyAdmin"
         ],
         "parameters": [
           {
@@ -1423,10 +1423,10 @@
         }
       }
     },
-    "/api/v1/admin/catalog/taxonomy/terms/{id}/retire": {
+    "/api/v1/admin/catalog/taxonomy/{id}/retire": {
       "post": {
         "tags": [
-          "CatalogTaxonomyAdmin"
+          "TaxonomyAdmin"
         ],
         "parameters": [
           {
@@ -1505,7 +1505,7 @@
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               }
             }
@@ -1513,10 +1513,10 @@
         }
       }
     },
-    "/api/v1/admin/catalog/taxonomy/terms/{id}/reinstate": {
+    "/api/v1/admin/catalog/taxonomy/{id}/reinstate": {
       "post": {
         "tags": [
-          "CatalogTaxonomyAdmin"
+          "TaxonomyAdmin"
         ],
         "parameters": [
           {
@@ -1595,7 +1595,7 @@
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               }
             }
@@ -1944,8 +1944,10 @@
           "key",
           "state",
           "version",
+          "hasHub",
           "mergedInto",
-          "words",
+          "names",
+          "landing",
           "createdAt",
           "updatedAt"
         ],
@@ -1972,20 +1974,29 @@
             ],
             "format": "int32"
           },
+          "hasHub": {
+            "type": "boolean"
+          },
           "mergedInto": {
             "oneOf": [
               {
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/MergedIntoTermServiceModel"
+                "$ref": "#/components/schemas/TaxonomyMergedIntoServiceModel"
               }
             ]
           },
-          "words": {
+          "names": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TaxonomyTermWordsServiceModel"
+              "$ref": "#/components/schemas/TaxonomyNameServiceModel"
+            }
+          },
+          "landing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyLandingServiceModel"
             }
           },
           "createdAt": {
@@ -2005,7 +2016,10 @@
           "key",
           "name",
           "state",
-          "hasCopy",
+          "version",
+          "hasHub",
+          "hasLanding",
+          "mergedInto",
           "updatedAt"
         ],
         "type": "object",
@@ -2026,12 +2040,71 @@
           "state": {
             "type": "string"
           },
-          "hasCopy": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasHub": {
             "type": "boolean"
+          },
+          "hasLanding": {
+            "type": "boolean"
+          },
+          "mergedInto": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaxonomyMergedIntoServiceModel"
+              }
+            ]
           },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AislesV1": {
+        "required": [
+          "aisles"
+        ],
+        "type": "object",
+        "properties": {
+          "aisles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AisleV1"
+            }
+          }
+        }
+      },
+      "AisleV1": {
+        "required": [
+          "key",
+          "name",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2326,7 +2399,7 @@
         "required": [
           "facet",
           "key",
-          "words"
+          "names"
         ],
         "type": "object",
         "properties": {
@@ -2342,13 +2415,22 @@
               "string"
             ]
           },
-          "words": {
+          "names": {
             "type": [
               "null",
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/TaxonomyTermWordsViewModel"
+              "$ref": "#/components/schemas/TaxonomyNameViewModel"
+            }
+          },
+          "landing": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyLandingViewModel"
             }
           }
         }
@@ -2965,6 +3047,12 @@
                 "$ref": "#/components/schemas/IngredientMeasuresV1"
               }
             ]
+          },
+          "aisle": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3010,26 +3098,6 @@
         }
       },
       "MergedIntoServiceModel": {
-        "required": [
-          "id",
-          "key",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        }
-      },
-      "MergedIntoTermServiceModel": {
         "required": [
           "id",
           "key",
@@ -3286,7 +3354,7 @@
       "SaveTaxonomyTermViewModel": {
         "required": [
           "version",
-          "words"
+          "names"
         ],
         "type": "object",
         "properties": {
@@ -3299,13 +3367,22 @@
             ],
             "format": "int32"
           },
-          "words": {
+          "names": {
             "type": [
               "null",
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/TaxonomyTermWordsViewModel"
+              "$ref": "#/components/schemas/TaxonomyNameViewModel"
+            }
+          },
+          "landing": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyLandingViewModel"
             }
           }
         }
@@ -3328,91 +3405,106 @@
           }
         }
       },
-      "TaxonomyLimitsServiceModel": {
+      "TaxonomyLandingServiceModel": {
         "required": [
-          "keyMaxLength",
-          "nameMaxLength",
-          "ledeMaxLength",
-          "paragraphMaxLength",
-          "maxParagraphs"
+          "locale",
+          "lede",
+          "body"
         ],
         "type": "object",
         "properties": {
-          "keyMaxLength": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
+          "locale": {
+            "type": "string"
           },
-          "nameMaxLength": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
+          "lede": {
+            "type": "string"
           },
-          "ledeMaxLength": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "paragraphMaxLength": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "maxParagraphs": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
+          "body": {
+            "type": "string"
           }
         }
       },
-      "TaxonomyReferenceServiceModel": {
+      "TaxonomyLandingViewModel": {
         "required": [
-          "facets",
-          "states",
-          "locales",
-          "defaultLocale",
-          "limits"
+          "locale",
+          "lede",
+          "body"
         ],
         "type": "object",
         "properties": {
-          "facets": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
-          "states": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "lede": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
-          "locales": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TaxonomyMergedIntoServiceModel": {
+        "required": [
+          "id",
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "defaultLocale": {
+          "key": {
             "type": "string"
           },
-          "limits": {
-            "$ref": "#/components/schemas/TaxonomyLimitsServiceModel"
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxonomyNameServiceModel": {
+        "required": [
+          "locale",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxonomyNameViewModel": {
+        "required": [
+          "locale",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3434,6 +3526,28 @@
           }
         }
       },
+      "TaxonomyTermLandingV1": {
+        "required": [
+          "locale",
+          "lede",
+          "paragraphs"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "lede": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "TaxonomyTermNameV1": {
         "required": [
           "locale",
@@ -3446,21 +3560,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "lede": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "paragraphs": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -3554,70 +3653,14 @@
               "string"
             ],
             "format": "uuid"
-          }
-        }
-      },
-      "TaxonomyTermWordsServiceModel": {
-        "required": [
-          "locale",
-          "name",
-          "lede",
-          "paragraphs"
-        ],
-        "type": "object",
-        "properties": {
-          "locale": {
-            "type": "string"
           },
-          "name": {
-            "type": "string"
-          },
-          "lede": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "paragraphs": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "TaxonomyTermWordsViewModel": {
-        "required": [
-          "locale",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "locale": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "lede": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "paragraphs": {
+          "landing": {
             "type": [
               "null",
               "array"
             ],
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/TaxonomyTermLandingV1"
             }
           }
         }
@@ -3737,6 +3780,9 @@
   },
   "tags": [
     {
+      "name": "InternalAisles"
+    },
+    {
       "name": "InternalIngredients"
     },
     {
@@ -3752,7 +3798,7 @@
       "name": "Catalog"
     },
     {
-      "name": "CatalogTaxonomyAdmin"
+      "name": "TaxonomyAdmin"
     }
   ]
 }

@@ -1,7 +1,10 @@
 :host {
   display: flex;
+  /* A long status — "(not scaled: adjust it for 8 servings)", a recipe's name and a button — takes a line of its own in a
+     narrow column, rather than squeezing the item's words to one letter a line. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--pc-space-3);
+  column-gap: var(--pc-space-3);
   min-height: var(--pc-target-min);
   border-bottom: 1px dashed var(--pc-border);
 }
@@ -9,7 +12,7 @@
 label {
   position: relative;
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 12rem;
   align-items: center;
   gap: var(--pc-space-3);
   min-width: 0;
@@ -74,7 +77,13 @@ input:focus-visible + .box {
 }
 
 .status {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+:host([data-trailing]) .status {
+  margin-inline-start: auto;
 }
 
 .status:empty {

@@ -123,6 +123,22 @@
           }
         </div>
         <pc-check-row label="A line that cannot be ticked" [disabled]="true" />
+        <pc-check-row
+          label="A shopping-list line whose remove button keeps to the row's end"
+          quantity="3 cups"
+          [trailing]="true"
+        >
+          <button
+            pcCheckRowStatus
+            pcButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            aria-label="Remove the example line"
+          >
+            <pc-icon name="trash" />
+          </button>
+        </pc-check-row>
         <p class="note">On a sheet, in a ruled list, a check row's box takes the row's dot (RP.2.5):</p>
         <pc-sheet>
           <ul pcRuledList>
@@ -717,7 +733,7 @@
     <pc-consent-bar heading="Your privacy choices" placement="inline">
       <p>
         PantryCooks keeps what it needs to sign you in and remember this choice. With your say-so it also counts what
-        helps, and lets our ad partner choose ads for you.
+        helps.
       </p>
       <button pcButton pcConsentBarActions type="button">Accept all</button>
       <button pcButton pcConsentBarActions variant="secondary" type="button">Reject all</button>

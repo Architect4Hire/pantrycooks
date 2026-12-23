@@ -6,6 +6,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { NO_ANSWER } from '../../models/account.models';
 import { ArticleBlock, PublicArticle } from '../../models/article.models';
 import { SearchResult } from '../../models/search.models';
+import { AffiliateLink } from '../../models/affiliate.models';
+import { AdsApiService } from '../../services/ads-api.service';
+import { AffiliatesApiService } from '../../services/affiliates-api.service';
 import { ArticlesApiService } from '../../services/articles-api.service';
 import { SearchApiService } from '../../services/search-api.service';
 import { SessionService, SessionState } from '../../services/session.service';
@@ -17,7 +20,7 @@ const RECIPE_ID = '0193a6c0-0000-7000-8000-000000000001';
 const OTHER_ID = '0193a6c0-0000-7000-8000-000000000002';
 
 function block(over: Partial<ArticleBlock> & Pick<ArticleBlock, 'kind'>): ArticleBlock {
-  return { text: null, items: null, ordered: null, recipeId: null, ...over };
+  return { text: null, items: null, ordered: null, recipeId: null, affiliateLinkId: null, ...over };
 }
 
 function article(over: Partial<PublicArticle> = {}): PublicArticle {
@@ -64,12 +67,18 @@ const signedOut: SessionState = { status: 'signed-out' };
 describe('An article’s public page (ED-02, RP.4.4)', () => {
   let api: jasmine.SpyObj<ArticlesApiService>;
   let search: jasmine.SpyObj<SearchApiService>;
+  let affiliates: jasmine.SpyObj<AffiliatesApiService>;
+  let ads: jasmine.SpyObj<AdsApiService>;
   let harness: RouterTestingHarness;
 
   beforeEach(() => {
     api = jasmine.createSpyObj<ArticlesApiService>('ArticlesApiService', ['getArticle']);
     search = jasmine.createSpyObj<SearchApiService>('SearchApiService', ['cards', 'search']);
     search.cards.and.resolveTo({ ok: true, value: [card()] });
+    affiliates = jasmine.createSpyObj<AffiliatesApiService>('AffiliatesApiService', ['byIds']);
+    affiliates.byIds.and.resolveTo({ ok: true, value: [] });
+    ads = jasmine.createSpyObj<AdsApiService>('AdsApiService', ['slots']);
+    ads.slots.and.resolveTo({ ok: true, value: [] });
   });
 
   afterEach(() => harness?.fixture.destroy());
@@ -89,6 +98,8 @@ describe('An article’s public page (ED-02, RP.4.4)', () => {
         ]),
         { provide: ArticlesApiService, useValue: api },
         { provide: SearchApiService, useValue: search },
+        { provide: AffiliatesApiService, useValue: affiliates },
+        { provide: AdsApiService, useValue: ads },
         { provide: SessionService, useValue: { session: () => signedOut, ensureChecked: () => Promise.resolve() } },
       ],
     });
@@ -98,6 +109,78 @@ describe('An article’s public page (ED-02, RP.4.4)', () => {
     harness.fixture.detectChanges();
     return harness.routeNativeElement!;
   }
+
+  const pot = (id: string, product: string): AffiliateLink => ({
+    id,
+    product,
+    retailer: 'A shop',
+    url: `https://shop.example.com/${id}`,
+    subject: 'Dutch oven',
+  });
+
+  it('draws a run of products as one card under one disclosure, where the writer put them (RP.4.6)', async () => {
+    api.getArticle.and.resolveTo({
+      ok: true,
+      value: article({
+        blocks: [
+          block({ kind: 'paragraph', text: 'The pot matters most.' }),
+          block({ kind: 'product', affiliateLinkId: 'a' }),
+          block({ kind: 'product', affiliateLinkId: 'gone' }),
+          block({ kind: 'product', affiliateLinkId: 'b' }),
+          block({ kind: 'paragraph', text: 'Sear in two batches.' }),
+          block({ kind: 'product', affiliateLinkId: 'a' }),
+        ],
+      }),
+    });
+    affiliates.byIds.and.resolveTo({ ok: true, value: [pot('b', 'Second pot'), pot('a', 'First pot')] });
+
+    const page = await open();
+    const order = [...page.querySelectorAll('.block-prose, pc-affiliate-links')].map((el) => el.tagName);
+    const cards = [...page.querySelectorAll('pc-affiliate-links')];
+
+    // One read for the article, each link once; the one that is off is simply not in the answer.
+    expect(affiliates.byIds).toHaveBeenCalledOnceWith(['a', 'gone', 'b']);
+    expect(order).toEqual(['P', 'PC-AFFILIATE-LINKS', 'P', 'PC-AFFILIATE-LINKS']);
+    expect([...cards[0].querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      'https://shop.example.com/a',
+      'https://shop.example.com/b',
+    ]);
+    expect(cards.every((one) => one.querySelectorAll('.disclosure').length === 1)).toBeTrue();
+    expect(text(cards[1])).toContain('through this link');
+  });
+
+  it('draws the article without its products when Commerce did not answer or they are all off (RP.4.6)', async () => {
+    api.getArticle.and.resolveTo({
+      ok: true,
+      value: article({
+        blocks: [block({ kind: 'paragraph', text: 'Prose.' }), block({ kind: 'product', affiliateLinkId: 'a' })],
+      }),
+    });
+    affiliates.byIds.and.resolveTo({ ok: false, problem: NO_ANSWER });
+
+    const page = await open();
+    expect(text(page.querySelector('.block-prose'))).toBe('Prose.');
+    expect(page.querySelector('pc-affiliate-links')).toBeNull();
+    expect(text(page)).not.toContain('commission');
+  });
+
+  it('puts its one ad after the last block, and none where Commerce did not answer (MN-01, RP.4.7)', async () => {
+    api.getArticle.and.resolveTo({ ok: true, value: article() });
+    ads.slots.and.resolveTo({
+      ok: true,
+      value: [{ key: 'article-end', frameUrl: 'https://ads.example.com/f?slot=article-end' }],
+    });
+    const slots = (await open()).querySelectorAll('pc-ad-slot');
+    expect(ads.slots).toHaveBeenCalledOnceWith('article');
+    expect(slots.length).toBe(1);
+    expect(slots[0].nextElementSibling).toBeNull();
+    expect(slots[0].parentElement!.tagName).toBe('ARTICLE');
+
+    harness.fixture.destroy();
+    TestBed.resetTestingModule();
+    ads.slots.and.resolveTo({ ok: false, problem: NO_ANSWER });
+    expect((await open()).querySelector('pc-ad-slot')).toBeNull();
+  });
 
   it('draws every block in the order the desk put them in', async () => {
     api.getArticle.and.resolveTo({ ok: true, value: article() });

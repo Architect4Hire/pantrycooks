@@ -220,9 +220,8 @@ var platform = new PantryPlatform(
 // (.claude/rules/services.md, messaging.md).
 // ---------------------------------------------------------------------------------------------------------
 
-// Identity (RP.0.5): accounts, sign-up, email confirmation and password reset. It publishes no event yet, so it has
-// no topic: a topic is declared with its first subscriber (PC-18), which is Household's (RP.5.1). Its account email
-// goes to `mail`, and the links in it lead to the gateway, the only address a browser knows.
+// Identity (RP.0.5): accounts, sign-up, email confirmation and password reset. Its account email goes to `mail`, and the
+// links in it lead to the gateway, the only address a browser knows.
 var identity = builder.AddPantryService(
     platform, "identity", "../../Services/Identity/PantryCooks.Identity.Api/PantryCooks.Identity.Api.csproj");
 identity.Api
@@ -303,6 +302,24 @@ var editorialWorker = builder.AddPantryWorker(
 // are: no credential, so the host never mints or holds a token, and no WaitFor, so an Editorial that is down is a
 // 503 page rather than a host that will not start.
 ssr.WithReference(editorial.Api);
+
+// Commerce (GR-09, RP.4.6): affiliate links for equipment and specialty ingredients, the first thing it owns. It uses
+// nothing beyond what every service is given: a link is an address an editor wrote, and no affiliate programme is
+// called. Its topic exists because Identity's deletion workflow subscribes to its answer — its audit log names who
+// changed a link.
+var commerce = builder.AddPantryService(
+    platform, "commerce", "../../Services/Commerce/PantryCooks.Commerce.Api/PantryCooks.Commerce.Api.csproj");
+
+// Display ads (MN-01, RP.4.7): the one page every ad slot frames, on a domain of its own. Unset, which is the default,
+// there are no slots at all. The same value goes to Commerce, which answers the slots with it, and to the gateway,
+// whose document policy lets a public page frame that origin and nothing else. Not a secret: a page shows it.
+var adFrameUrl = builder.Configuration.GetValue("Ads:FrameUrl", string.Empty)!;
+commerce.Api.WithEnvironment("Ads__FrameUrl", adFrameUrl);
+gateway.WithEnvironment("Ads__FrameUrl", adFrameUrl);
+
+// The recipe page and an article's page read their ad slots and their affiliate links from Commerce's anonymous read. A reference and
+// nothing else, as the others are: a Commerce that is down costs the links and never the page.
+ssr.WithReference(commerce.Api);
 
 // Search (RP.1.13, SR-01): full-text search over the published recipes. Its Api answers a search and keeps Search's
 // copy of the recipes and of Catalog's words; its Worker writes the engine from that copy, from the commands on
@@ -443,7 +460,17 @@ bool HasSuppliedDeployment() =>
     builder.Configuration.GetConnectionString("chat") is not null
     || builder.Configuration.GetConnectionString("embeddings") is not null;
 
-PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, ai];
+// Household (AC-02, RP.5.1): households, the people in them and the invitations into them, which is the scope every
+// shopping list, meal plan and pantry will belong to. It sends its own invitation email through `mail`, as Identity
+// sends account email (PC-33), until Notifications exists; the link in one leads to the gateway. It reads a recipe's lines
+// from Recipes when a cook adds them to a list (RP.5.2).
+var household = builder.AddPantryService(
+    platform, "household", "../../Services/Household/PantryCooks.Household.Api/PantryCooks.Household.Api.csproj");
+household.Api
+    .WithReference(mail).WaitFor(mail)
+    .WithEnvironment("InvitationMail__LinkBaseUrl", gateway.GetEndpoint("https"));
+
+PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, commerce, household, ai];
 
 // ---------------------------------------------------------------------------------------------------------
 // Topology
@@ -474,6 +501,15 @@ identityEvents.AddSubscriber("ai", ordered: false, "Identity.AccountDeletionRequ
 // And Editorial, which holds who wrote each piece of editorial content and who took each recorded action on it
 // (AD-01, RP.4.1).
 identityEvents.AddSubscriber("editorial", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// And Commerce, whose admin audit log names who changed each affiliate link (GR-09, RP.4.6).
+identityEvents.AddSubscriber("commerce", ordered: false, "Identity.AccountDeletionRequested.v1");
+
+// And Household, which holds the account's place in every household it is in (AC-02, RP.5.1). It is also the first to be
+// told of an account being made, which is when it gives the account a personal household. Unordered: a registration
+// delivered after its own account's deletion finds the tombstone and makes nothing.
+identityEvents.AddSubscriber(
+    "household", ordered: false, "Identity.AccountRegistered.v1", "Identity.AccountDeletionRequested.v1");
 
 // Media answers, and Identity completes the deletion when every participant has.
 var mediaEvents = messaging.AddEventTopic(
@@ -566,6 +602,15 @@ var editorialEvents = messaging.AddEventTopic(
 // effect, in whatever order deliveries arrive.
 editorialEvents.AddSubscriber("recipes", ordered: false, "Editorial.RecipeTested.v1");
 
+// Commerce answers the deletion, which is what gives `commerce-events` its first subscriber (GR-09, RP.4.6).
+var commerceEvents = messaging.AddEventTopic(
+    "commerce", firstSubscriber: "identity", ordered: false, "Commerce.AccountDataErased.v1");
+
+// Household answers the deletion, which is what gives `household-events` its first subscriber (AC-02, RP.5.1).
+// Household.HouseholdMembershipChanged is not declared: its first subscriber is Commerce's grocery projection (PC-18).
+var householdEvents = messaging.AddEventTopic(
+    "household", firstSubscriber: "identity", ordered: false, "Household.AccountDataErased.v1");
+
 // Recipes projects Catalog's managed taxonomy (RP.1.6), which is what gives `catalog-events` its first subscriber,
 // and its canonical ingredients (RP.1.8), whose words the ingredient line parser matches against (PC-141).
 // Unordered: each message is the whole term or ingredient with its version, so the projection's guard orders them.
@@ -579,6 +624,13 @@ catalogEvents.AddSubscriber("identity", ordered: false, "Catalog.AccountDataEras
 // Search projects the same two (RP.1.13): a term's name is a recipe's tag, and an ingredient's words are the index's
 // synonyms (PC-180).
 catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
+
+// And Commerce projects the same two (GR-09, RP.4.6): a piece of equipment or an ingredient is what an affiliate link
+// is for. Every term is delivered and only the equipment kept: a subscription filters on the event's type.
+catalogEvents.AddSubscriber("commerce", ordered: false, "Catalog.TaxonomyTermChanged.v1", "Catalog.IngredientChanged.v1");
+
+// And Household keeps the ingredients alone (SL-04, RP.5.4): an ingredient's aisle is where a shopping list puts it.
+catalogEvents.AddSubscriber("household", ordered: false, "Catalog.IngredientChanged.v1");
 
 // The synchronous reads services make of one another: each is the one hop .claude/rules/services.md allows, and the
 // gateway mints a service token only along an edge declared here. The gateway's own calls to Identity's internal
@@ -609,6 +661,18 @@ catalogEvents.AddSubscriber("search", ordered: false, "Catalog.TaxonomyTermChang
     // Editorial reads which recipe a slug names from Recipes, for the test kitchen's desk (ED-01, RP.4.2): one hop,
     // made when a member of the desk looks a recipe up or records a verdict about it, and never on a list.
     (editorial, recipes),
+
+    // Household reads a recipe's lines as the cook's page showed them, when a cook adds the recipe to a shopping list
+    // (SL-01, RP.5.2): one hop, inside that request, because Recipes owns the arithmetic that scales and converts them.
+    (household, recipes),
+
+    // And Household fills its copy of Catalog's ingredients and aisles when it starts (SL-04, RP.5.4), as Recipes, Search
+    // and Commerce fill theirs. Never inside a request.
+    (household, catalog),
+
+    // Commerce reads Catalog's equipment and ingredients when it starts, to fill the copy an affiliate link is for
+    // (GR-09, RP.4.6), as Recipes and Search do. Never inside a request.
+    (commerce, catalog),
 ];
 
 foreach (var service in services)

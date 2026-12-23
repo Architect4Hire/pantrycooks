@@ -272,6 +272,18 @@
           </dl>
         </pc-topic-card>
 
+        <!-- An ad (MN-01, RP.4.7): past the ingredients, the method and the allergen labels, and never among them. Its space
+             is here from the first paint, so nothing moves when it comes. Off paper, as anything unmarked is (PC-165). -->
+        @if (ad('recipe-middle'); as slot) {
+          <pc-ad-slot [slot]="slot" />
+        }
+
+        <!-- Where to buy what it uses (GR-09, RP.4.6): after the recipe is over and before the cooks' own words, never
+             beside an ingredient or a step, and off paper like everything that is not marked `on-paper` (PC-165). -->
+        @if (affiliates().length > 0) {
+          <pc-affiliate-links heading="Where to buy" saysWhatFor [links]="affiliates()" />
+        }
+
         <!-- What other cooks said (CM-03, RP.3.7). Read when the page rendered, so it is here with JavaScript off;
              off paper, like everything that is not marked `on-paper` (PC-165). -->
         <pc-recipe-reviews [recipeId]="recipe.id" [read]="reviews()" />
@@ -296,6 +308,11 @@
             </ul>
           </pc-topic-card>
         }
+
+        <!-- And the last, at the foot of the recipe's own column. -->
+        @if (ad('recipe-end'); as slot) {
+          <pc-ad-slot [slot]="slot" />
+        }
       </div>
 
       <aside class="rail" aria-label="Your kitchen">
@@ -308,11 +325,13 @@
           signedOut="Sign in to plan this recipe into your week."
           signedIn="Meal plans aren’t open yet. When they are, you’ll add this recipe to your week from here."
         />
-        <pc-kitchen-panel
-          heading="Shopping list"
-          purpose="to add to your shopping list"
-          signedOut="Sign in to put what you need for this recipe on a shared shopping list."
-          signedIn="Shopping lists aren’t open yet. When they are, you’ll add this recipe’s ingredients from here."
+        <!-- The lines as they are on screen, at the count and in the units on screen (SL-01, RP.5.2). -->
+        <pc-shopping-list-panel
+          [recipeId]="recipe.id"
+          [title]="recipe.title"
+          [lines]="shownLines()"
+          [servings]="scaled() ? shownServings() : null"
+          [units]="converted() ? shownSystem() : null"
         />
       </aside>
     </div>

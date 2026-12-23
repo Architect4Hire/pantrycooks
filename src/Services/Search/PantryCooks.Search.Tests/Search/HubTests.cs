@@ -1,6 +1,6 @@
-using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Catalog.Contracts;
 using PantryCooks.Search.Domain.Managers.Hubs;
+using PantryCooks.Search.Domain.Managers.Projection;
 using PantryCooks.Search.Domain.Managers.Querying;
 using PantryCooks.Search.Tests.Support;
 using static PantryCooks.Search.Tests.Support.TestMessages;
@@ -115,33 +115,186 @@ public class HubTests
     }
 
     [Fact]
-    public async Task Every_hub_carries_copy_of_its_own_and_a_cuisines_is_written_for_it()
+    public async Task A_hub_reads_as_its_editors_wrote_it_and_a_rewrite_shows_at_once()
     {
         await using var host = await TermsAsync();
         await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
+        await host.RunIndexingAsync();
+        var composed = (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!;
+        var queued = (await host.Host.OutboxAsync()).Count;
 
+        await host.DeliverAsync(Written(Italian, "italian", "Italian", 2, "Pasta, mostly.", "It starts with good oil.", "It ends with cheese."));
         var hub = (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!;
 
-        // The words written for Italian cooking, not a sentence composed from its own count.
-        Assert.Equal(HubCopy.Written(TaxonomyFacets.Cuisine, "italian")!.Lede, hub.Lede);
-        Assert.Equal(HubCopy.Written(TaxonomyFacets.Cuisine, "italian")!.Paragraphs, hub.Paragraphs);
-        Assert.NotEmpty(hub.Paragraphs);
-        Assert.DoesNotContain("Italian recipes", hub.Paragraphs[0]);
+        // Catalog's words (RP.4.5, PC-389), not a sentence composed from its own count — with no wait for the held
+        // figures beside them, and no document written again for words no document holds.
+        Assert.NotEqual(composed.Lede, hub.Lede);
+        Assert.Equal("Pasta, mostly.", hub.Lede);
+        Assert.Equal(["It starts with good oil.", "It ends with cheese."], hub.Paragraphs);
+        Assert.Equal(queued, (await host.Host.OutboxAsync()).Count);
+
+        // An older message arriving late does not bring the old words back; an editor clearing them does.
+        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italian", "Italian", Italian));
+        Assert.Equal("Pasta, mostly.", (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!.Lede);
+        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italian", "Italian", Italian, version: 3));
+        Assert.Equal(composed.Lede, (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!.Lede);
     }
+
+    [Fact]
+    public async Task Words_that_are_not_whole_or_not_in_the_hubs_language_are_no_words()
+    {
+        await using var host = await TermsAsync();
+        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
+        var composed = (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!.Lede;
+
+        TaxonomyTermLandingV1[] unusable =
+        [
+            new(TaxonomyLocales.Default, " ", ["A paragraph."]),
+            new(TaxonomyLocales.Default, "A sentence.", []),
+            new(TaxonomyLocales.Default, new string('x', 501), ["A paragraph."]),
+            new("it-IT", "Una frase.", ["Un paragrafo."]),
+        ];
+
+        for (var at = 0; at < unusable.Length; at++)
+        {
+            await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italian", "Italian", Italian, version: 2 + at) with { Landing = [unusable[at]] });
+            Assert.Equal(composed, (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!.Lede);
+        }
+    }
+
+    // ---- Terms merged away (AD-04, RP.4.5) ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_merged_terms_hub_answers_with_the_one_that_stands_for_it_and_says_which_key_was_asked_for()
+    {
+        await using var host = await TermsAsync();
+        var sicilian = Term(TaxonomyFacets.Cuisine, "sicilian", "Sicilian");
+        await host.DeliverAsync(sicilian);
+        await host.DeliverAsync(Recipe("Caponata", terms: [sicilian.TermId]));
+        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
+
+        // Read once first, so the figures are held: the redirect must not wait for them.
+        Assert.Null((await host.HubAsync(HubKinds.Cuisines, "sicilian")).Value!.RedirectedFromKey);
+
+        await host.DeliverAsync(Merged(sicilian, Italian));
+
+        var old = (await host.HubAsync(HubKinds.Cuisines, "sicilian")).Value!;
+        Assert.Equal(("italian", "sicilian", "Italian recipes"), (old.Key, old.RedirectedFromKey, old.Heading));
+        Assert.Equal("cuisine=italian", old.SearchQuery);
+        Assert.Null((await host.HubAsync(HubKinds.Cuisines, "italian")).Value!.RedirectedFromKey);
+
+        // It is a key of its own kind only, and it is listed nowhere once the held figures are taken again.
+        Assert.False((await host.HubAsync(HubKinds.Occasions, "sicilian")).Succeeded);
+        host.Host.Clock.Advance(TimeSpan.FromMinutes(6));
+        Assert.Null(Hub((await host.HubsAsync()).Value!, HubKinds.Cuisines, "sicilian"));
+    }
+
+    [Fact]
+    public async Task A_merged_terms_hub_is_not_found_when_what_it_stands_for_is_not_offered_or_has_not_arrived()
+    {
+        await using var host = await TermsAsync();
+        var sicilian = Term(TaxonomyFacets.Cuisine, "sicilian", "Sicilian");
+        await host.DeliverAsync(sicilian);
+
+        // The merge's event has arrived and the survivor's own has not.
+        var southern = Term(TaxonomyFacets.Cuisine, "southern-italian", "Southern Italian");
+        await host.DeliverAsync(Merged(sicilian, southern.TermId));
+        Assert.False((await host.HubAsync(HubKinds.Cuisines, "sicilian")).Succeeded);
+
+        await host.DeliverAsync(southern);
+        Assert.Equal("southern-italian", (await host.HubAsync(HubKinds.Cuisines, "sicilian")).Value!.Key);
+
+        await host.DeliverAsync(southern with { Version = 2, State = TaxonomyTermStates.Retired });
+        Assert.False((await host.HubAsync(HubKinds.Cuisines, "sicilian")).Succeeded);
+        Assert.False((await host.HubAsync(HubKinds.Cuisines, "southern-italian")).Succeeded);
+    }
+
+    [Fact]
+    public async Task Two_merges_in_flight_already_lead_to_the_last_survivor()
+    {
+        await using var host = await TermsAsync();
+        var sicilian = Term(TaxonomyFacets.Cuisine, "sicilian", "Sicilian");
+        var southern = Term(TaxonomyFacets.Cuisine, "southern-italian", "Southern Italian");
+        await host.DeliverAsync(sicilian);
+        await host.DeliverAsync(southern);
+
+        // Sicilian into Southern Italian, then that into Italian — with the second event about Sicilian still to come.
+        await host.DeliverAsync(Merged(sicilian, southern.TermId));
+        await host.DeliverAsync(Merged(southern, Italian));
+        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
+        await host.RunIndexingAsync();
+
+        var hub = (await host.HubAsync(HubKinds.Cuisines, "sicilian")).Value!;
+        Assert.Equal(("italian", "sicilian"), (hub.Key, hub.RedirectedFromKey));
+        Assert.Equal(["Lemon pasta"], (await host.SearchAsync(null, cuisine: "sicilian")).Value!.Results.Select(result => result.Title));
+    }
+
+    [Fact]
+    public void A_merged_term_that_names_no_survivor_cannot_be_copied()
+    {
+        static string? Problem(Guid? into) => TermUpdate.From(
+            Guid.CreateVersion7(), TaxonomyFacets.Cuisine, "sicilian", TaxonomyTermStates.Merged, 2, [], into, null).Problem();
+
+        Assert.Null(Problem(Guid.CreateVersion7()));
+        Assert.NotNull(Problem(null));
+        Assert.NotNull(Problem(Guid.Empty));
+    }
+
+    [Fact]
+    public async Task A_new_terms_hub_answers_before_the_held_figures_know_of_it()
+    {
+        await using var host = await TermsAsync();
+        await host.HubsAsync();
+
+        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "nordic", "Nordic"));
+
+        var hub = (await host.HubAsync(HubKinds.Cuisines, "nordic")).Value!;
+        Assert.Equal((0, false), (hub.Facts.Recipes, hub.Indexable));
+    }
+
+    [Fact]
+    public async Task A_search_that_names_a_merged_term_is_narrowed_by_the_one_that_stands_for_it()
+    {
+        await using var host = await TermsAsync();
+        var sicilian = Term(TaxonomyFacets.Cuisine, "sicilian", "Sicilian");
+        await host.DeliverAsync(sicilian);
+        await host.DeliverAsync(Merged(sicilian, Italian));
+        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
+        await host.RunIndexingAsync();
+
+        var answer = await host.SearchAsync(null, cuisine: "sicilian");
+
+        Assert.True(answer.Succeeded, answer.Error?.Code);
+        Assert.Equal(["Lemon pasta"], answer.Value!.Results.Select(result => result.Title));
+
+        // The panel shows the value the search used, and never offers the old one.
+        var cuisines = answer.Value.Facets.Single(facet => facet.Facet == SearchFacets.Cuisine).Values;
+        Assert.Equal("italian", Assert.Single(cuisines, value => value.Selected).Value);
+        Assert.DoesNotContain(cuisines, value => value.Value == "sicilian");
+    }
+
+    [Fact]
+    public void The_hubs_are_built_from_the_facets_catalog_takes_copy_for() =>
+        Assert.Equal(TaxonomyFacets.WithHubs.Order(StringComparer.Ordinal), HubKinds.Facets.Order(StringComparer.Ordinal));
+
+    private static TaxonomyTermChangedV1 Written(Guid id, string key, string name, int version, string lede, params string[] paragraphs) =>
+        Term(TaxonomyFacets.Cuisine, key, name, id, version) with { Landing = [new(TaxonomyLocales.Default, lede, paragraphs)] };
+
+    private static TaxonomyTermChangedV1 Merged(TaxonomyTermChangedV1 term, Guid survivor) =>
+        term with { State = TaxonomyTermStates.Merged, Version = term.Version + 1, MergedIntoId = survivor };
 
     [Fact]
     public async Task A_term_nobody_has_written_copy_for_is_described_by_its_own_library()
     {
         await using var host = await TermsAsync();
 
-        // A cuisine an editor adds after this prompt (RP.4.5): no written copy, and still not a bare list (PC-214).
+        // A cuisine an editor has added and not written for (RP.4.5): still not a bare list (PC-214).
         var nordic = Term(TaxonomyFacets.Cuisine, "nordic", "Nordic");
         await host.DeliverAsync(nordic);
         await host.DeliverAsync(Recipe("Rye bread", terms: [nordic.TermId], totalMinutes: 20, tested: true));
 
         var hub = (await host.HubAsync(HubKinds.Cuisines, "nordic")).Value!;
 
-        Assert.Null(HubCopy.Written(TaxonomyFacets.Cuisine, "nordic"));
         Assert.Equal("1 recipe tagged Nordic, the most-read first.", hub.Lede);
         Assert.Contains("1 published recipe", hub.Paragraphs[0]);
         Assert.Contains("carries the cuisine Nordic", hub.Paragraphs[0]);
@@ -176,7 +329,7 @@ public class HubTests
         Assert.Equal(0, hub.Facts.Recipes);
         Assert.Equal(0, hub.MoreInSearch);
 
-        // Its written copy is still true; what it is not is a page worth a crawler's time (PC-215).
+        // It still says what it is; what it is not is a page worth a crawler's time (PC-215).
         Assert.NotEmpty(hub.Paragraphs);
         Assert.False(hub.Indexable);
         Assert.Empty(hub.Siblings);
@@ -288,19 +441,6 @@ public class HubTests
     }
 
     [Fact]
-    public void Every_starter_term_of_the_three_facets_has_written_copy()
-    {
-        // The composed words are the floor, never the norm (PC-214): a term Catalog ships with is written for.
-        var written = HubCopy.Ids;
-
-        Assert.Equal(61, written.Count);
-        Assert.All(written, id => Assert.Contains('|', id));
-        Assert.All(
-            HubKinds.Facets,
-            facet => Assert.Contains(written, id => id.StartsWith(facet + "|", StringComparison.Ordinal)));
-    }
-
-    [Fact]
     public async Task A_main_ingredient_and_an_occasion_narrow_a_search_as_a_cuisine_does()
     {
         await using var host = await TermsAsync();
@@ -324,202 +464,5 @@ public class HubTests
         Assert.Contains(SearchFacets.MainIngredient, facets);
         Assert.Contains(SearchFacets.Occasion, facets);
         Assert.Equal("Main ingredient", chicken.Value!.Facets.Single(facet => facet.Facet == SearchFacets.MainIngredient).Label);
-    }
-
-    // ---- An editor's own landing copy, and a merged term's address (AD-04, RP.4.5) ---------------------------
-
-    [Fact]
-    public async Task An_editors_copy_wins_over_the_written_words_and_over_the_composed_ones()
-    {
-        await using var host = await TermsAsync();
-        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian], totalMinutes: 20));
-
-        var before = (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!;
-        Assert.Equal(HubCopy.Written(TaxonomyFacets.Cuisine, "italian")!.Lede, before.Lede);
-
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine,
-            "italian",
-            "Italian",
-            Italian,
-            version: 2,
-            lede: "The cooking of twenty regions that argue with each other.",
-            paragraphs: ["Butter and rice in the north, tomato and olive oil in the south."]));
-
-        // The copy comes with the hub's figures, so it carries their lag (PC-212): the reading in hand is served
-        // until it is older than `CountsLife`, and an editor's new words appear on the page with the next one.
-        host.Host.Clock.Set(Noon.AddMinutes(6));
-
-        var after = (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!;
-        Assert.Equal("The cooking of twenty regions that argue with each other.", after.Lede);
-        Assert.Equal("Butter and rice in the north, tomato and olive oil in the south.", Assert.Single(after.Paragraphs));
-    }
-
-    [Fact]
-    public async Task A_term_nobody_has_written_copy_for_still_reads_its_own_words()
-    {
-        await using var host = await TermsAsync();
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "brandenburgian", "Brandenburgian"));
-
-        var hub = (await host.HubAsync(HubKinds.Cuisines, "brandenburgian")).Value!;
-
-        Assert.False(string.IsNullOrWhiteSpace(hub.Lede));
-        Assert.NotEmpty(hub.Paragraphs);
-    }
-
-    [Fact]
-    public async Task Writing_landing_copy_does_not_write_a_library_to_the_index_again()
-    {
-        await using var host = await TermsAsync();
-        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
-        await host.RunIndexingAsync();
-        var before = (await host.CommandsAsync()).Count;
-
-        // The copy is in no document: the hub reads it from Search's own row on its next request.
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italian", "Italian", Italian, version: 2, lede: "Pasta, risotto and slow ragus.", paragraphs: ["Bought well."]));
-        Assert.Equal(before, (await host.CommandsAsync()).Count);
-
-        // A rename does write them again, because the index holds the term's words.
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italian", "Italian food", Italian, version: 3));
-        Assert.True((await host.CommandsAsync()).Count > before);
-    }
-
-    [Fact]
-    public async Task A_merged_terms_address_answers_the_survivors_hub_and_says_what_it_was_asked_by()
-    {
-        await using var host = await TermsAsync();
-        var italiano = Guid.CreateVersion7();
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano));
-        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
-
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano, version: 2, state: TaxonomyTermStates.Merged, mergedIntoId: Italian));
-
-        var redirected = (await host.HubAsync(HubKinds.Cuisines, "italiano")).Value!;
-
-        Assert.Equal("italian", redirected.Key);
-        Assert.Equal("italiano", redirected.RedirectedFromKey);
-        Assert.Equal("Italian recipes", redirected.Heading);
-
-        // The survivor's own address answers without a redirect: one address per hub.
-        var direct = (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!;
-        Assert.Null(direct.RedirectedFromKey);
-
-        // And a merged term is no longer in the directory a crawler and the sitemap read.
-        var directory = (await host.HubsAsync()).Value!;
-        Assert.Null(Hub(directory, HubKinds.Cuisines, "italiano"));
-    }
-
-    [Fact]
-    public async Task A_merge_moves_every_recipe_in_the_copy_to_the_survivors_hub()
-    {
-        await using var host = await TermsAsync();
-        var italiano = Guid.CreateVersion7();
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano));
-
-        var both = Recipe("Lemon pasta", terms: [Italian, italiano]);
-        var only = Recipe("Slow ragu", terms: [italiano]);
-        await host.DeliverAsync(both);
-        await host.DeliverAsync(only);
-
-        Assert.Single((await host.HubAsync(HubKinds.Cuisines, "italian")).Value!.Recipes);
-
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano, version: 2, state: TaxonomyTermStates.Merged, mergedIntoId: Italian));
-
-        // Both recipes are the survivor's now, and the one that carried both is there once.
-        var hub = (await host.HubAsync(HubKinds.Cuisines, "italian")).Value!;
-        Assert.Equal(2, hub.Facts.Recipes);
-        Assert.Equal(2, hub.Recipes.Count);
-        Assert.Equal(
-            new[] { both.RecipeId, only.RecipeId }.Order(),
-            hub.Recipes.Select(card => card.Id).Order());
-
-        // And a search by the survivor's key finds them, because the copy's terms are what a document is written from.
-        await host.RunIndexingAsync();
-        var searched = await host.SearchAsync(null, cuisine: "italian");
-        Assert.Equal(2, searched.Value!.Total);
-    }
-
-    [Fact]
-    public async Task A_publication_still_naming_a_merged_term_is_stored_as_the_survivors()
-    {
-        await using var host = await TermsAsync();
-        var italiano = Guid.CreateVersion7();
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano));
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano, version: 2, state: TaxonomyTermStates.Merged, mergedIntoId: Italian));
-
-        // Recipes wrote this publication before it applied the merge: the two services apply it independently, so the
-        // order of the two arrivals must not put the merged term back into the copy.
-        await host.DeliverAsync(Recipe("Lemon pasta", terms: [italiano]));
-
-        Assert.Single((await host.HubAsync(HubKinds.Cuisines, "italian")).Value!.Recipes);
-        Assert.Equal("italian", (await host.HubAsync(HubKinds.Cuisines, "italiano")).Value!.Key);
-    }
-
-    [Fact]
-    public async Task A_retired_terms_address_stays_a_404_because_retiring_is_not_a_move()
-    {
-        await using var host = await TermsAsync();
-
-        var retired = await host.HubAsync(HubKinds.Cuisines, "fusion");
-
-        Assert.False(retired.Succeeded);
-        Assert.Equal(SearchErrorCodes.HubNotFound, retired.Error!.Code);
-    }
-
-    [Fact]
-    public async Task A_term_merged_into_a_term_that_was_then_retired_answers_no_hub()
-    {
-        await using var host = await TermsAsync();
-        var italiano = Guid.CreateVersion7();
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano));
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano, version: 2, state: TaxonomyTermStates.Merged, mergedIntoId: Italian));
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italian", "Italian", Italian, version: 3, state: TaxonomyTermStates.Retired));
-
-        var redirected = await host.HubAsync(HubKinds.Cuisines, "italiano");
-
-        Assert.False(redirected.Succeeded);
-        Assert.Equal(SearchErrorCodes.HubNotFound, redirected.Error!.Code);
-    }
-
-    [Fact]
-    public async Task A_chain_of_merges_is_followed_to_the_term_that_answers_for_them_all()
-    {
-        await using var host = await TermsAsync();
-        var first = Guid.CreateVersion7();
-        var second = Guid.CreateVersion7();
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italiano", "Italiano", first));
-        await host.DeliverAsync(Term(TaxonomyFacets.Cuisine, "italienne", "Italienne", second));
-        await host.DeliverAsync(Recipe("Lemon pasta", terms: [Italian]));
-
-        // An editor tidied up twice: italienne into italiano, then italiano into italian.
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italienne", "Italienne", second, version: 2, state: TaxonomyTermStates.Merged, mergedIntoId: first));
-        await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italiano", "Italiano", first, version: 2, state: TaxonomyTermStates.Merged, mergedIntoId: Italian));
-
-        var hub = (await host.HubAsync(HubKinds.Cuisines, "italienne")).Value!;
-
-        Assert.Equal("italian", hub.Key);
-        Assert.Equal("italienne", hub.RedirectedFromKey);
-    }
-
-    [Fact]
-    public async Task A_term_merged_into_nothing_or_into_itself_is_dead_lettered()
-    {
-        await using var host = await TermsAsync();
-        var italiano = Guid.CreateVersion7();
-
-        var nowhere = await host.DeliverAsync(
-            Term(TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano, state: TaxonomyTermStates.Merged));
-        Assert.Equal(DeliveryKind.DeadLettered, nowhere.Kind);
-
-        var itself = await host.DeliverAsync(Term(
-            TaxonomyFacets.Cuisine, "italiano", "Italiano", italiano, state: TaxonomyTermStates.Merged, mergedIntoId: italiano));
-        Assert.Equal(DeliveryKind.DeadLettered, itself.Kind);
     }
 }

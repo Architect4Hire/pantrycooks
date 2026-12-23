@@ -31,11 +31,38 @@ to buy, what to cook this week.
 ## Shopping lists
 
 - A household has several named lists. Lines are canonical ingredients or free text (including non-food items).
+- A cook types anything onto a list, and it goes on **as written**, amount and all, never parsed or added up (SL-07,
+  RP.5.6, `rp-5-6-typed-items.md`, PC-444). It is an ingredient **only when the cook pressed one** of Catalog's offers
+  for those very words; the server takes `ingredientKey` as that choice and never matches words itself (PC-445). A line
+  nobody matched stands alone under "Other" (PC-446). A chosen ingredient is checked against Household's own copy of
+  Catalog, which keeps each ingredient's name — a merged one is added as its survivor, a retired or unknown one refused
+  (PC-447) — and the line sits under it, in its aisle, beside what recipes asked for, in no total (PC-448).
 - Adding a recipe lets the user choose lines; each line remembers the recipes it came from, and removing a recipe
   removes only what that recipe added.
+- A recipe's lines reach a list **as the cook's page showed them** — the serving count and the system on screen (SL-01,
+  RP.5.2, `rp-5-2-add-recipe-to-list.md`, PC-414). The page sends which recipe, its count, its system and which lines;
+  Household reads the lines from Recipes' internal shopping read, its one hop, so nothing the browser sends becomes a line.
+  A line keeps a name with its amount, in words and in structure, where Recipes gave both, and **its whole words**
+  otherwise, so no amount is ever lost (PC-415). Only the lines the author marked optional start unticked (PC-417).
+- A household keeps several named lists — the weekly shop, Costco, the party — up to 20, one name each ignoring case, the
+  first made the first time anybody asks, under the household's row (SL-05, RP.5.5, `rp-5-5-named-lists.md`, PC-437).
+  Anybody in the household makes, renames and deletes one (PC-442); a delete asks first, saying what goes with it
+  (PC-440), and a household's last list stays (PC-439). An add carries an idempotency key, so a second press adds
+  nothing more; anybody in the household adds, ticks off and takes off, and a line ticked twice keeps its first tick.
 - Merging converts units within a dimension and never loses an amount; incompatible units stay separate lines under
-  one name.
-- Lines group by aisle, with an aisle order per store; unknown ingredients go to "Other", never hidden.
+  one name (SL-02, RP.5.3, `rp-5-3-merge-duplicates.md`). A list is **merged on every read** from its lines as they were
+  added, and nothing merged is stored (PC-422). Lines naming one Catalog ingredient are one item; inside it, volumes add
+  up with volumes and weights with weights, US and metric alike, and a plain count with another in the same word —
+  anything else, and any line naming no ingredient, stands alone (PC-423). A total is said in the system of the earliest
+  line that has one, spoons choosing neither (PC-424), rounded once by the kitchen table with "about" past 10%, and
+  every line's own amount and recipe is listed beside it (PC-425). Ticked and unticked lines are never one entry, and
+  one press ticks or takes off every line of an entry (PC-426).
+- Lines group by aisle, with an aisle order per store; unknown ingredients go to "Other", never hidden (SL-04, RP.5.4,
+  `rp-5-4-group-by-aisle.md`). An ingredient's aisle is Catalog's, read from Household's own copy of Catalog's
+  ingredients and aisles, kept by `Catalog.IngredientChanged` and filled when the service starts, so a list read asks
+  Catalog nothing (PC-430). Anything the copy cannot place is in "Other", which is in every order (PC-432). A household
+  keeps named stores, each with its own order; the list remembers which store it is being shopped at, and an aisle a
+  store has not placed follows its own in Catalog's order (PC-433). A ticked line stays in its aisle (PC-435).
 - Real-time sync reaches every member's devices in under 2 s with who-added attribution; two members checking one
   line leave it checked once; offline edits merge on reconnect.
 

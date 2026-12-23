@@ -3978,7 +3978,7 @@ report anything that differs from what was asked.
   published, and read with its card and its sitemap entry) compiles and has never executed; no page was opened in a
   browser; and no Lighthouse figures were taken for the article page.
 
-## RP.4.5 Taxonomy and hub manager — MVP
+## RP.4.5 Taxonomy and hub manager — MVP — done
 
 ```text
 SCOPE: Admin screens for taxonomy terms (create, rename, merge, retire) and hub landing copy.
@@ -3990,7 +3990,32 @@ BEHAVIOR: Inspect what exists; show the operations; wait for approval; implement
 tests; report anything that differs from what was asked.
 ```
 
-## RP.4.6 Affiliate links — MVP
+- Delivered: the taxonomy's **editors** — create, rename, retire, reinstate and merge a term, and write its hub's landing
+  copy. The decisions are in `docs/architecture-decisions/rp-4-5-taxonomy-manager.md` (PC-389..PC-393). The owner was
+  shown the operations before implementation and chose on two questions:
+  - **hub copy is Catalog's, on the term** (PC-389), not Editorial's workflow: this replaces where PC-213 put it, and the
+    61 written hubs moved out of Search's code into the starter load, so an editor can change them;
+  - **the operations as shown** (PC-391), a merge open to any `Editor`: a rename never changes the address, a merge is
+    permanent and within one kind of term, and there is no delete at all.
+- The rest: `/api/v1/admin/catalog/taxonomy`; `mergedIntoId` and `landing` as optional fields on
+  `Catalog.TaxonomyTermChanged.v1` rather than the event of its own PC-133 expected; Recipes' `TaxonomyMergeSweep`, which
+  moves every recipe that names a merged term — drafts and unanswered tag proposals included — and publishes the public
+  ones again, with no queue because the recipes still naming it are the work (PC-392); Search's `redirectedFromKey`,
+  which the hub page turns into a **301**, and an old `?cuisine=` filter read as the survivor (PC-393); and
+  `/app/admin/catalog/taxonomy`.
+- Differs from the prompt: **it names one service and touches three** — Catalog owns the change, and the references and
+  the old address are Recipes' and Search's; and **a term not in use is not deleted either**, because Catalog cannot know.
+- Review: `@api-contract-checker` found nothing breaking. Three findings are fixed: an address that was a 404 between two
+  merges' events, a merged term naming no survivor being kept, and two wrong 409 shapes. Looking at the page in a browser
+  found three layout defects no spec had.
+- Verified: Catalog **346** tests, Recipes **934**, Search **202** (33 skipped), Platform 246, BuildingBlocks 217, and the
+  web's **554** app specs and 624 library specs, the page contract with no new exemption and the build clean. Every
+  contract change is additive: five paths and thirteen schemas in Catalog, one field in Search. Three migrations, one
+  table. The merge path was also run through the three services' own code on a real SQL Server 2025, and the redirect
+  through the built SSR host. **Not run:** the live AppHost — too little memory was free beside a developer's running
+  one — so `TaxonomyJourneyTests` compiles and has never executed, and the loop through the real broker is unproven.
+
+## RP.4.6 Affiliate links — MVP — done
 
 ```text
 SCOPE: First prompt in the Commerce service: create it with the add-service skill (projects, schema, topology,
@@ -4004,7 +4029,28 @@ BEHAVIOR: Inspect what exists; show placements and disclosure; wait for approval
 report anything that differs from what was asked.
 ```
 
-## RP.4.7 Display ads — MVP
+- Delivered: the **Commerce service**, and its first capability. The decisions are in
+  `docs/architecture-decisions/rp-4-6-affiliate-links.md` (PC-394..PC-400). The owner was shown the placements and the
+  disclosure before implementation and chose on four questions: **one "Where to buy" card** on a recipe, after it and
+  before the reviews (PC-394); **a `product` block** the writer places in an article (PC-395); **the plain sentence, with
+  "Affiliate link, <shop>" on every link** (PC-396); and **the `Editor`** as who keeps them (PC-397).
+- The rest: a link is for one of Catalog's equipment terms or ingredients, from Commerce's own copy, and follows a merge
+  (PC-398); the address goes out exactly as written, straight to the shop, which is told the site and never the page
+  (PC-399); `pc-affiliate-links` is the only template that draws one, held by a new page-contract rule; and
+  `/app/admin/commerce/affiliate-links`.
+- Differs from the prompt: **it names one service and touches three** — an article's block is Editorial's, and Identity
+  waits for Commerce's answer to an account's deletion. **Clicks are not counted**, and Commerce has no Worker, no
+  membership projection and no provider, because nothing here needs one (PC-400).
+- Review: `@test-gap-analyzer` found that a recipe naming a retired ingredient was still sold it, and four gaps in the
+  tests; all are fixed. `@service-boundary-auditor` found nothing that had to change.
+- Verified: Commerce **57** tests, Editorial **197**, Identity 163, Platform 253, BuildingBlocks 217, and the web's **587**
+  app specs and 624 library specs. Also run on a real SQL Server 2025, through the built SSR host, and in a browser in both
+  themes. **Not run:** the live AppHost, for want of memory beside a developer's running one, so `AffiliateJourneyTests`
+  compiles and has never executed.
+- Found and left alone: Editorial's Api calls Recipes without `AddServiceIdentity`, so the test kitchen's lookup should
+  fail in the real host; and the editorial desk's links begin with `/app/`, which doubles to `/app/app/…`.
+
+## RP.4.7 Display ads — MVP — done
 
 ```text
 SCOPE: Ad slots with reserved space, lazy loading and a per-page budget.
@@ -4017,11 +4063,31 @@ BEHAVIOR: Inspect what exists; show slot placements and the budget; wait for app
 Core Web Vitals reported before and after; report anything that differs from what was asked.
 ```
 
+- Delivered: the slots, off until a network is chosen. The decisions are in
+  `docs/architecture-decisions/rp-4-7-display-ads.md` (PC-401..PC-406). The owner was shown the placements and the budget
+  before implementation and chose on three questions: **two slots on a recipe**, both after it (PC-401); **articles too, and
+  no other page** (PC-402); and **no identifiers, ever**, which settles the question RP.0.8 left and adds no consent
+  (PC-403).
+- The rest: `GET /api/v1/ads/slots` from Commerce; `pc-ad-slot`, a sandboxed frame on a domain of its own that is told its
+  slot and its size, so `script-src` names nobody new (PC-404); space held by the stylesheet, and an ad fetched when nearly
+  in view, one at a time (PC-405); `Ads:FrameUrl`, read by one parser for Commerce and the gateway (PC-406); and an
+  `ad-slot` rule in the page contract.
+- Differs from the prompt: **no ad network is integrated**, because none is chosen, so the Core Web Vitals were measured
+  with a stand-in made to behave badly. A network that needs cookies, or to run in our page, cannot be used.
+- Review: `@design-review` found an ad cut off on a 320px phone, ways round the contract rule, and a page that could wait
+  three seconds for its slots; all are fixed.
+- Verified: Commerce **72** tests, Platform **272**, Identity 163, and the web's **603** app specs and 624 library specs.
+  **Core Web Vitals before and after:** Lighthouse mobile 85 and 84, LCP 3.4 s and 3.5 s, CLS 0.060 and 0.028; on a slowed
+  phone with both ads loaded, the same LCP, CLS and worst interaction (48 ms) as without. **LCP misses 2.5 s in Lighthouse
+  with ads or without**, which this prompt found and did not cause. **Not run:** the live AppHost.
+- Before ads are turned on: write the ad page, on a domain that is not `pantrycooks.com`'s, and say on the privacy page that
+  a network sees the reader's network address.
+
 ---
 
 # Phase 5 — Lists, planning and the MVP gate
 
-## RP.5.1 Households — MVP (moved from v1)
+## RP.5.1 Households — MVP (moved from v1) — done
 
 ```text
 SCOPE: First prompt in the Household service: create it with the add-service skill (projects, schema, topology,
@@ -4036,7 +4102,27 @@ BEHAVIOR: Inspect what exists; show the tenancy rule and invite flow; wait for a
 two-household isolation tests; report anything that differs from what was asked.
 ```
 
-## RP.5.2 Add a recipe to a list — MVP
+- Delivered: the **Household service**, and the scope everything a household owns will be filtered to. The decisions are in
+  `docs/architecture-decisions/rp-5-1-households.md` (PC-407..PC-413). The owner was shown the tenancy rule and the invite
+  flow before implementation and chose on four questions: an invitation is good for **one person, once** (PC-409); an
+  owner **hands over before leaving** (PC-411); a **personal household is never shared** (PC-407); and people are known by
+  **a name they choose** in each household (PC-410).
+- The rest: a household is entered once per request, from its slug and the caller's own membership (PC-408); Identity
+  publishes its first event about a new account, and the first read makes a personal household for everybody who had none
+  (PC-413); Household sends its own invitations, so the SMTP code moved from Identity into a shared building block (PC-412);
+  and `/app/households`, a page for each, and `/app/households/join`.
+- Differs from the prompt: **it names one service and touches two**. A household can also be renamed, a member can change
+  their own name in it, and the owner can hand it over, none of which it asked for and each of which it needs. A
+  deleted owner's household passes to its longest-standing member, because there is nobody left to ask.
+- Review: `@household-isolation-auditor` and `@service-boundary-auditor` found no leak and no blocker. An owner handing over to
+  themselves, a double accept and a burst past the daily allowance are fixed. A real SQL Server found what neither
+  reviewer nor SQLite did: an account erased while it was joining kept its place, with Azure SQL's default isolation.
+- Verified: Household **70** tests, Identity **165**, Platform **279**, BuildingBlocks 217, and the web's **629** app specs and
+  624 library specs. Also run on a real SQL Server 2025, races included, and in a browser with two people, from an emailed
+  invitation to leaving. **Not run:** the live AppHost, for want of memory beside a developer's running one, so
+  `HouseholdJourneyTests` compiles and has never executed.
+
+## RP.5.2 Add a recipe to a list — MVP — done
 
 ```text
 SCOPE: Add a recipe's ingredients to a list in one tap, choosing which to include.
@@ -4049,7 +4135,26 @@ BEHAVIOR: Inspect what exists; show the flow; wait for approval; implement; veri
 that differs from what was asked.
 ```
 
-## RP.5.3 Merge duplicates across recipes — MVP
+- Delivered: a household's shopping list, and a recipe's chosen lines onto it from the recipe page. The decisions are in
+  `docs/architecture-decisions/rp-5-2-add-recipe-to-list.md` (PC-414..PC-420). The owner was shown the flow before
+  implementation and chose on four questions: the list gets **the amounts on screen** (PC-414); the household is
+  **chosen in the drawer**, starting on the last one used (PC-416); a list page that **reads, ticks off and takes off**
+  (PC-419); and only **optional lines** start unticked (PC-417).
+- The rest: Recipes answers a recipe's lines as the page showed them on a new internal route, Household's one hop, so the
+  browser never sends a line (PC-414); a line keeps a name and an amount, or its whole words, so no amount is lost
+  (PC-415); one list to a household, made when first asked for, and an add that is idempotent (PC-418).
+- Differs from the prompt: **it names one service and touches two**, because the amounts on screen are Recipes' to work
+  out. It also fixes `pc-check-row`, which squeezed a line Recipes left unscaled to one letter a line on the recipe page
+  (PC-420), found while checking this in a browser.
+- Review: `@test-gap-analyzer`. Taken: the drawer could add to the household being left mid-switch, and the list page
+  kept the first household's lines when the route changed (both fixed); HTTP and gateway tests, the 500-line edge, the
+  refused count's message, a line already taken off, the gateway boundary, and the key's fallback. Declined, with reasons
+  in the record: SQL Server concurrency, a reused key, imported recipes, the preparation words, a binding spec, and E2E.
+- Verified: Household **92** tests, Recipes **939**, Platform **279**, and the web's **648** app specs and **625** library
+  specs. Also checked in a browser, through the built SSR recipe page and the real Household API on SQL Server, at three
+  widths in both themes. **Not run:** the live AppHost, as before.
+
+## RP.5.3 Merge duplicates across recipes — MVP — done
 
 ```text
 SCOPE: Merge the same ingredient from several recipes into one line, converting units (2 cups + 250 ml milk =
@@ -4062,7 +4167,29 @@ BEHAVIOR: Inspect what exists; show the merge rules; wait for approval; implemen
 report anything that differs from what was asked.
 ```
 
-## RP.5.4 Group by aisle — MVP
+- Delivered: the same ingredient from several recipes is one line on a household's list, its amounts added up across
+  units, and lines that cannot be added up stand under one name. The decisions are in
+  `docs/architecture-decisions/rp-5-3-merge-duplicates.md` (PC-421..PC-429). The owner was shown the merge rules before
+  implementation and chose on four questions: the arithmetic and rounding table become **a building block** both
+  services use (PC-421); a list is **merged on every read** (PC-422); a mixed total is said in **the system that came
+  first** (PC-424); and it is rounded by **the kitchen table**, with each recipe's own amount beside it (PC-425).
+- The rest: volumes with volumes and weights with weights, a plain count with another in the same word, and anything else
+  alone (PC-423); ticked lines never added to unticked, and one press ticks or takes off a whole entry (PC-426); Recipes
+  says when an amount is a plain count (PC-427); "things to buy" counts what the list shows (PC-428).
+- Differs from the prompt: **it names one service and touches three projects outside it** — a new building block, Recipes
+  (the arithmetic moved out of it, and two fields on its shopping read) and the shared check row. It also fixes two
+  things RP.5.2 shipped: a can's size in the author's words was dropped from the list's amount (PC-427), and a tick or a
+  removal took the keyboard's focus off the list (PC-429). `toBuy` changed meaning in place, before any release (PC-428).
+- Review: `@test-gap-analyzer`. Taken: a size after the unit was still lost, as written and scaled (fixed and tested);
+  the removal notice now says every recipe's lines went; the summary's count over HTTP; lines from before RP.5.3.
+  Declined, with reasons in the record: describing words like "large", `toBuy`'s meaning, a tick and what was added since,
+  and a fixture that already exists.
+- Verified: **20 merge fixtures**; Household **121** tests, Recipes **887** (the rounding table's 54 cases moved out),
+  BuildingBlocks **271**, Platform **279**, and the web's **649** app specs and **626** library specs. Also checked in a
+  browser against the real Household API on SQL Server, at three widths in both themes, by keyboard. **Not run:** the
+  live AppHost, as before.
+
+## RP.5.4 Group by aisle — MVP — done
 
 ```text
 SCOPE: Group lines by aisle, with an aisle order the user can change per store.
@@ -4074,7 +4201,27 @@ BEHAVIOR: Inspect what exists; show the aisle model; wait for approval; implemen
 anything that differs from what was asked.
 ```
 
-## RP.5.5 Multiple named lists — MVP
+- Delivered: a household's shopping list in aisles, walked in the order of the store it is being shopped at, with
+  anything the catalogue cannot place under "Other". The decisions are in
+  `docs/architecture-decisions/rp-5-4-group-by-aisle.md` (PC-430..PC-436). The owner was shown the aisle model before
+  implementation and chose on four questions: Household keeps **its own copy** of Catalog's ingredients and aisles
+  (PC-430); the household's **own stores**, each with an order, the list remembering which (PC-433); **up and down
+  buttons** in a drawer (PC-434); and a ticked line **stays in its aisle** (PC-435).
+- The rest: Catalog carries an ingredient's aisle on its event and internal read, and answers its aisles (PC-431); "Other"
+  is in every order and takes whatever cannot be placed (PC-432); until Catalog's aisles are read an order is not
+  refused as the cook's mistake (PC-436).
+- Differs from the prompt: **it names one service and touches two** — Catalog says where an ingredient is shopped for,
+  which only it knows — and it adds a subscription (`catalog-events/household`) and an internal call edge
+  (`household → catalog`), both in the AppHost.
+- Review: `@test-gap-analyzer`. Taken: Catalog's aisles are now read again every hour; an order before they are read is a
+  503, not a refusal; choosing a store takes the household's row; a rename keeps the order; a bad row in the startup
+  read. Declined, with reasons in the record: dead-lettering a startup read's row, live updates, and the reread showing
+  the other person's order.
+- Verified: Household **139** tests, Catalog **349**, Platform **279**, Recipes **887**, Search **202**, Commerce **72**,
+  and the web's **658** app specs and **626** library specs. Also checked in a browser against the real Household API on
+  SQL Server, at three widths in both themes, by keyboard. **Not run:** the live AppHost, as before.
+
+## RP.5.5 Multiple named lists — MVP — done
 
 ```text
 SCOPE: Several named lists per household (weekly shop, Costco, party).
@@ -4086,7 +4233,24 @@ BEHAVIOR: Inspect what exists; show the list switcher; wait for approval; implem
 anything that differs from what was asked.
 ```
 
-## RP.5.6 Free-text and non-food items — MVP
+- Delivered: several named lists to a household, chosen, made, renamed and deleted from the list page, and chosen in the
+  recipe page's drawer. The decisions are in `docs/architecture-decisions/rp-5-5-named-lists.md` (PC-437..PC-443). The
+  owner was shown the switcher before implementation and chose on four questions: a **"List" menu on the list page**,
+  each list at its own address (PC-438); the recipe drawer **chooses a list**, across households (PC-441); a household's
+  **last list stays** (PC-439); and a delete **asks in a drawer that says what goes** (PC-440).
+- The rest: up to 20 lists, one name each ignoring case, the first made under the household's row now that the one-list
+  index is gone (PC-437); anybody in the household manages them (PC-442).
+- Differs from the prompt: it fixes RP.5.4's store menu, which, like the new "List" menu, was not on an empty list's page,
+  so a new list could not be left from its own page (PC-443), found in a browser.
+- Review: `@test-gap-analyzer`. Taken: a press's key is renewed when the list or the ticks change; the delete drawer counts
+  afresh; a deleted remembered list starts on its own household's first; a household whose lists could not be read is
+  said; a make whose answer was lost opens the list it made. Declined, with reasons in the record: owner-only deletes, the
+  first list made by the recipe page, a guard test on the row lock, and the counting read.
+- Verified: Household **145** tests, and the web's **673** app specs and **626** library specs. Also checked in a browser
+  against the real Household API on SQL Server, the recipe page server-rendered, at three widths in both themes. **Not
+  run:** the live AppHost, as before.
+
+## RP.5.6 Free-text and non-food items — MVP — done
 
 ```text
 SCOPE: Add free-text and non-food items (paper towels, dish soap) to a list.
@@ -4097,6 +4261,24 @@ UTILIZATION: test-gap-analyzer after implementation.
 BEHAVIOR: Inspect what exists; show the add field; wait for approval; implement; verify with specs; report
 anything that differs from what was asked.
 ```
+
+- Delivered: "Add to the list" on the list page, which puts anything typed on the list as written, and an ingredient only
+  when the cook presses one of Catalog's offers for those words. The decisions are in
+  `docs/architecture-decisions/rp-5-6-typed-items.md` (PC-444..PC-449). The owner was shown the add field before
+  implementation and chose on three questions: offers are **buttons under the field**, and Add and Enter add the words
+  alone (PC-445); a typed amount **stays in the words** (PC-444); an unmatched line goes to **"Other"** (PC-446).
+- The rest: Household's copy of Catalog keeps each ingredient's name, which a chosen ingredient is checked against and
+  listed under (PC-447); a matched line sits beside what recipes asked for and in no total (PC-448); the offers are
+  Catalog's own public suggestions, so Household gains no call to Catalog in a request (PC-449).
+- Differs from the prompt: no new library part. The field is a feature composition of `pc-field`, a native input and
+  `pcButton`s. `pressKey` moved to `core/household/` for both pages that use it.
+- Review: `@test-gap-analyzer`. Taken: an offer made for words since changed could be pressed, and send an ingredient
+  for words the cook never matched — the prompt's one rule; offers now belong to the exact words they were made for.
+  Also the repeated-press guard compares the words as kept, and Enter with offers showing has a spec. Declined, with
+  reasons in the record: a retry test for the backfill, a Catalog rename, two adds racing at the 500th line, and the
+  press key's fallback.
+- Verified: Household **158** tests, and the web's **682** app specs and **626** library specs. Also checked in a browser
+  against the real Household API on SQL Server, at three widths in both themes. **Not run:** the live AppHost, as before.
 
 ## RP.5.7 Shared lists in real time — MVP
 

@@ -44,8 +44,8 @@ public sealed record HubSummaryServiceModel(
 /// <param name="Heading">The page's title — "Italian recipes".</param>
 /// <param name="Lede">The sentence under the title, and the page's description.</param>
 /// <param name="Paragraphs">
-/// The hub's landing copy, in prose: written for the term where someone has written it, and composed from the hub's
-/// own figures where nobody has (PC-213, PC-214). Never a list of the recipes — the grid is that.
+/// The hub's landing copy, in prose: its editors' where someone has written it (RP.4.5, PC-389), and composed from the
+/// hub's own figures where nobody has (PC-214). Never a list of the recipes — the grid is that.
 /// </param>
 /// <param name="Facts">The hub's figures, as the page shows them.</param>
 /// <param name="SearchQuery">
@@ -69,10 +69,8 @@ public sealed record HubSummaryServiceModel(
 /// The other hubs of the same kind, the biggest first: how a cook — and a crawler — gets from one hub to the next.
 /// </param>
 /// <param name="RedirectedFromKey">
-/// The key that was asked for, when it was a term an editor has merged into this one and this hub is the survivor's
-/// (AD-04, RP.4.5); null for a hub read by its own key. The page turns it into a 301 to
-/// <paramref name="Key"/>, exactly as a recipe's retired slug is turned into one (PC-99), so a link to the old
-/// category never breaks and there is still one address per hub.
+/// The key that was asked for, when its term has been merged into this one (AD-04, RP.4.5), and null otherwise. The
+/// page turns it into a 301 to <paramref name="Key"/>'s address, as a recipe's retired slug is.
 /// </param>
 public sealed record RecipeHubServiceModel(
     string Kind,
