@@ -37,6 +37,15 @@ client (through a Gateway class, like any external system) or reads a local proj
 - Coordinates validation, membership/policy checks, cache lookup, and Business calls.
 - Returns ServiceModels or explicit result types.
 - Does not query `DbContext` or call repositories directly.
+- It calls a **Gateway** in one reviewed case, listed here with its reason, and otherwise never: a gateway is the
+  DataLayer's to choose.
+  - `IHouseholdLive` from `ShoppingListFacade` and `StoreFacade` (RP.5.7): telling a household's open pages that
+    something changed. It is deliberately **not** in the transaction and deliberately **not** the outbox — a notice is
+    best-effort and carries no content, so nothing is lost by losing one and the next read puts every page right. Put
+    in a DataLayer it would sit inside the transaction it must stay out of; put in Business it would make a domain rule
+    depend on a socket. It is the same shape as the cache coordination a facade already owns: outward, after the fact,
+    and nothing below it depends on it. `HouseholdLive.Quietly` is how it is called, so no implementation of the
+    interface can cost a write.
 
 ### Business
 

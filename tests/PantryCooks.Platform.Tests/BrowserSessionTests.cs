@@ -340,6 +340,65 @@ public sealed class BrowserSessionTests
         Assert.Null(Assert.Single(forwarded.Requests).Bearer);
     }
 
+    [Fact]
+    public async Task A_hub_connection_reaches_its_service_with_a_user_token_and_never_the_cookie()
+    {
+        // A household's live lists (SL-06, RP.5.7). The upgrade is one request like any other: the session is read on
+        // `/hubs`, so the route's transform has somebody to mint a token for, and the browser's own cookie and any
+        // Authorization it forged are gone before anything is forwarded.
+        var identity = new StubIdentity();
+        var account = identity.Add(Email, Password, "Sam");
+        var forwarded = new RecordingForwarder();
+        await using var gateway = GatewayFactory.Create(identity: identity).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IForwarderHttpClientFactory>(forwarded)));
+        using var browser = Browser(gateway);
+        await SignInAsync(browser);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/hubs/household/bcdfghjkmnpq");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "forged-by-the-browser");
+        using var response = await browser.SendAsync(request, Cancel);
+
+        var sent = Assert.Single(forwarded.Requests);
+        Assert.Equal("/hubs/household/bcdfghjkmnpq", sent.Path);
+        Assert.Null(sent.Cookie);
+        var token = await ValidateAsync(sent.Bearer!, "household");
+        Assert.Equal(account.AccountId.ToString(), token.Claims[JwtRegisteredClaimNames.Sub]);
+    }
+
+    [Theory]
+    [InlineData("https://evil.example", false)]
+    [InlineData("https://localhost", true)]
+    [InlineData(null, true)]
+    public async Task A_hub_connection_is_opened_only_by_a_page_this_gateway_served(string? origin, bool allowed)
+    {
+        // A hub's upgrade is a GET, so no antiforgery token is asked of it; its lock is the page's own origin. A caller
+        // that sends none is not a browser, and is left to the token it carries.
+        var identity = new StubIdentity();
+        identity.Add(Email, Password, "Sam");
+        var forwarded = new RecordingForwarder();
+        await using var gateway = GatewayFactory.Create(identity: identity).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IForwarderHttpClientFactory>(forwarded)));
+        using var browser = Browser(gateway);
+        await SignInAsync(browser);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/hubs/household/bcdfghjkmnpq");
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        using var response = await browser.SendAsync(request, Cancel);
+
+        Assert.Equal(allowed, forwarded.Requests.Count == 1);
+        if (!allowed)
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal(
+                BrowserSession.ForeignOriginCode,
+                JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancel)).RootElement.GetProperty("code").GetString());
+        }
+    }
+
     private static async Task<TokenValidationResult> ValidateAsync(string token, string audienceService)
     {
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters

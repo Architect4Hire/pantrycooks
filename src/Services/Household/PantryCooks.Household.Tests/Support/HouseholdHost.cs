@@ -10,9 +10,11 @@ using PantryCooks.Household.Domain;
 using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Gateways.Catalog;
 using PantryCooks.Household.Domain.Gateways.Mail;
+using PantryCooks.Household.Domain.Gateways.Realtime;
 using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.Catalog;
 using PantryCooks.Household.Domain.Managers.Households;
+using PantryCooks.Household.Domain.Managers.Realtime;
 using PantryCooks.Identity.Contracts;
 
 namespace PantryCooks.Household.Tests.Support;
@@ -24,8 +26,13 @@ namespace PantryCooks.Household.Tests.Support;
 public sealed class HouseholdHost : IAsyncDisposable
 {
     private HouseholdHost(
-        ServiceTestHost<HouseholdDbContext> host, TestCaller caller, RecordingMail mail, FakeRecipes recipes, FakeCatalog catalog) =>
-        (Host, Caller, Mail, Recipes, Catalog) = (host, caller, mail, recipes, catalog);
+        ServiceTestHost<HouseholdDbContext> host,
+        TestCaller caller,
+        RecordingMail mail,
+        FakeRecipes recipes,
+        FakeCatalog catalog,
+        RecordingLive live) =>
+        (Host, Caller, Mail, Recipes, Catalog, Live) = (host, caller, mail, recipes, catalog, live);
 
     public ServiceTestHost<HouseholdDbContext> Host { get; }
 
@@ -39,12 +46,16 @@ public sealed class HouseholdHost : IAsyncDisposable
     /// <summary>Catalog's ingredients and aisles, as Household's gateway reads them when it fills its copy (RP.5.4).</summary>
     internal FakeCatalog Catalog { get; }
 
+    /// <summary>What the household's open pages were told, in order (SL-06, RP.5.7).</summary>
+    internal RecordingLive Live { get; }
+
     public static async Task<HouseholdHost> CreateAsync(Action<HouseholdOptions>? configure = null)
     {
         var caller = new TestCaller();
         var mail = new RecordingMail();
         var recipes = new FakeRecipes();
         var catalog = new FakeCatalog();
+        var live = new RecordingLive();
         return new(
             await ServiceTestHost<HouseholdDbContext>.CreateAsync(
                 HouseholdDomain.ServiceName,
@@ -56,6 +67,7 @@ public sealed class HouseholdHost : IAsyncDisposable
                     services.Replace(ServiceDescriptor.Singleton<IInvitationMailGateway>(mail));
                     services.Replace(ServiceDescriptor.Scoped<IRecipeShoppingGateway>(_ => recipes));
                     services.Replace(ServiceDescriptor.Scoped<ICatalogGateway>(_ => catalog));
+                    services.Replace(ServiceDescriptor.Singleton<IHouseholdLive>(live));
                     services.AddScoped<AccountRegisteredConsumer>();
                     services.AddScoped<AccountDeletionRequestedConsumer>();
                     services.AddScoped<IngredientChangedConsumer>();
@@ -67,7 +79,8 @@ public sealed class HouseholdHost : IAsyncDisposable
             caller,
             mail,
             recipes,
-            catalog);
+            catalog,
+            live);
     }
 
     /// <summary>Fills the copy of Catalog's aisles and ingredients, as the service does when it starts (RP.5.4).</summary>
@@ -213,6 +226,26 @@ public sealed class HouseholdHost : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
+}
+
+/// <summary>
+/// The household's open pages, as the facades see them (SL-06, RP.5.7): every notice they were given, with the
+/// household it was for. Nothing here is a transport — what the notice <i>is</i> is what these tests are about.
+/// </summary>
+internal sealed class RecordingLive : IHouseholdLive
+{
+    public List<(Guid HouseholdId, HouseholdLiveNotice Notice)> Told { get; } = [];
+
+    /// <summary>When set, the transport is broken: announcing throws, as a gateway to anything may.</summary>
+    public bool Broken { get; set; }
+
+    public Task AnnounceAsync(Guid householdId, HouseholdLiveNotice notice, CancellationToken cancellationToken)
+    {
+        Told.Add((householdId, notice));
+        return Broken
+            ? throw new InvalidOperationException("The household's pages could not be reached.")
+            : Task.CompletedTask;
+    }
 }
 
 /// <summary>The mail server, as a list of what it was given.</summary>

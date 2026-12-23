@@ -26,6 +26,12 @@ public static class BrowserSession
 
     public const string AntiforgeryInvalidCode = "antiforgery.invalid";
 
+    /// <summary>A real-time connection opened by a page this gateway did not serve (SL-06, RP.5.7).</summary>
+    public const string ForeignOriginCode = "session.foreign_origin";
+
+    /// <summary>Where the real-time hubs are, which the session is read on and whose upgrades are origin-checked.</summary>
+    public const string HubPathPrefix = "/hubs";
+
     public static WebApplicationBuilder AddBrowserSession(this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -98,8 +104,9 @@ public static class BrowserSession
     }
 
     /// <summary>
-    /// Reads the session, and checks the antiforgery token, on the paths that use them: the API and the gateway's own
-    /// session routes. A public page, a signed-in bundle or an asset is answered without touching the session at all.
+    /// Reads the session, and checks the antiforgery token, on the paths that use them: the API, the real-time hubs and
+    /// the gateway's own session routes. A public page, a signed-in bundle or an asset is answered without touching the
+    /// session at all.
     /// </summary>
     public static WebApplication UseBrowserSession(this WebApplication app)
     {
@@ -113,6 +120,18 @@ public static class BrowserSession
             // is SameSite=Strict as well; this is the second lock (.claude/rules/auth.md, "Browser session").
             branch.Use(async (context, next) =>
             {
+                // A hub's upgrade is a GET, so no antiforgery token is asked of it. Its lock is the page's own origin:
+                // a browser always says where it is from, and only a page this gateway served may open a household's
+                // connection (SL-06, RP.5.7). A caller that sends no Origin at all is not a browser and is left to the
+                // token it carries — a mobile app has no page to be tricked through.
+                if (IsHub(context.Request) && FromAnotherOrigin(context.Request))
+                {
+                    await SessionEndpoints.Problem(StatusCodes.Status403Forbidden, ForeignOriginCode,
+                        "This connection was not opened by a PantryCooks page.", ProblemRetry.None)
+                        .ExecuteAsync(context).ConfigureAwait(false);
+                    return;
+                }
+
                 if (RequiresAntiforgery(context.Request))
                 {
                     try
@@ -137,7 +156,21 @@ public static class BrowserSession
 
     internal static bool UsesSession(HttpRequest request) =>
         request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+        // A household's live lists (SL-06, RP.5.7): the upgrade is authenticated here, like any API request, so the
+        // route's own transform can attach a user token for the service the hub belongs to.
+        || IsHub(request)
         || request.Path.StartsWithSegments(SessionEndpoints.Prefix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether an <c>Origin</c> was sent and is not this request's own: another page opening the connection.</summary>
+    private static bool FromAnotherOrigin(HttpRequest request)
+    {
+        var origin = request.Headers.Origin.ToString();
+        return !string.IsNullOrEmpty(origin)
+            && !string.Equals(origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsHub(HttpRequest request) =>
+        request.Path.StartsWithSegments(HubPathPrefix, StringComparison.OrdinalIgnoreCase);
 
     private static bool RequiresAntiforgery(HttpRequest request) =>
         !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)

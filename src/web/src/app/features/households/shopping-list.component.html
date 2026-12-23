@@ -8,6 +8,9 @@
 <!-- Present before they have words, so what is said later is announced; one block, so silence takes one gap. -->
 <div>
   <pc-notice tone="success" role="status" [quiet]="notice() === ''">{{ notice() }}</pc-notice>
+  <!-- What somebody else in the household has just done (RP.5.7): its own region, so it never speaks over the cook's
+       own action, and quiet until it has words. -->
+  <pc-notice tone="neutral" role="status" [quiet]="live() === ''">{{ live() }}</pc-notice>
   <div role="alert">
     @if (refused()) {
       <pc-notice tone="error">{{ refused() }}</pc-notice>
@@ -138,6 +141,10 @@
                       @if (entry.from[0].recipe; as from) {
                         <a class="from" [href]="'/recipes/' + from.slug">{{ from.title }}</a>
                       }
+                      <!-- Who put it on the list, by the name they chose in this household (RP.5.7). -->
+                      @if (entry.from[0].addedBy; as who) {
+                        <span class="pc-muted">{{ entry.from[0].recipe ? ' · ' : '' }}{{ who }}</span>
+                      }
                     } @else {
                       <!-- A total: each recipe beside the amount it asked for, so nothing a recipe said is lost to it. -->
                       <span class="sources">
@@ -152,6 +159,9 @@
                             }
                             @if (source.amount) {
                               <span class="pc-muted"> {{ source.amount }}</span>
+                            }
+                            @if (source.addedBy; as who) {
+                              <span class="pc-muted"> · {{ who }}</span>
                             }
                           </span>
                         }

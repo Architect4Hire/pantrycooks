@@ -9,6 +9,7 @@ using PantryCooks.Household.Domain.Data;
 using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Domain.Gateways.Catalog;
 using PantryCooks.Household.Domain.Gateways.Mail;
+using PantryCooks.Household.Domain.Gateways.Realtime;
 using PantryCooks.Household.Domain.Gateways.Recipes;
 using PantryCooks.Household.Domain.Managers.Households;
 using PantryCooks.Household.Domain.Managers.Tenancy;
@@ -89,6 +90,10 @@ public static class HouseholdDomain
         services.AddScoped<IHouseholdTransactions, HouseholdTransactions>();
 
         services.AddSingleton<IInvitationMailGateway, InvitationMailGateway>();
+
+        // The household's open pages (SL-06, RP.5.7). The Api replaces this with the hub's own; a host with no
+        // real-time transport keeps it, because nothing is connected to it.
+        services.AddSingleton<IHouseholdLive, SilentHouseholdLive>();
 
         ProblemResults.RegisterCodes(typeof(HouseholdErrorCodes).Assembly);
         return services;

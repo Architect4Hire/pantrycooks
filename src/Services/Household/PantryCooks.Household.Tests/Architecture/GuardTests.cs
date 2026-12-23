@@ -1,8 +1,15 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using PantryCooks.BuildingBlocks.Auth;
 using PantryCooks.BuildingBlocks.Testing;
 using PantryCooks.Household.Api.Controllers;
+using PantryCooks.Household.Api.Realtime;
+using PantryCooks.Household.Domain.Facade;
 using PantryCooks.Household.Api.Tenancy;
 using PantryCooks.Household.Contracts;
 using PantryCooks.Household.Domain;
@@ -112,6 +119,44 @@ public class HouseholdRouteTests
         Assert.DoesNotContain(actions.SelectMany(action => action.Parameters), parameter =>
             parameter.Name.Contains("householdId", StringComparison.OrdinalIgnoreCase)
             || parameter.Name.Contains("accountId", StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+/// <summary>
+/// The household's real-time surface (SL-06, NF-05, RP.5.7): one hub, which enters its household exactly as a route
+/// does, names its group from the household it entered, and takes nothing at all from a client.
+/// </summary>
+public class HouseholdHubTests
+{
+    [Fact]
+    public void The_hub_enters_its_household_from_the_route_and_takes_nothing_from_a_client()
+    {
+        var hub = typeof(HouseholdHub);
+
+        // The household is a path segment, as it is on every household route, and nothing else names one.
+        Assert.StartsWith("/hubs/household/{", HouseholdHub.Path, StringComparison.Ordinal);
+        Assert.EndsWith("{" + HouseholdRouteAttribute.SlugParameter + "}", HouseholdHub.Path, StringComparison.Ordinal);
+
+        // It reaches one facade and nothing below it: no DataLayer, no repository, no context of its own.
+        Assert.Equal(
+            [typeof(IHouseholdAccessFacade), typeof(IServiceScopeFactory), typeof(IOptions<HouseholdRealtimeOptions>), typeof(ILogger<HouseholdHub>)],
+            Assert.Single(hub.GetConstructors()).GetParameters().Select(parameter => parameter.ParameterType));
+
+        // The group names the household and nothing else, so two households can never share one and a slug cannot
+        // choose which one a connection joins.
+        var (a, b) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        Assert.Equal($"household:{a:N}", HouseholdHub.GroupFor(a));
+        Assert.NotEqual(HouseholdHub.GroupFor(a), HouseholdHub.GroupFor(b));
+        Assert.Contains(a.ToString("N"), HouseholdHub.GroupFor(a), StringComparison.Ordinal);
+
+        // A client may call nothing: a page connects, listens, and reads over HTTP.
+        Assert.Equal(
+            [nameof(HouseholdHub.OnConnectedAsync)],
+            hub.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(method => method.Name));
+
+        // Behind the same policy every route is: a page with no gateway token of its own gets no connection.
+        var policy = Assert.IsType<AuthorizeAttribute>(Assert.Single(hub.GetCustomAttributes(typeof(AuthorizeAttribute), false)));
+        Assert.Equal(GatewayTokenAuthentication.GatewayTokenPolicy, policy.Policy);
     }
 }
 

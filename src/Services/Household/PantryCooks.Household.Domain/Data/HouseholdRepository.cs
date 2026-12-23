@@ -68,7 +68,8 @@ internal sealed class HouseholdRepository(HouseholdDbContext context) : IHouseho
             from household in context.Households.AsNoTracking()
             join member in context.HouseholdMembers.AsNoTracking() on household.Id equals member.HouseholdId
             where household.Slug == slug && member.AccountId == accountId
-            select new HouseholdScope(household.Id, household.Slug, household.Kind, member.AccountId, member.Id, member.Role))
+            select new HouseholdScope(
+                household.Id, household.Slug, household.Kind, member.AccountId, member.Id, member.Role, member.DisplayName))
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task<List<HouseholdSummaryServiceModel>> ListOwnAsync(Guid accountId, CancellationToken cancellationToken) =>

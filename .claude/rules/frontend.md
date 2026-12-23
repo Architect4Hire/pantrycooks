@@ -79,6 +79,10 @@ The Angular 22 workspace lives at `src/web/`. Its reusable package is `@pantry-c
   Under the menus, "Add to the list" takes anything typed, food or not, and Add or Enter puts the words on as written;
   Catalog's ingredients the words begin are offered beneath as "Add as Milk" buttons, which go the moment the words
   change, and only a press on one sends an ingredient (SL-07, RP.5.6, PC-445).
+  A list is **live** (SL-06, RP.5.7): the page watches the household it is on over `HouseholdLiveService`
+  (`core/household/`), gathers a flurry of notices into one re-read, and draws the server's answer; each row says who put
+  it there, and a sentence of its own says who changed the list — never about its own cook's write. A browser that cannot
+  hold the connection open loses the liveness and nothing else.
   The recipe page's "Shopping list" card adds the recipe in a drawer, every line ticked but the optional ones, with an
   "Add to" choice of every list, grouped by household, starting on the one used last on that browser (PC-416, PC-441).
 - **A cook's profile** is a detail page about one person (RP.3.9): the page head with their picture, their name and

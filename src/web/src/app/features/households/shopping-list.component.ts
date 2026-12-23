@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -10,7 +11,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, map } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs';
 import {
   PcAisleGroupComponent,
   PcBackLinkComponent,
@@ -41,6 +42,7 @@ import {
   Store,
   Stores,
 } from '../../models/shopping-list.models';
+import { HouseholdChange, HouseholdLiveService } from '../../core/household/household-live';
 import { pressKey } from '../../core/household/press-key';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { HouseholdsApiService } from '../../services/households-api.service';
@@ -67,6 +69,29 @@ function tidy(words: string): string {
 /** How many of Catalog's ingredients are offered for what was typed: a choice, not a search page. */
 const MATCHES = 3;
 
+/**
+ * How long notices are gathered before the page reads again (RP.5.7): a member adding a recipe's twelve lines is one
+ * change to look at, not twelve reads.
+ */
+const COALESCE_MS = 300;
+
+/**
+ * How long after this page's own successful write a notice is taken to be its own echo, and so says nothing. It still
+ * reads again, so a change somebody else made in that moment is never missed — only left unattributed.
+ */
+const OWN_ECHO_MS = 1_000;
+
+/**
+ * What the notices gathered in one moment add up to (RP.5.7): which reads they call for, and the sentence the last of
+ * them is said as. A notice is gathered into this rather than replacing the one before it.
+ */
+interface Gathered {
+  readonly openList: boolean;
+  readonly lists: boolean;
+  readonly stores: boolean;
+  readonly said: string;
+}
+
 /** An add the server has not answered yet, or refused: tried again as it was, it keeps its key, so it adds once. */
 interface TypedAttempt {
   readonly text: string;
@@ -88,7 +113,13 @@ type StoreDraft = { readonly mode: 'new' } | { readonly mode: 'edit'; readonly s
  * "Other", never hidden (SL-04, RP.5.4); the order is changed in a drawer, by buttons that move an aisle up or down.
  * Anything at all — paper towels, dish soap — is typed in above the list and goes on as written (SL-07, RP.5.6); Catalog's
  * ingredients that the words begin are offered beside it as buttons, and only pressing one makes the line that
- * ingredient, in its aisle beside what recipes asked for. Live updates (RP.5.7) arrive with their own prompt.
+ * ingredient, in its aisle beside what recipes asked for.
+ *
+ * It is **live** (SL-06, NF-05, RP.5.7): a change anybody in the household makes reaches this page over the household's
+ * own connection, which carries no content — only which list changed and who changed it — so the page reads again
+ * through its ordinary authorised reads and draws the server's answer. Each line says who put it on the list, by the
+ * name that person chose in this household. A browser that cannot hold the connection open loses nothing but the
+ * liveness: every action reads the list again anyway.
  *
  * A tick shows at once and is put back if the server refuses it, because a cook in a shop does not wait for a network
  * to see their own tick; what the server answers — the whole list, re-added — is what stays.
@@ -121,6 +152,7 @@ export class ShoppingListComponent {
   private readonly households = inject(HouseholdsApiService);
   private readonly storesApi = inject(StoresApiService);
   private readonly catalog = inject(CatalogApiService);
+  private readonly liveUpdates = inject(HouseholdLiveService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -175,6 +207,8 @@ export class ShoppingListComponent {
   /** What a tick or a removal came to, when it was refused. */
   protected readonly refused = signal('');
   protected readonly notice = signal('');
+  /** What somebody else in the household has just done, said quietly beside the list (RP.5.7). */
+  protected readonly live = signal('');
   /** Entries with a change on their way, by their oldest line, so a second press waits for the first. */
   protected readonly pending = signal<ReadonlySet<string>>(new Set());
 
@@ -245,13 +279,38 @@ export class ShoppingListComponent {
     return list.ticked === 0 ? `${toBuy}.` : `${toBuy}, ${list.ticked} ticked off.`;
   });
 
+  /** A change gathered but not yet read, and when this page last wrote something of its own. */
+  private coalescing: ReturnType<typeof setTimeout> | null = null;
+  private waiting: Gathered | null = null;
+  private wroteAt = 0;
+  /** Which read this page is waiting on: an older answer that lands later is dropped rather than drawn (PC-454). */
+  private reads = 0;
+
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.slug = params.get('slug') ?? '';
       this.listId = params.get('listId');
       this.list.set(null);
       this.householdName.set('');
+      this.live.set('');
       void this.load();
+    });
+
+    // The household's live changes (RP.5.7), for whichever household the address names; a move to another replaces the
+    // connection, because a page watches one household at a time.
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('slug') ?? ''),
+        distinctUntilChanged(),
+        switchMap((slug) => this.liveUpdates.watch(slug)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((change) => this.changedElsewhere(change));
+
+    // A notice gathered but not yet read when the page goes: nothing to read it for.
+    inject(DestroyRef).onDestroy(() => {
+      if (this.coalescing !== null) clearTimeout(this.coalescing);
+      this.coalescing = null;
     });
 
     // Catalog's ingredients for what is typed, once the cook pauses; an answer for words since changed is dropped, and a
@@ -259,6 +318,107 @@ export class ShoppingListComponent {
     toObservable(this.typed)
       .pipe(map(tidy), debounceTime(250), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((words) => void this.suggest(words));
+  }
+
+  /**
+   * Somebody else in the household changed something (RP.5.7). The notice carries no content, so the page reads again —
+   * through the same authorised reads it always uses, which is where the household's membership is checked — and draws
+   * whatever the server answers.
+   *
+   * Notices are gathered for a moment first, so a member adding a recipe's twelve lines is one read rather than twelve.
+   * They are **gathered, not replaced**: a change to this list followed by one to another list still reads this list,
+   * because dropping the earlier notice would leave it stale with nothing to correct it.
+   */
+  private changedElsewhere(change: HouseholdChange): void {
+    const open = this.list()?.id ?? null;
+    const everything = change.change === 'reconnect';
+
+    this.waiting = {
+      openList:
+        (this.waiting?.openList ?? false) ||
+        everything ||
+        change.change === 'stores' ||
+        (change.change === 'list' && (change.listId === null || change.listId === open)),
+      lists: (this.waiting?.lists ?? false) || everything || change.change !== 'stores',
+      stores: (this.waiting?.stores ?? false) || everything || change.change === 'stores',
+      // The sentence is the last notice's; a reconnect says nothing, because nobody did anything.
+      said: everything ? '' : this.liveWords(change),
+    };
+
+    if (this.coalescing !== null) return;
+    this.coalescing = setTimeout(() => {
+      this.coalescing = null;
+      const gathered = this.waiting;
+      this.waiting = null;
+      if (gathered) void this.readAgain(gathered);
+    }, COALESCE_MS);
+  }
+
+  /**
+   * Reads what the gathered changes touched, and says who did it unless this page's own write is the likeliest cause.
+   * Only the newest read this page asked for is drawn, so two that cross cannot put the older answer on screen.
+   */
+  private async readAgain(gathered: Gathered): Promise<void> {
+    const open = this.list();
+    if (!open) return;
+
+    const said = Date.now() - this.wroteAt > OWN_ECHO_MS ? gathered.said : '';
+    const mine = ++this.reads;
+
+    if (gathered.stores) void this.loadStores();
+
+    if (gathered.lists) {
+      const lists = await this.lists.lists(this.slug);
+      if (mine !== this.reads) return;
+      if (lists.ok) {
+        this.summaries.set(lists.value);
+
+        // The list this page has open is no longer one of the household's: somebody deleted it while it was open, and
+        // the page's own path says so and opens the first list left.
+        if (!lists.value.some((one) => one.id === open.id)) {
+          await this.load();
+          return;
+        }
+      }
+    }
+
+    if (gathered.openList) {
+      const read = await this.lists.get(this.slug, open.id);
+      if (mine !== this.reads) return;
+      if (read.ok) {
+        this.show(read.value);
+      } else if (read.problem.code === 'household.shopping_list.not_found') {
+        // Deleted by somebody else while it was open: the page's own path says so and opens the first list left.
+        await this.load();
+        return;
+      } else {
+        // Refused for any other reason — the household left behind, a session gone: the page says nothing about
+        // somebody it may no longer be told about, and leaves what it has.
+        return;
+      }
+    }
+
+    if (said && mine === this.reads) this.live.set(said);
+  }
+
+  /** What a live change is said as. The notice names no content, so neither does this. */
+  private liveWords(change: HouseholdChange): string {
+    const who = change.by ?? 'Somebody in the household';
+    if (change.change === 'lists') return `${who} changed the household’s lists.`;
+    if (change.change === 'stores') return `${who} changed where the household shops.`;
+    if (change.change === 'reconnect') return '';
+    return change.listId === null || change.listId === this.list()?.id
+      ? `${who} changed this list.`
+      : `${who} changed another of the household’s lists.`;
+  }
+
+  /**
+   * A write of this page's own, remembered by the moment it was sent (RP.5.7): the notice it causes comes back on the
+   * household's connection too, and a page does not tell its own cook that somebody changed the list. Only the sentence
+   * is held back — the read still happens, so a change somebody else made at that moment is never lost.
+   */
+  private wrote(): void {
+    this.wroteAt = Date.now();
   }
 
   protected onTyped(words: string): void {
@@ -292,6 +452,7 @@ export class ShoppingListComponent {
     this.addBusy.set(true);
     this.addError.set('');
     this.clearWords();
+    this.wrote();
     const answer = await this.lists.addItem(this.slug, list.id, text, ingredientKey, attempt.key);
     this.addBusy.set(false);
 
@@ -342,6 +503,7 @@ export class ShoppingListComponent {
   protected async load(): Promise<void> {
     this.listState.set('loading');
     this.problem.set(null);
+    const mine = ++this.reads;
 
     // Its name for the head, read beside the list; a list that cannot be named is still a list.
     const slug = this.slug;
@@ -366,6 +528,7 @@ export class ShoppingListComponent {
     }
 
     const read = this.listId ? await this.lists.get(this.slug, this.listId) : null;
+    if (mine !== this.reads) return;
 
     // A list deleted since its address was kept: the household's first, said so rather than a dead end.
     const first = lists.value.find((one) => one.id !== this.listId);
@@ -432,6 +595,7 @@ export class ShoppingListComponent {
 
     this.listBusy.set(true);
     this.listProblem.set(null);
+    this.wrote();
     const answer =
       draft === 'new'
         ? await this.lists.createList(this.slug, name)
@@ -479,6 +643,7 @@ export class ShoppingListComponent {
 
     this.listBusy.set(true);
     this.listProblem.set(null);
+    this.wrote();
     const answer = await this.lists.deleteList(this.slug, list.id);
     this.listBusy.set(false);
 
@@ -510,6 +675,7 @@ export class ShoppingListComponent {
     if (!list || value === (list.store?.id ?? NO_STORE)) return;
 
     this.clearWords();
+    this.wrote();
     const answer = await this.lists.chooseStore(this.slug, list.id, value === NO_STORE ? null : value);
     if (!answer.ok) {
       this.refusedBy(answer.problem);
@@ -583,6 +749,7 @@ export class ShoppingListComponent {
 
     let store: Store | null = draft.mode === 'edit' ? draft.store : null;
     if (!store) {
+      this.wrote();
       const made = await this.storesApi.create(this.slug, name);
       if (!made.ok) return this.draftRefused(made.problem);
       store = made.value;
@@ -591,9 +758,11 @@ export class ShoppingListComponent {
       this.draft.set({ mode: 'edit', store });
     }
 
+    this.wrote();
     const saved = await this.storesApi.update(this.slug, store.id, name, order, store.version);
     if (!saved.ok) return this.draftRefused(saved.problem);
 
+    this.wrote();
     const read = await this.lists.chooseStore(this.slug, list.id, saved.value.id);
     this.draftBusy.set(false);
     this.draft.set(null);
@@ -609,6 +778,7 @@ export class ShoppingListComponent {
     if (draft?.mode !== 'edit' || !list || this.draftBusy()) return;
 
     this.draftBusy.set(true);
+    this.wrote();
     const answer = await this.storesApi.remove(this.slug, draft.store.id);
     if (!answer.ok && answer.problem.code !== 'household.store.not_found') return this.draftRefused(answer.problem);
 
@@ -670,6 +840,7 @@ export class ShoppingListComponent {
     // Drawn now, so a refusal that comes back before the next frame still moves the box back: the box was ticked by the
     // press itself, and a value the page never drew is one it cannot take back.
     this.changes.detectChanges();
+    this.wrote();
     const answer = await this.lists.checkLines(this.slug, list.id, this.lineIds(entry), checked);
     this.hold(entry, false);
 
@@ -693,6 +864,7 @@ export class ShoppingListComponent {
     const focused = this.holdsFocus(entry);
     const at = this.rows().findIndex((row) => row.dataset['entry'] === this.place(entry));
     this.hold(entry, true);
+    this.wrote();
     const answer = await this.lists.removeLines(this.slug, list.id, this.lineIds(entry));
     this.hold(entry, false);
 
@@ -775,5 +947,6 @@ export class ShoppingListComponent {
   private clearWords(): void {
     this.refused.set('');
     this.notice.set('');
+    this.live.set('');
   }
 }

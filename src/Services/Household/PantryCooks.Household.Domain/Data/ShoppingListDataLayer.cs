@@ -39,6 +39,12 @@ internal interface IShoppingListDataLayer
     /// <summary>The list's lines, oldest first.</summary>
     Task<List<ShoppingListLine>> LinesAsync(Guid listId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// What each of the household's people is called here, by their account (PC-410, RP.5.7): what a line's "added by"
+    /// says. Somebody who has left, and an account that is gone, are in nobody's list and are named nowhere.
+    /// </summary>
+    Task<Dictionary<Guid, string>> MemberNamesAsync(CancellationToken cancellationToken);
+
     /// <summary>Adds the lines, if the list is still there and has room for all of them.</summary>
     Task<AddLinesOutcome> AddAsync(Guid listId, IReadOnlyList<ShoppingListLine> lines, CancellationToken cancellationToken);
 
@@ -100,6 +106,14 @@ internal sealed class ShoppingListDataLayer(HouseholdDbContext context, IHouseho
 
     public Task<ShoppingList?> FindAsync(Guid listId, CancellationToken cancellationToken) =>
         context.ShoppingLists.AsNoTracking().SingleOrDefaultAsync(list => list.Id == listId, cancellationToken);
+
+    public async Task<Dictionary<Guid, string>> MemberNamesAsync(CancellationToken cancellationToken) =>
+        (await context.HouseholdMembers.AsNoTracking()
+            .Where(member => member.DisplayName != null)
+            .Select(member => new { member.AccountId, member.DisplayName })
+            .ToListAsync(cancellationToken).ConfigureAwait(false))
+        .GroupBy(member => member.AccountId)
+        .ToDictionary(group => group.Key, group => group.First().DisplayName!);
 
     public Task<List<ShoppingListLine>> LinesAsync(Guid listId, CancellationToken cancellationToken) =>
         context.ShoppingListLines.AsNoTracking()

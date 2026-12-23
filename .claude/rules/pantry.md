@@ -64,7 +64,18 @@ to buy, what to cook this week.
   keeps named stores, each with its own order; the list remembers which store it is being shopped at, and an aisle a
   store has not placed follows its own in Catalog's order (PC-433). A ticked line stays in its aisle (PC-435).
 - Real-time sync reaches every member's devices in under 2 s with who-added attribution; two members checking one
-  line leave it checked once; offline edits merge on reconnect.
+  line leave it checked once; offline edits merge on reconnect. It is **one hub**, `/hubs/household/{householdSlug}`
+  (SL-06, NF-05, RP.5.7, `rp-5-7-live-lists.md`), which enters its household as a route does and names its group from
+  the household it entered, never from the slug a client sent (PC-450). **A notice carries no content** — the kind of
+  change, which list, and who by the name they chose in that household — and the page re-reads through its ordinary
+  authorised reads, so what is on a list is checked in one place (PC-451); an open connection's membership is checked
+  again every `Realtime:RecheckSeconds` and closed the moment it has gone, because a notice names a member (PC-456),
+  and an upgrade is opened only by a page the gateway served (PC-457). Only a write that succeeded is announced, a
+  replay is not announced again, and an announcement that throws or stalls costs the notice and never the write
+  (PC-452). Every line says who put it on the list, by that name and never an account id, and loses it when they leave
+  (PC-453). A tick is first-wins in one arithmetic `UPDATE`, a removal beats a tick, notices arriving together are
+  gathered rather than replaced, and a page draws only the newest read it asked for (PC-454). **Not yet true:**
+  reconnecting re-reads, which is the merge, but there is no offline write queue; that is its own prompt (PC-455).
 
 ## Meal plans
 

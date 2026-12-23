@@ -4280,7 +4280,7 @@ anything that differs from what was asked.
 - Verified: Household **158** tests, and the web's **682** app specs and **626** library specs. Also checked in a browser
   against the real Household API on SQL Server, at three widths in both themes. **Not run:** the live AppHost, as before.
 
-## RP.5.7 Shared lists in real time — MVP
+## RP.5.7 Shared lists in real time — MVP — done
 
 ```text
 SCOPE: Real-time sync of a household's lists across devices (add, check off, edit, reorder) with who-added
@@ -4294,6 +4294,48 @@ BEHAVIOR: Inspect what exists; show the transport, conflict rules and latency te
 implement; verify with concurrency and isolation tests and the measured latency; report anything that differs
 from what was asked.
 ```
+
+- Delivered: one hub, `/hubs/household/{householdSlug}`, which every member's open page connects to over the gateway,
+  and a shopping list that reads itself again when anybody in the household changes anything. The decisions are in
+  `docs/architecture-decisions/rp-5-7-live-lists.md` (PC-450..PC-455). The owner was shown the transport, the conflict
+  rules and the latency test before implementation and chose on three questions: **SignalR over a WebSocket with Redis
+  as the backplane** (PC-450), **a notice that carries no content**, the page re-reading through its ordinary
+  authorised reads (PC-451), and **who added a line on the line itself**, by the name they chose in that household, as
+  well as in the live sentence (PC-453).
+- The rest: the hub enters its household exactly as a route does and names its group from the household it entered,
+  never from the slug a client sent, so another household cannot be reached (PC-450); the notice is the facade's, after
+  the write, so a refusal and a replay announce nothing and a broker that is down costs liveness and never a write
+  (PC-452); the conflict rules are the server's — a tick is first-wins in one arithmetic `UPDATE`, a removal beats a
+  tick, and every page draws one server answer (PC-454).
+- Differs from the prompt: three things, each recorded. **No offline write queue** (PC-455): reconnecting re-reads,
+  which is the merge, but holding writes while the network is gone is neither in this prompt's scope nor in its
+  restriction and is its own prompt — `.claude/rules/pantry.md` and `frontend.md` now say so. **No negotiation**, so
+  there is no fallback transport: a browser that will not hold a WebSocket open gets no live updates and sees changes
+  on its next read, which is a loss of liveness and nothing else. And a connection is authorised at its handshake only,
+  so it is closed after ten minutes and the page connects again — what an ex-member's socket can learn until then is
+  that something happened, and nothing more, because the notice carries no content.
+- Also: `BrowserSession.UsesSession` now covers `/hubs`, or the upgrade would reach the service with no token at all,
+  and a new gateway test fails any route that asks for a user token on a path the session is not read on. The live
+  tests run on a file-backed SQLite in WAL (`HouseholdApiFactory.OnDisk()`), because a live page holds a request open
+  and the in-memory database is one connection — which is also what lets the two-members-at-once tick test send both
+  presses at the same time.
+- Review: `@architecture-reviewer` and `@test-gap-analyzer`, which found real defects and not only gaps. Taken, each
+  with a test that fails without the fix: an **ex-member's open socket went on naming the people still there** for up
+  to ten minutes, which made PC-451's claim false — membership is now re-checked every 30 s and the connection closed
+  (PC-456, a new decision); a page **dropped earlier notices** when two arrived in one moment, leaving the open list
+  stale with nothing to correct it; **nothing re-read on reconnect**, so every routine ten-minute close lost whatever
+  was announced in the gap; **no sequence guard** on the page's reads, so a slow answer could overwrite a newer one,
+  which PC-454 had claimed; the **own-echo window was started by plain reads too**, so another member's change a moment
+  after a page load went unattributed; a **throwing or stalled announcer could cost a write** (now caught at the facade
+  and bounded at the transport); and a **hub upgrade had no origin check**, the `GET` having no antiforgery token
+  (PC-457, a new decision). The facade's call to a gateway is recorded as a reviewed exception in
+  `.claude/rules/backend.md` with its reason. Also checked against first-party documentation: YARP proxies WebSockets
+  with no middleware of the gateway's own, and its 100 s activity timeout is longer than SignalR's 15 s ping.
+- Verified: Household **173** tests and the platform's **288**, and the web's **699** app specs and **626** library
+  specs, with the OpenAPI snapshot regenerated (two optional `addedBy` fields, additive). The measured latency is
+  **7–81 ms** against the 2 s budget, printed by the test. **Not run:** the live AppHost, as before — so the Redis
+  backplane itself is exercised only by its configuration, not by two running instances, and the gateway's WebSocket
+  hop is tested by its route and its token rather than by a socket end to end.
 
 ## RP.5.8 Weekly meal plan calendar — MVP
 

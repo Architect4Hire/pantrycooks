@@ -10,8 +10,12 @@ namespace PantryCooks.Household.Domain.Managers.Tenancy;
 /// <param name="AccountId">The caller.</param>
 /// <param name="MemberId">The caller's membership, which is how other members refer to them.</param>
 /// <param name="Role">One of <see cref="Households.HouseholdRoles"/>.</param>
+/// <param name="DisplayName">
+/// What the caller chose to be called here (PC-410): what a live notice and a line's "added by" say they did it
+/// (RP.5.7). Null in a personal household, where nobody else reads it.
+/// </param>
 public sealed record HouseholdScope(
-    Guid HouseholdId, string Slug, string Kind, Guid AccountId, Guid MemberId, string Role);
+    Guid HouseholdId, string Slug, string Kind, Guid AccountId, Guid MemberId, string Role, string? DisplayName = null);
 
 /// <summary>
 /// The current request's household, once it has been entered. Before that there is none, and a query finds only what is

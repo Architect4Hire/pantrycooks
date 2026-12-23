@@ -1,7 +1,11 @@
+using Microsoft.Extensions.Logging;
 using PantryCooks.BuildingBlocks.Results;
 using PantryCooks.Household.Domain.Business;
+using PantryCooks.Household.Domain.Gateways.Realtime;
 using PantryCooks.Household.Domain.Managers.Catalog;
+using PantryCooks.Household.Domain.Managers.Realtime;
 using PantryCooks.Household.Domain.Managers.Stores;
+using PantryCooks.Household.Domain.Managers.Tenancy;
 
 namespace PantryCooks.Household.Domain.Facade;
 
@@ -20,19 +24,57 @@ public interface IStoreFacade
     Task<OperationResult> DeleteAsync(Guid storeId, CancellationToken cancellationToken);
 }
 
-internal sealed class StoreFacade(IStoreBusiness stores) : IStoreFacade
+internal sealed class StoreFacade(
+    IStoreBusiness stores, IHouseholdContext household, IHouseholdLive live, ILogger<StoreFacade> logger) : IStoreFacade
 {
     public Task<OperationResult<StoresServiceModel>> ListAsync(CancellationToken cancellationToken) => stores.ListAsync(cancellationToken);
 
     public Task<OperationResult<StoreServiceModel>> CreateAsync(CreateStoreViewModel input, CancellationToken cancellationToken) =>
-        stores.CreateAsync(input, cancellationToken);
+        AnnouncedAsync(() => stores.CreateAsync(input, cancellationToken), cancellationToken);
 
     public Task<OperationResult<StoreServiceModel>> UpdateAsync(
         Guid storeId, UpdateStoreViewModel input, CancellationToken cancellationToken) =>
-        stores.UpdateAsync(storeId, input, cancellationToken);
+        AnnouncedAsync(() => stores.UpdateAsync(storeId, input, cancellationToken), cancellationToken);
 
-    public Task<OperationResult> DeleteAsync(Guid storeId, CancellationToken cancellationToken) =>
-        stores.DeleteAsync(storeId, cancellationToken);
+    public async Task<OperationResult> DeleteAsync(Guid storeId, CancellationToken cancellationToken)
+    {
+        var scope = Entered();
+        var result = await stores.DeleteAsync(storeId, cancellationToken).ConfigureAwait(false);
+        if (result.Succeeded)
+        {
+            await AnnounceAsync(scope, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Tells the household's open pages that its stores changed (RP.5.7): an aisle order is what every list is read in,
+    /// so a shop reordered on one phone is the order on the next one's next read.
+    /// </summary>
+    private Task AnnounceAsync(HouseholdScope scope, CancellationToken cancellationToken) =>
+        live.Quietly(
+            scope.HouseholdId,
+            new HouseholdLiveNotice(HouseholdChangeKinds.Stores, null, scope.DisplayName),
+            logger,
+            cancellationToken);
+
+    /// <summary>The household this request entered, read before the write, as <c>ShoppingListFacade</c> reads it.</summary>
+    private HouseholdScope Entered() =>
+        household.Current ?? throw new InvalidOperationException("No household has been entered for this request.");
+
+    private async Task<OperationResult<T>> AnnouncedAsync<T>(
+        Func<Task<OperationResult<T>>> write, CancellationToken cancellationToken)
+    {
+        var scope = Entered();
+        var result = await write().ConfigureAwait(false);
+        if (result.Succeeded)
+        {
+            await AnnounceAsync(scope, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result;
+    }
 }
 
 /// <summary>

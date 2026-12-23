@@ -61,9 +61,15 @@ directly.
   either; RP.4.2 adds **no browser route** of its own — the test kitchen's verdicts are under the `/api/v1/admin/cms`
   the desk already had — and Editorial's read of Recipes' `/internal/v1/recipes/test-kitchen/…`, which is never routed
   from a browser either;
-  `/hubs/household` (real-time) → Household. A route added to a service is added to this table in the same change.
+  `/hubs/household/{householdSlug}` (SL-06, RP.5.7, the household's live lists) → Household, on the account limit. The
+  upgrade is one request like any other: the gateway strips what a caller sent, reads the session on `/hubs` as it does
+  on `/api`, and attaches a user token for Household. The hub carries no content — only which list changed and who
+  changed it — so every page re-reads through the ordinary authorised reads. A route added to a service is added to this table in the same change.
   A route that belongs to a service names it in its `Metadata.Service`, which is the audience of the user token the
   gateway attaches; a route without one (the SSR and web hosts) is given no token and no session.
+- The gateway reads the session, and checks the antiforgery token, on `/api`, `/hubs` and `/bff` and nowhere else.
+  `GatewayRouteTableTests` fails a route that asks for a user token on a path the session is not read on, because such
+  a route would reach its service with no token at all.
 - **The session's own routes** (`/bff/…`) are the gateway's, not a service's: `GET /bff/antiforgery`,
   `GET /bff/session`, `POST /bff/sign-in` and `POST /bff/sign-out` (RP.0.5, PC-35). Every unsafe request to `/bff` or
   `/api` carries the antiforgery token in `X-XSRF-TOKEN`.

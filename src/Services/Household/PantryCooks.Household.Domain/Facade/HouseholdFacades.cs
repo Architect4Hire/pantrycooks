@@ -16,7 +16,22 @@ public interface IHouseholdAccessFacade
     /// <c>household.not_found</c> otherwise, whether or not there is such a household.
     /// </summary>
     Task<OperationResult> EnterAsync(string? slug, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The same, for work that has no HTTP request of its own to read the caller from: a real-time connection
+    /// (<see cref="EnteredHousehold"/>, RP.5.7), a consumer or a job. <paramref name="accountId"/> is the account the
+    /// connection's own validated token named, never a value anybody sent.
+    /// </summary>
+    Task<OperationResult<EnteredHousehold>> EnterAsAsync(string? slug, Guid accountId, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// A household somebody has been let into, as little of it as a caller outside the domain needs: which household the
+/// work acts in, and what that person is called there (PC-410). Not the scope, which stays inside.
+/// </summary>
+/// <param name="HouseholdId">What a live group is named from — the entered household, never a slug somebody sent.</param>
+/// <param name="DisplayName">What this household calls the person; null in a personal household.</param>
+public sealed record EnteredHousehold(Guid HouseholdId, string? DisplayName);
 
 /// <summary>
 /// Households and their members (AC-02, RP.5.1). The account is the session's and never an argument. Everything after
@@ -80,6 +95,15 @@ internal sealed class HouseholdAccessFacade(IHouseholdBusiness households, ICurr
 
         var entered = await households.EnterAsync(slug, account, cancellationToken).ConfigureAwait(false);
         return entered.Succeeded ? OperationResult.Success : entered.Error;
+    }
+
+    public async Task<OperationResult<EnteredHousehold>> EnterAsAsync(
+        string? slug, Guid accountId, CancellationToken cancellationToken)
+    {
+        var entered = await households.EnterAsync(slug, accountId, cancellationToken).ConfigureAwait(false);
+        return entered.Succeeded
+            ? new EnteredHousehold(entered.Value.HouseholdId, entered.Value.DisplayName)
+            : entered.Error;
     }
 }
 

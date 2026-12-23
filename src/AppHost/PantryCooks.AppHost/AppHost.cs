@@ -463,11 +463,15 @@ bool HasSuppliedDeployment() =>
 // Household (AC-02, RP.5.1): households, the people in them and the invitations into them, which is the scope every
 // shopping list, meal plan and pantry will belong to. It sends its own invitation email through `mail`, as Identity
 // sends account email (PC-33), until Notifications exists; the link in one leads to the gateway. It reads a recipe's lines
-// from Recipes when a cook adds them to a list (RP.5.2).
+// from Recipes when a cook adds them to a list (RP.5.2), and is the one service with a real-time surface (SL-06, RP.5.7).
 var household = builder.AddPantryService(
     platform, "household", "../../Services/Household/PantryCooks.Household.Api/PantryCooks.Household.Api.csproj");
 household.Api
     .WithReference(mail).WaitFor(mail)
+    // Redis is the backplane for the household's live lists (SL-06, NF-05, RP.5.7): one hub at /hubs/household/{slug},
+    // and two instances of this service reaching one household's open pages. The only service given the cache; the
+    // gateway has it for the browser session (RP.0.5), which is not a service.
+    .WithReference(cache).WaitFor(cache)
     .WithEnvironment("InvitationMail__LinkBaseUrl", gateway.GetEndpoint("https"));
 
 PantryService[] services = [identity, catalog, media, recipes, search, community, editorial, commerce, household, ai];

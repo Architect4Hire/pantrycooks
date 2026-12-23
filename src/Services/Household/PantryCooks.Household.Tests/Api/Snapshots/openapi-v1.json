@@ -2735,6 +2735,12 @@
                 "$ref": "#/components/schemas/ShoppingLineRecipeServiceModel"
               }
             ]
+          },
+          "addedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2798,6 +2804,12 @@
               {
                 "$ref": "#/components/schemas/ShoppingLineRecipeServiceModel"
               }
+            ]
+          },
+          "addedBy": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

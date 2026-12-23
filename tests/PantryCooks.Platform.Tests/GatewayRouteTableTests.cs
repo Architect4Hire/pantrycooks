@@ -3,6 +3,7 @@ extern alias Gateway;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Gateway::PantryCooks.Gateway.Edge;
+using Microsoft.AspNetCore.Http;
 using Gateway::PantryCooks.Gateway.Sessions;
 
 namespace PantryCooks.Platform.Tests;
@@ -73,6 +74,24 @@ public class GatewayRouteTableTests
 
             Assert.Equal("true", route["Metadata"]?[SessionRefresh.MetadataKey]?.GetValue<string>());
         }
+    }
+
+    /// <summary>
+    /// A hub's upgrade is authenticated at the edge (SL-06, RP.5.7): the gateway reads the session on its path, so the
+    /// route's own transform has a principal to mint a user token from. Without this the hub refuses every page.
+    /// </summary>
+    [Fact]
+    public void The_session_is_read_on_every_path_a_route_asks_for_a_user_token_on()
+    {
+        var paths = ReverseProxy["Routes"]!.AsObject()
+            .Where(route => route.Value!["Metadata"]?["Service"] is not null)
+            .Select(route => route.Value!["Match"]!["Path"]!.GetValue<string>())
+            .ToList();
+
+        Assert.NotEmpty(paths);
+        Assert.All(paths, path => Assert.True(
+            BrowserSession.UsesSession(new DefaultHttpContext { Request = { Path = path.Replace("{**catch-all}", "x", StringComparison.Ordinal) } }.Request),
+            $"The gateway does not read the session on {path}, so the route's user token would be minted from nobody."));
     }
 
     [Fact]
@@ -240,10 +259,13 @@ public class GatewayRouteTableTests
     [Theory]
     [InlineData("household", "/api/v1/households/{**catch-all}")]
     [InlineData("household-my-invitations", "/api/v1/me/household-invitations/{**catch-all}")]
+    [InlineData("household-hub", "/hubs/household/{**catch-all}")]
     public void Households_routes_go_to_household_with_a_user_token_for_it(string routeName, string path)
     {
-        // .claude/rules/gateway.md: `/api/v1/households/**` and the invitations a person holds → Household (AC-02,
-        // RP.5.1). Nothing of a household is public, so both are on the account limit.
+        // .claude/rules/gateway.md: `/api/v1/households/**`, the invitations a person holds, and `/hubs/household`,
+        // the household's live lists (SL-06, RP.5.7) → Household (AC-02, RP.5.1). Nothing of a household is public, so
+        // all three are on the account limit. The hub's upgrade is one request like any other, so it strips the same
+        // client-supplied headers and carries the same user token for this service.
         var route = ReverseProxy["Routes"]![routeName]!;
 
         Assert.Equal(path, route["Match"]!["Path"]!.GetValue<string>());

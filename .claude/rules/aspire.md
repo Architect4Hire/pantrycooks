@@ -18,7 +18,10 @@ infrastructure in manual setup scripts or developer-specific configuration.
   (`docs/architecture-decisions/rp-0-2-solution-skeleton.md`, PC-18). Queues are declared as soon as they are
   named.
 - Redis (sessions, cache, real-time backplane). The gateway keeps its session tickets and its cookie's Data
-  Protection keys there (RP.0.5).
+  Protection keys there (RP.0.5), and **Household** is the one service given it (SL-06, NF-05, RP.5.7): it is the
+  SignalR backplane for a household's live lists, so two instances of that service reach one household's open pages.
+  With no `cache` connection string the backplane is in-process, which is what a single local instance and the tests
+  run on. `ApplicationModelTests` fails a third resource given it.
 - Mailpit (`mail`), the local mail server Identity sends account email to, Household sends invitations to (RP.5.1, PC-412),
   and a developer reads both from (PC-33). Development only: a deployment gives those two services a real mail server
   through the same `mail` connection string, read by `PantryCooks.BuildingBlocks.Mail`. No other service is given it.

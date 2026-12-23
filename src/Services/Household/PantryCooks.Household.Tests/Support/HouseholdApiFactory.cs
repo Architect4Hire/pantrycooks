@@ -22,7 +22,35 @@ namespace PantryCooks.Household.Tests.Support;
 /// </summary>
 public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
 {
-    private readonly SqliteConnection connection = new("DataSource=:memory:");
+    private readonly SqliteConnection? connection;
+
+    /// <summary>A file, when this host must serve several connections at once; null for the in-memory one.</summary>
+    private readonly string? file;
+
+    public HouseholdApiFactory()
+        : this(onDisk: false)
+    {
+    }
+
+    /// <summary>
+    /// A host whose database several connections may open at once (SL-06, RP.5.7): a live page holds a request open, and
+    /// the in-memory database is one connection, which a second request then finds locked. A file, in WAL, is what lets
+    /// two members' pages be open on one household at the same time. One public constructor, because xUnit takes this
+    /// as a class fixture.
+    /// </summary>
+    public static HouseholdApiFactory OnDisk() => new(onDisk: true);
+
+    private HouseholdApiFactory(bool onDisk)
+    {
+        if (onDisk)
+        {
+            file = Path.Combine(Path.GetTempPath(), $"pantrycooks-household-{Guid.NewGuid():N}.db");
+        }
+        else
+        {
+            connection = new SqliteConnection("DataSource=:memory:");
+        }
+    }
 
     public TestGatewayTokens Tokens { get; } = new();
 
@@ -34,7 +62,7 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        connection.Open();
+        connection?.Open();
 
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:pantrycooks", "Server=unused.invalid;Database=unused;User Id=unused;Password=unused");
@@ -44,6 +72,10 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Idempotency:FingerprintKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 
         builder.UseSetting("InvitationMail:LinkBaseUrl", "https://pantrycooks.test");
+
+        // A live connection's membership is checked again often here, so a test can see an ex-member's page stop being
+        // told without waiting the half-minute a deployment waits (RP.5.7).
+        builder.UseSetting("Realtime:RecheckSeconds", "5");
 
         // The credential Household asks the gateway for a token for Recipes with. Nothing here calls Recipes, but the
         // identity is validated when the host starts.
@@ -65,7 +97,14 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
                 services.Remove(registration);
             }
 
-            services.AddDbContext<HouseholdDbContext>(options => options.UseSqlite(connection));
+            if (connection is { } open)
+            {
+                services.AddDbContext<HouseholdDbContext>(options => options.UseSqlite(open));
+            }
+            else
+            {
+                services.AddDbContext<HouseholdDbContext>(options => options.UseSqlite($"Data Source={file};Default Timeout=30"));
+            }
             services.AddScoped<IRecipeShoppingGateway>(_ => Recipes);
             services.AddScoped<ICatalogGateway>(_ => Catalog);
         });
@@ -80,7 +119,15 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
     {
         var host = base.CreateHost(builder);
         using var scope = host.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<HouseholdDbContext>().Database.EnsureCreated();
+        var context = scope.ServiceProvider.GetRequiredService<HouseholdDbContext>();
+        context.Database.EnsureCreated();
+
+        // On disk, so a reader never blocks a writer: two members' pages are open on one household at once.
+        if (file is not null)
+        {
+            context.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+        }
+
         return host;
     }
 
@@ -90,6 +137,10 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
     /// <summary>A signed-in person.</summary>
     public HttpClient AsUser(Guid? accountId = null) =>
         WithToken(Tokens.User(HouseholdService.Name, (accountId ?? Guid.NewGuid()).ToString(), DateTimeOffset.UtcNow));
+
+    /// <summary>The token a signed-in person's page carries, which its live socket presents too (RP.5.7).</summary>
+    public string UserToken(Guid accountId) =>
+        Tokens.User(HouseholdService.Name, accountId.ToString(), DateTimeOffset.UtcNow);
 
     /// <summary>A service token from <paramref name="caller"/>.</summary>
     public HttpClient AsService(string caller) =>
@@ -107,8 +158,16 @@ public sealed class HouseholdApiFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing)
         {
-            connection.Dispose();
+            connection?.Dispose();
             Tokens.Dispose();
+            if (file is not null)
+            {
+                SqliteConnection.ClearAllPools();
+                foreach (var path in new[] { file, file + "-wal", file + "-shm" })
+                {
+                    File.Delete(path);
+                }
+            }
         }
     }
 }

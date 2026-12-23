@@ -27,22 +27,32 @@ internal static class ShoppingListMerge
     /// <summary>Spoons are in both systems (RP.2.2), so a line in them does not choose the system a total is said in.</summary>
     private static readonly HashSet<string> Spoons = new(StringComparer.Ordinal) { "tsp", "tbsp" };
 
-    /// <summary>The list's items, in the order their first line was added.</summary>
-    public static IReadOnlyList<ShoppingListItemServiceModel> Items(IReadOnlyList<ShoppingListLine> lines)
+    /// <summary>
+    /// The list's items, in the order their first line was added. <paramref name="names"/> is what each of the
+    /// household's people is called here, which a line says it was added by (PC-410, RP.5.7); pass none where the read
+    /// is only counting.
+    /// </summary>
+    public static IReadOnlyList<ShoppingListItemServiceModel> Items(
+        IReadOnlyList<ShoppingListLine> lines, IReadOnlyDictionary<Guid, string>? names = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
 
         return [.. lines
             .OrderBy(line => line.AddedAt).ThenBy(line => line.Id)
             .GroupBy(line => line.IngredientKey is { } key ? "i:" + key : "l:" + line.Id.ToString("N"))
-            .Select(group => Item(group.Key, [.. group]))];
+            .Select(group => Item(group.Key, [.. group], names))];
     }
 
-    private static ShoppingListItemServiceModel Item(string key, IReadOnlyList<ShoppingListLine> lines)
+    /// <summary>What this household calls whoever added the line, or null: never an account id.</summary>
+    internal static string? AddedBy(ShoppingListLine line, IReadOnlyDictionary<Guid, string>? names) =>
+        line.AddedByAccountId is { } account && names is not null && names.TryGetValue(account, out var name) ? name : null;
+
+    private static ShoppingListItemServiceModel Item(
+        string key, IReadOnlyList<ShoppingListLine> lines, IReadOnlyDictionary<Guid, string>? names)
     {
         var entries = lines
             .GroupBy(line => (Checked: line.CheckedAt is not null, Kind: KindOf(line)))
-            .SelectMany(group => Entries(key, group.Key.Kind, group.Key.Checked, [.. group]))
+            .SelectMany(group => Entries(key, group.Key.Kind, group.Key.Checked, [.. group], names))
             .OrderBy(entry => entry.First)
             .Select(entry => entry.Model)
             .ToList();
@@ -75,13 +85,14 @@ internal static class ShoppingListMerge
     private static string Alone(ShoppingListLine line) => "alone:" + line.Id.ToString("N");
 
     private static IEnumerable<(DateTimeOffset First, ShoppingListEntryServiceModel Model)> Entries(
-        string itemKey, string kind, bool isChecked, IReadOnlyList<ShoppingListLine> lines)
+        string itemKey, string kind, bool isChecked, IReadOnlyList<ShoppingListLine> lines, IReadOnlyDictionary<Guid, string>? names)
     {
         var key = $"{itemKey}/{(kind.StartsWith("alone:", StringComparison.Ordinal) ? kind[6..] : kind)}/{(isChecked ? "ticked" : "to-buy")}";
 
         if (lines.Count > 1 && Total(kind, lines) is { } total)
         {
-            yield return (lines[0].AddedAt, new ShoppingListEntryServiceModel(key, null, total.Amount, total.About, isChecked, Sources(lines)));
+            yield return (lines[0].AddedAt, new ShoppingListEntryServiceModel(
+                key, null, total.Amount, total.About, isChecked, Sources(lines, names)));
             yield break;
         }
 
@@ -95,7 +106,7 @@ internal static class ShoppingListMerge
                 line.Amount,
                 About: false,
                 isChecked,
-                Sources([line])));
+                Sources([line], names)));
         }
     }
 
@@ -109,13 +120,15 @@ internal static class ShoppingListMerge
             ? line.Label
             : null;
 
-    private static IReadOnlyList<ShoppingListEntrySourceServiceModel> Sources(IReadOnlyList<ShoppingListLine> lines) =>
+    private static IReadOnlyList<ShoppingListEntrySourceServiceModel> Sources(
+        IReadOnlyList<ShoppingListLine> lines, IReadOnlyDictionary<Guid, string>? names) =>
         [.. lines.Select(line => new ShoppingListEntrySourceServiceModel(
             line.Id,
             line.Amount,
             line.RecipeId is { } recipeId
                 ? new ShoppingLineRecipeServiceModel(recipeId, line.RecipeTitle ?? string.Empty, line.RecipeSlug ?? string.Empty)
-                : null))];
+                : null,
+            AddedBy(line, names)))];
 
     /// <summary>The lines' total in words, or null when it cannot be worked out exactly — then each line stands alone.</summary>
     private static (string Amount, bool About)? Total(string kind, IReadOnlyList<ShoppingListLine> lines)

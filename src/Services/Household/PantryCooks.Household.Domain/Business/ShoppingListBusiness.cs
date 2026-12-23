@@ -243,7 +243,9 @@ internal sealed class ShoppingListBusiness(
         }
 
         var line = (await lists.LinesAsync(listId, cancellationToken).ConfigureAwait(false)).SingleOrDefault(row => row.Id == lineId);
-        return line is null ? LineNotFound() : ToServiceModel(line);
+        return line is null
+            ? LineNotFound()
+            : ToServiceModel(line, await lists.MemberNamesAsync(cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<OperationResult> RemoveAsync(Guid listId, Guid lineId, CancellationToken cancellationToken) =>
@@ -441,7 +443,10 @@ internal sealed class ShoppingListBusiness(
             .ConfigureAwait(false);
         var place = order.Select((aisle, index) => (aisle.Key, index)).ToDictionary(pair => pair.Key, pair => pair.index, StringComparer.Ordinal);
 
-        var items = ShoppingListMerge.Items(lines)
+        // What each of the household's people is called here, which every line says it was added by (PC-410, RP.5.7).
+        var names = await lists.MemberNamesAsync(cancellationToken).ConfigureAwait(false);
+
+        var items = ShoppingListMerge.Items(lines, names)
             .Select(item => item with
             {
                 Aisle = AisleOrder.For(item.Key.StartsWith("i:", StringComparison.Ordinal) ? item.Key[2..] : null, aisleOf, order),
@@ -454,6 +459,7 @@ internal sealed class ShoppingListBusiness(
         return Read(
             list,
             lines,
+            names,
             items,
             entries.Count(entry => !entry.Checked),
             entries.Count(entry => entry.Checked),
@@ -464,6 +470,7 @@ internal sealed class ShoppingListBusiness(
     private static ShoppingListServiceModel Read(
         ShoppingList list,
         IReadOnlyList<ShoppingListLine> lines,
+        IReadOnlyDictionary<Guid, string> names,
         IReadOnlyList<ShoppingListItemServiceModel> items,
         int toBuy,
         int ticked,
@@ -474,7 +481,7 @@ internal sealed class ShoppingListBusiness(
         toBuy,
         ticked,
         ShoppingListLimits.MaxLines,
-        [.. lines.Select(ToServiceModel)],
+        [.. lines.Select(line => ToServiceModel(line, names))],
         [.. lines
             .Where(line => line.RecipeId is not null)
             .GroupBy(line => line.RecipeId!.Value)
@@ -484,14 +491,16 @@ internal sealed class ShoppingListBusiness(
         store,
         aisles);
 
-    private static ShoppingListLineServiceModel ToServiceModel(ShoppingListLine line) => new(
+    private static ShoppingListLineServiceModel ToServiceModel(
+        ShoppingListLine line, IReadOnlyDictionary<Guid, string>? names) => new(
         line.Id,
         line.Label,
         line.Amount,
         line.CheckedAt is not null,
         line.RecipeId is { } recipeId
             ? new ShoppingLineRecipeServiceModel(recipeId, line.RecipeTitle ?? string.Empty, line.RecipeSlug ?? string.Empty)
-            : null);
+            : null,
+        ShoppingListMerge.AddedBy(line, names));
 
     private static OperationError ListNotFound() =>
         OperationError.Of(ShoppingListErrorCodes.ListNotFound, "There is no such list in this household.");

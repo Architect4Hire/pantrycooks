@@ -26,6 +26,8 @@ export interface ShoppingListLine {
   readonly amount: string | null;
   readonly checked: boolean;
   readonly recipe: ShoppingLineRecipe | null;
+  /** Who put it on the list, by the name they chose in this household (RP.5.7); null where nobody is left to name. */
+  readonly addedBy: string | null;
 }
 
 /** A recipe with lines on the list, and how many. */
@@ -38,6 +40,8 @@ export interface ShoppingEntrySource {
   readonly lineId: string;
   readonly amount: string | null;
   readonly recipe: ShoppingLineRecipe | null;
+  /** Who put it on the list, as this household knows them (RP.5.7). */
+  readonly addedBy: string | null;
 }
 
 /** One amount of an item, ticked off as one (RP.5.3). */
@@ -150,12 +154,14 @@ function decodeLine(value: unknown): ShoppingListLine | null {
   const { id, label, amount, checked } = body;
   const rawRecipe = body['recipe'] ?? null;
   const recipe = rawRecipe === null ? null : decodeLineRecipe(rawRecipe);
+  const addedBy = body['addedBy'] ?? null;
   return text(id) &&
     text(label) &&
     (amount === null || text(amount)) &&
     typeof checked === 'boolean' &&
-    (rawRecipe === null || recipe !== null)
-    ? { id, label, amount, checked, recipe }
+    (rawRecipe === null || recipe !== null) &&
+    (addedBy === null || text(addedBy))
+    ? { id, label, amount, checked, recipe, addedBy }
     : null;
 }
 
@@ -165,8 +171,12 @@ function decodeSource(value: unknown): ShoppingEntrySource | null {
   const { lineId, amount } = body;
   const rawRecipe = body['recipe'] ?? null;
   const recipe = rawRecipe === null ? null : decodeLineRecipe(rawRecipe);
-  return text(lineId) && (amount === null || text(amount)) && (rawRecipe === null || recipe !== null)
-    ? { lineId, amount, recipe }
+  const addedBy = body['addedBy'] ?? null;
+  return text(lineId) &&
+    (amount === null || text(amount)) &&
+    (rawRecipe === null || recipe !== null) &&
+    (addedBy === null || text(addedBy))
+    ? { lineId, amount, recipe, addedBy }
     : null;
 }
 

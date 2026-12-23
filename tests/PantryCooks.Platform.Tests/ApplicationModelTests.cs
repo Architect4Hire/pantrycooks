@@ -234,6 +234,21 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
     }
 
     [Fact]
+    public void Only_the_gateway_and_household_are_given_the_cache()
+    {
+        // The gateway keeps the browser session's tickets and its cookie's key ring there (RP.0.5); Household uses it as
+        // the backplane for a household's live lists, so two instances of that service reach one household's open pages
+        // (SL-06, NF-05, RP.5.7, `.claude/rules/aspire.md`). No other service holds a cache of its own yet, and one that
+        // does arrives with its own prompt.
+        var givenCache = model.Model.Resources
+            .Select(resource => resource.Name)
+            .Where(name => model.ReferencesOf(name).Contains("cache", StringComparer.Ordinal))
+            .ToList();
+
+        Assert.Equal(["gateway", "household-api"], givenCache.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void The_gateways_token_endpoint_is_internal()
     {
         // Services fetch service tokens from it; a browser must not be able to reach it at all
@@ -690,7 +705,7 @@ public class ApplicationModelTests(ApplicationModelFixture model) : IClassFixtur
             "commerce-api", "service-credential-commerce",
 
             // Household (AC-02, RP.5.1) and its credential: beyond what every service is given, the mail server its
-            // invitations go through.
+            // invitations go through, and the cache, which is the backplane for its live lists (SL-06, RP.5.7).
             "household-api", "service-credential-household",
 
             // The AI service (RP.3.3): its Api, its Worker — a model call takes seconds and never belongs on a request

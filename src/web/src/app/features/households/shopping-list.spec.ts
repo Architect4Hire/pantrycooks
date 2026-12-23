@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Observable, Subject } from 'rxjs';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
@@ -15,6 +16,7 @@ import {
   decodeShoppingLists,
 } from '../../models/shopping-list.models';
 import { IngredientSuggestions } from '../../models/catalog.models';
+import { HouseholdChange, HouseholdLiveService } from '../../core/household/household-live';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { HouseholdsApiService } from '../../services/households-api.service';
 import { ShoppingListsApiService } from '../../services/shopping-lists-api.service';
@@ -37,8 +39,8 @@ const MILK: ShoppingListItem = {
       about: false,
       checked: false,
       from: [
-        { lineId: 'a', amount: '480 ml', recipe: PANCAKES },
-        { lineId: 'c', amount: '2 cups', recipe: CREPES },
+        { lineId: 'a', amount: '480 ml', recipe: PANCAKES, addedBy: 'Sam' },
+        { lineId: 'c', amount: '2 cups', recipe: CREPES, addedBy: 'Robert' },
       ],
     },
   ],
@@ -55,7 +57,7 @@ const FLOUR: ShoppingListItem = {
       amount: '1 cup',
       about: true,
       checked: false,
-      from: [{ lineId: 'b', amount: '1 cup', recipe: PANCAKES }],
+      from: [{ lineId: 'b', amount: '1 cup', recipe: PANCAKES, addedBy: 'Sam' }],
     },
     {
       key: 'i:flour/weight/to-buy',
@@ -63,7 +65,7 @@ const FLOUR: ShoppingListItem = {
       amount: '200 g',
       about: false,
       checked: false,
-      from: [{ lineId: 'd', amount: '200 g', recipe: CREPES }],
+      from: [{ lineId: 'd', amount: '200 g', recipe: CREPES, addedBy: null }],
     },
   ],
 };
@@ -78,7 +80,7 @@ const SALT: ShoppingListItem = {
       amount: null,
       about: false,
       checked: false,
-      from: [{ lineId: 'e', amount: null, recipe: null }],
+      from: [{ lineId: 'e', amount: null, recipe: null, addedBy: 'Sam' }],
     },
   ],
 };
@@ -95,7 +97,7 @@ const TOWELS: ShoppingListItem = {
       amount: null,
       about: false,
       checked: false,
-      from: [{ lineId: 't', amount: null, recipe: null }],
+      from: [{ lineId: 't', amount: null, recipe: null, addedBy: 'Robert' }],
     },
   ],
 };
@@ -149,6 +151,20 @@ const ticked = (item: ShoppingListItem): ShoppingListItem => ({
 
 const ok = <T>(value: T): Promise<Outcome<T>> => Promise.resolve({ ok: true, value });
 
+/**
+ * The household's live connection, as the page sees it (RP.5.7): a spec pushes a notice instead of a socket carrying
+ * one. The real service is never started here — a notice is what the page reacts to, and the transport is the server's.
+ */
+class FakeLive {
+  readonly notices = new Subject<HouseholdChange>();
+  watched: string[] = [];
+
+  watch(slug: string): Observable<HouseholdChange> {
+    this.watched.push(slug);
+    return this.notices;
+  }
+}
+
 describe('shopping list models', () => {
   it('decode what the server answers and refuse what is not one', () => {
     expect(decodeShoppingLists({ lists: [{ id: 'l', name: 'Shopping list', toBuy: 2, ticked: 1 }] })?.[0].toBuy).toBe(
@@ -180,6 +196,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
   let api: jasmine.SpyObj<ShoppingListsApiService>;
   let stores: jasmine.SpyObj<StoresApiService>;
   let catalog: jasmine.SpyObj<CatalogApiService>;
+  let live: FakeLive;
   let harness: RouterTestingHarness;
 
   async function open(items: readonly ShoppingListItem[], store?: Store): Promise<HTMLElement> {
@@ -218,6 +235,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     ]);
     catalog = jasmine.createSpyObj<CatalogApiService>('CatalogApiService', ['suggest']);
     catalog.suggest.and.callFake((query) => ok<IngredientSuggestions>({ query, items: [] }));
+    live = new FakeLive();
     stores = jasmine.createSpyObj<StoresApiService>('StoresApiService', ['list', 'create', 'update', 'remove']);
     stores.list.and.returnValue(ok(STORES));
     api.lists.and.returnValue(ok([{ id: 'list-1', name: 'Shopping list', toBuy: 0, ticked: 0 }]));
@@ -241,6 +259,7 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
         { provide: HouseholdsApiService, useValue: households },
         { provide: StoresApiService, useValue: stores },
         { provide: CatalogApiService, useValue: catalog },
+        { provide: HouseholdLiveService, useValue: live },
         provideRouter([
           { path: 'households/:slug/shopping-list', component: ShoppingListComponent },
           { path: 'households/:slug/shopping-lists/:listId', component: ShoppingListComponent },
@@ -258,7 +277,8 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
     expect(milk).toContain('950 ml');
     expect(milk).toContain('Milk');
     expect(milk).toContain('Pancakes 480 ml');
-    expect(milk).toContain('Pancakes 480 ml, Crepes 2 cups');
+    // Each recipe's own amount, in order, each with who put it on the list beside it (RP.5.7).
+    expect(milk).toContain('Pancakes 480 ml · Sam, Crepes 2 cups · Robert');
 
     // Amounts that cannot be added up are two lines under one name; a total rounded far says "about".
     expect(cup).toContain('about 1 cup');
@@ -902,6 +922,222 @@ describe('ShoppingListComponent (SL-01, RP.5.2; SL-02, RP.5.3; SL-04, RP.5.4)', 
 
       expect(field(el)).not.toBeNull();
       expect(said(el)).toContain('Type something above');
+    });
+  });
+
+  /**
+   * The household's live lists (SL-06, NF-05, RP.5.7). What arrives is a notice with no content in it, so every spec
+   * here is about what the page *reads* when one comes, and what it says about it.
+   */
+  describe('live changes (SL-06, NF-05, RP.5.7)', () => {
+    /** Past the moment notices are gathered for, and past the window a page takes a notice to be its own echo. */
+    async function afterNotice(): Promise<void> {
+      await new Promise((wake) => setTimeout(wake, 400));
+      await settle();
+    }
+
+    /** Puts the page past the window in which a notice would be read as its own write's echo. */
+    async function pastOwnWrite(): Promise<void> {
+      await new Promise((wake) => setTimeout(wake, 1_100));
+    }
+
+    it('watches the household in the address and nothing else', async () => {
+      await open([SALT]);
+
+      expect(live.watched).toEqual(['felkins']);
+    });
+
+    it('reads the list again and says who changed it', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+
+      // The notice carries no content: the list the page then reads is where milk comes from.
+      api.get.and.returnValue(ok(list([MILK, SALT])));
+      api.lists.and.returnValue(ok([{ ...SUMMARY, toBuy: 2 }]));
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Sam' });
+      await afterNotice();
+
+      expect(rows(el).length).toBe(2);
+      expect(said(el)).toContain('Milk');
+      expect(said(el)).toContain('Sam changed this list.');
+    });
+
+    it('gathers a flurry of notices into one read', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+      api.get.calls.reset();
+
+      api.get.and.returnValue(ok(list([MILK, SALT])));
+      for (let i = 0; i < 5; i++) live.notices.next({ change: 'list', listId: 'list-1', by: 'Sam' });
+      await afterNotice();
+
+      expect(api.get.calls.count()).toBe(1);
+      expect(said(el)).toContain('Milk');
+    });
+
+    it('says nothing about a change its own cook has just made, and still reads', async () => {
+      const el = await open([SALT]);
+
+      // A tick of this page's own: the server answers the whole list, and the notice it causes comes back here too.
+      api.checkLines.and.returnValue(ok(list([ticked(SALT)])));
+      boxes(el)[0].click();
+      await settle();
+
+      api.get.and.returnValue(ok(list([MILK, ticked(SALT)])));
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Sam' });
+      await afterNotice();
+
+      // Read: milk somebody else added at that moment is on the page. Unattributed: the page does not name its own cook.
+      expect(said(el)).toContain('Milk');
+      expect(said(el)).not.toContain('Sam changed this list.');
+    });
+
+    it('leaves the open list alone when another of the household’s lists changed', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+      api.get.calls.reset();
+
+      api.lists.and.returnValue(ok([SUMMARY, { ...COSTCO, toBuy: 3 }]));
+      live.notices.next({ change: 'list', listId: 'list-2', by: 'Robert' });
+      await afterNotice();
+
+      expect(api.get.calls.count()).toBe(0);
+      expect(said(el)).toContain('Robert changed another of the household’s lists.');
+    });
+
+    it('says so when nobody is left to name', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+
+      live.notices.next({ change: 'stores', listId: null, by: null });
+      await afterNotice();
+
+      expect(said(el)).toContain('Somebody in the household changed where the household shops.');
+    });
+
+    it('gathers notices for different things rather than keeping only the last', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+      api.get.calls.reset();
+
+      // This list, then another, inside the one moment. Dropping the first would leave this list stale with nothing
+      // left to correct it.
+      api.get.and.returnValue(ok(list([MILK, SALT])));
+      api.lists.and.returnValue(ok([SUMMARY, { ...COSTCO, toBuy: 3 }]));
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Sam' });
+      live.notices.next({ change: 'list', listId: 'list-2', by: 'Robert' });
+      await afterNotice();
+
+      expect(api.get.calls.count()).toBe(1);
+      expect(said(el)).toContain('Milk');
+    });
+
+    it('reloads the stores when a store change arrives behind a list change', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+      stores.list.calls.reset();
+
+      api.get.and.returnValue(ok(list([MILK, SALT])));
+      live.notices.next({ change: 'stores', listId: null, by: 'Sam' });
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Robert' });
+      await afterNotice();
+
+      expect(stores.list.calls.count()).toBe(1);
+      expect(said(el)).toContain('Milk');
+    });
+
+    it('reads everything again when the connection has been away and is back, and names nobody', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+      api.get.calls.reset();
+
+      // Whatever was announced while the socket was down reached nobody, so the page does not trust what it has.
+      api.get.and.returnValue(ok(list([MILK, SALT])));
+      live.notices.next({ change: 'reconnect', listId: null, by: null });
+      await afterNotice();
+
+      expect(api.get.calls.count()).toBe(1);
+      expect(said(el)).toContain('Milk');
+      expect(said(el)).not.toContain('changed this list');
+      expect(said(el)).not.toContain('Somebody in the household');
+    });
+
+    it('draws only the newest read it asked for', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+
+      // Two reads cross: the first answers last, with what was true before the second notice.
+      let answerFirst: (answer: Outcome<ShoppingList>) => void = () => undefined;
+      api.get.and.returnValue(new Promise<Outcome<ShoppingList>>((settle) => (answerFirst = settle)));
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Sam' });
+      await new Promise((wake) => setTimeout(wake, 400));
+
+      api.get.and.returnValue(ok(list([MILK, SALT])));
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Robert' });
+      await afterNotice();
+      answerFirst({ ok: true, value: list([SALT]) });
+      await afterNotice();
+
+      // The older answer, which knows nothing of the milk, is dropped rather than drawn.
+      expect(said(el)).toContain('Milk');
+    });
+
+    it('says nothing when the list can no longer be read at all', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+
+      // Removed from the household while the page was open: a notice may still arrive, and the read that follows it is
+      // refused. The page says nothing about people it may no longer be told about.
+      api.get.and.returnValue(
+        Promise.resolve<Outcome<ShoppingList>>({
+          ok: false,
+          problem: {
+            status: 404,
+            code: 'household.not_found',
+            title: 'There is no such household.',
+            fieldErrors: {},
+            retry: 'none',
+          },
+        }),
+      );
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Sam' });
+      await afterNotice();
+
+      expect(said(el)).not.toContain('Sam changed this list.');
+    });
+
+    it('still names a change that arrives just after this page read the list', async () => {
+      const el = await open([SALT]);
+
+      // A plain read is not a write: a notice a moment after the page loaded is somebody else's and is said.
+      api.get.and.returnValue(ok(list([MILK, SALT])));
+      live.notices.next({ change: 'list', listId: 'list-1', by: 'Sam' });
+      await afterNotice();
+
+      expect(said(el)).toContain('Sam changed this list.');
+    });
+
+    it('opens the household’s first list when this one was deleted by somebody else', async () => {
+      const el = await open([SALT]);
+      await pastOwnWrite();
+
+      api.lists.and.returnValue(ok([COSTCO]));
+      api.get.and.returnValue(
+        Promise.resolve<Outcome<ShoppingList>>({
+          ok: false,
+          problem: {
+            status: 404,
+            code: 'household.shopping_list.not_found',
+            title: 'There is no such list in this household.',
+            fieldErrors: {},
+            retry: 'none',
+          },
+        }),
+      );
+      live.notices.next({ change: 'lists', listId: 'list-1', by: 'Sam' });
+      await afterNotice();
+
+      expect(said(el)).toContain('That list is not here any more. This is Costco.');
     });
   });
 });

@@ -62,8 +62,12 @@ public sealed record ShoppingLineRecipeServiceModel(Guid RecipeId, string Title,
 /// <param name="Amount">"480 ml", or null.</param>
 /// <param name="Checked">Whether it is ticked off.</param>
 /// <param name="Recipe">The recipe it came from, or null.</param>
+/// <param name="AddedBy">
+/// Who put it on the list, by the name they chose in this household (PC-410, RP.5.7); null where they have left the
+/// household or their account is gone. Never an account id, which no answer carries.
+/// </param>
 public sealed record ShoppingListLineServiceModel(
-    Guid Id, string Label, string? Amount, bool Checked, ShoppingLineRecipeServiceModel? Recipe);
+    Guid Id, string Label, string? Amount, bool Checked, ShoppingLineRecipeServiceModel? Recipe, string? AddedBy = null);
 
 /// <summary>
 /// One thing to buy (SL-02, RP.5.3): an ingredient, under one name, with every amount of it the list holds — added up
@@ -91,7 +95,9 @@ public sealed record ShoppingListEntryServiceModel(
 
 /// <summary>One line an entry was made of: what to send back to tick it off or take it off.</summary>
 /// <param name="Amount">Its own amount, as the recipe page said it when it was added; null when it had none.</param>
-public sealed record ShoppingListEntrySourceServiceModel(Guid LineId, string? Amount, ShoppingLineRecipeServiceModel? Recipe);
+/// <param name="AddedBy">Who put it on the list, as this household knows them (PC-410, RP.5.7); null where nobody is left to name.</param>
+public sealed record ShoppingListEntrySourceServiceModel(
+    Guid LineId, string? Amount, ShoppingLineRecipeServiceModel? Recipe, string? AddedBy = null);
 
 /// <summary>A recipe that has lines on the list, and how many.</summary>
 public sealed record ShoppingListRecipeServiceModel(Guid RecipeId, string Title, string Slug, int Lines);
